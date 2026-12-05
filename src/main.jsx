@@ -41,9 +41,17 @@ function Game() {
     sun.shadow.radius = 3; scene.add(sun);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
-    const groundMat = mat(0x6b9b55);
-    const roadMat = mat(0x343b42);
-    const sidewalkMat = mat(0xb8b5a8);
+    const makeNoiseTexture=(base,spread=18)=>{
+      const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
+      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
+      for(let i=0;i<15000;i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
+      const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
+    };
+    const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
+    const concreteMap=makeNoiseTexture('#aaa89f',28);concreteMap.repeat.set(4,35);
+    const groundMat = mat(0x78915b);
+    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,roughness:0.98});
+    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,roughness:0.96});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
@@ -141,14 +149,26 @@ function Game() {
 
     // Player avatar: pixel-inspired blocky 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=mat(0x247db5), skinMat=mat(0xe4b58d), darkMat=mat(0x202b38), hairMat=mat(0x30251f);
-    const torso=new THREE.Mesh(new THREE.BoxGeometry(.78,1.05,.42),bodyMat); torso.position.y=1.35; torso.castShadow=true; player.add(torso);
-    const head=new THREE.Mesh(new THREE.BoxGeometry(.55,.58,.52),skinMat); head.position.y=2.18; head.castShadow=true; player.add(head);
-    const hair=new THREE.Mesh(new THREE.BoxGeometry(.59,.2,.56),hairMat); hair.position.set(0,2.53,0); player.add(hair);
-    const legs=[];
-    for(const x of [-.22,.22]) { const leg=new THREE.Mesh(new THREE.BoxGeometry(.25,.75,.3),darkMat); leg.position.set(x,.48,0); leg.castShadow=true; player.add(leg); legs.push(leg); }
-    const arms=[];
-    for(const x of [-.52,.52]) { const arm=new THREE.Mesh(new THREE.BoxGeometry(.22,.78,.25),skinMat); arm.position.set(x,1.35,0); arm.castShadow=true; player.add(arm); arms.push(arm); }
+    const bodyMat=mat(0x315f78,.82), skinMat=mat(0xc98f6d,.78), darkMat=mat(0x202a32,.9), hairMat=mat(0x211b19,.88), shoeMat=mat(0x171b20,.85);
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.58,5,10),bodyMat); torso.position.y=1.38; torso.castShadow=true; torso.receiveShadow=true; player.add(torso);
+    const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.045,6,12),mat(0xd8d2c2));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),skinMat); head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
+    const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.scale.set(1.05,.9,1.02);hair.position.set(0,2.34,0);player.add(hair);
+    // Face details and ears.
+    for(const x of [-.105,.105]){
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),mat(0x17191c));eye.position.set(x,2.22,.265);player.add(eye);
+    }
+    const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),skinMat);nose.position.set(0,2.14,.29);player.add(nose);
+    const legs=[], arms=[];
+    for(const x of [-.2,.2]) {
+      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.48,4,8),darkMat);leg.position.set(x,.55,0);leg.castShadow=true;player.add(leg);legs.push(leg);
+      const shoe=new THREE.Mesh(new THREE.BoxGeometry(.25,.13,.4),shoeMat);shoe.position.set(x,.12,.07);shoe.castShadow=true;player.add(shoe);
+    }
+    for(const x of [-.47,.47]) {
+      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.48,4,8),skinMat);arm.position.set(x,1.35,0);arm.rotation.z=x<0?-.12:.12;arm.castShadow=true;player.add(arm);arms.push(arm);
+      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.2,4,8),bodyMat);sleeve.position.set(x*.91,1.58,0);player.add(sleeve);
+    }
+    const backpack=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.2),mat(0x594633));backpack.position.set(0,1.42,-.29);backpack.castShadow=true;player.add(backpack);
     player.position.set(0,0,8);
 
     // Collision blockers around building footprints.
@@ -158,6 +178,7 @@ function Game() {
     const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
     const clock=new THREE.Clock();
+    const hemiScene=scene;
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
     const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
