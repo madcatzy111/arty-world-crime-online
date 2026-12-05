@@ -469,8 +469,8 @@ function Game() {
       return board;
     };
     sign('SIAM BAY CITY',0,118,0x145b70);
-    sign('BANG PHLI MARKET',300,0,0x8a4b2c);
-    sign('SAMUT PRAKAN CITY',-300,-150,0x31583f);
+    sign('SIAM BAY MARKET',300,0,0x8a4b2c);
+    sign('SIAM BAY CITY',-300,-150,0x31583f);
     sign('INDUSTRIAL ZONE',450,300,0x454b58);
 
     // Kheha Bang Phli residential estate: rows of apartment blocks, walkways and pocket parks.
@@ -572,11 +572,11 @@ function Game() {
         box(2600,.2,.9,curbPaint,0,.12,p+side*11.5,false);
       }
     }
-    sign('KEHA BANG PHLI • RESIDENTIAL',-780,980,0x17556a);
-    sign('BANG PHLI SCHOOL',-1050,520,0x356343);
+    sign('KEHA SIAM BAY • RESIDENTIAL',-780,980,0x17556a);
+    sign('SIAM BAY SCHOOL',-1050,520,0x356343);
     sign('THAI COMMUNITY TEMPLE',820,-980,0x8b5c28);
     sign('LOCAL BUS TERMINAL',1020,620,0x235a75);
-    sign('SAMUT PRAKAN LOGISTICS',-980,-1040,0x48515b);
+    sign('SIAM BAY LOGISTICS',-980,-1040,0x48515b);
 
     // School campus, sports field and classroom buildings.
     building(-1050,470,48,28,9,0xe5d8bd,0x9a5140);
@@ -634,7 +634,7 @@ function Game() {
     box(1.2,5.4,.45,mat(0xc83d3d),660,8.2,675,false);
     box(42,.16,32,mat(0x777f80),660,.02,744,false);
     for(let i=0;i<4;i++){const x=642+i*12;box(2.2,.08,4,mat(0xe8e5d8),x,.13,738,false);box(.7,.18,.25,mat(0xc83d3d),x,.95,742,false);}
-    sign('BANG PHLI COMMUNITY HOSPITAL',660,770,0x23647a);
+    sign('SIAM BAY COMMUNITY HOSPITAL',660,770,0x23647a);
     // Police and fire response centre with garage doors and a drill yard.
     building(-760,-700,48,28,9,0xd8d9d2,0x536477);
     building(-700,-700,34,24,7,0xd9d4c5,0x9b493b);
@@ -645,7 +645,7 @@ function Game() {
     building(680,-700,72,40,13,0xd9d5cb,0x5e6870);
     box(90,.18,70,mat(0x8e9691),680,.02,-760,false);
     for(let i=0;i<6;i++){const x=640+i*16;box(11,.18,8,mat([0x9b4a3c,0x376b83,0x557b4d][i%3]),x,.2,-735,false);if(i%2===0)tree(x,-785,.72);}
-    sign('BANG PHLI COMMUNITY MALL',680,-665,0x8b5433);
+    sign('SIAM BAY COMMUNITY MALL',680,-665,0x8b5433);
     // Neighbourhood fuel station with canopy, pumps and convenience store.
     building(-300,850,30,22,6,0xd8d4c8,0x3c7184);
     box(66,.5,30,mat(0xd6d6cf),-300,5.1,850);
@@ -656,7 +656,7 @@ function Game() {
     for(let side of [-1,1]){box(5,1.6,62,mat(0x9b9d99),side*52,1,-850);for(let row=0;row<3;row++)box(5,.28,58,mat(0xc3c3bb),side*52,1.9+row*.38,-850);}
     for(let x=-35;x<=35;x+=35)box(.22,.03,54,mat(0xf0f0e7),x,.2,-850,false);
     for(let z of [-877,-823])box(88,.03,.22,mat(0xf0f0e7),0,.2,z,false);
-    sign('SAMUT PRAKAN SPORTS PARK',0,-800,0x397044);
+    sign('SIAM BAY SPORTS PARK',0,-800,0x397044);
     // Pedestrian crossings and street lamps around the new civic districts.
     for(const [cx,cz] of [[660,700],[-730,-700],[680,-700],[-300,850],[0,-850]])for(let side of [-1,1]){
       const pole=new THREE.Group();const stem=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,6,8),mat(0x39434a));stem.position.y=3;pole.add(stem);
@@ -1218,10 +1218,10 @@ function Game() {
     {panel && <section className="game-panel">
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
-      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยังจุดหมายโรงพยาบาล (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,600)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>เดินทางไปยังลานหน้าศูนย์การค้าบางพลี แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
+      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยังจุดหมายโรงพยาบาล (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,630)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>ขับรถไปยังลานหน้า Grand Siam Mall แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
       {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
-      {panel==='home' && <div className="panel-grid">{[['🏠','ห้องเช่าเคหะบางพลี',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
+      {panel==='home' && <div className="panel-grid">{[['🏠','อพาร์ตเมนต์เมืองสยามเบย์',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
       {panel==='wardrobe' && <div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div>}
       {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
       {notice&&<div className="game-notice">{notice}<button onClick={()=>setNotice('')}>ตกลง</button></div>}
