@@ -1034,6 +1034,8 @@ function Game() {
     // until licensed high-detail assets are added under public/assets/models/.
     const modelLoader=new GLTFLoader();
     const modelMixers=[];
+    const playerAnimation={actions:{},active:null};
+    const switchPlayerAnimation=name=>{const next=playerAnimation.actions[name]||playerAnimation.actions.idle;if(!next||next===playerAnimation.active)return;next.reset().fadeIn(.22).play();playerAnimation.active?.fadeOut(.22);playerAnimation.active=next;};
     const assetLodMeshes=[];
     const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
@@ -1100,8 +1102,11 @@ function Game() {
       player.clear();player.add(model);player.add(playerCosmetics);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(model);
-        const clip=gltf.animations.find(c=>/walk|idle|run/i.test(c.name))||gltf.animations[0];
-        mixer.clipAction(clip).play();modelMixers.push(mixer);
+        const idleClip=gltf.animations.find(c=>/idle|stand|breath/i.test(c.name))||gltf.animations[0];
+        const walkClip=gltf.animations.find(c=>/walk|jog/i.test(c.name))||idleClip;
+        const runClip=gltf.animations.find(c=>/run|sprint/i.test(c.name))||walkClip;
+        playerAnimation.actions={idle:mixer.clipAction(idleClip),walk:mixer.clipAction(walkClip),run:mixer.clipAction(runClip)};
+        playerAnimation.active=null;switchPlayerAnimation('idle');modelMixers.push(mixer);
       }
     });
     const replaceTrafficModels=(kind,gltf,length)=>{
@@ -1403,6 +1408,7 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
+      switchPlayerAnimation(drivingRef.current||!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
       const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
