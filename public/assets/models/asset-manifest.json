@@ -47,6 +47,16 @@
         "Idle",
         "Walk"
       ]
+    },
+    "thaiStiltHouse": {
+      "path": "/assets/models/thai-stilt-house.glb",
+      "targetHeightMeters": 8.2,
+      "source": "https://mint.gg/free-3d-models/thai-stilt-house",
+      "license": "CC0-1.0",
+      "sourceModelHeightMeters": 1.92,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "placement": "Kheha village extension"
     }
   },
   "mobileProfiles": {
