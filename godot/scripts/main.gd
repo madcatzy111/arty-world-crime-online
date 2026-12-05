@@ -23,7 +23,7 @@ func _ready() -> void:
 	_build_player()
 	_build_hud()
 	info_label.text = "ARTY WORLD CRIME ONLINE\nกำลังเตรียมเมืองเคหะบางพลี..."
-	_build_city()
+	await _build_city()
 	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
 	set_process(true)
