@@ -127,3 +127,64 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .world-clock-pill b{font-size:13px;letter-spacing:.8px;color:#fff2b4}
 .quick-menu button.weather-active{border-color:#8bdfff;background:linear-gradient(145deg,#176b91,#102f49);box-shadow:0 0 14px #45c8ff55}
 @media(max-width:650px){.world-clock-pill{padding:5px 7px;font-size:9px}.world-clock-pill b{font-size:11px}}
+
+/* 1.4.0 compact immersive HUD: keep the play area clear on phones and tablets */
+.quick-menu{display:none!important}
+.top-hud{gap:clamp(5px,1vw,12px);padding:calc(7px + env(safe-area-inset-top)) max(10px,env(safe-area-inset-right)) 7px max(10px,env(safe-area-inset-left));background:linear-gradient(180deg,rgba(5,14,23,.78),rgba(5,14,23,.12));backdrop-filter:blur(5px)}
+.player-card{min-width:0;transform:scale(.9);transform-origin:left center}
+.server-pill{font-size:clamp(8px,.8vw,10px);padding:5px 8px;white-space:nowrap}
+.world-clock-pill{padding:5px 8px;white-space:nowrap}
+.wallet-pill{padding:6px 9px;font-size:11px;white-space:nowrap}
+.menu-btn{flex:0 0 36px;width:36px;height:36px}
+.mission{top:clamp(58px,9vh,86px);left:max(10px,env(safe-area-inset-left));max-width:min(38vw,330px);padding:7px 10px;gap:2px;border-radius:0 10px 10px 0;background:linear-gradient(90deg,#07131bdc,#07131b78);backdrop-filter:blur(7px)}
+.mission b{font-size:clamp(10px,1.05vw,13px)}
+.mission span{font-size:clamp(9px,.85vw,10px)}
+.status{top:clamp(115px,17vh,148px);left:max(10px,env(safe-area-inset-left));right:auto;gap:6px;padding:5px 7px;font-size:9px;max-width:42vw}
+.status .bar{width:38px}
+.minimap{top:clamp(60px,9vh,86px);right:max(10px,env(safe-area-inset-right));width:clamp(64px,8vw,92px);height:clamp(64px,8vw,92px);border-width:2px}
+.mobile-controls{bottom:max(12px,env(safe-area-inset-bottom));padding-left:max(10px,env(safe-area-inset-left));padding-right:max(10px,env(safe-area-inset-right))}
+.direction-pad{width:clamp(118px,16vw,160px);height:clamp(112px,15vw,150px)}
+.dir-btn{width:clamp(38px,4.8vw,52px);height:clamp(38px,4.8vw,52px);border-radius:12px}
+.dir-btn.left,.dir-btn.right{top:37px}
+.action-zone{gap:clamp(5px,.9vw,10px)}
+.action-btn{width:clamp(46px,5.4vw,62px);height:clamp(46px,5.4vw,62px);font-size:20px}
+.action-btn.jump{width:clamp(42px,5vw,56px);height:clamp(42px,5vw,56px)}
+.bottom-hud{display:none}
+.game-panel{width:min(560px,88vw);max-height:72dvh;padding:clamp(11px,1.5vw,17px);top:50%;overflow:auto;overscroll-behavior:contain}
+.game-panel h2{font-size:clamp(16px,2vw,20px)}
+.panel-grid>button{min-height:clamp(58px,9vh,82px);padding:7px}
+@media(orientation:landscape) and (max-height:520px){
+ .top-hud{padding-top:max(4px,env(safe-area-inset-top));padding-bottom:3px}
+ .player-card{transform:scale(.76)}
+ .brand-mark{width:29px;height:29px}
+ .mission{top:48px;max-width:34vw;padding:5px 8px}
+ .status{top:100px}
+ .minimap{top:48px;width:58px;height:58px}
+ .mobile-controls{bottom:max(7px,env(safe-area-inset-bottom))}
+ .direction-pad{width:112px;height:104px}
+ .dir-btn{width:36px;height:36px}
+ .dir-btn.left,.dir-btn.right{top:34px}
+ .action-btn{width:44px;height:44px;font-size:17px}
+ .action-btn.jump{width:40px;height:40px}
+ .game-panel{max-height:82dvh}
+}
+@media(max-width:760px){
+ .server-pill{display:none}
+ .top-hud{gap:5px}
+ .mission{max-width:40vw}
+ .status{max-width:43vw}
+ .wallet-pill{font-size:10px;padding:5px 7px}
+ .world-clock-pill{font-size:9px;padding:4px 6px}
+}
+@media(orientation:portrait){
+ .game-shell:after{font-size:clamp(15px,4vw,21px)}
+ .top-hud{gap:4px}
+ .player-card{transform:scale(.78);width:145px;transform-origin:left center}
+ .world-clock-pill{display:none}
+ .mission{top:55px;max-width:55vw}
+ .status{top:122px;max-width:52vw}
+ .minimap{top:55px;width:62px;height:62px}
+ .mobile-controls{bottom:max(8px,env(safe-area-inset-bottom))}
+ .direction-pad{transform:scale(.78);transform-origin:bottom left}
+ .action-zone{transform:scale(.82);transform-origin:bottom right}
+}
