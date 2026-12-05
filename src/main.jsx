@@ -571,6 +571,8 @@ function Game() {
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
     const bodyMat=new THREE.MeshPhysicalMaterial({color:0x315f78,roughness:.7,clearcoat:.16,clearcoatRoughness:.55});
+    const onOutfitChange=e=>bodyMat.color.setHex(e.detail.color);
+    window.addEventListener('game-change-outfit',onOutfitChange);
     const skinMat=new THREE.MeshPhysicalMaterial({color:0xc98f6d,roughness:.78,subsurface:0});
     const darkMat=mat(0x202a32,.84),hairMat=mat(0x211b19,.9),shoeMat=mat(0x171b20,.55,.12);
     const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
@@ -758,7 +760,7 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[speed]);
 
   const toggleVehicle=()=>{
