@@ -62,8 +62,8 @@ function Game() {
     const scene = new THREE.Scene();
     // Clearer tropical distance haze keeps the expanded town readable on phones.
     scene.background = new THREE.Color(0x9bbfd0);
-    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00082);
-    const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
+    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00058);
+    const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 3200);
     // Device-aware rendering: prioritise stable frame time on Android phones.
     const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
     const memoryGB = navigator.deviceMemory || 4;
@@ -158,7 +158,7 @@ function Game() {
       });
     };
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(2200,2200), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(2800,2800), groundMat);
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
     // Procedural tropical roadside ecology: instanced vegetation keeps draw calls low.
     const foliageGroup=new THREE.Group(); scene.add(foliageGroup);
@@ -212,7 +212,7 @@ function Game() {
     palmTrunks.count=mobileQuality?0:90;palmLeaves.count=mobileQuality?0:450;palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1450, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
     scene.add(sky);
     const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
     for(let i=0;i<(mobileQuality?3:12);i++){
@@ -504,7 +504,71 @@ function Game() {
       }
       tower.position.set(x,0,z);scene.add(tower);
     }
-    // World edge scenery fades into green fields rather than a hard visible boundary.
+    
+    // OUTER THAI CITY EXPANSION: extend the playable grid to roughly 2.4 km x 2.4 km.
+    for(const p of [-1200,-1050,1050,1200]){
+      box(22,.16,2600,roadMat,p,.02,0,false);
+      box(2600,.16,22,roadMat,0,.02,p,false);
+      for(let q=-1260;q<=1260;q+=mobileQuality?96:32){
+        box(.16,.03,7,outerMark,p,.11,q,false);
+        box(7,.03,.16,outerMark,q,.11,p,false);
+      }
+      for(const side of [-1,1]){
+        box(.9,.2,2600,curbPaint,p+side*11.5,.12,0,false);
+        box(2600,.2,.9,curbPaint,0,.12,p+side*11.5,false);
+      }
+    }
+    sign('KEHA BANG PHLI • RESIDENTIAL',-780,980,0x17556a);
+    sign('BANG PHLI SCHOOL',-1050,520,0x356343);
+    sign('THAI COMMUNITY TEMPLE',820,-980,0x8b5c28);
+    sign('LOCAL BUS TERMINAL',1020,620,0x235a75);
+    sign('SAMUT PRAKAN LOGISTICS',-980,-1040,0x48515b);
+
+    // School campus, sports field and classroom buildings.
+    building(-1050,470,48,28,9,0xe5d8bd,0x9a5140);
+    building(-990,470,38,26,7,0xd9d2bd,0x7e5141);
+    box(72,.16,48,mat(0x4b8751),-1020,.02,535,false);
+    box(42,.08,22,mat(0x4276a0),-1020,.14,535,false);
+    for(let x=-1040;x<=-1000;x+=20) tree(x,570,.85);
+
+    // Thai temple compound with courtyard and golden roof spires.
+    box(92,.18,76,mat(0xc7b99c),820,.02,-1000,false);
+    building(820,-1000,34,24,10,0xe8d7b4,0x9b4b32);
+    for(const side of [-1,1]){
+      const spire=new THREE.Mesh(new THREE.ConeGeometry(2.1,8,6),mat(0xc69b45,.5,.35));
+      spire.position.set(820+side*18,14,-1000);scene.add(spire);
+    }
+    for(let x=780;x<=860;x+=20) tree(x,-1040,.9);
+
+    // Covered Thai local bus terminal with marked bus bays.
+    box(100,.2,62,mat(0x8c918d),1020,.02,620,false);
+    box(82,.6,14,mat(0x6a7376),1020,4,590);
+    for(let x=985;x<=1055;x+=14){
+      const pillar=new THREE.Mesh(new THREE.CylinderGeometry(.22,.25,4,8),mat(0xd1c5a8));
+      pillar.position.set(x,2,590);scene.add(pillar);
+    }
+    for(let i=0;i<4;i++){
+      box(12,.12,5,mat(0xd7d5c9),990+i*20,.14,640,false);
+    }
+
+    // Outer housing estates, Thai row houses and neighbourhood shops.
+    for(let i=0;i<(mobileQuality?18:42);i++){
+      const district=i%3,row=Math.floor(i/3);
+      const x=district===0?-900+(row%3)*34:district===1?900-(row%3)*34:(row%2?1120:-1120);
+      const z=district===0?760+Math.floor(row/3)*34:district===1?-760-Math.floor(row/3)*34:-700+Math.floor(row/3)*42;
+      building(x,z,16+(i%3)*3,14+(i%2)*3,5+(i%4)*1.2,[0xe0d2bd,0xcbd6d2,0xd9c5aa,0xbfcbd0][i%4],i%2?0x8a5140:0x77756e);
+      if(i%4===0) tree(x+13,z+10,.85);
+    }
+
+    // Canal-side road, bridge and low-rise riverside community.
+    box(34,.45,420,waterMat,1180,-.28,0,false);
+    box(48,.5,22,mat(0x747c7c),1145,.25,120,false);
+    for(let i=0;i<7;i++){
+      const z=-180+i*55;
+      building(1115,z,24,18,5+(i%3)*1.5,i%2?0xd7cbb5:0xc4d0c9,0x8c5140);
+    }
+
+// World edge scenery fades into green fields rather than a hard visible boundary.
     for(let i=0;i<(mobileQuality?18:180);i++){
       const angle=i*2.399, radius=900+(i%5)*32;
       tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
