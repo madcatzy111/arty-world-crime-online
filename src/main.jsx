@@ -54,10 +54,10 @@ function Game() {
     const memoryGB = navigator.deviceMemory || 4;
     const cpuCores = navigator.hardwareConcurrency || 4;
     const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
-    const renderer = new THREE.WebGLRenderer({ antialias: !mobileQuality, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEndDevice ? 1 : mobileQuality ? 1.2 : 1.8));
+    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.85 : 1.5));
     renderer.setSize(host.clientWidth, host.clientHeight);
-    renderer.shadowMap.enabled = !lowEndDevice;
+    renderer.shadowMap.enabled = !mobileQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -70,7 +70,7 @@ function Game() {
     const coolFill = new THREE.DirectionalLight(0xb8dcff, 0.48);
     coolFill.position.set(48, 26, -38); scene.add(coolFill);
     const sun = new THREE.DirectionalLight(0xffe6c4, 3.15);
-    sun.position.set(-42, 72, 32); sun.castShadow = !lowEndDevice;
+    sun.position.set(-42, 72, 32); sun.castShadow = !mobileQuality;
     sun.shadow.mapSize.set(lowEndDevice ? 512 : mobileQuality ? 1024 : 2048, lowEndDevice ? 512 : mobileQuality ? 1024 : 2048);
     sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
     sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
@@ -81,7 +81,7 @@ function Game() {
     const makeNoiseTexture=(base,spread=18)=>{
       const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
       const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
-      for(let i=0;i<15000;i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
+      for(let i=0;i<(mobileQuality?1800:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
       const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
@@ -219,6 +219,12 @@ function Game() {
     const buildingBlockers = [];
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
+      if(mobileQuality){
+        const wall=mat(color,.98),cap=mat(roof,.95),glass=new THREE.MeshBasicMaterial({color:0x456577});
+        box(w,h,d,wall,x,h/2,z,false);box(w+1,.3,d+1,cap,x,h+.12,z,false);
+        for(let floor=0;floor<Math.max(1,Math.floor(h/3));floor++)for(let side of [-1,1])box(1.15,1,.06,glass,x+side*w*.25,1.5+floor*2.6,z-d/2-.04,false);
+        return;
+      }
       const wall=mat(color,0.94), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.22,metalness:0.35}), wood=mat(0x69452d,0.82);
       box(w,h,d,wall,x,h/2,z);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
@@ -334,7 +340,7 @@ function Game() {
     for(let p=-600;p<=600;p+=150){
       box(18,.14,1320,roadMat,p,.015,0,false);
       box(1320,.14,18,roadMat,0,.016,p,false);
-      for(let q=-620;q<620;q+=18){
+      for(let q=-620;q<620;q+=(mobileQuality?72:18)){
         box(.12,.025,5.5,mat(0xe8e3d5),p,.095,q,false);
         box(5.5,.025,.12,mat(0xe8e3d5),q,.096,p,false);
       }
@@ -353,7 +359,7 @@ function Game() {
     const lanePaint=mat(0xf4f0dc,.72), curbPaint=mat(0xc8c4b8,.9), sidewalkEdge=mat(0x777b78,.94);
     for(let p=-600;p<=600;p+=150){
       // Main road center dashes and shoulder edge lines.
-      for(let q=-630;q<630;q+=24){
+      for(let q=-630;q<630;q+=(mobileQuality?96:24)){
         box(.22,.035,8,lanePaint,p,.105,q,false);
         box(8,.035,.22,lanePaint,q,.106,p,false);
       }
@@ -364,7 +370,7 @@ function Game() {
         box(1320,.16,1.6,sidewalkMat,0,.08,p+side*11,false);
       }
       // Crosswalk bars around every major intersection.
-      for(let q=-600;q<=600;q+=150){
+      if(!mobileQuality)for(let q=-600;q<=600;q+=150){
         for(let stripe=0;stripe<6;stripe++){
           const offset=-5+stripe*2;
           box(8,.04,.72,lanePaint,p+offset,.12,q-11,false);
@@ -444,7 +450,7 @@ function Game() {
       tree(490,z,.95);
     }
     // Small suburban housing blocks and roadside trees across the expanded map.
-    for(let i=0;i<95;i++){
+    for(let i=0;i<(mobileQuality?24:95);i++){
       const gx=((i*137)%1100)-550, gz=((i*197)%1100)-550;
       if(Math.abs(gx)<145 && gz>105 && gz<350) continue;
       if(Math.abs(gx%150)<20 || Math.abs(gz%150)<20) continue;
@@ -468,7 +474,7 @@ function Game() {
       }
     }
     // Distant city blocks create a larger metropolitan skyline beyond Kheha's core.
-    for(let i=0;i<48;i++){
+    for(let i=0;i<(mobileQuality?10:48);i++){
       const x=((i*173)%1740)-870,z=((i*251)%1740)-870;
       if(Math.abs(x)<650&&Math.abs(z)<650)continue;
       const w=22+(i%4)*8,d=20+(i%3)*9,h=18+(i%6)*7;
@@ -482,7 +488,7 @@ function Game() {
       tower.position.set(x,0,z);scene.add(tower);
     }
     // World edge scenery fades into green fields rather than a hard visible boundary.
-    for(let i=0;i<180;i++){
+    for(let i=0;i<(mobileQuality?18:180);i++){
       const angle=i*2.399, radius=900+(i%5)*32;
       tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
     }
@@ -518,7 +524,7 @@ function Game() {
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.035),mat(0xe9e8dc));plate.position.set(0,.56,2.17);car.add(plate);
       car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
     };
-    for(let i=0;i<15;i++){
+    for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
       const car=vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
       traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45});
@@ -539,7 +545,7 @@ function Game() {
       npc.position.set(x,0,z);scene.add(npc);
       pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
     };
-    for(let i=0;i<18;i++)makePed(145+(i%6)*8,130+Math.floor(i/6)*12,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
+    for(let i=0;i<(mobileQuality?6:18);i++)makePed(145+(i%6)*8,130+Math.floor(i/6)*12,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // More local residents around the market, park and residential walkways.
     for(let i=0;i<8;i++)makePed(285+(i%4)*12,12+Math.floor(i/4)*12,[0x397b9b,0xb65c45,0x638d55,0xd5b978][i%4]);
     for(let i=0;i<6;i++)makePed(48+(i%3)*12,158+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
