@@ -1220,7 +1220,7 @@ function Game() {
         const template=prepareModel(gltf.scene,{height});
         placements.forEach(({x,z,rotation=0,scale=1})=>{
           const instance=cloneSkinnedModel(template);
-          instance.position.set(x,0,z);instance.rotation.y=rotation;instance.scale.multiplyScalar(scale);
+          instance.position.x+=x;instance.position.z+=z;instance.rotation.y=rotation;instance.scale.multiplyScalar(scale);
           instance.traverse(node=>{if(node.isMesh){node.castShadow=shadow&&!mobileQuality;node.receiveShadow=!mobileQuality;}});
           scene.add(instance);
         });
