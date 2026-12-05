@@ -7,7 +7,7 @@ The following optional environment models are loaded as GLB files from the Quate
 | Tropical trees | `Tree1.glb`, `Tree3.glb` | Simple Nature Pack | CC0-1.0 |
 | Street lights | `Streetlight_Double.glb` | Modular Streets Pack | CC0-1.0 |
 | Traffic signals | `TrafficLight.glb` | Modular Streets Pack | CC0-1.0 |
-| Distant city buildings | `Building2_Large.glb` | Buildings Pack 2 | CC0-1.0 |
+| Distant city buildings | `Building2_Large.glb` | Buildings Pack 1 (directory mapping in upstream register) | CC0-1.0 |
 
 **Model source:** https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb
 
