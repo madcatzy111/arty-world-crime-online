@@ -21,8 +21,9 @@ function Game() {
     const host = mountRef.current;
     if (!host) return;
     const scene = new THREE.Scene();
+    // Clearer tropical distance haze keeps the expanded town readable on phones.
     scene.background = new THREE.Color(0x9bbfd0);
-    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00115);
+    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00082);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
     // Device-aware rendering: prioritise stable frame time on Android phones.
     const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -36,13 +37,15 @@ function Game() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.12;
+    renderer.toneMappingExposure = 1.16;
     renderer.setClearColor(0x9bbfd0, 1);
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xd8edff, 0x66513b, 1.55));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.28));
-    const sun = new THREE.DirectionalLight(0xffe2b8, 3.0);
+    scene.add(new THREE.HemisphereLight(0xd8edff, 0x66513b, 1.48));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.32));
+    const coolFill = new THREE.DirectionalLight(0xb8dcff, 0.48);
+    coolFill.position.set(48, 26, -38); scene.add(coolFill);
+    const sun = new THREE.DirectionalLight(0xffe6c4, 3.15);
     sun.position.set(-42, 72, 32); sun.castShadow = !lowEndDevice;
     sun.shadow.mapSize.set(lowEndDevice ? 512 : mobileQuality ? 1024 : 2048, lowEndDevice ? 512 : mobileQuality ? 1024 : 2048);
     sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
@@ -59,9 +62,12 @@ function Game() {
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
     const concreteMap=makeNoiseTexture('#aaa89f',28);concreteMap.repeat.set(4,35);
-    const groundMat = mat(0x78915b);
-    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,roughness:0.98});
-    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,roughness:0.96});
+    const terrainMap=makeNoiseTexture('#71885a',34);terrainMap.repeat.set(85,85);
+    const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:8);
+    [asphaltMap,concreteMap,terrainMap].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
+    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,roughness:1});
+    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,bumpMap:asphaltMap,bumpScale:0.045,roughness:0.98});
+    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,bumpMap:concreteMap,bumpScale:0.025,roughness:0.96});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
