@@ -18,6 +18,7 @@ function Game() {
   });
   const [activeMission, setActiveMission] = useState('');
   const [notice, setNotice] = useState('');
+  const [rainMode, setRainMode] = useState(false);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
@@ -236,8 +237,18 @@ function Game() {
     palmTrunks.count=mobileQuality?0:90;palmLeaves.count=mobileQuality?0:450;palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(1450, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
+    const skyMaterial = new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide});
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1450, 32, 16), skyMaterial);
     scene.add(sky);
+    // Local rain field recycles particles around the player to keep mobile GPU cost low.
+    const rainCount=mobileQuality?260:900, rainPositions=new Float32Array(rainCount*3);
+    for(let i=0;i<rainCount;i++){rainPositions[i*3]=(Math.random()-.5)*34;rainPositions[i*3+1]=Math.random()*24;rainPositions[i*3+2]=(Math.random()-.5)*34;}
+    const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+    const rainMaterial=new THREE.PointsMaterial({color:0xc9e6f5,size:mobileQuality?.075:.11,transparent:true,opacity:.68,depthWrite:false,sizeAttenuation:true});
+    const rain=new THREE.Points(rainGeometry,rainMaterial);rain.visible=false;scene.add(rain);
+    let weatherEnabled=false;
+    const onWeatherChange=e=>{weatherEnabled=!!e.detail?.rain;rain.visible=weatherEnabled;};
+    window.addEventListener('game-weather-change',onWeatherChange);
     const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
     for(let i=0;i<(mobileQuality?3:12);i++){
       const cloud=new THREE.Group();
@@ -915,6 +926,18 @@ function Game() {
       frame=requestAnimationFrame(animate);
       const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
       modelMixers.forEach(mixer=>mixer.update(dt));
+      // Full in-game day lasts eight real minutes, beginning at 08:00.
+      const gameHours=(8+clock.elapsedTime/20)%24;
+      const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
+      sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
+      sun.intensity=.12+daylight*3.03;sun.color.setRGB(1,.72+.25*daylight,.52+.43*daylight);
+      scene.background.setRGB(.012+daylight*.59,.025+daylight*.72,.07+daylight*.74);
+      skyMaterial.color.copy(scene.background);
+      const hemi=scene.children.find(o=>o.isHemisphereLight);if(hemi)hemi.intensity=.28+daylight*1.2;
+      const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.12+daylight*.2;
+      const timeNode=document.getElementById('world-clock');
+      if(timeNode&&frame%12===0){const hh=Math.floor(gameHours),mm=Math.floor((gameHours-hh)*60);timeNode.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
+      if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
       const keys=input.current;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x;
@@ -978,7 +1001,7 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
@@ -1002,6 +1025,7 @@ function Game() {
     <header className="top-hud">
       <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD</b><small>LV. 01 • FREE ROAM</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
       <div className="server-pill"><i/> KHEHA BANG PHLI • THAILAND</div>
+      <div className="world-clock-pill">🕒 <b id="world-clock">08:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
       <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
@@ -1018,9 +1042,10 @@ function Game() {
       </div>
       <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.2.0 • EXPANDED CITY</span></footer>
+    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.3.0 • DYNAMIC WORLD</span></footer>
     <nav className="quick-menu">
       <button onClick={()=>setPanel('missions')}>📋 ภารกิจ</button><button onClick={()=>setPanel('jobs')}>💼 อาชีพ</button><button onClick={()=>setPanel('wallet')}>💰 เงิน</button><button onClick={()=>setPanel('home')}>🏠 บ้าน</button><button onClick={()=>setPanel('wardrobe')}>👕 แต่งตัว</button><button onClick={()=>setPanel('online')}>🌐 ออนไลน์</button>
+      <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>🌦️ {rainMode?'หยุดฝน':'ฝนตก'}</button>
     </nav>
     {panel && <section className="game-panel">
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
