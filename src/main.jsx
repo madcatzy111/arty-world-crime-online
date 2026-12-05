@@ -27,6 +27,8 @@ function Game() {
   const finishMission = () => { if(!activeMission)return;changeProfile({cash:profile.cash+750,xp:profile.xp+100,completed:profile.completed+1});setActiveMission('');setNotice('ภารกิจสำเร็จ! ได้รับ ฿750 และ 100 XP'); };
 
   const drivingRef = useRef(false);
+  const speedRef = useRef(speed);
+  speedRef.current = speed;
   const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false });
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
@@ -70,7 +72,7 @@ function Game() {
     const cpuCores = navigator.hardwareConcurrency || 4;
     const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.85 : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.55 : 0.68) : 1.5));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = !mobileQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -130,12 +132,14 @@ function Game() {
       texture.colorSpace=THREE.NoColorSpace;
       return texture;
     };
-    const asphaltNormal=makeNormalTexture(asphaltMap.image,2.8);
-    const concreteNormal=makeNormalTexture(concreteMap.image,1.8);
-    const terrainNormal=makeNormalTexture(terrainMap.image,1.25);
-    const facadeNormal=makeNormalTexture(facadeMap.image,1.1);
-    const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:8);
-    [asphaltMap,concreteMap,terrainMap,facadeMap,asphaltNormal,concreteNormal,terrainNormal,facadeNormal].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
+    // Mobile GPUs can lose the WebGL context when several generated normal maps are uploaded at startup.
+    // Keep the detailed normal maps on desktop; mobile uses lightweight colour/roughness textures.
+    const asphaltNormal=mobileQuality?null:makeNormalTexture(asphaltMap.image,2.8);
+    const concreteNormal=mobileQuality?null:makeNormalTexture(concreteMap.image,1.8);
+    const terrainNormal=mobileQuality?null:makeNormalTexture(terrainMap.image,1.25);
+    const facadeNormal=mobileQuality?null:makeNormalTexture(facadeMap.image,1.1);
+    const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?2:8);
+    [asphaltMap,concreteMap,terrainMap,facadeMap,asphaltNormal,concreteNormal,terrainNormal,facadeNormal].filter(Boolean).forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
     const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.12 : 0.22,mobileQuality?.12:.22),roughness:1});
     const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.20 : 0.34,mobileQuality?.2:.34),roughness:0.98});
     const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.14 : 0.24,mobileQuality?.14:.24),roughness:0.96});
@@ -862,11 +866,11 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x;
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      const moveSpeed=(keys.sprint||speed?8:4.2)*dt;
+      const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
-        const targetSpeed=keys.back?-8:((keys.gas||keys.forward||keys.sprint||speed)?19:0);
+        const targetSpeed=keys.back?-8:((keys.gas||keys.forward||keys.sprint||speedRef.current)?19:0);
         bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);
         if(keys.brake) bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
         bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);
@@ -922,7 +926,7 @@ function Game() {
     };
     animate();
     return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
-  },[speed]);
+  },[]);
 
   const toggleVehicle=()=>{
     window.dispatchEvent(new Event('game-toggle-vehicle'));
