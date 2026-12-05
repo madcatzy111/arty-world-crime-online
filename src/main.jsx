@@ -412,8 +412,6 @@ function Game() {
     const traffic=[];
     const vehicle=(x,z,color=0xe6e6e0,rotation=0)=>{
       const car=new THREE.Group();
-      const paint=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.22});
-      const glass=new THREE.MeshStandardMaterial({color:0x294554,roughness:.2,metalness:.35});
       const paint=new THREE.MeshPhysicalMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
       const glass=new THREE.MeshPhysicalMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
       const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,.68,4.15,6,.18),paint);body.position.y=.72;body.castShadow=true;car.add(body);
