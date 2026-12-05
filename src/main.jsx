@@ -723,6 +723,53 @@ function Game() {
 
     // Collision blockers around building footprints.
     const blockers=[...buildingBlockers];
+    // Admin World Builder: editable prefab transforms persist locally on this device.
+    const placedBuilds=new Map();
+    let nextBuildId=1,builderActive=false,builderPreview=null,selectedBuild=null,builderDragging=false;
+    const builderRaycaster=new THREE.Raycaster(),builderPointer=new THREE.Vector2(),builderGround=new THREE.Plane(new THREE.Vector3(0,1,0),0),builderHit=new THREE.Vector3();
+    const prefabCatalog={shop:{label:'ร้านค้า',w:10,d:8},house:{label:'บ้านเดี่ยว',w:12,d:10},apartment:{label:'อพาร์ตเมนต์',w:16,d:12},tower:{label:'ตึกสำนักงาน',w:22,d:18},park:{label:'สวนสาธารณะ',w:18,d:18},streetlight:{label:'เสาไฟถนน',w:2,d:2},fence:{label:'รั้ว',w:12,d:1}};
+    const bmat=(color,ghost=false)=>new THREE.MeshStandardMaterial({color,roughness:.78,transparent:ghost,opacity:ghost?.48:1,depthWrite:!ghost});
+    const part=(g,w,h,d,color,x,y,z,ghost=false)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),bmat(color,ghost));m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;g.add(m);};
+    const makePrefab=(type,ghost=false)=>{
+      const def=prefabCatalog[type]||prefabCatalog.shop,g=new THREE.Group();g.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d};
+      const wall=ghost?0x9bc8d8:0xd8d0bd,roof=ghost?0x78b6cf:0x8f4938,glass=ghost?0x9ce5ff:0x315a70,trim=ghost?0xc4efff:0xf0e7d7;
+      if(type==='shop'||type==='house'){
+        const h=type==='shop'?5.2:6.2;part(g,def.w,h,def.d,wall,0,h/2,0,ghost);part(g,def.w+1,.65,def.d+1,roof,0,h+.25,0,ghost);
+        part(g,Math.min(5,def.w*.58),2.4,.14,glass,0,1.55,def.d/2+.08,ghost);part(g,def.w*.42,2.5,.22,trim,0,1.25,def.d/2+.12,ghost);
+        for(const x of [-1,1])part(g,.22,1.6,.22,trim,x*def.w*.34,1.6,def.d/2+.16,ghost);
+        if(type==='house')part(g,def.w*.48,1.2,def.d*.52,roof,0,h+.9,0,ghost);else part(g,def.w*.72,.22,.65,0xd6a44e,0,h-.35,def.d/2+.3,ghost);
+      }else if(type==='apartment'||type==='tower'){
+        const h=type==='tower'?42:18;part(g,def.w,h,def.d,wall,0,h/2,0,ghost);part(g,def.w+1,.6,def.d+1,roof,0,h+.3,0,ghost);
+        const floors=Math.floor(h/3.2),cols=type==='tower'?4:3;
+        for(let f=0;f<floors;f++)for(let c=0;c<cols;c++){const x=(c-(cols-1)/2)*(def.w/(cols+1));part(g,Math.min(2.5,def.w/(cols+2)),1.35,.12,glass,x,2+f*3.15,def.d/2+.08,ghost);}
+        if(type==='tower')part(g,def.w*.42,2,def.d*.42,trim,0,h+1.5,0,ghost);
+      }else if(type==='park'){
+        part(g,def.w,.18,def.d,0x6b9854,0,.09,0,ghost);
+        for(const [x,z] of [[-5,-5],[5,-5],[-5,5],[5,5]]){part(g,.7,3,.7,0x765039,x,1.5,z,ghost);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1,12,9),bmat(ghost?0x8fe5a5:0x3e8145,ghost));crown.position.set(x,4,z);g.add(crown);}
+        part(g,4,.5,1.2,0x866c4d,0,.8,0,ghost);
+      }else if(type==='streetlight'){part(g,.28,7,.28,0x4c555a,0,3.5,0,ghost);part(g,2.8,.2,.2,0x4c555a,1.1,6.8,0,ghost);part(g,.75,.22,.55,0xffe8b2,2.2,6.65,0,ghost);}
+      else if(type==='fence'){part(g,def.w,.18,.2,0x8c8f89,0,1.1,0,ghost);for(let x=-5.5;x<=5.5;x+=1.8)part(g,.16,2,.2,0x777e7b,x,1,0,ghost);}
+      const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(def.w,.08,def.d)),new THREE.LineBasicMaterial({color:ghost?0x7be5ff:0x263b4a,transparent:true,opacity:.85}));edge.position.y=.12;g.add(edge);return g;
+    };
+    const snapBuilder=v=>Math.round(v/2)*2;
+    const saveBuilds=()=>{const data=[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}};
+    const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
+    const placeSavedBuild=data=>{const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);g.position.set(data.x,0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);scene.add(g);placedBuilds.set(g.userData.buildId,g);};
+    try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved))saved.slice(0,180).forEach(placeSavedBuild);}catch{}
+    updateBuilderBlockers();
+    const removePreview=()=>{if(builderPreview){scene.remove(builderPreview);builderPreview=null;}};
+    const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+6),0,snapBuilder(player.position.z+6));scene.add(builderPreview);selectedBuild=null;};
+    const pointerWorld=e=>{const rect=host.getBoundingClientRect();builderPointer.x=((e.clientX-rect.left)/rect.width)*2-1;builderPointer.y=-((e.clientY-rect.top)/rect.height)*2+1;builderRaycaster.setFromCamera(builderPointer,camera);return builderRaycaster.ray.intersectPlane(builderGround,builderHit)?builderHit.clone():null;};
+    const onBuilderMode=e=>{builderActive=!!e.detail?.active;builderDragging=false;if(!builderActive){removePreview();selectedBuild=null;}};
+    const onBuilderSelect=e=>{if(builderActive)setBuilderPreview(e.detail?.type||'shop');};
+    const onBuilderTransform=e=>{if(!builderActive)return;const target=selectedBuild||builderPreview;if(!target)return;const action=e.detail?.action;if(action==='rotate')target.rotation.y+=Math.PI/4;if(action==='scale'){const n=THREE.MathUtils.clamp(target.scale.x+(e.detail.delta||.1),.5,2.5);target.scale.setScalar(n);}if(action==='delete'&&selectedBuild){scene.remove(selectedBuild);placedBuilds.delete(selectedBuild.userData.buildId);selectedBuild=null;saveBuilds();updateBuilderBlockers();}if(action==='save')saveBuilds();};
+    const onBuilderDown=e=>{if(!builderActive||e.button!==0)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const hit=builderRaycaster.intersectObjects([...placedBuilds.values()],true)[0];if(hit){let root=hit.object;while(root.parent&&!root.userData.builderObject)root=root.parent;if(root.userData.builderObject){selectedBuild=root;removePreview();builderDragging=true;selectedBuild.userData.dragOffset={x:selectedBuild.position.x-p.x,z:selectedBuild.position.z-p.z};return;}}if(!builderPreview)return;builderDragging=true;builderPreview.position.set(snapBuilder(p.x),0,snapBuilder(p.z));};
+    const onBuilderMove=e=>{if(!builderActive||!builderDragging)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const target=selectedBuild||builderPreview;if(!target)return;const off=target.userData.dragOffset||{x:0,z:0};target.position.set(snapBuilder(p.x+off.x),0,snapBuilder(p.z+off.z));};
+    const onBuilderUp=e=>{if(!builderActive||!builderDragging)return;e.preventDefault();e.stopPropagation();builderDragging=false;if(selectedBuild){delete selectedBuild.userData.dragOffset;saveBuilds();updateBuilderBlockers();return;}if(builderPreview){const g=builderPreview;builderPreview=null;g.traverse(o=>{if(o.isMesh&&o.material){const convert=m=>{const n=m.clone();n.transparent=false;n.opacity=1;n.depthWrite=true;return n;};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}});g.userData.buildId=nextBuildId++;scene.add(g);placedBuilds.set(g.userData.buildId,g);selectedBuild=g;saveBuilds();updateBuilderBlockers();}};
+    const onBuilderClear=()=>{if(!builderActive)return;placedBuilds.forEach(g=>scene.remove(g));placedBuilds.clear();selectedBuild=null;saveBuilds();updateBuilderBlockers();};
+    host.addEventListener('pointerdown',onBuilderDown);host.addEventListener('pointermove',onBuilderMove);host.addEventListener('pointerup',onBuilderUp);
+    window.addEventListener('game-builder-mode',onBuilderMode);window.addEventListener('game-builder-select',onBuilderSelect);window.addEventListener('game-builder-transform',onBuilderTransform);window.addEventListener('game-builder-clear',onBuilderClear);
+
     const cameraTarget=new THREE.Vector3();
     let yaw=0, pitch=0.22, frame=0, previous=performance.now(), animation=0;
     const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
