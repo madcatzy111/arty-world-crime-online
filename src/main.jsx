@@ -521,6 +521,16 @@ function Game() {
       const cameraYaw=yaw;
       const desired=new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.position.lerp(desired,1-Math.pow(.001,dt)); camera.lookAt(cameraTarget);
+      // Live vehicle dashboard and world-position minimap.
+      const speedNode=document.getElementById('live-speed');
+      if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(bikeVelocity)*3.6)):'0';
+      const mapNode=document.getElementById('map-player');
+      if(mapNode){
+        const mx=THREE.MathUtils.clamp((player.position.x+1000)/2000*100,4,96);
+        const mz=THREE.MathUtils.clamp((player.position.z+1000)/2000*100,4,96);
+        mapNode.style.left=mx+'%'; mapNode.style.top=mz+'%';
+        mapNode.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';
+      }
       renderer.render(scene,camera);
     };
     animate();
@@ -547,8 +557,8 @@ function Game() {
       <button className="menu-btn" onClick={()=>setHint('ระบบเมนูกำลังพัฒนา')}>☰</button>
     </header>
     <div className="mission"><small>MISSION • FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
-    <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
-    <div className="minimap"><div className="map-grid"/><i className="map-player">▲</i><b>N</b><small>MAP</small></div>
+    <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
+    <div className="minimap"><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>MAP</small></div>
     <div className="mobile-controls">
       <div className="direction-pad">
         <button className="dir-btn left" onPointerDown={()=>setMove('left',true)} onPointerUp={()=>setMove('left',false)} onPointerLeave={()=>setMove('left',false)} onPointerCancel={()=>setMove('left',false)}>◀</button>
@@ -559,7 +569,7 @@ function Game() {
       </div>
       <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)} onPointerCancel={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.0.0 • GTA HUD UPDATE</span></footer>
+    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.1.0 • WORLD HUD</span></footer>
   </main>;
 }
 
