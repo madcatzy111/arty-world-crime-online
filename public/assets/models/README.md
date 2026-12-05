@@ -17,3 +17,16 @@ The game checks for these files at runtime. If a file is absent or cannot load, 
 - Only add assets that you own or are licensed to redistribute. Record creator, source URL, and license in a separate attribution file before committing.
 
 Do not commit copyrighted commercial game rips or assets without redistribution permission.
+
+## Mobile asset delivery
+
+The runtime now applies device-aware asset handling when these GLBs are present:
+
+- Downscales embedded material textures to a 512 px maximum on low-memory phones, 768 px on other phones, and 2048 px on desktop.
+- Limits mobile anisotropic filtering, disables per-mesh shadow casting on phones, and enables frustum culling.
+- Applies distance-based detail visibility to small mesh parts so distant vehicles and characters do not draw every tiny component.
+- Keeps the existing procedural scene models visible until a valid GLB has loaded.
+
+See `asset-manifest.json` for target dimensions and quality profiles.
+
+**Important:** the model slots are still empty until licensed GLB files are supplied. The runtime optimizations make those assets phone-friendly; they do not manufacture photorealistic source models or replace missing GLBs. Keep mobile models lightweight (ideally under 8 MB each, 20–60k triangles for vehicles, 15–35k for characters, and 1–2K textures on desktop source files).
