@@ -57,6 +57,21 @@
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
       "placement": "Kheha village extension"
+    },
+    "thaiShophouse": {
+      "path": "/assets/models/thai-shophouse.glb",
+      "targetHeightMeters": 11,
+      "source": "https://factory.railisland.com/model/proc-building-commercial-modern/",
+      "license": "CC0-1.0",
+      "sourceDimensionsMeters": [
+        8.6,
+        9.6,
+        11
+      ],
+      "triangleCount": 1690,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "placement": "Kheha commercial strip"
     }
   },
   "mobileProfiles": {
