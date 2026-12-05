@@ -733,6 +733,26 @@ function Game() {
     // until licensed high-detail assets are added under public/assets/models/.
     const modelLoader=new GLTFLoader();
     const modelMixers=[];
+    const assetLodMeshes=[];
+    const optimizedTextures=new WeakSet();
+    const mobileTextureLimit=lowEndDevice?512:mobileQuality?768:2048;
+    const optimizeAssetTexture=texture=>{
+      if(!texture?.isTexture||optimizedTextures.has(texture))return;
+      optimizedTextures.add(texture);
+      const image=texture.image;
+      if(image?.width&&image?.height&&Math.max(image.width,image.height)>mobileTextureLimit){
+        const scale=mobileTextureLimit/Math.max(image.width,image.height);
+        const canvas=document.createElement('canvas');
+        canvas.width=Math.max(1,Math.round(image.width*scale));
+        canvas.height=Math.max(1,Math.round(image.height*scale));
+        const ctx=canvas.getContext('2d',{alpha:true});
+        if(ctx){ctx.drawImage(image,0,0,canvas.width,canvas.height);texture.image=canvas;texture.needsUpdate=true;}
+      }
+      texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?2:8);
+      texture.generateMipmaps=true;
+      texture.minFilter=THREE.LinearMipmapLinearFilter;
+      texture.magFilter=THREE.LinearFilter;
+    };
     const prepareModel=(source,{height=2.1,length=null}={})=>{
       const model=cloneSkinnedModel(source);
       model.updateMatrixWorld(true);
@@ -743,9 +763,25 @@ function Game() {
       model.updateMatrixWorld(true);
       const fitted=new THREE.Box3().setFromObject(model),center=fitted.getCenter(new THREE.Vector3());
       model.position.x-=center.x;model.position.z-=center.z;model.position.y-=fitted.min.y;
+      model.updateMatrixWorld(true);
       model.traverse(node=>{
-        if(node.isMesh){node.castShadow=true;node.receiveShadow=true;
-          if(node.material){const mats=Array.isArray(node.material)?node.material:[node.material];mats.forEach(m=>{if('envMapIntensity' in m)m.envMapIntensity=1.15;});}
+        if(!node.isMesh)return;
+        node.castShadow=!mobileQuality;node.receiveShadow=!mobileQuality;node.frustumCulled=true;
+        if(node.geometry&&!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+        const box=node.geometry?.boundingBox;
+        if(box){
+          const dims=box.getSize(new THREE.Vector3()).multiply(node.getWorldScale(new THREE.Vector3()));
+          const detailSize=Math.max(dims.x,dims.y,dims.z);
+          node.userData.assetLodDistance=detailSize<.055?38:detailSize<.16?90:detailSize<.38?170:520;
+          assetLodMeshes.push(node);
+        }
+        if(node.material){
+          const mats=Array.isArray(node.material)?node.material:[node.material];
+          mats.forEach(m=>{
+            if('envMapIntensity' in m)m.envMapIntensity=1.15;
+            ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap'].forEach(key=>optimizeAssetTexture(m[key]));
+            if(m.roughness!==undefined)m.roughness=Math.max(m.roughness,.28);
+          });
         }
       });
       return model;
@@ -868,6 +904,17 @@ function Game() {
         const mz=THREE.MathUtils.clamp((player.position.z+1300)/2600*100,4,96);
         mapNode.style.left=mx+'%'; mapNode.style.top=mz+'%';
         mapNode.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';
+      }
+      if(frame%6===0&&assetLodMeshes.length){
+        const px=player.position.x,pz=player.position.z;
+        assetLodMeshes.forEach(mesh=>{
+          const limit=mesh.userData.assetLodDistance;
+          if(!limit)return;
+          const dx=mesh.getWorldPosition(new THREE.Vector3()).x-px;
+          const dz=mesh.getWorldPosition(new THREE.Vector3()).z-pz;
+          const range=mobileQuality?limit:limit*1.8;
+          mesh.visible=dx*dx+dz*dz<range*range;
+        });
       }
       renderer.render(scene,camera);
     };
