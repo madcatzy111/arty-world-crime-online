@@ -197,6 +197,86 @@ func _build_city() -> void:
 	_build_landmark("ศูนย์ชุมชน", Vector3(180, 0, -36), Vector3(24, 8, 20), Color(0.78, 0.78, 0.68), Color(0.62, 0.38, 0.16))
 	_build_landmark("อพาร์ตเมนต์", Vector3(36, 0, 108), Vector3(22, 16, 20), Color(0.72, 0.74, 0.77), Color(0.22, 0.32, 0.49))
 	_build_landmark("วัดชุมชน", Vector3(-36, 0, 108), Vector3(24, 8, 20), Color(0.84, 0.75, 0.55), Color(0.72, 0.52, 0.16))
+	_build_street_details()
+
+func _build_street_details() -> void:
+	var sidewalk := _material(Color(0.57, 0.57, 0.52), 0.96)
+	var curb := _material(Color(0.79, 0.77, 0.69), 0.9)
+	var drain := _material(Color(0.16, 0.18, 0.18), 0.94)
+	var pole_mat := _material(Color(0.29, 0.31, 0.3), 0.82, 0.12)
+	var lamp_mat := _material(Color(0.96, 0.82, 0.52), 0.35, 0.05)
+	var sign_blue := _material(Color(0.04, 0.2, 0.48), 0.62)
+	var sign_green := _material(Color(0.04, 0.34, 0.19), 0.62)
+	var wire_mat := _material(Color(0.075, 0.085, 0.09), 0.55, 0.2)
+	# Raised sidewalks, curbs and drainage channels along every main road.
+	for axis in [-216.0, -144.0, -72.0, 0.0, 72.0, 144.0, 216.0]:
+		for side in [-1.0, 1.0]:
+			var offset := side * (ROAD_WIDTH * 0.5 + 1.8)
+			_box(self, Vector3(axis + offset, 0.12, 0), Vector3(2.8, 0.24, WORLD_EXTENT * 2.0), sidewalk)
+			_box(self, Vector3(axis + side * (ROAD_WIDTH * 0.5 + 0.35), 0.18, 0), Vector3(0.28, 0.36, WORLD_EXTENT * 2.0), curb)
+			_box(self, Vector3(0, 0.08, axis + offset), Vector3(WORLD_EXTENT * 2.0, 0.16, 2.8), sidewalk)
+			_box(self, Vector3(0, 0.16, axis + side * (ROAD_WIDTH * 0.5 + 0.35)), Vector3(WORLD_EXTENT * 2.0, 0.32, 0.28), curb)
+			# Small storm-drain grates at regular intervals.
+			for mark in range(-3, 4):
+				var along := float(mark) * 64.0
+				_box(self, Vector3(axis + offset, 0.255, along), Vector3(1.35, 0.035, 0.62), drain)
+				_box(self, Vector3(along, 0.255, axis + offset), Vector3(0.62, 0.035, 1.35), drain)
+	# Street lamps and concrete utility poles placed clear of intersections.
+	for road_axis in [-216.0, -144.0, -72.0, 0.0, 72.0, 144.0, 216.0]:
+		for along_index in range(-3, 4):
+			var along := float(along_index) * 58.0 + 29.0
+			for side in [-1.0, 1.0]:
+				var pole_x := road_axis + side * 11.2
+				var lamp_pole := Node3D.new()
+				lamp_pole.position = Vector3(pole_x, 0, along)
+				add_child(lamp_pole)
+				_box(lamp_pole, Vector3(0, 4.2, 0), Vector3(0.22, 8.4, 0.22), pole_mat)
+				_box(lamp_pole, Vector3(-side * 0.85, 8.25, 0), Vector3(1.9, 0.13, 0.16), pole_mat)
+				_box(lamp_pole, Vector3(-side * 1.65, 8.12, 0), Vector3(0.72, 0.16, 0.42), lamp_mat)
+				var utility := Node3D.new()
+				utility.position = Vector3(pole_x + side * 1.7, 0, along + 13.0)
+				add_child(utility)
+				_box(utility, Vector3(0, 4.8, 0), Vector3(0.28, 9.6, 0.28), pole_mat)
+				_box(utility, Vector3(0, 9.25, 0), Vector3(1.9, 0.16, 0.18), pole_mat)
+				for wire_index in range(3):
+					_box(utility, Vector3((float(wire_index) - 1.0) * 0.58, 9.48, 0), Vector3(0.09, 0.32, 0.09), pole_mat)
+	# Visible overhead cable spans between utility poles on the main avenues.
+	for axis in [-216.0, -144.0, -72.0, 0.0, 72.0, 144.0, 216.0]:
+		for side in [-1.0, 1.0]:
+			for segment in range(6):
+				var z_start := -260.0 + float(segment) * 86.0
+				var z_end := z_start + 86.0
+				var cable := MeshInstance3D.new()
+				var cable_mesh := CylinderMesh.new()
+				cable_mesh.top_radius = 0.035
+				cable_mesh.bottom_radius = 0.035
+				cable_mesh.height = 86.0
+				cable.mesh = cable_mesh
+				cable.material_override = wire_mat
+				var direction := Vector3(0, -0.04, 1).normalized()
+				cable.position = Vector3(axis + side * 12.9, 9.55, (z_start + z_end) * 0.5)
+				cable.quaternion = Quaternion(Vector3.UP, direction)
+				add_child(cable)
+	# Thai-style street-name plates and directional signs at selected junctions.
+	var street_names: Array[String] = ["ถนนเคหะบางพลี", "ซอยชุมชน 1", "ซอยตลาดสด", "ถนนสายหลัก"]
+	for sign_index in range(4):
+		var sign_post := Node3D.new()
+		sign_post.position = Vector3(-8.5, 0, -144.0 + float(sign_index) * 96.0)
+		add_child(sign_post)
+		_box(sign_post, Vector3(0, 2.0, 0), Vector3(0.14, 4.0, 0.14), pole_mat)
+		_box(sign_post, Vector3(0.82, 3.55, 0), Vector3(2.1, 0.72, 0.12), sign_blue)
+		var street_label := Label3D.new()
+		street_label.text = street_names[sign_index]
+		street_label.font_size = 26
+		street_label.pixel_size = 0.009
+		street_label.position = Vector3(0.82, 3.48, -0.09)
+		street_label.modulate = Color(1, 1, 1)
+		sign_post.add_child(street_label)
+	# Painted pedestrian crossings at the central market and police-station junctions.
+	for crossing_z in [-36.0, 36.0]:
+		for stripe in range(7):
+			_box(self, Vector3(-8.8 + float(stripe) * 1.35, 0.045, crossing_z), Vector3(0.78, 0.055, 5.0), curb)
+
 	# Park and market landmarks near the central residential district.
 	_box(self, Vector3(-42, 0.04, 42), Vector3(44, 0.12, 38), _material(Color(0.28, 0.43, 0.25)))
 	for i in range(7):
