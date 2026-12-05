@@ -31,6 +31,13 @@ jobs:
             -w /project \
             barichello/godot-ci:4.4.1 \
             sh -lc 'godot --headless --path /project --editor --quit && godot --headless --path /project --export-release "Web" /output/index.html'
+      - name: Download licensed Thai stilt house GLB
+        run: |
+          mkdir -p source/public/assets/models
+          curl -fL --retry 3 --retry-delay 2 \\
+            https://cdn.mint.gg/owned-artifacts/f58dc5f516c534e6c35a95eea79adf3d08de2b9933b3d565a313d250c7dc57f3 \\
+            -o source/public/assets/models/thai-stilt-house.glb
+          test "$(stat -c%s source/public/assets/models/thai-stilt-house.glb)" -gt 1000000
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
