@@ -205,20 +205,38 @@ function Game() {
           const wx=x+i*w*0.29, wy=1.35+floor*2.35;
           box(1.05,1.55,0.12,trim,wx,wy,z-d/2-0.09,false);
           box(0.82,1.28,0.035,glass,wx,wy,z-d/2-0.17,false);
+          // Window mullions and deep sill create readable facade depth.
+          box(0.045,1.28,0.045,trim,wx,wy,z-d/2-0.205,false);
+          box(0.86,0.045,0.05,trim,wx,wy,z-d/2-0.205,false);
           box(0.9,0.07,0.22,wood,wx,wy-0.82,z-d/2-0.12,false);
           box(0.06,1.34,0.06,trim,wx,wy,z-d/2-0.2,false);
+          // Shallow balcony ledges on upper residential floors.
+          if(floor>0 && i!==0 && h>=5.5){
+            box(1.35,0.12,0.62,trim,wx,wy-0.78,z-d/2-0.42,false);
+            box(1.3,0.055,0.055,wood,wx,wy-0.25,z-d/2-0.72,false);
+            for(let rail=-2;rail<=2;rail++)box(0.035,0.48,0.035,trim,wx+rail*.29,wy-0.51,z-d/2-0.72,false);
+          }
         }
       }
       box(1.35,2.15,0.16,wood,x,h>5?1.08:1.02,z-d/2-0.16,false);
       box(0.08,2.1,0.2,trim,x-0.72,1.08,z-d/2-0.18,false);
-      // Thai roof ridge and eaves.
+      // Thai roof ridge, eaves and a compact rooftop water tank.
       box(w+1.7,0.18,0.28,mat(roof),x,h+0.62,z,false);
       box(w+1.2,0.14,0.22,trim,x,h+0.22,z-d/2-0.55,false);
-      // Air conditioners and small signboard.
+      if(h>=5){
+        const tankMat=mat(0x87969a,.48,.22);
+        const tank=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.9,16),tankMat);
+        tank.position.set(x+w*.28,h+1.02,z);tank.castShadow=true;scene.add(tank);
+        box(.95,.08,.95,mat(0x626d70),x+w*.28,h+.58,z,false);
+      }
+      // Air conditioners, ventilation grilles and Thai shop signage.
       for(const side of [-1,1]){
-        box(0.72,0.38,0.38,mat(0xd7d9d5),x+side*w*0.34,2.65,z-d/2-0.34,false);
+        const acX=x+side*w*0.34;
+        box(0.72,0.38,0.38,mat(0xd7d9d5),acX,2.65,z-d/2-0.34,false);
+        box(.42,.045,.025,mat(0x727b7d),acX,2.65,z-d/2-.55,false);
       }
       box(Math.min(w-1,5),0.62,0.18,mat(0x263b48),x,h>5?3.05:2.55,z-d/2-0.22,false);
+      box(Math.min(w+.5,6),.12,.42,mat(0xd6a34c),x,h>5?3.43:2.93,z-d/2-.3,false);
     };
     building(-17,-8,10,12,6,0xe8d9bb);
     building(-19,13,12,10,5,0xd8c5a0);
