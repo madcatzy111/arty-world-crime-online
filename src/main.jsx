@@ -1032,6 +1032,18 @@ function Game() {
         }
       });
     });
+    // Optional CC0 commercial shophouse strip. These models are additive;
+    // existing procedural shopfronts and collision blockers remain as fallback.
+    loadOptionalModel('/assets/models/thai-shophouse.glb',gltf=>{
+      const shopfronts=[[-650,0,720],[-638,0,720],[-626,0,720]];
+      shopfronts.forEach(([x,y,z],index)=>{
+        const shop=prepareModel(gltf.scene,{height:11});
+        shop.position.set(x,y,z);
+        shop.rotation.y=Math.PI;
+        scene.add(shop);
+        buildingBlockers.push([x,z,9,10]);
+      });
+    });
     // Optional CC0 Thai village architecture pack. The procedural city remains
     // untouched; these houses appear only when the licensed GLB is supplied.
     loadOptionalModel('/assets/models/thai-stilt-house.glb',gltf=>{
