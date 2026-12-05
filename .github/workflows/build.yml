@@ -10,16 +10,23 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-        with:
-          ref: main
+      - name: Download source archive
+        run: |
+          mkdir source
+          curl -fL https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/refs/heads/main -o source.tar.gz
+          tar -xzf source.tar.gz --strip-components=1 -C source
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
-          cache: npm
       - name: Install dependencies
+        working-directory: source
         run: npm install
       - name: Build
+        working-directory: source
         run: npm run build
+      - name: Upload web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: arty-world-crime-online-web
+          path: source/dist
