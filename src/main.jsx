@@ -17,6 +17,30 @@ function Game() {
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
 
+  // Surface startup/runtime failures instead of leaving a silent black game view.
+  useEffect(() => {
+    const showFailure = (reason) => {
+      const host = mountRef.current;
+      if (!host) return;
+      let panel = host.querySelector('.game-runtime-error');
+      if (!panel) {
+        panel = document.createElement('div');
+        panel.className = 'game-runtime-error';
+        panel.setAttribute('role', 'alert');
+        host.appendChild(panel);
+      }
+      panel.textContent = 'เกมเริ่มทำงานไม่สำเร็จ: ' + String(reason || 'Unknown error').slice(0, 220) + ' • กรุณาลองโหลดหน้าใหม่';
+    };
+    const onError = event => showFailure(event.message || event.error?.message || 'JavaScript error');
+    const onRejection = event => showFailure(event.reason?.message || event.reason || 'Async loading error');
+    window.addEventListener('error', onError);
+    window.addEventListener('unhandledrejection', onRejection);
+    return () => {
+      window.removeEventListener('error', onError);
+      window.removeEventListener('unhandledrejection', onRejection);
+    };
+  }, []);
+
   useEffect(() => {
     const host = mountRef.current;
     if (!host) return;
