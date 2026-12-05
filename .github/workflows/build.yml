@@ -20,7 +20,7 @@ jobs:
       - name: Download source archive
         run: |
           mkdir source
-          curl -fL https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/refs/heads/main -o source.tar.gz
+          curl -fL "https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/$GITHUB_SHA" -o source.tar.gz
           tar -xzf source.tar.gz --strip-components=1 -C source
       - name: Export Godot 4 Web build
         run: |
@@ -51,6 +51,25 @@ jobs:
           download_model "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" "police-car.glb" 1700000
           download_model "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed" "pedestrian.glb" 1400000
           download_model "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f" "thai-shophouse.glb" 2300000
+          # Additional CC0 Thai streetscape props from the public Mint GLB catalog.
+          download_model "https://cdn.mint.gg/owned-artifacts/1baa25d7dff5d8f8c2fe5bcdd3b9c131ad95b0aaaae6e58d9e779d10948269ee" "street-food-cart.glb" 1690000
+          download_model "https://cdn.mint.gg/owned-artifacts/ac31c37e78c0bcc5af1b7a5f1066529ac9cc0fe09e390e2da34b03773446df6f" "auto-rickshaw.glb" 1900000
+          download_model "https://cdn.mint.gg/owned-artifacts/8e3682817ae6257ad8068014018cf68763474c16a1012e605f82f0763c232825" "coconut-palm-tree.glb" 3600000
+      - name: Download verified Quaternius CC0 environment models
+        run: |
+          set -euo pipefail
+          mkdir -p source/public/assets/models/quaternius
+          download_cc0() {
+            path="$1"; file="$2"; expected="$3"
+            curl -fL --retry 3 --retry-delay 2 "https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/$path" -o "source/public/assets/models/quaternius/$file"
+            actual="$(stat -c%s "source/public/assets/models/quaternius/$file")"
+            test "$actual" -ge "$expected"
+          }
+          download_cc0 "simple_nature_pack/Tree1.glb" "tree-1.glb" 26000
+          download_cc0 "simple_nature_pack/Tree3.glb" "tree-3.glb" 16000
+          download_cc0 "street_pack/Streetlight_Double.glb" "streetlight-double.glb" 130000
+          download_cc0 "street_pack/TrafficLight.glb" "traffic-light.glb" 26000
+          download_cc0 "buildings_pack_2/Building2_Large.glb" "building-large.glb" 600000
       - name: Setup Node
         uses: actions/setup-node@v4
         with:

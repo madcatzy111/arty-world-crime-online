@@ -73,7 +73,7 @@ function Game() {
   const drivingRef = useRef(false);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false });
+  const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false, jump: false });
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
@@ -988,7 +988,7 @@ function Game() {
         const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,14,10),skin);hand.position.set(side*.3,1.02,.015);npc.add(hand);
       }
       npc.position.set(x,0,z);scene.add(npc);
-      pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
+      pedestrians.push({mesh:npc,legs,arms,torso,head,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5,lookPhase:Math.random()*Math.PI*2});
     };
     for(let i=0;i<(mobileQuality?6:18);i++)makePed(-100+(i%6)*24,110+Math.floor(i/6)*16,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // Shoppers and vendors around the Kheha fresh market pedestrian lanes.
@@ -1132,6 +1132,7 @@ function Game() {
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
+    let jumpVelocity=0,isGrounded=true;
 
     // Optional production GLB asset pipeline. Procedural models remain as fallbacks
     // until licensed high-detail assets are added under public/assets/models/.
@@ -1210,6 +1211,42 @@ function Game() {
     loadOptionalModel('/assets/models/sedan.glb',gltf=>replaceTrafficModels('sedan',gltf,4.45));
     loadOptionalModel('/assets/models/pickup.glb',gltf=>replaceTrafficModels('pickup',gltf,5.25));
     loadOptionalModel('/assets/models/police-car.glb',gltf=>replaceTrafficModels('police',gltf,4.85));
+    // Verified CC0 environment models from the legacy Quaternius CC0 packs.
+    // These are additive scene props; procedural geometry remains the offline fallback.
+    const cc0AssetBase='/assets/models/quaternius/';
+    const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
+      const url=cc0AssetBase+relativePath;
+      modelLoader.load(url,gltf=>{
+        const template=prepareModel(gltf.scene,{height});
+        placements.forEach(({x,z,rotation=0,scale=1})=>{
+          const instance=cloneSkinnedModel(template);
+          instance.position.x+=x;instance.position.z+=z;instance.rotation.y=rotation;instance.scale.multiplyScalar(scale);
+          instance.traverse(node=>{if(node.isMesh){node.castShadow=shadow&&!mobileQuality;node.receiveShadow=!mobileQuality;}});
+          scene.add(instance);
+        });
+      },undefined,error=>console.warn('CC0 environment model unavailable:',relativePath,error));
+    };
+    // Nature Kit: varied tropical greenery for park edges and residential medians.
+    loadCC0Prop('tree-1.glb',{height:8.2,placements:[
+      {x:-178,z:178,scale:1.05},{x:-190,z:188,scale:.88},{x:178,z:178,scale:1.1},
+      {x:190,z:188,scale:.9},{x:-178,z:-178,scale:1.02},{x:178,z:-178,scale:.94}
+    ]});
+    loadCC0Prop('tree-3.glb',{height:7.2,placements:[
+      {x:-202,z:176,scale:1},{x:202,z:176,scale:1.08},{x:-202,z:-176,scale:.92},{x:202,z:-176,scale:1}
+    ]});
+    // Modular Streets Kit: add authentic 3D street furniture at selected junctions.
+    loadCC0Prop('streetlight-double.glb',{height:8.5,placements:[
+      {x:-14,z:18,rotation:Math.PI/2},{x:14,z:18,rotation:-Math.PI/2},
+      {x:-14,z:-18,rotation:Math.PI/2},{x:14,z:-18,rotation:-Math.PI/2}
+    ]});
+    loadCC0Prop('traffic-light.glb',{height:5.2,placements:[
+      {x:-12,z:13,rotation:0},{x:12,z:-13,rotation:Math.PI}
+    ]});
+    // Buildings Pack 2: CC0 modular low-rise structures used as distant skyline accents.
+    loadCC0Prop('building-large.glb',{height:24,placements:[
+      {x:-720,z:720,rotation:.15},{x:720,z:720,rotation:-.2},
+      {x:-720,z:-720,rotation:.35},{x:720,z:-720,rotation:-.3}
+    ]});
     loadOptionalModel('/assets/models/pedestrian.glb',gltf=>{
       pedestrians.forEach(person=>{
         const model=prepareModel(gltf.scene,{height:2.12});
@@ -1293,6 +1330,28 @@ function Game() {
         tree.position.set(x,y,z);
         tree.rotation.y=i*Math.PI*.5;
         scene.add(tree);
+      });
+    });
+    // Extra Thai neighbourhood dressing from verified CC0 GLBs.
+    loadOptionalModel('/assets/models/street-food-cart.glb',gltf=>{
+      const cart=prepareModel(gltf.scene,{length:3.7});
+      cart.position.set(114,0,145);
+      cart.rotation.y=Math.PI*.5;
+      scene.add(cart);
+    });
+    loadOptionalModel('/assets/models/auto-rickshaw.glb',gltf=>{
+      const tukTuk=prepareModel(gltf.scene,{length:2.9});
+      tukTuk.position.set(170,0,139);
+      tukTuk.rotation.y=-Math.PI*.5;
+      scene.add(tukTuk);
+    });
+    loadOptionalModel('/assets/models/coconut-palm-tree.glb',gltf=>{
+      [[24,0,168],[176,0,164],[-18,0,168]].forEach(([x,y,z],i)=>{
+        if(!isBuildingSiteClear(x,z,7,7,4))return;
+        const palm=prepareModel(gltf.scene,{height:8.8});
+        palm.position.set(x,y,z);
+        palm.rotation.y=i*Math.PI*.62;
+        scene.add(palm);
       });
     });
     // Collision blockers around building footprints.
@@ -1443,7 +1502,7 @@ function Game() {
     window.addEventListener('game-start-mission',onStartMission);
     const clock=new THREE.Clock();
     const hemiScene=scene;
-    const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
+    const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint',Space:'jump'};
     const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
     window.addEventListener('keydown',kd); window.addEventListener('keyup',ku);
@@ -1535,19 +1594,24 @@ function Game() {
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
       if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
+      if(!drivingRef.current){
+        if(keys.jump&&isGrounded){keys.jump=false;isGrounded=false;jumpVelocity=7.4;}
+        if(!isGrounded){jumpVelocity-=19*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);if(player.position.y===0){jumpVelocity=0;isGrounded=true;}}
+      }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
       if(!drivingRef.current){
         const gait=animation;
         const idleBreath=Math.sin(now*.0018)*.012;
+        const airborne=!isGrounded;
         const stride=Math.abs(Math.sin(gait*2));
-        torso.position.y=1.38+(moving?stride*(keys.sprint||speed?.055:.035):idleBreath);
-        torso.rotation.x=moving?(keys.sprint||speed?-.075:-.025):0;
+        torso.position.y=1.38+(airborne?.035:moving?stride*(keys.sprint||speed?.055:.035):idleBreath);
+        torso.rotation.x=airborne?-.08:(moving?(keys.sprint||speed?-.075:-.025):0);
         torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-side*.035:0,7,dt);
         head.position.y=2.2+(moving?Math.sin(gait*2)*.018:idleBreath*.45);
         head.rotation.x=THREE.MathUtils.damp(head.rotation.x,moving?Math.sin(gait*2)*.018:0,6,dt);
         head.rotation.z=THREE.MathUtils.damp(head.rotation.z,moving?-side*.022:0,6,dt);
-        legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
-        arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=(i===0?-1:1)*(moving?.055:0);});
+        legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
+        arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
       traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       pedestrians.forEach(p=>{
@@ -1561,6 +1625,19 @@ function Game() {
         }else{
           p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;
         }
+        // Crowd response: residents make room for the player instead of walking through them.
+        const awayX=p.mesh.position.x-player.position.x,awayZ=p.mesh.position.z-player.position.z;
+        const playerGap=Math.hypot(awayX,awayZ);
+        if(playerGap<2.25&&!drivingRef.current&&playerGap>.001){
+          const push=(2.25-playerGap)*Math.min(1,dt*5.5);
+          p.mesh.position.x+=awayX/playerGap*push;
+          p.mesh.position.z+=awayZ/playerGap*push;
+        }
+        const nearPlayer=playerGap<8&&!drivingRef.current;
+        const desiredLook=nearPlayer?Math.atan2(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z)-p.mesh.rotation.y:0;
+        p.lookPhase=THREE.MathUtils.damp(p.lookPhase||0,desiredLook,nearPlayer?3.5:2,dt);
+        if(p.head)p.head.rotation.y=THREE.MathUtils.damp(p.head.rotation.y,THREE.MathUtils.clamp(p.lookPhase,-.72,.72),5,dt);
+        if(p.torso){p.torso.rotation.z=THREE.MathUtils.damp(p.torso.rotation.z,nearPlayer?Math.sin(now*.003+p.phase)*.025:0,3,dt);p.torso.rotation.x=walking?Math.sin(p.phase*3)*.035:0;}
         p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*3+i*Math.PI)*.32:0);
         p.arms.forEach((arm,i)=>arm.rotation.x=walking?-Math.sin(p.phase*3+i*Math.PI)*.24:0);
       });
@@ -1609,7 +1686,7 @@ renderer.render(scene,camera);
   // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
   useEffect(()=>{
     const releaseAll=()=>{
-      input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false};
+      input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false,jump:false};
       touch.current={x:0,y:0,active:false};
       joystickRef.current=null;
       setSpeed(false);
@@ -1647,7 +1724,7 @@ renderer.render(scene,camera);
         <button className="dir-btn reverse" onPointerDown={e=>pressMove('back',e)} onPointerUp={e=>releaseMove('back',e)} onPointerCancel={e=>releaseMove('back',e)}>{driving?'REV':'▼'}</button>
         <small>{driving?'STEER':'MOVE'}</small>
       </div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{input.current.jump=true;setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
     <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.5.0 • SIAM BAY CITY</span></footer>
     <nav className="quick-menu">
