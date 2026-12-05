@@ -46,7 +46,7 @@ function Game() {
   const [driving, setDriving] = useState(false);
   const [panel, setPanel] = useState('');
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Signature • Black Street',outfitColor:0x11151b,skinColor:0xf0d2c0,hairColor:0x8de5d2,completed:0};
+    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -927,21 +927,6 @@ function Game() {
     const bagEnd=new THREE.Mesh(new THREE.CylinderGeometry(.145,.145,.04,24),mat(0x353a40,.62));bagEnd.rotation.z=Math.PI/2;bagEnd.position.set(-.68,1.16,-.18);player.add(bagEnd);
     const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x9aa2a4,.48,.35));bagHandle.rotation.z=Math.PI;bagHandle.position.set(-.38,1.37,-.18);player.add(bagHandle);
     for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.045,.64,.055,4,.018),mat(0x292e33,.8));strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
-    // Signature mint side-swept fringe and paired forearm tattoo bands stay visible with imported character meshes.
-    const playerCosmetics=new THREE.Group();player.add(playerCosmetics);
-    const mintHair=mat(0x8de5d2,.58),inkMat=mat(0x20252a,.88),silverMat=mat(0xaeb9bd,.3,.72);
-    const fringe=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.32,8,20),mintHair);fringe.position.set(.12,2.43,.2);fringe.rotation.z=-.82;fringe.rotation.x=-.18;fringe.scale.set(1,.82,.72);playerCosmetics.add(fringe);
-    const fringeTip=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.25,8,18),mintHair);fringeTip.position.set(.27,2.32,.24);fringeTip.rotation.z=-.94;fringeTip.scale.set(1,.8,.72);playerCosmetics.add(fringeTip);
-    const sideLock=new THREE.Mesh(new THREE.CapsuleGeometry(.07,.22,8,18),mintHair);sideLock.position.set(-.25,2.24,.02);sideLock.rotation.z=.2;playerCosmetics.add(sideLock);
-    for(const side of [-1,1]){
-      for(let band=0;band<3;band++){
-        const tattoo=new THREE.Mesh(new THREE.TorusGeometry(.075+band*.004,.008,5,22),inkMat);
-        tattoo.rotation.x=Math.PI/2;tattoo.rotation.z=side*.18;tattoo.position.set(side*.47,1.16+band*.045,.015);playerCosmetics.add(tattoo);
-      }
-      const tattooSlash=new THREE.Mesh(new THREE.CapsuleGeometry(.009,.11,4,8),inkMat);
-      tattooSlash.position.set(side*.47,1.25,.085);tattooSlash.rotation.z=side*.72;playerCosmetics.add(tattooSlash);
-    }
-    const chain=new THREE.Mesh(new THREE.TorusGeometry(.19,.012,6,32),silverMat);chain.rotation.x=Math.PI/2;chain.position.set(0,1.78,.055);playerCosmetics.add(chain);
     player.position.set(0,0,8);
 
     // Detailed Thai street motorcycle with visible engine, exhaust, suspension and road equipment.
@@ -1088,18 +1073,7 @@ function Game() {
         modelLoader.load(path,gltf=>onLoaded(gltf),undefined,error=>console.warn('Optional model load failed:',path,error));
       }catch(error){console.warn('Optional model unavailable:',path,error);}
     };
-    loadOptionalModel('/assets/models/player.glb',gltf=>{
-      const model=prepareModel(gltf.scene,{height:2.12});
-      player.clear();player.add(model);player.add(playerCosmetics);
-      if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(model);
-        const idleClip=gltf.animations.find(c=>/idle|stand|breath/i.test(c.name))||gltf.animations[0];
-        const walkClip=gltf.animations.find(c=>/walk|jog/i.test(c.name))||idleClip;
-        const runClip=gltf.animations.find(c=>/run|sprint/i.test(c.name))||walkClip;
-        playerAnimation.actions={idle:mixer.clipAction(idleClip),walk:mixer.clipAction(walkClip),run:mixer.clipAction(runClip)};
-        playerAnimation.active=null;switchPlayerAnimation('idle');modelMixers.push(mixer);
-      }
-    });
+    // Player hero GLB intentionally disabled until the city-first phase is complete.
     const replaceTrafficModels=(kind,gltf,length)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
         const model=prepareModel(gltf.scene,{length});
