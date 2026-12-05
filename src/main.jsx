@@ -96,7 +96,7 @@ function Game() {
     const makeNoiseTexture=(base,spread=18)=>{
       const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
       const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
-      for(let i=0;i<(mobileQuality?1800:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
+      for(let i=0;i<(mobileQuality?4200:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
       const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
@@ -105,10 +105,13 @@ function Game() {
     // Convert the procedural surface grain into tangent-space normal maps.
     // This adds real light-response detail without downloading large texture assets.
     const makeNormalTexture=(source,strength=2.2)=>{
-      if(mobileQuality){const texture=new THREE.DataTexture(new Uint8Array([128,128,255,255]),1,1);texture.needsUpdate=true;return texture;}
-      const canvas=source.image,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
-      const pixels=ctx.getImageData(0,0,w,h).data,normalCanvas=document.createElement('canvas');
-      normalCanvas.width=w;normalCanvas.height=h;
+      const sourceCanvas=source.image;
+      const w=mobileQuality?128:sourceCanvas.width,h=mobileQuality?128:sourceCanvas.height;
+      const normalCanvas=document.createElement('canvas');normalCanvas.width=w;normalCanvas.height=h;
+      const ctx=normalCanvas.getContext('2d');
+      if(mobileQuality)ctx.drawImage(sourceCanvas,0,0,w,h);
+      else ctx.drawImage(sourceCanvas,0,0,w,h);
+      const pixels=ctx.getImageData(0,0,w,h).data;
       const nctx=normalCanvas.getContext('2d'),out=nctx.createImageData(w,h);
       const sample=(x,y)=>pixels[(Math.max(0,Math.min(h-1,y))*w+Math.max(0,Math.min(w-1,x)))*4];
       for(let y=0;y<h;y++)for(let x=0;x<w;x++){
@@ -131,9 +134,9 @@ function Game() {
     const terrainNormal=makeNormalTexture(terrainMap.image,1.25);
     const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:8);
     [asphaltMap,concreteMap,terrainMap,asphaltNormal,concreteNormal,terrainNormal].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
-    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(.22,.22),roughness:1});
-    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(.34,.34),roughness:0.98});
-    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(.24,.24),roughness:0.96});
+    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality?.12:.22,mobileQuality?.12:.22),roughness:1});
+    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality?.2:.34,mobileQuality?.2:.34),roughness:0.98});
+    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality?.14:.24,mobileQuality?.14:.24),roughness:0.96});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
@@ -143,7 +146,22 @@ function Game() {
     // Smooth, high-detail tropical trees with rounded canopy forms.
     const tree = (x,z,s=1) => {
       const bark=mat(0x68432d,.96),leafMats=[mat(0x315f35,.94),mat(0x477c3c,.92),mat(0x5c9148,.92)];
-      if(mobileQuality){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.2*s,.32*s,3*s,5),bark);trunk.position.set(x,1.5*s,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35*s,6,5),leafMats[1]);crown.position.set(x,3.1*s,z);scene.add(crown);return;}
+      if(mobileQuality){
+        const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.34*s,3.15*s,10,2),bark);
+        trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
+        for(let b=0;b<3;b++){
+          const branch=new THREE.Mesh(new THREE.CylinderGeometry(.055*s,.11*s,1.15*s,7),bark);
+          branch.position.set(x+(b-1)*.38*s,2.55*s,z+(b%2?.22:-.22)*s);
+          branch.rotation.z=(b-1)*.38;branch.castShadow=true;scene.add(branch);
+        }
+        const crowns=[[0,3.25,0,1.18],[-.58,3.05,.12,.78],[.58,3.08,-.12,.8],[0,3.82,.08,.86]];
+        crowns.forEach((p,i)=>{
+          const crown=new THREE.Mesh(new THREE.SphereGeometry(p[3]*s,12,9),leafMats[i%3]);
+          crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);crown.scale.y=1.12;
+          crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
+        });
+        return;
+      }
       const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.38*s,3.15*s,18,3),bark);
       trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
       for(let b=0;b<4;b++){
@@ -237,18 +255,36 @@ function Game() {
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
-        const wall=mat(color,.98),cap=mat(roof,.95),glass=new THREE.MeshBasicMaterial({color:0x456577});
-        box(w,h,d,wall,x,h/2,z,false);
-        box(w+1,.3,d+1,cap,x,h+.12,z,false);
-        // Low-cost facade details retain recognisable Thai shophouse silhouettes on phones.
-        for(let floor=0;floor<Math.max(1,Math.floor(h/3));floor++){
-          for(let side of [-1,1])box(1.15,1,.06,glass,x+side*w*.25,1.5+floor*2.6,z-d/2-.04,false);
+        const wall=mat(color,.92),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
+        const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,.12),wall);
+        shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
+        box(w+1,.24,d+1,cap,x,h+.12,z,false);
+        box(w+1.25,.13,.38,trim,x,h+.23,z-d/2-.18,false);
+        // Shaded window frames, sills and balconies give Thai apartment blocks real facade depth.
+        const floors=Math.max(1,Math.floor(h/3));
+        for(let floor=0;floor<floors;floor++){
+          for(let col=-1;col<=1;col++){
+            const wx=x+col*w*.29,wy=1.35+floor*2.65;
+            box(1.22,1.38,.10,trim,wx,wy,z-d/2-.07,false);
+            box(.98,1.12,.035,glass,wx,wy,z-d/2-.14,false);
+            box(.045,1.12,.045,trim,wx,wy,z-d/2-.17,false);
+            box(1.08,.08,.26,trim,wx,wy-.72,z-d/2-.2,false);
+            if(floor>0){
+              box(1.36,.10,.48,trim,wx,wy-.77,z-d/2-.34,false);
+              for(let rail=-1;rail<=1;rail++)box(.035,.38,.035,trim,wx+rail*.48,wy-.54,z-d/2-.53,false);
+            }
+          }
         }
-        box(Math.min(w-1,5),.48,.12,mat(0x244456),x,Math.min(h-1,3),z-d/2-.09,false);
-        box(Math.min(w+.4,6),.12,.34,mat(0xd1a052),x,Math.min(h-1,3.32),z-d/2-.16,false);
+        // Shopfront, awning and split air-conditioning units.
+        box(Math.min(w-1,5),.55,.12,mat(0x244456),x,Math.min(h-1,3),z-d/2-.12,false);
+        box(Math.min(w+.4,6),.14,.38,mat(0xd1a052),x,Math.min(h-1,3.34),z-d/2-.2,false);
+        for(const side of [-1,1]){
+          const ac=box(.68,.34,.38,trim,x+side*w*.34,2.55,z-d/2-.28,false);
+          box(.42,.035,.025,mat(0x68777c),x+side*w*.34,2.55,z-d/2-.49,false);
+        }
         if(h<=7){
           box(w+1.6,.16,d+1.6,cap,x,h+.35,z,false);
-          box(w+1.1,.12,.3,mat(0xe4d8c1),x,h+.48,z-d/2-.58,false);
+          box(w+1.1,.12,.3,trim,x,h+.48,z-d/2-.58,false);
         }
         return;
       }
