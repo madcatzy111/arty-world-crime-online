@@ -561,12 +561,12 @@ function Game() {
     }
     for(let i=0;i<3;i++){
       const x=150+i*3.2,z=139;
-      const scooter=new THREE.Group(),rubber=mat(0x202326,.95),body=mat([0x2672a1,0xb84438,0xe4e0d4][i],.48,.18);
+      const scooter=new THREE.Group(),rubber=mat(0x202326,.95),body=mat([0x2672a1,0xb84438,0xe4e0d4][i],.48,.18),handleMat=mat(0x4a5153,.65);
       const wheel=(px)=>{const w=new THREE.Mesh(new THREE.TorusGeometry(.36,.11,8,16),rubber);w.rotation.y=Math.PI/2;w.position.set(px,.42,0);scooter.add(w);};
       wheel(-.85);wheel(.82);
       const shell=new THREE.Mesh(new THREE.BoxGeometry(1.15,.48,.48),body);shell.position.set(0,.88,0);scooter.add(shell);
       const seat=new THREE.Mesh(new THREE.BoxGeometry(.65,.14,.42),mat(0x292c2e));seat.position.set(-.12,1.2,0);scooter.add(seat);
-      const handle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.8,8),frame);handle.rotation.z=Math.PI/2;handle.position.set(.62,1.32,0);scooter.add(handle);
+      const handle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.8,8),handleMat);handle.rotation.z=Math.PI/2;handle.position.set(.62,1.32,0);scooter.add(handle);
       scooter.position.set(x,0,z);scooter.rotation.y=-.15;scene.add(scooter);
     }
     sign('ตลาดสด • อาหาร • ร้านค้าชุมชน',96,122,0x8b5433,24);
