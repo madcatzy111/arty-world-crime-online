@@ -23,7 +23,8 @@ function Game() {
     scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00115);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    const mobileQuality = window.matchMedia('(max-width: 760px)').matches;\n    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 1.35 : 1.8));
+    const mobileQuality = window.matchMedia('(max-width: 760px)').matches;
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 1.35 : 1.8));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
