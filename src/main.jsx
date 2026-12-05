@@ -168,6 +168,7 @@ function Game() {
     applyGraphicsMode(savedGraphicsMode);
     let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
     let adaptivePixelRatio = renderer.getPixelRatio();
+    let adaptiveShadowsReduced = false;
     const adaptivePixelFloor = mobileQuality ? 0.58 : 0.85;
     const adaptivePixelCeiling = () => Math.min(window.devicePixelRatio || 1, graphicsProfiles[activeGraphicsTier].pixelRatio);
 
@@ -1252,14 +1253,23 @@ function Game() {
       if(now-adaptiveSampleAt>=2000){
         const measuredFps=adaptiveFrameCount*1000/(now-adaptiveSampleAt);
         adaptiveFrameCount=0;adaptiveSampleAt=now;
-        if(savedGraphicsMode==='auto'){
-          const ceiling=adaptivePixelCeiling();
-          if(measuredFps<25)adaptivePixelRatio=Math.max(adaptivePixelFloor,adaptivePixelRatio*.88);
-          else if(measuredFps>48)adaptivePixelRatio=Math.min(ceiling,adaptivePixelRatio+.035);
-          if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.015){
-            renderer.setPixelRatio(adaptivePixelRatio);
-            renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
+        // Adaptive frame pacing also applies to manual High: keep detailed assets,
+        // but lower render resolution and temporarily pause expensive shadows if needed.
+        const ceiling=adaptivePixelCeiling();
+        if(measuredFps<25){
+          adaptivePixelRatio=Math.max(adaptivePixelFloor,adaptivePixelRatio*.88);
+          if(!adaptiveShadowsReduced&&renderer.shadowMap.enabled){
+            renderer.shadowMap.enabled=false;sun.castShadow=false;adaptiveShadowsReduced=true;
           }
+        }else if(measuredFps>48){
+          adaptivePixelRatio=Math.min(ceiling,adaptivePixelRatio+.035);
+          if(adaptiveShadowsReduced&&graphicsProfiles[activeGraphicsTier].shadows){
+            renderer.shadowMap.enabled=true;sun.castShadow=true;sun.shadow.needsUpdate=true;adaptiveShadowsReduced=false;
+          }
+        }
+        if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.015){
+          renderer.setPixelRatio(adaptivePixelRatio);
+          renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
