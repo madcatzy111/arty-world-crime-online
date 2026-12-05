@@ -408,9 +408,9 @@ function Game() {
     setDriving(drivingRef.current);
   };
   const setMove=(key,value)=>{input.current[key]=value;};
-  const startStick=e=>{e.preventDefault();joystickRef.current=e.currentTarget;const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
+  const startStick=e=>{e.preventDefault();e.stopPropagation();joystickRef.current=e.currentTarget;e.currentTarget.setPointerCapture?.(e.pointerId);const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
   const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
-  const startLook=e=>{cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
+  const startLook=e=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
   const moveLook=e=>{if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
