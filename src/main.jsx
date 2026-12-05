@@ -270,7 +270,7 @@ function Game() {
       const rootCount=mobileQuality?3:5;
       for(let r=0;r<rootCount;r++){
         const a=r*Math.PI*2/rootCount;
-        const root=new THREE.Mesh(new THREE.CylinderGeometry(.035*s,.19*s,1.05*s,6),bark);
+        const root=new THREE.Mesh(new THREE.CylinderGeometry(.035*s,.19*s,1.05*s,20,4),bark);
         root.position.set(x+Math.cos(a)*.38*s,.34*s,z+Math.sin(a)*.38*s);
         root.rotation.z=Math.cos(a)*.42;root.rotation.x=Math.sin(a)*.42;root.castShadow=true;scene.add(root);
       }
@@ -284,9 +284,9 @@ function Game() {
         branch.rotation.z=Math.cos(a)*.62;branch.rotation.x=-Math.sin(a)*.62;branch.castShadow=true;scene.add(branch);
       }
       const crowns=[[0,3.45,0,1.18],[-.72,3.18,.18,.82],[.72,3.22,-.16,.86],[0,4.12,.12,.9],[-.4,3.78,-.62,.72],[.42,3.72,.62,.76]];
-      const crownSegments=activeGraphicsTier==='high'?32:mobileQuality?12:20;
+      const crownSegments=activeGraphicsTier==='high'?48:mobileQuality?28:36;
       crowns.forEach((p,i)=>{
-        const crown=new THREE.Mesh(new THREE.SphereGeometry(p[3]*s,crownSegments,activeGraphicsTier==='high'?24:mobileQuality?9:15),leafMats[i%leafMats.length]);
+        const crown=new THREE.Mesh(new THREE.SphereGeometry(p[3]*s,crownSegments,activeGraphicsTier==='high'?32:mobileQuality?18:24),leafMats[i%leafMats.length]);
         crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);
         crown.scale.set(1,1.08+(i%2)*.08,1.02);crown.rotation.y=(i*1.7)%Math.PI;
         crown.castShadow=!mobileQuality;crown.receiveShadow=true;scene.add(crown);
@@ -297,11 +297,11 @@ function Game() {
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
     // Procedural tropical roadside ecology: instanced vegetation keeps draw calls low.
     const foliageGroup=new THREE.Group(); scene.add(foliageGroup);
-    const shrubGeo=new THREE.SphereGeometry(1,14,10);
+    const shrubGeo=new THREE.SphereGeometry(1,28,20);
     const shrubMats=[mat(0x477747,.98),mat(0x5b8b4c,.98),mat(0x386641,.98)];
     const shrubInstances=shrubMats.map(m=>new THREE.InstancedMesh(shrubGeo,m,mobileQuality?60:260));
     shrubInstances.forEach(mesh=>{mesh.castShadow=true;mesh.receiveShadow=true;foliageGroup.add(mesh);});
-    const grassGeo=new THREE.ConeGeometry(.16,.65,9,2);
+    const grassGeo=new THREE.ConeGeometry(.16,.65,18,4);
     const grassMat=mat(0x6d8d4b,1);
     const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,mobileQuality?120:1250);
     grassInstances.receiveShadow=true;foliageGroup.add(grassInstances);
@@ -353,8 +353,8 @@ function Game() {
     // Palm trees add a recognisable tropical silhouette at major roads and districts.
     // Instanced Thai-style tropical palms remain enabled on phones at a reduced density.
     const palmCount=mobileQuality?28:90,palmFronds=7;
-    const palmTrunkGeo=new THREE.CylinderGeometry(.16,.34,5.8,7);
-    const palmTrunkMat=mat(0x795438,.98),palmLeafGeo=new THREE.ConeGeometry(2.45,.34,7);
+    const palmTrunkGeo=new THREE.CylinderGeometry(.16,.34,5.8,28,8);
+    const palmTrunkMat=mat(0x795438,.98),palmLeafGeo=new THREE.ConeGeometry(2.45,.34,24,5);
     const palmLeafMat=mat(0x347447,.95);
     const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,palmCount);
     const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,palmCount*palmFronds);
@@ -378,7 +378,7 @@ function Game() {
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
     const skyMaterial = new THREE.MeshBasicMaterial({color:0x071126, side:THREE.BackSide});
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(1450, 32, 16), skyMaterial);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(1450, 64, 32), skyMaterial);
     scene.add(sky);
     // Local rain field recycles particles around the player to keep mobile GPU cost low.
     const rainCount=mobileQuality?260:900, rainPositions=new Float32Array(rainCount*3);
@@ -394,7 +394,7 @@ function Game() {
     for(let i=0;i<(mobileQuality?3:12);i++){
       const cloud=new THREE.Group();
       for(let j=0;j<4;j++){
-        const puff=new THREE.Mesh(new THREE.SphereGeometry(2.2+(j%2)*.7,10,8),cloudMat);
+        const puff=new THREE.Mesh(new THREE.SphereGeometry(2.2+(j%2)*.7,24,16),cloudMat);
         puff.position.set(j*2.5,Math.sin(j*1.7)*.45,Math.cos(j)*.8); cloud.add(puff);
       }
       cloud.position.set(-75+(i*29)%160,34+(i%3)*5,-95+(i*37)%180); scene.add(cloud);
@@ -423,7 +423,7 @@ function Game() {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
         const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12,emissive:0x9a6338,emissiveIntensity:.22});
-        const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?6:3,.12),wall);
+        const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?10:8,.16),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
         box(w+1,.24,d+1,cap,x,h+.12,z,false);
         box(w+1.25,.13,.38,trim,x,h+.23,z-d/2-.18,false);
@@ -456,7 +456,7 @@ function Game() {
         return;
       }
       const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshPhysicalMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
-      box(w,h,d,wall,x,h/2,z);
+      const buildingShell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,10,.16),wall);buildingShell.position.set(x,h/2,z);buildingShell.castShadow=true;buildingShell.receiveShadow=true;scene.add(buildingShell);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
       // Front facade: framed windows, sills and wooden shopfront.
@@ -485,7 +485,7 @@ function Game() {
       box(w+1.2,0.14,0.22,trim,x,h+0.22,z-d/2-0.55,false);
       if(h>=5){
         const tankMat=mat(0x87969a,.48,.22);
-        const tank=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.9,16),tankMat);
+        const tank=new THREE.Mesh(new THREE.CylinderGeometry(.48,.48,.9,32,4),tankMat);
         tank.position.set(x+w*.28,h+1.02,z);tank.castShadow=true;scene.add(tank);
         box(.95,.08,.95,mat(0x626d70),x+w*.28,h+.58,z,false);
       }
@@ -515,12 +515,12 @@ function Game() {
       }
       // Rooftop tanks, vents and satellite dishes make the skyline less repetitive.
       const tankBase=box(1.35,.14,1.35,mat(0x6b7475,.75),x-w*.22,h+.72,z,false);
-      const roofTank=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,1.25,16),mat(0x8b999a,.42,.12));
+      const roofTank=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,1.25,32,6),mat(0x8b999a,.42,.12));
       roofTank.position.set(x-w*.22,h+1.4,z);roofTank.castShadow=!mobileQuality;scene.add(roofTank);
-      const vent=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.72,10),mat(0x858b88,.82));
+      const vent=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.72,24,4),mat(0x858b88,.82));
       vent.position.set(x+w*.25,h+.82,z+d*.18);scene.add(vent);
       if(!mobileQuality){
-        const dish=new THREE.Mesh(new THREE.SphereGeometry(.58,12,8,0,Math.PI*2,0,Math.PI/2),mat(0xbfc4c2,.5,.18));
+        const dish=new THREE.Mesh(new THREE.SphereGeometry(.58,24,16,0,Math.PI*2,0,Math.PI/2),mat(0xbfc4c2,.5,.18));
         dish.position.set(x+w*.34,h+.85,z-d*.22);dish.rotation.x=Math.PI;scene.add(dish);
       }
       // Air conditioners, ventilation grilles and Thai shop signage.
@@ -1306,7 +1306,7 @@ function Game() {
     const builderRaycaster=new THREE.Raycaster(),builderPointer=new THREE.Vector2(),builderGround=new THREE.Plane(new THREE.Vector3(0,1,0),0),builderHit=new THREE.Vector3();
     const prefabCatalog={road:{label:'ถนนคอนกรีต',w:12,d:12},bridge:{label:'สะพานข้ามคลอง',w:18,d:42},plaza:{label:'ลานคอนกรีต',w:18,d:18},shop:{label:'ร้านค้าไทย',w:10,d:8,height:11},house:{label:'บ้านไทย',w:12,d:10,height:8.2},apartment:{label:'อพาร์ตเมนต์',w:16,d:12,height:18},tower:{label:'อาคารสูง',w:22,d:18,height:28},supermarket:{label:'ซูเปอร์มาร์เก็ต',w:34,d:26,height:12},hospital:{label:'โรงพยาบาล',w:28,d:24,height:12},police:{label:'สถานีตำรวจ',w:24,d:20,height:10},warehouse:{label:'โกดังสินค้า',w:24,d:18,height:8},parking:{label:'ลานจอดรถ',w:18,d:18},water:{label:'แหล่งน้ำ/คลอง',w:24,d:24},park:{label:'สวนสาธารณะ',w:18,d:18},gasstation:{label:'ปั๊มน้ำมัน',w:24,d:20,height:8},streetlight:{label:'เสาไฟถนน',w:2,d:2},fence:{label:'รั้ว',w:12,d:1}};
     const bmat=(color,ghost=false)=>new THREE.MeshStandardMaterial({color,roughness:.78,transparent:ghost,opacity:ghost?.48:1,depthWrite:!ghost});
-    const part=(g,w,h,d,color,x,y,z,ghost=false)=>{const radius=Math.max(.0005,Math.min(.16,Math.min(w,h,d)*.42));const geometry=new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?5:3,radius);const m=new THREE.Mesh(geometry,bmat(color,ghost));m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;g.add(m);};
+    const part=(g,w,h,d,color,x,y,z,ghost=false)=>{const radius=Math.max(.0005,Math.min(.2,Math.min(w,h,d)*.42));const geometry=new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?10:7,radius);const m=new THREE.Mesh(geometry,bmat(color,ghost));m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;g.add(m);};
     const makePrefab=(type,ghost=false)=>{
       const def=prefabCatalog[type]||prefabCatalog.shop,g=new THREE.Group();g.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d};
       const wall=ghost?0x9bc8d8:0xd8d0bd,roof=ghost?0x78b6cf:0x8f4938,glass=ghost?0x9ce5ff:0x315a70,trim=ghost?0xc4efff:0xf0e7d7;
