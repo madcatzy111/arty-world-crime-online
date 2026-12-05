@@ -19,7 +19,7 @@ function Game() {
     if (!host) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bbfd0);
-    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.0016);
+    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00115);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
@@ -77,9 +77,9 @@ function Game() {
       });
     };
 
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1500,1500), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(2200,2200), groundMat);
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
-    const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
     scene.add(sky);
     const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
     for(let i=0;i<12;i++){
@@ -319,9 +319,37 @@ function Game() {
       building(gx,gz,w,d,h,[0xd8c8ad,0xc6d1c8,0xe0d8c8,0xbfc7cb][i%4],0x875343);
       if(i%3===0) tree(gx+12,gz+9,.8);
     }
+    // Outer metropolitan expansion: second ring boulevard, arterial roads and distant skyline.
+    const outerRoad=roadMat, outerMark=mat(0xe8e3d5);
+    for(const p of [-900,-750,750,900]){
+      box(24,.16,2000,outerRoad,p,.02,0,false);
+      box(2000,.16,24,outerRoad,0,.02,p,false);
+      for(let q=-980;q<980;q+=30){
+        box(.14,.03,7,outerMark,p,.11,q,false);
+        box(7,.03,.14,outerMark,q,.11,p,false);
+      }
+      for(const side of [-1,1]){
+        box(1.2,.2,2000,curbPaint,p+side*13,.12,0,false);
+        box(2000,.2,1.2,curbPaint,0,.12,p+side*13,false);
+      }
+    }
+    // Distant city blocks create a larger metropolitan skyline beyond Kheha's core.
+    for(let i=0;i<48;i++){
+      const x=((i*173)%1740)-870,z=((i*251)%1740)-870;
+      if(Math.abs(x)<650&&Math.abs(z)<650)continue;
+      const w=22+(i%4)*8,d=20+(i%3)*9,h=18+(i%6)*7;
+      const tower=new THREE.Group();
+      const shell=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),mat([0x9eafb5,0xb6b2a6,0x8d9eaa,0xc5bca9][i%4]));
+      shell.position.y=h/2;tower.add(shell);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(w+1,.5,d+1),mat(0x53636b));roof.position.y=h+.25;tower.add(roof);
+      for(let floor=1;floor<h/2.8;floor++){
+        const band=new THREE.Mesh(new THREE.BoxGeometry(w+.025,.12,d+.025),mat(0x536b78));band.position.y=floor*2.8;tower.add(band);
+      }
+      tower.position.set(x,0,z);scene.add(tower);
+    }
     // World edge scenery fades into green fields rather than a hard visible boundary.
     for(let i=0;i<180;i++){
-      const angle=i*2.399, radius=610+(i%5)*24;
+      const angle=i*2.399, radius=900+(i%5)*32;
       tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
     }
 
@@ -471,7 +499,7 @@ function Game() {
         const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
         const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         const bikeBlocked=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-        if(!bikeBlocked){motorcycle.position.x=THREE.MathUtils.clamp(bx,-680,680);motorcycle.position.z=THREE.MathUtils.clamp(bz,-680,680);}
+        if(!bikeBlocked){motorcycle.position.x=THREE.MathUtils.clamp(bx,-980,980);motorcycle.position.z=THREE.MathUtils.clamp(bz,-980,980);}
         motorcycle.rotation.z=THREE.MathUtils.clamp(-bikeSteer* bikeVelocity*.012,-.22,.22);
         wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
         player.position.set(motorcycle.position.x,0,motorcycle.position.z);
@@ -480,7 +508,7 @@ function Game() {
       }else{
         const nx=player.position.x+dx,nz=player.position.z+dz;
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
-        if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-680,680);player.position.z=THREE.MathUtils.clamp(nz,-680,680);}
+        if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-980,980);player.position.z=THREE.MathUtils.clamp(nz,-980,980);}
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
