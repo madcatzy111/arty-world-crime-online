@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import './style.css';
 
 function Game() {
@@ -22,7 +23,7 @@ function Game() {
     scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00115);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    const mobileQuality = window.matchMedia('(max-width: 760px)').matches;\n    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 1.35 : 1.8));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -36,7 +37,7 @@ function Game() {
     scene.add(new THREE.AmbientLight(0xffffff, 0.28));
     const sun = new THREE.DirectionalLight(0xffe2b8, 3.0);
     sun.position.set(-42, 72, 32); sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024);
+    sun.shadow.mapSize.set(mobileQuality ? 1024 : 2048, mobileQuality ? 1024 : 2048);
     sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
     sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
@@ -60,19 +61,19 @@ function Game() {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
       mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh;
     };
-    // Trees: low-poly trunks and layered foliage.
+    // Smooth, high-detail tropical trees with rounded canopy forms.
     const tree = (x,z,s=1) => {
       const bark=mat(0x68432d,.96),leafMats=[mat(0x315f35,.94),mat(0x477c3c,.92),mat(0x5c9148,.92)];
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.38*s,3.15*s,9),bark);
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.38*s,3.15*s,18,3),bark);
       trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
       for(let b=0;b<4;b++){
-        const branch=new THREE.Mesh(new THREE.CylinderGeometry(.07*s,.13*s,1.55*s,7),bark);
+        const branch=new THREE.Mesh(new THREE.CylinderGeometry(.07*s,.13*s,1.55*s,14,2),bark);
         branch.position.set(x+(b%2?1:-1)*.48*s,2.45*s,z+(b<2?-.35:.35)*s);
         branch.rotation.z=(b%2?-.65:.65);branch.rotation.x=(b<2?.28:-.28);branch.castShadow=true;scene.add(branch);
       }
       const crownPositions=[[0,3.35,0],[-.78,3.05,.18],[.78,3.12,-.12],[0,4.05,.1],[-.38,3.65,-.62],[.42,3.62,.62]];
       crownPositions.forEach((p,i)=>{
-        const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((i===0?1.28:.86)*s,2),leafMats[i%3]);
+        const crown=new THREE.Mesh(new THREE.SphereGeometry((i===0?1.28:.86)*s,20,16),leafMats[i%3]);
         crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);crown.scale.y=1.08;crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
       });
     };
@@ -81,11 +82,11 @@ function Game() {
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
     // Procedural tropical roadside ecology: instanced vegetation keeps draw calls low.
     const foliageGroup=new THREE.Group(); scene.add(foliageGroup);
-    const shrubGeo=new THREE.IcosahedronGeometry(1,1);
+    const shrubGeo=new THREE.SphereGeometry(1,14,10);
     const shrubMats=[mat(0x477747,.98),mat(0x5b8b4c,.98),mat(0x386641,.98)];
     const shrubInstances=shrubMats.map(m=>new THREE.InstancedMesh(shrubGeo,m,260));
     shrubInstances.forEach(mesh=>{mesh.castShadow=true;mesh.receiveShadow=true;foliageGroup.add(mesh);});
-    const grassGeo=new THREE.ConeGeometry(.16,.65,5);
+    const grassGeo=new THREE.ConeGeometry(.16,.65,9,2);
     const grassMat=mat(0x6d8d4b,1);
     const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,1250);
     grassInstances.receiveShadow=true;foliageGroup.add(grassInstances);
@@ -413,11 +414,13 @@ function Game() {
       const car=new THREE.Group();
       const paint=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.22});
       const glass=new THREE.MeshStandardMaterial({color:0x294554,roughness:.2,metalness:.35});
-      const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.68,4.15),paint);body.position.y=.72;body.castShadow=true;car.add(body);
-      const hood=new THREE.Mesh(new THREE.BoxGeometry(1.9,.16,1.05),paint);hood.position.set(0,1.08,1.38);car.add(hood);
-      const trunk=new THREE.Mesh(new THREE.BoxGeometry(1.88,.18,.82),paint);trunk.position.set(0,1.06,-1.62);car.add(trunk);
-      const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.66,.82,2.08),glass);cabin.position.set(0,1.38,-.18);cabin.castShadow=true;car.add(cabin);
-      const roof=new THREE.Mesh(new THREE.BoxGeometry(1.52,.12,1.62),paint);roof.position.set(0,1.83,-.2);car.add(roof);
+      const paint=new THREE.MeshPhysicalMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
+      const glass=new THREE.MeshPhysicalMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
+      const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,.68,4.15,6,.18),paint);body.position.y=.72;body.castShadow=true;car.add(body);
+      const hood=new THREE.Mesh(new RoundedBoxGeometry(1.9,.16,1.05,4,.07),paint);hood.position.set(0,1.08,1.38);car.add(hood);
+      const trunk=new THREE.Mesh(new RoundedBoxGeometry(1.88,.18,.82,4,.07),paint);trunk.position.set(0,1.06,-1.62);car.add(trunk);
+      const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.66,.82,2.08,6,.22),glass);cabin.position.set(0,1.38,-.18);cabin.castShadow=true;car.add(cabin);
+      const roof=new THREE.Mesh(new RoundedBoxGeometry(1.52,.12,1.62,4,.05),paint);roof.position.set(0,1.83,-.2);car.add(roof);
       const bumperMat=mat(0x262b2e,.55,.25),chrome=mat(0xb7c1c5,.32,.7);
       for(const zf of [-2.08,2.08]){
         const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.12,.18,.16),bumperMat);bumper.position.set(0,.48,zf);car.add(bumper);
@@ -443,16 +446,16 @@ function Game() {
     }
     const pedestrians=[];
     const makePed=(x,z,shirt)=>{
-      const npc=new THREE.Group(),skin=mat(0xc58d6b,.85),top=mat(shirt,.82),pants=mat(0x343a40,.9);
-      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,5,10),top);torso.position.y=1.25;torso.castShadow=true;npc.add(torso);
-      const neck=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.16,8),skin);neck.position.y=1.66;npc.add(neck);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.2,14,12),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
-      const hair=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8,0,Math.PI*2,0,Math.PI*.52),mat(0x29211e,.95));hair.position.set(0,2.02,-.015);npc.add(hair);
+      const npc=new THREE.Group(),skin=mat(0xc58d6b,.78),top=new THREE.MeshPhysicalMaterial({color:shirt,roughness:.72,clearcoat:.08}),pants=mat(0x343a40,.86);
+      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,10,20),top);torso.position.y=1.25;torso.castShadow=true;torso.receiveShadow=true;npc.add(torso);
+      const neck=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.16,16,2),skin);neck.position.y=1.66;npc.add(neck);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.2,24,18),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
+      const hair=new THREE.Mesh(new THREE.SphereGeometry(.207,24,16,0,Math.PI*2,0,Math.PI*.52),mat(0x29211e,.92));hair.position.set(0,2.02,-.015);npc.add(hair);
       const legs=[],arms=[];
       for(const side of [-1,1]){
-        const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,4,8),pants);leg.position.set(side*.11,.52,0);leg.castShadow=true;npc.add(leg);legs.push(leg);
-        const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.31,4,8),top);arm.position.set(side*.29,1.3,0);arm.rotation.z=side*.12;arm.castShadow=true;npc.add(arm);arms.push(arm);
-        const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),skin);hand.position.set(side*.3,1.02,.015);npc.add(hand);
+        const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,8,16),pants);leg.position.set(side*.11,.52,0);leg.castShadow=true;npc.add(leg);legs.push(leg);
+        const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.31,8,16),top);arm.position.set(side*.29,1.3,0);arm.rotation.z=side*.12;arm.castShadow=true;npc.add(arm);arms.push(arm);
+        const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,14,10),skin);hand.position.set(side*.3,1.02,.015);npc.add(hand);
       }
       npc.position.set(x,0,z);scene.add(npc);
       pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
@@ -463,36 +466,42 @@ function Game() {
     for(let i=0;i<6;i++)makePed(48+(i%3)*12,158+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
     for(let i=0;i<6;i++)makePed(155+(i%3)*13,178+Math.floor(i/3)*12,[0x3d718d,0xc17c4e,0x627b56][i%3]);
 
-    // Player avatar: pixel-inspired blocky 3D character.
+    // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=mat(0x315f78,.82), skinMat=mat(0xc98f6d,.78), darkMat=mat(0x202a32,.9), hairMat=mat(0x211b19,.88), shoeMat=mat(0x171b20,.85);
-    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.38,.58,5,10),bodyMat); torso.position.y=1.38; torso.castShadow=true; torso.receiveShadow=true; player.add(torso);
-    const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.045,6,12),mat(0xd8d2c2));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
-    const head=new THREE.Mesh(new THREE.SphereGeometry(.29,12,10),skinMat); head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
-    const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,12,8,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.scale.set(1.05,.9,1.02);hair.position.set(0,2.34,0);player.add(hair);
-    // Face details and ears.
+    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x315f78,roughness:.7,clearcoat:.16,clearcoatRoughness:.55});
+    const skinMat=new THREE.MeshPhysicalMaterial({color:0xc98f6d,roughness:.78,subsurface:0});
+    const darkMat=mat(0x202a32,.84),hairMat=mat(0x211b19,.9),shoeMat=mat(0x171b20,.55,.12);
+    const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
+    const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,12,32),mat(0xd8d2c2,.72));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
+    const head=new THREE.Mesh(new THREE.SphereGeometry(.29,32,24),skinMat);head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
+    const hair=new THREE.Mesh(new THREE.SphereGeometry(.3,32,20,0,Math.PI*2,0,Math.PI*.55),hairMat);hair.scale.set(1.05,.9,1.02);hair.position.set(0,2.34,0);player.add(hair);
     for(const x of [-.105,.105]){
-      const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,8,8),mat(0x17191c));eye.position.set(x,2.22,.265);player.add(eye);
+      const eye=new THREE.Mesh(new THREE.SphereGeometry(.035,16,12),mat(0x17191c,.42));eye.position.set(x,2.22,.265);player.add(eye);
+      const brow=new THREE.Mesh(new THREE.CapsuleGeometry(.018,.065,4,10),hairMat);brow.position.set(x,2.275,.255);brow.rotation.z=x<0?-.08:.08;player.add(brow);
+      const ear=new THREE.Mesh(new THREE.SphereGeometry(.065,16,12),skinMat);ear.position.set(x<0?-.285:.285,2.18,0);ear.scale.set(.55,1,.72);player.add(ear);
     }
-    const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,8,8),skinMat);nose.position.set(0,2.14,.29);player.add(nose);
-    const legs=[], arms=[];
+    const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,16,12),skinMat);nose.position.set(0,2.14,.29);player.add(nose);
+    const mouth=new THREE.Mesh(new THREE.CapsuleGeometry(.012,.055,4,8),mat(0x75483e));mouth.position.set(0,2.075,.274);mouth.rotation.z=Math.PI/2;player.add(mouth);
+    const legs=[],arms=[];
     for(const x of [-.2,.2]) {
-      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.48,4,8),darkMat);leg.position.set(x,.55,0);leg.castShadow=true;player.add(leg);legs.push(leg);
-      const shoe=new THREE.Mesh(new THREE.BoxGeometry(.25,.13,.4),shoeMat);shoe.position.set(x,.12,.07);shoe.castShadow=true;player.add(shoe);
+      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.48,10,18),darkMat);leg.position.set(x,.55,0);leg.castShadow=true;player.add(leg);legs.push(leg);
+      const shoe=new THREE.Mesh(new RoundedBoxGeometry(.25,.14,.4,4,.055),shoeMat);shoe.position.set(x,.12,.07);shoe.castShadow=true;player.add(shoe);
     }
     for(const x of [-.47,.47]) {
-      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.48,4,8),skinMat);arm.position.set(x,1.35,0);arm.rotation.z=x<0?-.12:.12;arm.castShadow=true;player.add(arm);arms.push(arm);
-      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.2,4,8),bodyMat);sleeve.position.set(x*.91,1.58,0);player.add(sleeve);
+      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.48,10,18),skinMat);arm.position.set(x,1.35,0);arm.rotation.z=x<0?-.12:.12;arm.castShadow=true;player.add(arm);arms.push(arm);
+      const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.2,10,16),bodyMat);sleeve.position.set(x*.91,1.58,0);player.add(sleeve);
+      const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,18,14),skinMat);hand.position.set(x,1.04,.02);player.add(hand);
     }
-    const backpack=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.2),mat(0x594633));backpack.position.set(0,1.42,-.29);backpack.castShadow=true;player.add(backpack);
+    const backpack=new THREE.Mesh(new RoundedBoxGeometry(.42,.55,.2,5,.07),mat(0x594633,.86));backpack.position.set(0,1.42,-.29);backpack.castShadow=true;player.add(backpack);
+    for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.055,.58,.055,3,.02),mat(0x30291f,.9));strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
     player.position.set(0,0,8);
 
     // Player-owned motorcycle prototype with a mount/dismount interaction.
     const motorcycle=new THREE.Group();
     const bikeFrame=mat(0xc52f2f,.48,.25), bikeBlack=mat(0x20252a,.72), bikeMetal=mat(0x8b969b,.35,.7);
-    const bikeBody=new THREE.Mesh(new THREE.BoxGeometry(.48,.48,1.35),bikeFrame);bikeBody.position.set(0,.92,0);bikeBody.castShadow=true;motorcycle.add(bikeBody);
-    const seat=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.72),bikeBlack);seat.position.set(0,1.22,-.08);motorcycle.add(seat);
-    const tank=new THREE.Mesh(new THREE.SphereGeometry(.36,12,8),bikeFrame);tank.scale.set(.72,.7,1.15);tank.position.set(0,1.25,.35);motorcycle.add(tank);
+    const bikeBody=new THREE.Mesh(new RoundedBoxGeometry(.48,.48,1.35,5,.12),bikeFrame);bikeBody.position.set(0,.92,0);bikeBody.castShadow=true;motorcycle.add(bikeBody);
+    const seat=new THREE.Mesh(new RoundedBoxGeometry(.42,.18,.72,5,.08),bikeBlack);seat.position.set(0,1.22,-.08);motorcycle.add(seat);
+    const tank=new THREE.Mesh(new THREE.SphereGeometry(.36,28,20),bikeFrame);tank.scale.set(.72,.7,1.15);tank.position.set(0,1.25,.35);motorcycle.add(tank);
     const wheelMeshes=[];
     for(const z of [-.78,.82]){
       const tire=new THREE.Mesh(new THREE.TorusGeometry(.36,.09,8,16),bikeBlack);tire.rotation.y=Math.PI/2;tire.position.set(0,.43,z);tire.castShadow=true;motorcycle.add(tire);wheelMeshes.push(tire);
