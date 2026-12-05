@@ -434,7 +434,7 @@ function Game() {
     const asphaltDetailNormal=mobileQuality?null:makeNormalTexture(asphaltDetailMap.image,2.1);
     const sidewalkDetailNormal=mobileQuality?null:makeNormalTexture(sidewalkDetailMap.image,1.35);
     const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:asphaltDetailMap,normalMap:asphaltDetailNormal,normalScale:new THREE.Vector2(.16,.16),roughness:.97,metalness:0});
-    const sidewalkMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:sidewalkDetailMap,normalMap:sidewalkDetailNormal,normalScale:new THREE.Vector2(.12,.12),roughness:.94,metalness:0});
+    const sidewalkDetailMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:sidewalkDetailMap,normalMap:sidewalkDetailNormal,normalScale:new THREE.Vector2(.12,.12),roughness:.94,metalness:0});
     const roadTop=(x,z,w,d)=>{const m=box(w,.2,d,asphaltMat,x,.02,z,false);return m;};
     const roadLine=(x,z,w,d)=>box(w,.035,d,lanePaint,x,.14,z,false);
     // Small, repeatable Thai-road details: drain covers and patched asphalt at selected junctions.
@@ -481,8 +481,8 @@ function Game() {
     // Raised pavements and shopfront sidewalks along the central market streets.
     for(let q=-700;q<=700;q+=140){
       for(const side of [-1,1]){
-        box(3.2,.34,116,sidewalkMat,side*16,.22,q,false);
-        box(116,.34,3.2,sidewalkMat,q,.22,side*16,false);
+        box(3.2,.34,116,sidewalkDetailMat,side*16,.22,q,false);
+        box(116,.34,3.2,sidewalkDetailMat,q,.22,side*16,false);
       }
     }
     // Thai town signboards with Thai lettering rendered into texture.
