@@ -729,20 +729,78 @@ function Game() {
     for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.055,.58,.055,3,.02),mat(0x30291f,.9));strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
     player.position.set(0,0,8);
 
-    // Player-owned motorcycle prototype with a mount/dismount interaction.
+    // Detailed Thai street motorcycle with visible engine, exhaust, suspension and road equipment.
     const motorcycle=new THREE.Group();
-    const bikeFrame=mat(0xc52f2f,.48,.25), bikeBlack=mat(0x20252a,.72), bikeMetal=mat(0x8b969b,.35,.7);
-    const bikeBody=new THREE.Mesh(new RoundedBoxGeometry(.48,.48,1.35,5,.12),bikeFrame);bikeBody.position.set(0,.92,0);bikeBody.castShadow=true;motorcycle.add(bikeBody);
-    const seat=new THREE.Mesh(new RoundedBoxGeometry(.42,.18,.72,5,.08),bikeBlack);seat.position.set(0,1.22,-.08);motorcycle.add(seat);
-    const tank=new THREE.Mesh(new THREE.SphereGeometry(.36,28,20),bikeFrame);tank.scale.set(.72,.7,1.15);tank.position.set(0,1.25,.35);motorcycle.add(tank);
+    const bikeFrame=mat(0xc52f2f,.4,.32),bikeBlack=mat(0x20252a,.76,.08),bikeMetal=mat(0x89969d,.3,.76);
+    const bikeRubber=mat(0x111416,.96),bikeChrome=mat(0xb9c2c5,.24,.82),bikeDarkRed=mat(0x711f20,.42,.2);
+    const bikeAdd=(geometry,material,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;motorcycle.add(m);return m;};
+    const bikeRod=(a,b,r,material,segments=10)=>{
+      const start=new THREE.Vector3(...a),end=new THREE.Vector3(...b),delta=end.clone().sub(start);
+      const rod=new THREE.Mesh(new THREE.CylinderGeometry(r,r,delta.length(),segments),material);
+      rod.position.copy(start).add(end).multiplyScalar(.5);rod.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),delta.normalize());
+      rod.castShadow=!mobileQuality;motorcycle.add(rod);return rod;
+    };
+    // Main frame, engine cradle and sculpted fuel tank.
+    bikeAdd(new THREE.BoxGeometry(.16,.16,1.55),bikeMetal,0,.88,-.02);
+    bikeAdd(new RoundedBoxGeometry(.48,.46,1.34,6,.13),bikeFrame,0,.96,.02);
+    const tank=bikeAdd(new THREE.SphereGeometry(.36,28,20),bikeFrame,0,1.28,.38);tank.scale.set(.78,.72,1.18);
+    const seat=bikeAdd(new RoundedBoxGeometry(.43,.17,.78,6,.075),bikeBlack,0,1.28,-.37);seat.rotation.x=-.035;
+    bikeAdd(new RoundedBoxGeometry(.36,.1,.34,4,.04),bikeBlack,0,1.31,-.91);
+    // Detailed air-cooled engine block with cooling fins and side covers.
+    bikeAdd(new RoundedBoxGeometry(.64,.62,.58,5,.1),mat(0x777f82,.58,.5),0,.78,-.02);
+    for(let i=0;i<6;i++)bikeAdd(new THREE.BoxGeometry(.69,.035,.62),bikeMetal,0,.57+i*.075,-.02);
+    bikeAdd(new CylinderGeometry(.2,.2,.12,20),bikeDarkRed,.36,.78,-.05);
+    const crankCover=bikeAdd(new THREE.CylinderGeometry(.22,.22,.1,24),bikeChrome,.37,.78,-.05);crankCover.rotation.z=Math.PI/2;
+    bikeAdd(new THREE.BoxGeometry(.28,.24,.38),bikeBlack,0,1.02,-.02);
+    // Wheels, hubs, spokes and brake discs.
     const wheelMeshes=[];
-    for(const z of [-.78,.82]){
-      const tire=new THREE.Mesh(new THREE.TorusGeometry(.36,.09,8,16),bikeBlack);tire.rotation.y=Math.PI/2;tire.position.set(0,.43,z);tire.castShadow=true;motorcycle.add(tire);wheelMeshes.push(tire);
-      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.13,12),bikeMetal);hub.rotation.z=Math.PI/2;hub.position.set(0,.43,z);motorcycle.add(hub);
+    for(const z of [-.86,.88]){
+      const tire=bikeAdd(new THREE.TorusGeometry(.36,.095,10,24),bikeRubber,0,.43,z);tire.rotation.y=Math.PI/2;wheelMeshes.push(tire);
+      const rim=bikeAdd(new THREE.TorusGeometry(.255,.025,7,24),bikeChrome,0,.43,z);rim.rotation.y=Math.PI/2;
+      const hub=bikeAdd(new THREE.CylinderGeometry(.115,.115,.16,16),bikeMetal,0,.43,z);hub.rotation.z=Math.PI/2;
+      for(let s=0;s<2;s++){
+        const disc=bikeAdd(new THREE.CylinderGeometry(.19,.19,.025,20),bikeChrome,(s?1:-1)*.105,.43,z);disc.rotation.z=Math.PI/2;
+      }
+      for(let k=0;k<8;k++){
+        const angle=k*Math.PI/4;
+        for(const side of [-1,1])bikeRod([side*.055,.43+Math.sin(angle)*.235,z+Math.cos(angle)*.235],[side*.055,.43-Math.sin(angle)*.235,z-Math.cos(angle)*.235],.009,bikeMetal,6);
+      }
     }
-    const fork=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.72,8),bikeMetal);fork.position.set(0,.82,.78);fork.rotation.x=-.22;motorcycle.add(fork);
-    const handle=new THREE.Mesh(new THREE.BoxGeometry(1.05,.07,.08),bikeMetal);handle.position.set(0,1.35,.68);motorcycle.add(handle);
-    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),new THREE.MeshStandardMaterial({color:0xffefbd,emissive:0xffd16c,emissiveIntensity:.55}));lamp.position.set(0,1.15,.78);motorcycle.add(lamp);
+    // Front telescopic forks and rear twin shock absorbers.
+    for(const side of [-1,1]){
+      bikeRod([side*.13,1.08,.57],[side*.13,.48,.91],.045,bikeChrome,12);
+      bikeRod([side*.16,.93,-.62],[side*.16,.49,-.83],.035,bikeMetal,10);
+      bikeRod([side*.18,.92,-.63],[side*.18,.51,-.82],.018,bikeBlack,8);
+    }
+    bikeRod([-.18,.68,-.7],[.18,.68,-.7],.055,bikeMetal);
+    // Front and rear mudguards.
+    const frontGuard=bikeAdd(new THREE.TorusGeometry(.39,.045,7,24,Math.PI),bikeFrame,0,.48,.88);frontGuard.rotation.z=Math.PI;
+    const rearGuard=bikeAdd(new THREE.TorusGeometry(.4,.05,7,24,Math.PI),bikeBlack,0,.5,-.86);
+    // Exhaust header and silencer on right side.
+    bikeRod([.22,.68,.05],[.34,.48,-.45],.045,bikeMetal,10);
+    bikeRod([.34,.48,-.45],[.43,.55,-.91],.05,bikeChrome,12);
+    bikeAdd(new THREE.CylinderGeometry(.085,.105,.62,14),bikeChrome,.43,.58,-.64).rotation.x=Math.PI/2;
+    bikeAdd(new THREE.CylinderGeometry(.075,.075,.12,14),bikeBlack,.43,.58,-.98).rotation.x=Math.PI/2;
+    // Chain, sprockets, foot pegs and side stand.
+    bikeAdd(new THREE.TorusGeometry(.19,.018,6,24),bikeMetal,.23,.43,-.72).rotation.y=Math.PI/2;
+    bikeRod([-.28,.58,-.35],[-.28,.58,-.72],.022,bikeBlack,8);
+    for(const side of [-1,1]){
+      bikeAdd(new THREE.CylinderGeometry(.045,.045,.28,10),bikeMetal,side*.34,.59,-.28).rotation.z=Math.PI/2;
+      bikeAdd(new RoundedBoxGeometry(.14,.07,.22,3,.025),bikeBlack,side*.42,.59,-.28);
+    }
+    bikeRod([-.08,.42,-.1],[-.18,.08,-.38],.025,bikeMetal,8);
+    // Handlebar, mirrors, headlight, indicators and rear lamp.
+    bikeAdd(new THREE.BoxGeometry(1.02,.065,.07),bikeMetal,0,1.42,.66);
+    for(const side of [-1,1]){
+      bikeRod([side*.34,1.43,.66],[side*.48,1.72,.62],.018,bikeMetal,8);
+      const mirror=bikeAdd(new THREE.SphereGeometry(.105,14,10),bikeChrome,side*.49,1.76,.62);mirror.scale.set(1,.72,.28);
+      bikeAdd(new THREE.CylinderGeometry(.055,.055,.12,12),bikeBlack,side*.52,1.08,.77);
+      bikeAdd(new THREE.SphereGeometry(.07,12,8),new THREE.MeshStandardMaterial({color:0xffa52c,emissive:0x9b4300}),side*.52,1.08,.84);
+    }
+    const lamp=bikeAdd(new THREE.SphereGeometry(.18,18,14),new THREE.MeshStandardMaterial({color:0xffefbd,emissive:0xffd16c,emissiveIntensity:.75}),0,1.19,.82);
+    const tail=bikeAdd(new THREE.BoxGeometry(.24,.12,.1),new THREE.MeshStandardMaterial({color:0xe43b31,emissive:0x79100b,emissiveIntensity:.55}),0,1.12,-1.03);
+    bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
+    bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
     motorcycle.position.set(2,0,8);scene.add(motorcycle);
     let bikeVelocity=0,bikeSteer=0;
 
