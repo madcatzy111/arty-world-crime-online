@@ -136,9 +136,9 @@ function Game() {
     const facadeNormal=makeNormalTexture(facadeMap.image,1.1);
     const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:8);
     [asphaltMap,concreteMap,terrainMap,facadeMap,asphaltNormal,concreteNormal,terrainNormal,facadeNormal].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
-    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality?.12:.22,mobileQuality?.12:.22),roughness:1});
-    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality?.2:.34,mobileQuality?.2:.34),roughness:0.98});
-    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality?.14:.24,mobileQuality?.14:.24),roughness:0.96});
+    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.12 : 0.22,mobileQuality?.12:.22),roughness:1});
+    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.20 : 0.34,mobileQuality?.2:.34),roughness:0.98});
+    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.14 : 0.24,mobileQuality?.14:.24),roughness:0.96});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
@@ -257,7 +257,7 @@ function Game() {
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
-        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality?.10:.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
+        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
         box(w+1,.24,d+1,cap,x,h+.12,z,false);
