@@ -70,7 +70,10 @@ function Game() {
     const cpuCores = navigator.hardwareConcurrency || 4;
     const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 0.85 : 1.5));
+    let adaptivePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.65:0.85):1.5);
+    const minPixelRatio=mobileQuality?(lowEndDevice?0.5:0.6):1;
+    const maxPixelRatio=mobileQuality?(lowEndDevice?0.72:0.9):1.5;
+    renderer.setPixelRatio(adaptivePixelRatio);
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = !mobileQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -842,6 +845,8 @@ function Game() {
       setHint('ขึ้นขี่แล้ว • ปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอยหลัง');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
+    const assetWorldPosition=new THREE.Vector3();
+    let frameTimeAverage=16.7,qualitySampleFrames=0;
     const clock=new THREE.Clock();
     const hemiScene=scene;
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
@@ -855,7 +860,20 @@ function Game() {
 
     const animate=()=>{
       frame=requestAnimationFrame(animate);
-      const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
+      const now=performance.now(), frameMs=now-previous, dt=Math.min(frameMs/1000,.04); previous=now;
+      if(mobileQuality){
+        frameTimeAverage=frameTimeAverage*.92+frameMs*.08;
+        qualitySampleFrames++;
+        if(qualitySampleFrames>=45){
+          qualitySampleFrames=0;
+          const nextRatio=frameTimeAverage>38?Math.max(minPixelRatio,adaptivePixelRatio-.08):frameTimeAverage<23?Math.min(maxPixelRatio,adaptivePixelRatio+.025):adaptivePixelRatio;
+          if(Math.abs(nextRatio-adaptivePixelRatio)>.005){
+            adaptivePixelRatio=nextRatio;
+            renderer.setPixelRatio(adaptivePixelRatio);
+            renderer.setSize(host.clientWidth,host.clientHeight,false);
+          }
+        }
+      }
       modelMixers.forEach(mixer=>mixer.update(dt));
       const keys=input.current;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
@@ -910,8 +928,9 @@ function Game() {
         assetLodMeshes.forEach(mesh=>{
           const limit=mesh.userData.assetLodDistance;
           if(!limit)return;
-          const dx=mesh.getWorldPosition(new THREE.Vector3()).x-px;
-          const dz=mesh.getWorldPosition(new THREE.Vector3()).z-pz;
+          mesh.getWorldPosition(assetWorldPosition);
+          const dx=assetWorldPosition.x-px;
+          const dz=assetWorldPosition.z-pz;
           const range=mobileQuality?limit:limit*1.8;
           mesh.visible=dx*dx+dz*dz<range*range;
         });
