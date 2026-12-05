@@ -187,36 +187,32 @@ function Game() {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
       mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh;
     };
-    // Smooth, high-detail tropical trees with rounded canopy forms.
+    // Tropical broadleaf trees: varied crowns, visible roots and mobile-friendly geometry.
     const tree = (x,z,s=1) => {
-      const bark=mat(0x68432d,.96),leafMats=[mat(0x315f35,.94),mat(0x477c3c,.92),mat(0x5c9148,.92)];
-      if(mobileQuality){
-        const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.34*s,3.15*s,10,2),bark);
-        trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
-        for(let b=0;b<3;b++){
-          const branch=new THREE.Mesh(new THREE.CylinderGeometry(.055*s,.11*s,1.15*s,7),bark);
-          branch.position.set(x+(b-1)*.38*s,2.55*s,z+(b%2?.22:-.22)*s);
-          branch.rotation.z=(b-1)*.38;branch.castShadow=true;scene.add(branch);
-        }
-        const crowns=[[0,3.25,0,1.18],[-.58,3.05,.12,.78],[.58,3.08,-.12,.8],[0,3.82,.08,.86]];
-        crowns.forEach((p,i)=>{
-          const crown=new THREE.Mesh(new THREE.SphereGeometry(p[3]*s,12,9),leafMats[i%3]);
-          crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);crown.scale.y=1.12;
-          crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
-        });
-        return;
+      const bark=mat(0x68432d,.96),leafMats=[mat(0x294f30,.98),mat(0x3d7138,.96),mat(0x588b45,.94),mat(0x71984d,.96)];
+      const rootCount=mobileQuality?3:5;
+      for(let r=0;r<rootCount;r++){
+        const a=r*Math.PI*2/rootCount;
+        const root=new THREE.Mesh(new THREE.CylinderGeometry(.035*s,.19*s,1.05*s,6),bark);
+        root.position.set(x+Math.cos(a)*.38*s,.34*s,z+Math.sin(a)*.38*s);
+        root.rotation.z=Math.cos(a)*.42;root.rotation.x=Math.sin(a)*.42;root.castShadow=true;scene.add(root);
       }
-      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.38*s,3.15*s,18,3),bark);
-      trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
-      for(let b=0;b<4;b++){
-        const branch=new THREE.Mesh(new THREE.CylinderGeometry(.07*s,.13*s,1.55*s,14,2),bark);
-        branch.position.set(x+(b%2?1:-1)*.48*s,2.45*s,z+(b<2?-.35:.35)*s);
-        branch.rotation.z=(b%2?-.65:.65);branch.rotation.x=(b<2?.28:-.28);branch.castShadow=true;scene.add(branch);
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.16*s,.4*s,3.35*s,mobileQuality?10:18,3),bark);
+      trunk.position.set(x,1.65*s,z);trunk.castShadow=true;trunk.receiveShadow=true;scene.add(trunk);
+      const branchCount=mobileQuality?3:5;
+      for(let b=0;b<branchCount;b++){
+        const a=b*Math.PI*2/branchCount;
+        const branch=new THREE.Mesh(new THREE.CylinderGeometry(.045*s,.12*s,1.45*s,mobileQuality?6:10,2),bark);
+        branch.position.set(x+Math.cos(a)*.52*s,2.55*s,z+Math.sin(a)*.52*s);
+        branch.rotation.z=Math.cos(a)*.62;branch.rotation.x=-Math.sin(a)*.62;branch.castShadow=true;scene.add(branch);
       }
-      const crownPositions=[[0,3.35,0],[-.78,3.05,.18],[.78,3.12,-.12],[0,4.05,.1],[-.38,3.65,-.62],[.42,3.62,.62]];
-      crownPositions.forEach((p,i)=>{
-        const crown=new THREE.Mesh(new THREE.SphereGeometry((i===0?1.28:.86)*s,20,16),leafMats[i%3]);
-        crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);crown.scale.y=1.08;crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
+      const crowns=[[0,3.45,0,1.18],[-.72,3.18,.18,.82],[.72,3.22,-.16,.86],[0,4.12,.12,.9],[-.4,3.78,-.62,.72],[.42,3.72,.62,.76]];
+      const crownSegments=mobileQuality?12:20;
+      crowns.forEach((p,i)=>{
+        const crown=new THREE.Mesh(new THREE.SphereGeometry(p[3]*s,crownSegments,mobileQuality?9:15),leafMats[i%leafMats.length]);
+        crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);
+        crown.scale.set(1,1.08+(i%2)*.08,1.02);crown.rotation.y=(i*1.7)%Math.PI;
+        crown.castShadow=!mobileQuality;crown.receiveShadow=true;scene.add(crown);
       });
     };
 
@@ -255,23 +251,28 @@ function Game() {
     }
     grassInstances.count=grassCount;grassInstances.instanceMatrix.needsUpdate=true;
     // Palm trees add a recognisable tropical silhouette at major roads and districts.
+    // Instanced Thai-style tropical palms remain enabled on phones at a reduced density.
+    const palmCount=mobileQuality?28:90,palmFronds=7;
     const palmTrunkGeo=new THREE.CylinderGeometry(.16,.34,5.8,7);
-    const palmTrunkMat=mat(0x795438,.98),palmLeafGeo=new THREE.ConeGeometry(2.15,.42,7);
+    const palmTrunkMat=mat(0x795438,.98),palmLeafGeo=new THREE.ConeGeometry(2.45,.34,7);
     const palmLeafMat=mat(0x347447,.95);
-    const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,mobileQuality?0:90);
-    const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,mobileQuality?0:450);
-    for(let i=0;i<(mobileQuality?0:90);i++){
+    const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,palmCount);
+    const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,palmCount*palmFronds);
+    palmTrunks.castShadow=!mobileQuality;palmLeaves.castShadow=!mobileQuality;
+    for(let i=0;i<palmCount;i++){
       const x=(rand()-.5)*1750,z=(rand()-.5)*1750;
       if(Math.abs(x%150)<20||Math.abs(z%150)<20)continue;
       if(Math.abs(x)<100&&Math.abs(z)<130)continue;
-      dummy.position.set(x,2.9,z);dummy.scale.setScalar(.8+rand()*.45);dummy.rotation.z=(rand()-.5)*.16;dummy.updateMatrix();palmTrunks.setMatrixAt(i,dummy.matrix);
-      for(let f=0;f<5;f++){
-        dummy.position.set(x+Math.cos(f*Math.PI*2/5)*.95,5.6+rand()*.35,z+Math.sin(f*Math.PI*2/5)*.95);
-        dummy.scale.set(1,1,1);dummy.rotation.set(.45, f*Math.PI*2/5, (rand()-.5)*.28);dummy.updateMatrix();
-        palmLeaves.setMatrixAt(i*5+f,dummy.matrix);
+      const scale=.78+rand()*.48;
+      dummy.position.set(x,2.9*scale,z);dummy.scale.setScalar(scale);dummy.rotation.z=(rand()-.5)*.16;dummy.updateMatrix();palmTrunks.setMatrixAt(i,dummy.matrix);
+      for(let f=0;f<palmFronds;f++){
+        const angle=f*Math.PI*2/palmFronds;
+        dummy.position.set(x+Math.cos(angle)*1.02*scale,5.6*scale+rand()*.3,z+Math.sin(angle)*1.02*scale);
+        dummy.scale.set(scale,scale,scale);dummy.rotation.set(.42,angle,(rand()-.5)*.24);dummy.updateMatrix();
+        palmLeaves.setMatrixAt(i*palmFronds+f,dummy.matrix);
       }
     }
-    palmTrunks.count=mobileQuality?0:90;palmLeaves.count=mobileQuality?0:450;palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
+    palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
     const skyMaterial = new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide});
