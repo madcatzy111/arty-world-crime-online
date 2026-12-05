@@ -9,7 +9,7 @@ function Game() {
   const [speed, setSpeed] = useState(false);
   const [driving, setDriving] = useState(false);
   const drivingRef = useRef(false);
-  const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false });
+  const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false });
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
@@ -20,9 +20,9 @@ function Game() {
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bbfd0);
     scene.fog = new THREE.FogExp2(0xa9c7d0, 0.0016);
-    const camera = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 1800);
+    const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -344,7 +344,7 @@ function Game() {
       }
       drivingRef.current=true;
       bikeVelocity=0;
-      setHint('ขึ้นขี่มอเตอร์ไซค์แล้ว • กด USE เพื่อลง');
+      setHint('ขึ้นขี่แล้ว • จอยซ้ายเลี้ยวอิสระ • GAS เร่ง • BRAKE เบรก');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const clock=new THREE.Clock();
@@ -367,9 +367,11 @@ function Game() {
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
-        bikeVelocity=THREE.MathUtils.damp(bikeVelocity,forward*(keys.sprint||speed?17:9),3.2,dt);
-        bikeSteer=THREE.MathUtils.damp(bikeSteer,side,5,dt);
-        motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.16);
+        const targetSpeed=(keys.gas||keys.forward||keys.sprint||speed)?19:0;
+        bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);
+        if(keys.brake) bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
+        bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);
+        motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
         const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
         const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         const bikeBlocked=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
@@ -392,7 +394,7 @@ function Game() {
       pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.22);});
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=7.8, horizontal=Math.cos(pitch)*distance;
-      const cameraYaw=drivingRef.current?motorcycle.rotation.y:yaw;
+      const cameraYaw=yaw;
       const desired=new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.position.lerp(desired,1-Math.pow(.001,dt)); camera.lookAt(cameraTarget);
       renderer.render(scene,camera);
@@ -419,9 +421,9 @@ function Game() {
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
     <div className="mobile-controls">
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('back',true)} onPointerUp={()=>setMove('back',false)} onPointerLeave={()=>setMove('back',false)} onPointerCancel={()=>setMove('back',false)}>◀<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('forward',true)} onPointerUp={()=>setMove('forward',false)} onPointerLeave={()=>setMove('forward',false)} onPointerCancel={()=>setMove('forward',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.6.2 • MOBILE DRIVING CONTROLS</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.7.0 • GTA-STYLE DRIVING HUD</span></footer>
   </main>;
 }
 
