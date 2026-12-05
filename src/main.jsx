@@ -259,15 +259,6 @@ function Game() {
       cloud.position.set(-75+(i*29)%160,34+(i%3)*5,-95+(i*37)%180); scene.add(cloud);
     }
 
-    // Thai town street, sidewalks, canal and market blocks.
-    box(15,0.12,220,roadMat,0,0,-10,false);
-    box(4,0.2,220,sidewalkMat,-9.5,0.02,-10,false);
-    box(4,0.2,220,sidewalkMat,9.5,0.02,-10,false);
-    for (let z=-112; z<100; z+=12) box(0.06,0.025,4,mat(0xf2eee0),0,0.08,z,false);
-    box(32,0.15,20,sandMat,35,-0.02,24,false);
-    box(34,0.5,30,waterMat,55,-0.3,35,false);
-    box(9,0.12,22,sidewalkMat,18,0.04,25,false);
-
     const buildingBlockers = [];
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
@@ -477,7 +468,7 @@ function Game() {
       face.position.set(x,5,z+.28);scene.add(face);
       return board;
     };
-    sign('KHEHA BANG PHLI',0,118,0x145b70);
+    sign('SIAM BAY CITY',0,118,0x145b70);
     sign('BANG PHLI MARKET',300,0,0x8a4b2c);
     sign('SAMUT PRAKAN CITY',-300,-150,0x31583f);
     sign('INDUSTRIAL ZONE',450,300,0x454b58);
@@ -673,6 +664,176 @@ function Game() {
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.36),new THREE.MeshStandardMaterial({color:0xffe7b3,emissive:0xffcf7b,emissiveIntensity:.38}));lamp.position.set(.95,5.55,0);pole.add(lamp);pole.position.set(cx+side*44,0,cz+42);scene.add(pole);
     }
 
+    // SIAM BAY CITY — completely new metropolitan map, replacing the former Kheha town layout.
+    // A dense downtown core, elevated-style ring boulevards, airport, harbour, stadium and suburbs.
+    const lanePaint=mat(0xf2eee2,.72), curbPaint=mat(0xb8b9b4,.9), districtTrim=mat(0xe3e0d7,.82);
+    const roadLine=(x,z,w,d)=>box(w,.035,d,lanePaint,x,.13,z,false);
+    // Four-lane central boulevards and a rectangular orbital expressway.
+    box(34,.18,2600,roadMat,0,.02,0,false);
+    box(2600,.18,34,roadMat,0,.02,0,false);
+    for(const p of [-900,-600,-300,300,600,900]){
+      box(18,.16,2500,roadMat,p,.015,0,false);
+      box(2500,.16,18,roadMat,0,.015,p,false);
+    }
+    for(const side of [-1,1]){
+      box(.65,.2,2500,curbPaint,side*18,.12,0,false);
+      box(2500,.2,.65,curbPaint,0,.12,side*18,false);
+    }
+    for(let q=-1200;q<=1200;q+=(mobileQuality?72:22)){
+      roadLine(-5,q,.22,8);roadLine(5,q,.22,8);
+      roadLine(q,-5,8,.22);roadLine(q,5,8,.22);
+    }
+    // Broad orbital road is built as four clear straight segments for stable mobile rendering.
+    box(30,.18,1560,roadMat,-780,.025,0,false);
+    box(30,.18,1560,roadMat,780,.025,0,false);
+    box(1560,.18,30,roadMat,0,.025,-780,false);
+    box(1560,.18,30,roadMat,0,.025,780,false);
+    for(const p of [-780,780]){
+      for(let q=-740;q<=740;q+=mobileQuality?96:28){
+        roadLine(p-7,q,.18,7);roadLine(p+7,q,.18,7);
+        roadLine(q,p-7,7,.18);roadLine(q,p+7,7,.18);
+      }
+    }
+    // Elevated expressway flyovers at the east and south approaches.
+    for(const [x,z,length,rot] of [[520,0,440,Math.PI/2],[0,520,440,0]]){
+      const deck=box(22,.9,length,mat(0x555b60,.82),x,5.2,z,false);deck.rotation.y=rot;
+      for(let k=-2;k<=2;k++)box(.5,5.2,.5,mat(0x858b8c),x+k*8,2.6,z-length*.38,false);
+      for(let q=-length/2+18;q<length/2;q+=18){
+        const rail=box(.35,.75,1.2,mat(0x9ca5a7),x+11,5.9,z+q,false);rail.rotation.y=rot;
+      }
+    }
+    // New district signage.
+    const sign=(label,x,z,color=0x174d68)=>{
+      box(18,3.8,.55,mat(color),x,6,z,false);
+      const canvas=document.createElement('canvas');canvas.width=640;canvas.height=144;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,320,72);
+      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(17.2,3.2),new THREE.MeshBasicMaterial({map:texture,transparent:true}));
+      face.position.set(x,6,z+.31);scene.add(face);
+    };
+    sign('SIAM BAY CITY',0,92,0x123d5c);
+    sign('DOWNTOWN • FINANCIAL DISTRICT',0,-330,0x244a69);
+    sign('INTERNATIONAL AIRPORT',-930,-360,0x365a71);
+    sign('EASTERN CONTAINER PORT',930,420,0x48535b);
+    sign('OLD TOWN • RIVERSIDE',-660,720,0x8b5737);
+    sign('INDUSTRIAL PARK',420,930,0x48535b);
+    sign('METRO STADIUM',-620,-900,0x356443);
+
+    // Downtown skyline: glass towers with varied silhouettes and illuminated roof crowns.
+    const tower=(x,z,w,d,h,color,accent=0x6aa4b9)=>{
+      const shell=box(w,h,d,mat(color,.34,.28),x,h/2,z,false);
+      box(w+1,.7,d+1,mat(0x384b58,.42,.3),x,h+.35,z,false);
+      for(let floor=1;floor<h/3;floor++){
+        box(w+.08,.12,d+.08,mat(accent,.32,.35),x,floor*3,z,false);
+      }
+      box(w*.56,.7,d*.56,mat(0x344b59,.42,.4),x,h+.95,z,false);
+      return shell;
+    };
+    const towers=[
+      [-230,-230,42,38,62,0x9baeb6],[-125,-245,34,32,44,0x8c9fa8],[10,-235,48,42,82,0x9eafb5],[145,-235,38,34,56,0x7d939f],[255,-225,34,34,38,0xb7b8b1],
+      [-250,-115,36,32,46,0x8b9eaa],[-135,-110,46,40,70,0x9caeb8],[5,-105,54,46,96,0x819ba8],[155,-110,42,38,66,0xaab8bd],[260,-105,32,30,42,0x9caaa9],
+      [-240,35,36,34,48,0xb1b4ad],[-125,45,42,38,62,0x8299a5],[25,40,46,42,76,0xa6b4ba],[165,40,42,38,52,0x899da6],[270,45,34,34,40,0xb6b8b0],
+      [-190,190,40,34,46,0x9eaaa9],[-70,195,34,32,58,0x8ba1aa],[70,195,42,36,66,0xaab5b6],[190,190,38,34,48,0x8a9aa1]
+    ];
+    towers.forEach(t=>tower(...t));
+    // Downtown street-level podiums and parking decks.
+    for(let i=0;i<8;i++){
+      const x=-260+(i%4)*175,z=285+Math.floor(i/4)*48;
+      building(x,z,48,30,9+(i%3)*2,[0xd5d8d4,0xbfcbd0,0xd9d2c6][i%3],0x53616b);
+      box(54,.3,36,mat(0x3c454a),x,10+(i%3)*2,z,false);
+    }
+    // Residential suburbs: apartment clusters, townhouses and pocket parks north-west.
+    for(let row=0;row<5;row++)for(let col=0;col<6;col++){
+      const x=-1050+col*58,z=520+row*54;
+      building(x,z,30,24,12+(col%3)*5,[0xc9d2d0,0xd8cbb8,0xb9c7ce,0xdedbd1][(row+col)%4],0x65727a);
+      if((row+col)%2===0)tree(x+22,z+18,.9);
+    }
+    for(let i=0;i<22;i++){
+      const x=520+(i%6)*38,z=-850+Math.floor(i/6)*42;
+      building(x,z,22,18,5+(i%3)*2,[0xd8c8b2,0xc5d2ce,0xe0d9c9][i%3],0x8a5140);
+      if(i%3===0)tree(x+15,z+12,.85);
+    }
+    // Central riverfront promenade and canal system.
+    box(78,.6,820,waterMat,1110,-.34,160,false);
+    box(104,.35,18,mat(0x777d7d),1058,.18,220,false);
+    box(104,.35,18,mat(0x777d7d),1058,.18,-60,false);
+    for(let z=-220;z<=520;z+=72){
+      building(1000,z,34,25,7+(z%3)*1.2,z%2?0xd2c8b7:0xbfcfce,0x765144);
+      tree(960,z+18,.9);
+    }
+    // Eastern container harbour with cranes, stacked containers and loading yards.
+    box(340,.2,260,mat(0x747b7a),900,.02,600,false);
+    for(let i=0;i<18;i++){
+      const x=760+(i%6)*54,z=500+Math.floor(i/6)*62;
+      const colors=[0x9c4639,0x315c7b,0x657b55,0xb18a43,0x59616a];
+      box(38,5.5,18,mat(colors[i%colors.length]),x,2.8,z);
+      if(i%2===0)box(38,.12,.12,mat(0xd6d1c2),x,5.6,z-8.8,false);
+      box(.12,5.2,18,mat(0x252f36),x-18.5,2.8,z,false);
+    }
+    for(let i=0;i<3;i++){
+      const crane=new THREE.Group();
+      const mast=new THREE.Mesh(new THREE.BoxGeometry(1.4,30,1.4),mat(0xc1a65e));mast.position.y=15;crane.add(mast);
+      const boom=new THREE.Mesh(new THREE.BoxGeometry(2,2,48),mat(0xc1a65e));boom.position.set(0,29,-18);crane.add(boom);
+      const brace=new THREE.Mesh(new THREE.BoxGeometry(.7,26,.7),mat(0x7c6c4a));brace.position.set(0,17,-16);brace.rotation.x=-.65;crane.add(brace);
+      crane.position.set(690+i*180,0,720);scene.add(crane);
+    }
+    // International airport and runway west of the city.
+    box(520,.18,76,mat(0x343a3e),-920,.02,-360,false);
+    for(let z=-600;z<=-120;z+=36)box(2,.035,15,mat(0xf3f0df),-920,.13,z,false);
+    for(const side of [-1,1])box(1.1,.08,500,mat(0xd9d9d2),-920+side*34,.13,-360,false);
+    building(-690,-360,120,28,15,0xc8d0d0,0x536d7b);
+    building(-690,-420,82,24,10,0xd8d8d0,0x64747a);
+    for(let i=0;i<5;i++)box(12,2.4,10,mat(0x9aa6a8),-740+i*24,-.0,-330,false);
+    // Stadium and surrounding sports campus south-west.
+    box(180,.18,140,mat(0x4a8150),-620,.02,-900,false);
+    box(120,.14,82,mat(0x39754b),-620,.14,-900,false);
+    box(126,.1,88,mat(0x2c6c44),-620,.22,-900,false);
+    for(const side of [-1,1])for(let row=0;row<4;row++)box(8,.42,100,mat(0xb4b7b2),-620+side*72,1+row*.5,-900,false);
+    building(-620,-805,95,22,16,0xd4d5ce,0x53616c);
+    // Civic landmarks in the new city: hospital, police HQ, mall and central fuel stop.
+    building(-520,600,68,38,18,0xe2e7e3,0x77868b);
+    building(-455,600,34,30,10,0xd5e0df,0x71848b);
+    box(26,.4,14,mat(0x315b70),-520,4,580,false);
+    box(2,5,.4,mat(0xf5f4ed),-520,8.2,579,false);
+    box(5,1.4,.45,mat(0xc83d3d),-520,8.2,579,false);
+    sign('SIAM BAY GENERAL HOSPITAL',-520,650,0x23647a);
+    building(520,650,62,34,12,0xd8d9d2,0x536477);
+    building(585,650,34,30,8,0xd9d4c5,0x9b493b);
+    for(let i=0;i<3;i++)box(9,3.8,.4,mat(0x354b60),490+i*22,2,632,false);
+    sign('POLICE & EMERGENCY HQ',550,690,0x284c6c);
+    building(420,-260,92,52,17,0xd9d5cb,0x5e6870);
+    box(112,.18,82,mat(0x8e9691),420,.02,-330,false);
+    for(let i=0;i<8;i++){const x=370+(i%4)*34;box(15,.2,9,mat([0x9b4a3c,0x376b83,0x557b4d][i%3]),x,.2,-310-Math.floor(i/4)*20,false);if(i%2===0)tree(x,-375,.8);}
+    sign('GRAND SIAM MALL',420,-205,0x8b5433);
+    building(300,850,34,24,7,0xd8d4c8,0x3c7184);
+    box(78,.5,34,mat(0xd6d6cf),300,5.1,850);
+    for(let x=270;x<=330;x+=20){box(.65,4.8,.65,districtTrim,x,2.5,835);box(2.4,1.4,1.4,mat(0xd04a3e),x,1.1,850);}
+    sign('CITY FUEL & 24H MART',300,890,0x346c56);
+    // Distinct street furniture, traffic lights and planted medians.
+    const utilityMat=mat(0x4e555a,.9);
+    for(const x of [-36,36])for(let z=-1000;z<=1000;z+=100){
+      const pole=new THREE.Group();
+      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,8,9),utilityMat);shaft.position.y=4;pole.add(shaft);
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(2.6,.14,.16),utilityMat);arm.position.set(x<0?1:-1,7.2,0);pole.add(arm);
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:.24}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);
+      pole.position.set(x,0,z);scene.add(pole);
+    }
+    for(const [x,z] of [[-18,-18],[18,18],[-618,-900],[420,-330],[900,600]]){
+      const head=box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);
+      for(let i=0;i<3;i++){
+        const color=[0xe33e35,0xe9b63e,0x36c66b][i];
+        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22}));
+        bulb.position.set(x,5.05-i*.42,z+.31);scene.add(bulb);
+      }
+    }
+    for(let i=0;i<(mobileQuality?20:85);i++){
+      const x=((i*149)%2100)-1050,z=((i*233)%2100)-1050;
+      if(Math.abs(x%150)<22||Math.abs(z%150)<22)continue;
+      if(Math.abs(x)<330&&Math.abs(z)<330)continue;
+      if(Math.abs(x)>1080||Math.abs(z)>1080)continue;
+      if(i%3===0)tree(x,z,.75+(i%4)*.12);
+      else building(x,z,14+(i%3)*4,13+(i%2)*4,5+(i%4)*2,[0xd4c8b7,0xc1cdca,0xe0d9cc][i%3],0x795144);
+    }
     // World edge scenery fades into green fields rather than a hard visible boundary.
     for(let i=0;i<(mobileQuality?18:180);i++){
       const angle=i*2.399, radius=900+(i%5)*32;
@@ -739,14 +900,14 @@ function Game() {
       npc.position.set(x,0,z);scene.add(npc);
       pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
     };
-    for(let i=0;i<(mobileQuality?6:18);i++)makePed(145+(i%6)*8,130+Math.floor(i/6)*12,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
+    for(let i=0;i<(mobileQuality?6:18);i++)makePed(-100+(i%6)*24,110+Math.floor(i/6)*16,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // More local residents around the market, park and residential walkways.
-    for(let i=0;i<8;i++)makePed(285+(i%4)*12,12+Math.floor(i/4)*12,[0x397b9b,0xb65c45,0x638d55,0xd5b978][i%4]);
-    for(let i=0;i<6;i++)makePed(48+(i%3)*12,158+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
+    for(let i=0;i<8;i++)makePed(390+(i%4)*14,-300+Math.floor(i/4)*18,[0x397b9b,0xb65c45,0x638d55,0xd5b978][i%4]);
+    for(let i=0;i<6;i++)makePed(-1010+(i%3)*18,520+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
     // Residents, shoppers and civic workers animate around the new landmarks.
-    const civicCrowd=mobileQuality?10:24,civicSpots=[[660,700],[-730,-700],[680,-700],[-300,850],[0,-850]];
+    const civicCrowd=mobileQuality?10:24,civicSpots=[[-520,600],[550,650],[420,-330],[300,850],[-620,-900]];
     for(let i=0;i<civicCrowd;i++){const spot=civicSpots[i%civicSpots.length],row=Math.floor(i/civicSpots.length);makePed(spot[0]-14+(i%3)*13,spot[1]-12+row*8,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);}
-    for(let i=0;i<6;i++)makePed(155+(i%3)*13,178+Math.floor(i/3)*12,[0x3d718d,0xc17c4e,0x627b56][i%3]);
+    for(let i=0;i<6;i++)makePed(420+(i%3)*18,-385+Math.floor(i/3)*18,[0x3d718d,0xc17c4e,0x627b56][i%3]);
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
@@ -1031,12 +1192,12 @@ function Game() {
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
       <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD</b><small>LV. 01 • FREE ROAM</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
-      <div className="server-pill"><i/> KHEHA BANG PHLI • THAILAND</div>
+      <div className="server-pill"><i/> SIAM BAY CITY • THAILAND</div>
       <div className="world-clock-pill">🕒 <b id="world-clock">08:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
       <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
-    <div className="mission"><small>MISSION • FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
+    <div className="mission"><small>MISSION • FREE ROAM</small><b>SIAM BAY CITY • THAILAND</b><span>{hint}</span></div>
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
     <div className="minimap"><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>MAP</small></div>
     <div className="mobile-controls">
@@ -1057,7 +1218,7 @@ function Game() {
     {panel && <section className="game-panel">
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
-      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลบางพลี</b><p>เดินทางไปยังจุดหมายโรงพยาบาล (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลบางพลี',660,790)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Community Mall</b><p>เดินทางไปยังลานหน้าศูนย์การค้าบางพลี แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Community Mall',680,-760)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
+      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยังจุดหมายโรงพยาบาล (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,600)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>เดินทางไปยังลานหน้าศูนย์การค้าบางพลี แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
       {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
       {panel==='home' && <div className="panel-grid">{[['🏠','ห้องเช่าเคหะบางพลี',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
