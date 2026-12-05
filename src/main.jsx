@@ -79,6 +79,58 @@ function Game() {
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(2200,2200), groundMat);
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
+    // Procedural tropical roadside ecology: instanced vegetation keeps draw calls low.
+    const foliageGroup=new THREE.Group(); scene.add(foliageGroup);
+    const shrubGeo=new THREE.IcosahedronGeometry(1,1);
+    const shrubMats=[mat(0x477747,.98),mat(0x5b8b4c,.98),mat(0x386641,.98)];
+    const shrubInstances=shrubMats.map(m=>new THREE.InstancedMesh(shrubGeo,m,260));
+    shrubInstances.forEach(mesh=>{mesh.castShadow=true;mesh.receiveShadow=true;foliageGroup.add(mesh);});
+    const grassGeo=new THREE.ConeGeometry(.16,.65,5);
+    const grassMat=mat(0x6d8d4b,1);
+    const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,1250);
+    grassInstances.receiveShadow=true;foliageGroup.add(grassInstances);
+    const dummy=new THREE.Object3D();
+    let shrubCounts=[0,0,0], grassCount=0, seed=9137;
+    const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<260;i++){
+      const x=(rand()-.5)*1900,z=(rand()-.5)*1900;
+      // Keep road corridors and the central Kheha market/play area clear.
+      if(Math.abs(x%150)<17||Math.abs(z%150)<17)continue;
+      if(Math.abs(x)<75&&Math.abs(z)<115)continue;
+      const type=i%3,mesh=shrubInstances[type],idx=shrubCounts[type]++;
+      dummy.position.set(x,.48,z);const scale=.65+rand()*.9;
+      dummy.scale.set(scale,.55+rand()*.65,scale);dummy.rotation.y=rand()*Math.PI*2;dummy.updateMatrix();
+      mesh.setMatrixAt(idx,dummy.matrix);
+    }
+    shrubInstances.forEach((mesh,i)=>{mesh.count=shrubCounts[i];mesh.instanceMatrix.needsUpdate=true;});
+    for(let i=0;i<1250;i++){
+      const x=(rand()-.5)*1950,z=(rand()-.5)*1950;
+      if(Math.abs(x%150)<13||Math.abs(z%150)<13)continue;
+      if(Math.abs(x)<65&&Math.abs(z)<105)continue;
+      dummy.position.set(x,.12,z);dummy.scale.set(.65+rand()*.8,.65+rand()*.9,.65+rand()*.8);
+      dummy.rotation.y=rand()*Math.PI*2;dummy.updateMatrix();grassInstances.setMatrixAt(grassCount++,dummy.matrix);
+    }
+    grassInstances.count=grassCount;grassInstances.instanceMatrix.needsUpdate=true;
+    // Palm trees add a recognisable tropical silhouette at major roads and districts.
+    const palmTrunkGeo=new THREE.CylinderGeometry(.16,.34,5.8,7);
+    const palmTrunkMat=mat(0x795438,.98),palmLeafGeo=new THREE.ConeGeometry(2.15,.42,7);
+    const palmLeafMat=mat(0x347447,.95);
+    const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,90);
+    const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,450);
+    for(let i=0;i<90;i++){
+      const x=(rand()-.5)*1750,z=(rand()-.5)*1750;
+      if(Math.abs(x%150)<20||Math.abs(z%150)<20)continue;
+      if(Math.abs(x)<100&&Math.abs(z)<130)continue;
+      dummy.position.set(x,2.9,z);dummy.scale.setScalar(.8+rand()*.45);dummy.rotation.z=(rand()-.5)*.16;dummy.updateMatrix();palmTrunks.setMatrixAt(i,dummy.matrix);
+      for(let f=0;f<5;f++){
+        dummy.position.set(x+Math.cos(f*Math.PI*2/5)*.95,5.6+rand()*.35,z+Math.sin(f*Math.PI*2/5)*.95);
+        dummy.scale.set(1,1,1);dummy.rotation.set(.45, f*Math.PI*2/5, (rand()-.5)*.28);dummy.updateMatrix();
+        palmLeaves.setMatrixAt(i*5+f,dummy.matrix);
+      }
+    }
+    palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
+    palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
+
     const sky = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
     scene.add(sky);
     const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
