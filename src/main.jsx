@@ -440,7 +440,7 @@ function Game() {
       }
       drivingRef.current=true;
       bikeVelocity=0;
-      setHint('ขึ้นขี่แล้ว • จอยซ้ายเลี้ยวอิสระ • GAS เร่ง • BRAKE เบรก');
+      setHint('ขึ้นขี่แล้ว • ปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอยหลัง');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const clock=new THREE.Clock();
@@ -463,7 +463,7 @@ function Game() {
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
-        const targetSpeed=(keys.gas||keys.forward||keys.sprint||speed)?19:0;
+        const targetSpeed=keys.back?-8:((keys.gas||keys.forward||keys.sprint||speed)?19:0);
         bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);
         if(keys.brake) bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
         bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);
@@ -513,14 +513,25 @@ function Game() {
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
-    <header className="top-hud"><div className="brand"><span className="brand-mark">AW</span><div><b>ARTY WORLD</b><small>CRIME ONLINE</small></div></div><div className="server-pill"><i/> KHEHA BANG PHLI • THAILAND</div><button className="menu-btn" onClick={()=>setHint('ระบบเมนูกำลังพัฒนา')}>☰</button></header>
-    <div className="mission"><small>FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
+    <header className="top-hud">
+      <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD</b><small>LV. 01 • FREE ROAM</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
+      <div className="server-pill"><i/> KHEHA BANG PHLI • THAILAND</div>
+      <button className="menu-btn" onClick={()=>setHint('ระบบเมนูกำลังพัฒนา')}>☰</button>
+    </header>
+    <div className="mission"><small>MISSION • FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
+    <div className="minimap"><div className="map-grid"/><i className="map-player">▲</i><b>N</b><small>MAP</small></div>
     <div className="mobile-controls">
-      <div className="stick-zone" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
+      <div className="direction-pad">
+        <button className="dir-btn left" onPointerDown={()=>setMove('left',true)} onPointerUp={()=>setMove('left',false)} onPointerLeave={()=>setMove('left',false)} onPointerCancel={()=>setMove('left',false)}>◀</button>
+        <button className="dir-btn right" onPointerDown={()=>setMove('right',true)} onPointerUp={()=>setMove('right',false)} onPointerLeave={()=>setMove('right',false)} onPointerCancel={()=>setMove('right',false)}>▶</button>
+        <button className="dir-btn forward" onPointerDown={()=>setMove('forward',true)} onPointerUp={()=>setMove('forward',false)} onPointerLeave={()=>setMove('forward',false)} onPointerCancel={()=>setMove('forward',false)}>▲</button>
+        <button className="dir-btn reverse" onPointerDown={()=>setMove('back',true)} onPointerUp={()=>setMove('back',false)} onPointerLeave={()=>setMove('back',false)} onPointerCancel={()=>setMove('back',false)}>{driving?'REV':'▼'}</button>
+        <small>{driving?'STEER':'MOVE'}</small>
+      </div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)} onPointerCancel={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.9.0 • ROAD & STEERING UPDATE</span></footer>
+    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.0.0 • GTA HUD UPDATE</span></footer>
   </main>;
 }
 
