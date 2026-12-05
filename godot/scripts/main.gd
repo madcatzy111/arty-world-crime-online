@@ -304,7 +304,7 @@ func _input(event: InputEvent) -> void:
 		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
 
 func _process(_delta: float) -> void:
-	if is_instance_valid(info_label) and is_instance_valid(player):
+	if world_ready and is_instance_valid(info_label) and is_instance_valid(player):
 		info_label.text = "ARTY WORLD CRIME ONLINE  •  KHEHA BANG PHLI\nตำแหน่ง: %.0f, %.0f  •  WASD / ปุ่มสัมผัส" % [player.global_position.x, player.global_position.z]
 
 func _physics_process(delta: float) -> void:
