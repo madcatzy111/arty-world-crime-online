@@ -7,6 +7,8 @@ function Game() {
   const mountRef = useRef(null);
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
   const [speed, setSpeed] = useState(false);
+  const [driving, setDriving] = useState(false);
+  const drivingRef = useRef(false);
   const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false });
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
@@ -303,6 +305,23 @@ function Game() {
     const backpack=new THREE.Mesh(new THREE.BoxGeometry(.42,.55,.2),mat(0x594633));backpack.position.set(0,1.42,-.29);backpack.castShadow=true;player.add(backpack);
     player.position.set(0,0,8);
 
+    // Player-owned motorcycle prototype with a mount/dismount interaction.
+    const motorcycle=new THREE.Group();
+    const bikeFrame=mat(0xc52f2f,.48,.25), bikeBlack=mat(0x20252a,.72), bikeMetal=mat(0x8b969b,.35,.7);
+    const bikeBody=new THREE.Mesh(new THREE.BoxGeometry(.48,.48,1.35),bikeFrame);bikeBody.position.set(0,.92,0);bikeBody.castShadow=true;motorcycle.add(bikeBody);
+    const seat=new THREE.Mesh(new THREE.BoxGeometry(.42,.18,.72),bikeBlack);seat.position.set(0,1.22,-.08);motorcycle.add(seat);
+    const tank=new THREE.Mesh(new THREE.SphereGeometry(.36,12,8),bikeFrame);tank.scale.set(.72,.7,1.15);tank.position.set(0,1.25,.35);motorcycle.add(tank);
+    const wheelMeshes=[];
+    for(const z of [-.78,.82]){
+      const tire=new THREE.Mesh(new THREE.TorusGeometry(.36,.09,8,16),bikeBlack);tire.rotation.y=Math.PI/2;tire.position.set(0,.43,z);tire.castShadow=true;motorcycle.add(tire);wheelMeshes.push(tire);
+      const hub=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.13,12),bikeMetal);hub.rotation.z=Math.PI/2;hub.position.set(0,.43,z);motorcycle.add(hub);
+    }
+    const fork=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.72,8),bikeMetal);fork.position.set(0,.82,.78);fork.rotation.x=-.22;motorcycle.add(fork);
+    const handle=new THREE.Mesh(new THREE.BoxGeometry(1.05,.07,.08),bikeMetal);handle.position.set(0,1.35,.68);motorcycle.add(handle);
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),new THREE.MeshStandardMaterial({color:0xffefbd,emissive:0xffd16c,emissiveIntensity:.55}));lamp.position.set(0,1.15,.78);motorcycle.add(lamp);
+    motorcycle.position.set(2,0,8);scene.add(motorcycle);
+    let bikeVelocity=0,bikeSteer=0;
+
     // Collision blockers around building footprints.
     const blockers=[...buildingBlockers,[-17,-8,11,13],[-19,13,13,11],[20,-22,14,13],[21,0,12,11],[35,15,11,10],[35,34,13,11]];
     const cameraTarget=new THREE.Vector3();
@@ -326,19 +345,36 @@ function Game() {
       const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x;
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const moveSpeed=(keys.sprint||speed?8:4.2)*dt;
-      const dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
-      const dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
-      const nx=player.position.x+dx,nz=player.position.z+dz;
-      const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
-      if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-680,680);player.position.z=THREE.MathUtils.clamp(nz,-680,680);}
-      if(moving){player.rotation.y=Math.atan2(dx,dz);animation+=dt*(keys.sprint||speed?13:8);}
-      legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(animation+i*Math.PI)*.55:0;});
-      arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(animation+i*Math.PI)*.4:0;});
+      let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
+      let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
+      if(drivingRef.current){
+        bikeVelocity=THREE.MathUtils.damp(bikeVelocity,forward*(keys.sprint||speed?17:9),3.2,dt);
+        bikeSteer=THREE.MathUtils.damp(bikeSteer,side,5,dt);
+        motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.16);
+        const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
+        const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
+        const bikeBlocked=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
+        if(!bikeBlocked){motorcycle.position.x=THREE.MathUtils.clamp(bx,-680,680);motorcycle.position.z=THREE.MathUtils.clamp(bz,-680,680);}
+        motorcycle.rotation.z=THREE.MathUtils.clamp(-bikeSteer* bikeVelocity*.012,-.22,.22);
+        wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
+        player.position.set(motorcycle.position.x,0,motorcycle.position.z);
+        player.rotation.y=motorcycle.rotation.y;
+        dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
+      }else{
+        const nx=player.position.x+dx,nz=player.position.z+dz;
+        const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
+        if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-680,680);player.position.z=THREE.MathUtils.clamp(nz,-680,680);}
+        if(moving)player.rotation.y=Math.atan2(dx,dz);
+      }
+      if(moving){animation+=dt*(keys.sprint||speed?13:8);}
+      legs.forEach((leg,i)=>{leg.rotation.x=drivingRef.current?-.18:(moving?Math.sin(animation+i*Math.PI)*.55:0);});
+      arms.forEach((arm,i)=>{arm.rotation.x=drivingRef.current?-.12:(moving?-Math.sin(animation+i*Math.PI)*.4:0);});
       traffic.forEach(t=>{t.mesh.position.z+=t.direction*t.speed*dt;if(t.mesh.position.z>125)t.mesh.position.z=-125;if(t.mesh.position.z< -125)t.mesh.position.z=125;});
       pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.22);});
-      cameraTarget.set(player.position.x,1.5,player.position.z);
+      cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=7.8, horizontal=Math.cos(pitch)*distance;
-      const desired=new THREE.Vector3(cameraTarget.x-Math.sin(yaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(yaw)*horizontal);
+      const cameraYaw=drivingRef.current?motorcycle.rotation.y:yaw;
+      const desired=new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.position.lerp(desired,1-Math.pow(.001,dt)); camera.lookAt(cameraTarget);
       renderer.render(scene,camera);
     };
@@ -346,6 +382,19 @@ function Game() {
     return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[speed]);
 
+  const toggleVehicle=()=>{
+    const next=!drivingRef.current;
+    if(next){
+      const distance=Math.hypot(playerPositionRef.current?.x||0,0);
+      drivingRef.current=true;
+      setHint('ขึ้นขี่มอเตอร์ไซค์แล้ว • กด USE อีกครั้งเพื่อลง');
+    }else{
+      drivingRef.current=false;
+      setHint('ลงจากมอเตอร์ไซค์แล้ว');
+    }
+    setDriving(next);
+  };
+  const playerPositionRef=useRef({x:0,z:8});
   const setMove=(key,value)=>{input.current[key]=value;};
   const startStick=e=>{e.preventDefault();joystickRef.current=e.currentTarget;const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
   const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
@@ -360,9 +409,9 @@ function Game() {
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
     <div className="mobile-controls">
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
-      <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={()=>setHint('ยังไม่มีสิ่งที่โต้ตอบได้ใกล้ตัว')}>E<small>USE</small></button></div>
+      <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>{driving?'EXIT':'RIDE'}</small></button></div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.5.0 • WORLD COLLISION UPDATE</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.6.0 • MOTORCYCLE PROTOTYPE</span></footer>
   </main>;
 }
 
