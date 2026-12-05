@@ -14,13 +14,16 @@ var yaw := 0.0
 var pitch := -0.18
 var touch_actions: Dictionary = {}
 var mobile_buttons: Array[Button] = []
+var world_ready := false
+var world_progress := 0
 
 func _ready() -> void:
 	_setup_input()
 	_build_environment()
-	_build_city()
 	_build_player()
 	_build_hud()
+	info_label.text = "ARTY WORLD CRIME ONLINE\nกำลังเตรียมเมืองเคหะบางพลี..."
+	_build_city()
 	get_viewport().size_changed.connect(_layout_hud)
 	_layout_hud()
 	set_process(true)
@@ -125,13 +128,14 @@ func _build_city() -> void:
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261206
-	for x in range(-180, 181, 36):
-		for z in range(-180, 181, 36):
+	for row_index in range(9):
+		var x := -144 + row_index * 36
+		for z in range(-144, 145, 36):
 			if abs(x) < 25 and abs(z) < 25:
 				continue
 			var width := rng.randf_range(17.0, 25.0)
 			var depth := rng.randf_range(17.0, 25.0)
-			var floors := rng.randi_range(1, 6)
+			var floors := rng.randi_range(1, 4)
 			var height := float(floors) * rng.randf_range(3.1, 3.8)
 			var building := StaticBody3D.new()
 			building.position = Vector3(float(x), 0, float(z))
@@ -153,7 +157,7 @@ func _build_city() -> void:
 			# Recessed-looking window bands on street-facing facades.
 			for floor_index in range(floors):
 				var y := 1.0 + float(floor_index) * 3.25
-				for side in [-1.0, 1.0]:
+				for side in [1.0]:
 					var window := MeshInstance3D.new()
 					var window_mesh := BoxMesh.new()
 					window_mesh.size = Vector3(width * 0.72, 1.05, 0.12)
@@ -169,6 +173,9 @@ func _build_city() -> void:
 			roof.material_override = concrete
 			roof.position.y = height + 0.19
 			building.add_child(roof)
+		world_progress = row_index + 1
+		info_label.text = "ARTY WORLD CRIME ONLINE\nกำลังสร้างเมืองเคหะบางพลี... %d%%" % int(float(world_progress) / 9.0 * 100.0)
+		await get_tree().process_frame
 
 	# Park and market landmarks near the central residential district.
 	_box(self, Vector3(-42, 0.04, 42), Vector3(44, 0.12, 38), _material(Color(0.28, 0.43, 0.25)))
@@ -193,6 +200,8 @@ func _build_city() -> void:
 	sign.position = Vector3(0, 8, -28)
 	sign.modulate = Color(1.0, 0.86, 0.54)
 	add_child(sign)
+	world_ready = true
+	info_label.text = "ARTY WORLD CRIME ONLINE  •  KHEHA BANG PHLI\nเมืองพร้อมแล้ว กำลังเข้าสู่เกม..."
 
 func _build_player() -> void:
 	player = CharacterBody3D.new()
