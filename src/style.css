@@ -93,3 +93,6 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 @media(orientation:landscape) and (max-height:520px){.speed-readout{padding:2px 5px}.speed-readout b{font-size:14px}}
 
 .game-runtime-error{position:absolute;z-index:20;inset:12% 6% auto;padding:18px;border:1px solid #ff7777;border-radius:14px;background:rgba(24,8,12,.96);color:#fff;font-size:14px;line-height:1.65;overflow-wrap:anywhere;box-shadow:0 12px 40px #0009}
+
+/* Portrait fallback: keep the 3D world visible instead of covering it with a dark orientation screen. */
+@media(orientation:portrait){.game-shell:after{content:none!important}.top-hud{gap:6px;padding:8px 10px}.player-card{transform:scale(.86);transform-origin:top left}.server-pill{font-size:8px;padding:5px 7px}.mission{top:58px;left:10px;padding:7px 9px}.mission b{font-size:11px}.status{top:58px;right:10px;padding:6px 7px;font-size:9px}.mobile-controls{bottom:18px;padding:0 10px}.direction-pad{transform:scale(.82);transform-origin:bottom left}.action-zone{gap:5px;transform:scale(.82);transform-origin:bottom right}.bottom-hud{display:none}}
