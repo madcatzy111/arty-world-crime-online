@@ -370,6 +370,40 @@ function Game() {
         tank.position.set(x+w*.28,h+1.02,z);tank.castShadow=true;scene.add(tank);
         box(.95,.08,.95,mat(0x626d70),x+w*.28,h+.58,z,false);
       }
+      // More recognisable Thai walk-up apartment detailing: exposed rainwater pipes,
+      // floor slab edges, side windows and rooftop water equipment. Keep density lower on phones.
+      const detailFloors=Math.min(Math.max(2,Math.floor(h/2.8)),mobileQuality?3:7);
+      const pipeMat=mat(0x777e7e,.82),slabMat=mat(0xc4beb1,.9),sideGlass=new THREE.MeshStandardMaterial({color:0x3a5965,roughness:.32,metalness:.08});
+      for(let floor=1;floor<detailFloors;floor++){
+        const y=floor*2.8;
+        box(w+.28,.10,.12,slabMat,x,y,z-d/2-.08,false);
+        if(!mobileQuality){
+          box(.12,.10,d+.18,slabMat,x-w/2-.08,y,z,false);
+          box(.12,.10,d+.18,slabMat,x+w/2+.08,y,z,false);
+        }
+      }
+      for(const side of [-1,1]){
+        const px=x+side*(w/2-.65);
+        box(.12,h-.5,.14,pipeMat,px,h/2,z-d/2-.16,false);
+        if(!mobileQuality){
+          for(let floor=0;floor<detailFloors;floor++){
+            const wy=1.45+floor*2.8;
+            box(.92,1.08,.07,trim,x+side*w/2+.045,wy,z,false);
+            box(.72,.86,.035,sideGlass,x+side*w/2+.09,wy,z,false);
+            box(.95,.08,.16,slabMat,x+side*w/2+.13,wy-.52,z,false);
+          }
+        }
+      }
+      // Rooftop tanks, vents and satellite dishes make the skyline less repetitive.
+      const tankBase=box(1.35,.14,1.35,mat(0x6b7475,.75),x-w*.22,h+.72,z,false);
+      const roofTank=new THREE.Mesh(new THREE.CylinderGeometry(.52,.52,1.25,16),mat(0x8b999a,.42,.12));
+      roofTank.position.set(x-w*.22,h+1.4,z);roofTank.castShadow=!mobileQuality;scene.add(roofTank);
+      const vent=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.72,10),mat(0x858b88,.82));
+      vent.position.set(x+w*.25,h+.82,z+d*.18);scene.add(vent);
+      if(!mobileQuality){
+        const dish=new THREE.Mesh(new THREE.SphereGeometry(.58,12,8,0,Math.PI*2,0,Math.PI/2),mat(0xbfc4c2,.5,.18));
+        dish.position.set(x+w*.34,h+.85,z-d*.22);dish.rotation.x=Math.PI;scene.add(dish);
+      }
       // Air conditioners, ventilation grilles and Thai shop signage.
       for(const side of [-1,1]){
         const acX=x+side*w*0.34;
