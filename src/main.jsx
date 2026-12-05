@@ -393,10 +393,31 @@ function Game() {
       let v=seed;for(let i=0;i<18000;i++){v=(v*1664525+1013904223)>>>0;const x=v%512;v=(v*1664525+1013904223)>>>0;const y=v%512;const alpha=.025+((v>>>8)%35)/1000;ctx.fillStyle=(v&1)?'rgba(255,255,255,'+alpha+')':'rgba(0,0,0,'+alpha+')';ctx.fillRect(x,y,1+(v%3),1+(v%2));}
       const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=mobileQuality?2:8;return tex;
     };
-    const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:makeSurfaceTexture('#777b7b',31),roughness:.96});
-    const sidewalkMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:makeSurfaceTexture('#bab8ae',17),roughness:.92});
+    const asphaltDetailMap=makeSurfaceTexture('#777b7b',31);
+    const sidewalkDetailMap=makeSurfaceTexture('#bab8ae',17);
+    // Desktop road surfaces use generated micro-normal detail; mobile keeps the same high-frequency colour texture
+    // but skips extra normal-map uploads to protect WebGL memory on mid-range Android devices.
+    const asphaltDetailNormal=mobileQuality?null:makeNormalTexture(asphaltDetailMap.image,2.1);
+    const sidewalkDetailNormal=mobileQuality?null:makeNormalTexture(sidewalkDetailMap.image,1.35);
+    const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:asphaltDetailMap,normalMap:asphaltDetailNormal,normalScale:new THREE.Vector2(.16,.16),roughness:.97,metalness:0});
+    const sidewalkMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:sidewalkDetailMap,normalMap:sidewalkDetailNormal,normalScale:new THREE.Vector2(.12,.12),roughness:.94,metalness:0});
     const roadTop=(x,z,w,d)=>{const m=box(w,.2,d,asphaltMat,x,.02,z,false);return m;};
     const roadLine=(x,z,w,d)=>box(w,.035,d,lanePaint,x,.14,z,false);
+    // Small, repeatable Thai-road details: drain covers and patched asphalt at selected junctions.
+    const drainMat=mat(0x41494b,.94),patchMat=mat(0x666b6b,.99),drainRimMat=mat(0x9a9b93,.88);
+    const addDrain=(x,z,rotation=0)=>{
+      const grate=new THREE.Group();
+      const frame=new THREE.Mesh(new THREE.BoxGeometry(1.35,.08,2.15),drainRimMat);frame.position.y=.16;grate.add(frame);
+      const inner=new THREE.Mesh(new THREE.BoxGeometry(1.12,.045,1.86),drainMat);inner.position.y=.205;grate.add(inner);
+      for(let k=0;k<7;k++){const bar=new THREE.Mesh(new THREE.BoxGeometry(.055,.035,1.72),drainRimMat);bar.position.set(-.45+k*.15,.235,0);grate.add(bar);}
+      grate.position.set(x,0,z);grate.rotation.y=rotation;scene.add(grate);
+    };
+    for(const z of [-660,-480,-300,-120,120,300,480,660]){addDrain(-11.8,z);addDrain(11.8,z);}
+    for(const x of [-660,-480,-300,-120,120,300,480,660]){addDrain(x,-11.8,Math.PI/2);addDrain(x,11.8,Math.PI/2);}
+    const addRoadPatch=(x,z,w,d,rotation=0)=>{
+      const patch=new THREE.Mesh(new THREE.PlaneGeometry(w,d),patchMat);patch.rotation.x=-Math.PI/2;patch.rotation.z=rotation;patch.position.set(x,.126,z);patch.receiveShadow=true;scene.add(patch);
+    };
+    [[-7,-188,2.8,5.5,.08],[6,214,3.5,4.2,-.12],[238,84,4.5,2.8,.05],[-242,-86,3.2,5,.1],[420,-212,3.6,4.4,-.08]].forEach(p=>addRoadPatch(...p));
     // Local road hierarchy: SP.1006 Kheha Bang Phli arterial, National Housing access road,
     // and narrower internal lanes linking housing projects and the market.
     roadTop(0,0,22,1500);roadTop(0,0,1500,22);
