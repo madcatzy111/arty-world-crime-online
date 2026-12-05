@@ -31,14 +31,6 @@ jobs:
             -w /project \
             barichello/godot-ci:4.4.1 \
             sh -lc 'godot --headless --path /project --editor --quit && godot --headless --path /project --export-release "Web" /output/index.html'
-      - name: Compress Godot Web engine with Brotli
-        run: |
-          if ! command -v brotli >/dev/null 2>&1; then
-            sudo apt-get update -qq
-            sudo apt-get install -y brotli
-          fi
-          brotli -q 5 -f source/public/godot/index.wasm -o source/public/godot/index.wasm.br
-          mv source/public/godot/index.wasm.br source/public/godot/index.wasm
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
