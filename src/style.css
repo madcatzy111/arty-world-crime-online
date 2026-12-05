@@ -223,3 +223,37 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .map-player-large{position:absolute;left:50%;top:50%;z-index:4;color:#fff;font-style:normal;font-size:22px;text-shadow:0 0 5px #04bfff,0 0 13px #04bfff;filter:drop-shadow(0 2px 3px #000)}.map-north,.map-scale{position:absolute;right:10px;color:white;background:#101923c9;border:1px solid #ffffff44;padding:4px 6px;border-radius:3px;font-size:9px;font-weight:900}.map-north{top:8px}.map-scale{bottom:8px}
 .map-legend{display:flex;flex-wrap:wrap;gap:12px;font-size:10px;color:#d6e1e8}.map-disclaimer{font-size:9px;color:#a9bac8;margin:0}
 @media(max-width:650px){.map-toolbar{align-items:flex-start;flex-direction:column;gap:2px}.world-map-view{min-height:205px}.map-place{font-size:8px;padding:2px 4px}}
+
+
+/* SimCity-style builder dock: keep the top-down city plan unobstructed. */
+.builder-panel.builder-topdown{
+  position:absolute;left:50%;right:auto;top:auto;bottom:max(10px,env(safe-area-inset-bottom));
+  transform:translateX(-50%);width:min(1080px,97vw);max-height:24vh;overflow:hidden;
+  padding:9px 12px;z-index:30;background:linear-gradient(180deg,#172532f2,#0c151ff5);
+  border:1px solid #d9c17b99;border-radius:12px;backdrop-filter:blur(10px);
+}
+.builder-topdown>header{margin:0 0 5px;padding:0 0 5px;min-height:25px}
+.builder-topdown>header small{display:none}
+.builder-topdown>header h2{font-size:13px;margin:0}
+.builder-topdown>header>button{width:28px;height:28px}
+.builder-topdown .builder-content{gap:5px}
+.builder-topdown .builder-dock-head{display:flex;align-items:center;justify-content:space-between;gap:8px;color:#f3d78d;font-size:11px}
+.builder-topdown .builder-dock-head small{color:#c1d0dc;font-size:9px}
+.builder-topdown .builder-warning,.builder-topdown .builder-content>p,.builder-topdown .builder-content>small{display:none}
+.builder-topdown .builder-catalog{display:flex;gap:6px;overflow-x:auto;overflow-y:hidden;padding:2px 0 5px;scrollbar-width:thin}
+.builder-topdown .builder-catalog button{flex:0 0 92px;min-height:48px;display:flex;flex-direction:row;justify-content:flex-start;gap:6px;padding:6px 8px;font-size:9px;border-radius:7px}
+.builder-topdown .builder-catalog button b{font-size:18px}
+.builder-topdown .builder-tools{display:flex;gap:5px;overflow-x:auto;overflow-y:hidden;padding-bottom:2px;scrollbar-width:thin}
+.builder-topdown .builder-tools button,.builder-topdown .builder-import{flex:0 0 auto;min-height:30px;white-space:nowrap;padding:5px 9px;font-size:9px;border-radius:6px}
+.builder-topdown .builder-tools button.selected{border-color:#a9f4ca;background:#205c45}
+.builder-dock-head{display:none}
+@media(max-width:650px){
+  .builder-panel.builder-topdown{width:98vw;max-height:27vh;padding:7px 8px;bottom:max(6px,env(safe-area-inset-bottom));}
+  .builder-topdown>header{margin-bottom:4px}
+  .builder-topdown>header h2{font-size:12px}
+  .builder-topdown .builder-dock-head{font-size:10px}
+  .builder-topdown .builder-dock-head small{font-size:8px}
+  .builder-topdown .builder-catalog button{flex-basis:82px;min-height:43px;font-size:8px;padding:5px}
+  .builder-topdown .builder-catalog button b{font-size:16px}
+  .builder-topdown .builder-tools button,.builder-topdown .builder-import{font-size:8px;min-height:28px}
+}
