@@ -774,7 +774,7 @@ function Game() {
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
       const car=i===2?policeVehicle(i%2?-5.1:5.1,z,i%2?0:Math.PI):(i%4===1||i%4===3)?pickupVehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
-      traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
+      traffic.push({mesh:car,kind:i===2?'police':(i%4===1||i%4===3)?'pickup':'sedan',direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
     }
     // Light ambient traffic on outer arterial roads, with independent district routes.
     const outerTrafficCount=mobileQuality?4:10;
@@ -782,7 +782,7 @@ function Game() {
       const route=i%5,lane=route===0?-750:route===1?750:route===2?-900:route===3?900:0;
       const x=-760+(i%5)*340,z=lane+(i%2?5:-5);
       const car=vehicle(x,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],Math.PI/2);
-      traffic.push({mesh:car,direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180});
+      traffic.push({mesh:car,kind:'sedan',direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180});
     }
     const pedestrians=[];
     const makePed=(x,z,shirt)=>{
@@ -1012,10 +1012,24 @@ function Game() {
         mixer.clipAction(clip).play();modelMixers.push(mixer);
       }
     });
-    loadOptionalModel('/assets/models/sedan.glb',gltf=>{
-      traffic.forEach(item=>{
-        const model=prepareModel(gltf.scene,{length:4.45});
+    const replaceTrafficModels=(kind,gltf,length)=>{
+      traffic.filter(item=>item.kind===kind).forEach(item=>{
+        const model=prepareModel(gltf.scene,{length});
         item.mesh.clear();item.mesh.add(model);
+      });
+    };
+    loadOptionalModel('/assets/models/sedan.glb',gltf=>replaceTrafficModels('sedan',gltf,4.45));
+    loadOptionalModel('/assets/models/pickup.glb',gltf=>replaceTrafficModels('pickup',gltf,5.25));
+    loadOptionalModel('/assets/models/police-car.glb',gltf=>replaceTrafficModels('police',gltf,4.85));
+    loadOptionalModel('/assets/models/pedestrian.glb',gltf=>{
+      pedestrians.forEach(person=>{
+        const model=prepareModel(gltf.scene,{height:2.12});
+        person.mesh.clear();person.mesh.add(model);
+        if(gltf.animations?.length){
+          const clip=gltf.animations.find(c=>/walk|idle/i.test(c.name))||gltf.animations[0];
+          const mixer=new THREE.AnimationMixer(model);
+          mixer.clipAction(clip).play();modelMixers.push(mixer);
+        }
       });
     });
     loadOptionalModel('/assets/models/motorcycle.glb',gltf=>{
