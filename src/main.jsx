@@ -91,7 +91,9 @@ function Game() {
     box(34,0.5,30,waterMat,55,-0.3,35,false);
     box(9,0.12,22,sidewalkMat,18,0.04,25,false);
 
+    const buildingBlockers = [];
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
+      buildingBlockers.push([x,z,w+1.5,d+1.5]);
       const wall=mat(color,0.94), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.22,metalness:0.35}), wood=mat(0x69452d,0.82);
       box(w,h,d,wall,x,h/2,z);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
@@ -302,7 +304,7 @@ function Game() {
     player.position.set(0,0,8);
 
     // Collision blockers around building footprints.
-    const blockers=[[-17,-8,11,13],[-19,13,13,11],[20,-22,14,13],[21,0,12,11],[35,15,11,10],[35,34,13,11]];
+    const blockers=[...buildingBlockers,[-17,-8,11,13],[-19,13,13,11],[20,-22,14,13],[21,0,12,11],[35,15,11,10],[35,34,13,11]];
     const cameraTarget=new THREE.Vector3();
     let yaw=0, pitch=0.22, frame=0, previous=performance.now(), animation=0;
     const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
@@ -360,7 +362,7 @@ function Game() {
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
       <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={()=>setHint('ยังไม่มีสิ่งที่โต้ตอบได้ใกล้ตัว')}>E<small>USE</small></button></div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.4.0 • LIVING KHEHA BANG PHLI</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.5.0 • WORLD COLLISION UPDATE</span></footer>
   </main>;
 }
 
