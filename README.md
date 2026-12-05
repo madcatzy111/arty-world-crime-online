@@ -29,3 +29,7 @@ Current gameplay milestone: 0.6.2. Motorcycle interaction now requires the playe
 ## Live Preview
 
 Cloudflare Pages preview project: https://arty-world-crime-online.pages.dev
+
+
+## Preview publishing
+The main-branch build also publishes the compiled `dist` files to the `preview-dist` branch for the standalone preview host.
