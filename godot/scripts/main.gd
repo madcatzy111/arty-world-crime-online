@@ -1,0 +1,314 @@
+extends Node3D
+
+const WORLD_EXTENT := 260.0
+const ROAD_WIDTH := 14.0
+const PLAYER_SPEED := 8.0
+const MOUSE_SENSITIVITY := 0.0045
+
+var player: CharacterBody3D
+var camera_pivot: Node3D
+var camera: Camera3D
+var hud: CanvasLayer
+var info_label: Label
+var yaw := 0.0
+var pitch := -0.18
+var touch_actions: Dictionary = {}
+var mobile_buttons: Array[Button] = []
+
+func _ready() -> void:
+	_setup_input()
+	_build_environment()
+	_build_city()
+	_build_player()
+	_build_hud()
+	get_viewport().size_changed.connect(_layout_hud)
+	_layout_hud()
+	set_process(true)
+
+func _setup_input() -> void:
+	var actions := {
+		"move_forward": [KEY_W, KEY_UP],
+		"move_back": [KEY_S, KEY_DOWN],
+		"move_left": [KEY_A, KEY_LEFT],
+		"move_right": [KEY_D, KEY_RIGHT],
+		"run": [KEY_SHIFT]
+	}
+	for action_name in actions:
+		if not InputMap.has_action(action_name):
+			InputMap.add_action(action_name)
+		for code in actions[action_name]:
+			var key_event := InputEventKey.new()
+			key_event.physical_keycode = code
+			InputMap.action_add_event(action_name, key_event)
+
+func _build_environment() -> void:
+	var world_env := WorldEnvironment.new()
+	var environment := Environment.new()
+	environment.background_mode = Environment.BG_SKY
+	var sky := Sky.new()
+	var sky_material := ProceduralSkyMaterial.new()
+	sky_material.sky_top_color = Color(0.16, 0.36, 0.56)
+	sky_material.sky_horizon_color = Color(0.72, 0.82, 0.86)
+	sky_material.ground_bottom_color = Color(0.18, 0.22, 0.19)
+	sky_material.ground_horizon_color = Color(0.66, 0.72, 0.67)
+	sky.sky_material = sky_material
+	environment.sky = sky
+	environment.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
+	environment.ambient_light_energy = 0.72
+	environment.tonemap_mode = Environment.TONE_MAPPER_FILMIC
+	environment.tonemap_exposure = 1.05
+	world_env.environment = environment
+	add_child(world_env)
+
+	var sun := DirectionalLight3D.new()
+	sun.rotation_degrees = Vector3(-48, -28, 0)
+	sun.light_color = Color(1.0, 0.88, 0.72)
+	sun.light_energy = 1.25
+	sun.shadow_enabled = true
+	sun.directional_shadow_max_distance = 85.0
+	add_child(sun)
+
+func _material(color: Color, roughness := 0.86, metallic := 0.0) -> StandardMaterial3D:
+	var material := StandardMaterial3D.new()
+	material.albedo_color = color
+	material.roughness = roughness
+	material.metallic = metallic
+	return material
+
+func _box(parent: Node3D, position: Vector3, size: Vector3, material: Material, collision := false) -> MeshInstance3D:
+	var mesh_instance := MeshInstance3D.new()
+	var box := BoxMesh.new()
+	box.size = size
+	mesh_instance.mesh = box
+	mesh_instance.material_override = material
+	mesh_instance.position = position
+	parent.add_child(mesh_instance)
+	if collision:
+		var body := StaticBody3D.new()
+		body.position = position
+		var shape := CollisionShape3D.new()
+		var box_shape := BoxShape3D.new()
+		box_shape.size = size
+		shape.shape = box_shape
+		body.add_child(shape)
+		parent.add_child(body)
+	return mesh_instance
+
+func _build_city() -> void:
+	var grass := _material(Color(0.24, 0.36, 0.22))
+	var asphalt := _material(Color(0.105, 0.12, 0.13), 0.98)
+	var concrete := _material(Color(0.48, 0.49, 0.46))
+	var white := _material(Color(0.88, 0.86, 0.77))
+	var yellow := _material(Color(0.92, 0.69, 0.22))
+	var glass := _material(Color(0.18, 0.34, 0.39), 0.24, 0.28)
+	var ground := MeshInstance3D.new()
+	var plane := PlaneMesh.new()
+	plane.size = Vector2(WORLD_EXTENT * 2.0, WORLD_EXTENT * 2.0)
+	ground.mesh = plane
+	ground.material_override = grass
+	ground.position.y = -0.16
+	add_child(ground)
+
+	for axis in [-216.0, -144.0, -72.0, 0.0, 72.0, 144.0, 216.0]:
+		_box(self, Vector3(axis, -0.04, 0), Vector3(ROAD_WIDTH, 0.12, WORLD_EXTENT * 2.0), asphalt)
+		_box(self, Vector3(0, -0.035, axis), Vector3(WORLD_EXTENT * 2.0, 0.12, ROAD_WIDTH), asphalt)
+		_box(self, Vector3(axis - ROAD_WIDTH * 0.58, 0.015, 0), Vector3(0.7, 0.035, WORLD_EXTENT * 2.0), white)
+		_box(self, Vector3(axis + ROAD_WIDTH * 0.58, 0.015, 0), Vector3(0.7, 0.035, WORLD_EXTENT * 2.0), white)
+		_box(self, Vector3(0, 0.015, axis - ROAD_WIDTH * 0.58), Vector3(WORLD_EXTENT * 2.0, 0.035, 0.7), white)
+		_box(self, Vector3(0, 0.015, axis + ROAD_WIDTH * 0.58), Vector3(WORLD_EXTENT * 2.0, 0.035, 0.7), white)
+
+	# Buildings are grouped into blocks, leaving broad connected streets.
+	var palette: Array[Color] = [
+		Color(0.72, 0.67, 0.57), Color(0.63, 0.69, 0.68),
+		Color(0.79, 0.75, 0.65), Color(0.55, 0.61, 0.65),
+		Color(0.76, 0.62, 0.49), Color(0.68, 0.72, 0.69)
+	]
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 20261206
+	for x in range(-180, 181, 36):
+		for z in range(-180, 181, 36):
+			if abs(x) < 25 and abs(z) < 25:
+				continue
+			var width := rng.randf_range(17.0, 25.0)
+			var depth := rng.randf_range(17.0, 25.0)
+			var floors := rng.randi_range(1, 6)
+			var height := float(floors) * rng.randf_range(3.1, 3.8)
+			var building := StaticBody3D.new()
+			building.position = Vector3(float(x), 0, float(z))
+			add_child(building)
+			var wall := _material(palette[rng.randi_range(0, palette.size() - 1)])
+			var shell := MeshInstance3D.new()
+			var box := BoxMesh.new()
+			box.size = Vector3(width, height, depth)
+			shell.mesh = box
+			shell.material_override = wall
+			shell.position.y = height * 0.5
+			building.add_child(shell)
+			var collision := CollisionShape3D.new()
+			var collision_box := BoxShape3D.new()
+			collision_box.size = Vector3(width, height, depth)
+			collision.shape = collision_box
+			collision.position.y = height * 0.5
+			building.add_child(collision)
+			# Recessed-looking window bands on street-facing facades.
+			for floor_index in range(floors):
+				var y := 1.0 + float(floor_index) * 3.25
+				for side in [-1.0, 1.0]:
+					var window := MeshInstance3D.new()
+					var window_mesh := BoxMesh.new()
+					window_mesh.size = Vector3(width * 0.72, 1.05, 0.12)
+					window.mesh = window_mesh
+					window.material_override = glass
+					window.position = Vector3(0, y, side * (depth * 0.5 + 0.07))
+					building.add_child(window)
+			# Flat rooftop parapet gives simple silhouettes readable at distance.
+			var roof := MeshInstance3D.new()
+			var roof_mesh := BoxMesh.new()
+			roof_mesh.size = Vector3(width + 0.7, 0.38, depth + 0.7)
+			roof.mesh = roof_mesh
+			roof.material_override = concrete
+			roof.position.y = height + 0.19
+			building.add_child(roof)
+
+	# Park and market landmarks near the central residential district.
+	_box(self, Vector3(-42, 0.04, 42), Vector3(44, 0.12, 38), _material(Color(0.28, 0.43, 0.25)))
+	for i in range(7):
+		var tree := Node3D.new()
+		tree.position = Vector3(-58.0 + float(i) * 5.2, 0, 54.0 + sin(float(i)) * 5.0)
+		add_child(tree)
+		_box(tree, Vector3(0, 2.2, 0), Vector3(0.55, 4.4, 0.55), _material(Color(0.31, 0.22, 0.14)))
+		var crown := MeshInstance3D.new()
+		var sphere := SphereMesh.new()
+		sphere.radius = 2.4
+		sphere.height = 4.8
+		crown.mesh = sphere
+		crown.material_override = _material(Color(0.18, 0.38, 0.19))
+		crown.position.y = 5.0
+		tree.add_child(crown)
+
+	var sign := Label3D.new()
+	sign.text = "KHEHA BANG PHLI  •  THAILAND"
+	sign.font_size = 48
+	sign.pixel_size = 0.012
+	sign.position = Vector3(0, 8, -28)
+	sign.modulate = Color(1.0, 0.86, 0.54)
+	add_child(sign)
+
+func _build_player() -> void:
+	player = CharacterBody3D.new()
+	player.name = "Player"
+	player.position = Vector3(0, 1.1, 18)
+	add_child(player)
+	var collider := CollisionShape3D.new()
+	var capsule := CapsuleShape3D.new()
+	capsule.radius = 0.48
+	capsule.height = 1.9
+	collider.shape = capsule
+	collider.position.y = 0.95
+	player.add_child(collider)
+
+	var body := MeshInstance3D.new()
+	var body_mesh := CapsuleMesh.new()
+	body_mesh.radius = 0.43
+	body_mesh.height = 1.85
+	body.mesh = body_mesh
+	body.material_override = _material(Color(0.12, 0.31, 0.48))
+	body.position.y = 0.95
+	player.add_child(body)
+	var head := MeshInstance3D.new()
+	var head_mesh := SphereMesh.new()
+	head_mesh.radius = 0.29
+	head_mesh.height = 0.58
+	head.mesh = head_mesh
+	head.material_override = _material(Color(0.78, 0.57, 0.43))
+	head.position.y = 2.12
+	player.add_child(head)
+
+	camera_pivot = Node3D.new()
+	camera_pivot.position.y = 1.55
+	player.add_child(camera_pivot)
+	camera = Camera3D.new()
+	camera.position = Vector3(0, 1.15, 5.8)
+	camera.rotation_degrees.x = -8
+	camera.current = true
+	camera_pivot.add_child(camera)
+
+func _build_hud() -> void:
+	hud = CanvasLayer.new()
+	add_child(hud)
+	var root := Control.new()
+	root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	hud.add_child(root)
+	info_label = Label.new()
+	info_label.text = "ARTY WORLD CRIME ONLINE  •  KHEHA BANG PHLI\nWASD / ปุ่มบนจอเพื่อเดิน  •  ลากด้านขวาเพื่อหมุนกล้อง"
+	info_label.add_theme_font_size_override("font_size", 17)
+	info_label.add_theme_color_override("font_color", Color(1, 1, 1))
+	info_label.add_theme_color_override("font_shadow_color", Color(0, 0, 0, 0.85))
+	info_label.add_theme_constant_override("shadow_offset_x", 2)
+	info_label.add_theme_constant_override("shadow_offset_y", 2)
+	info_label.position = Vector2(18, 18)
+	root.add_child(info_label)
+
+	_add_action_button(root, "▲", "move_forward")
+	_add_action_button(root, "▼", "move_back")
+	_add_action_button(root, "◀", "move_left")
+	_add_action_button(root, "▶", "move_right")
+	_add_action_button(root, "วิ่ง", "run")
+
+func _add_action_button(root: Control, caption: String, action_name: String) -> void:
+	var button := Button.new()
+	button.text = caption
+	button.custom_minimum_size = Vector2(64, 58)
+	button.add_theme_font_size_override("font_size", 20)
+	button.modulate = Color(1, 1, 1, 0.88)
+	button.button_down.connect(func(): Input.action_press(action_name))
+	button.button_up.connect(func(): Input.action_release(action_name))
+	root.add_child(button)
+	mobile_buttons.append(button)
+
+func _layout_hud() -> void:
+	if mobile_buttons.size() < 5:
+		return
+	var view_size := get_viewport().get_visible_rect().size
+	var base_x := 22.0
+	var base_y := view_size.y - 205.0
+	mobile_buttons[0].position = Vector2(base_x + 64, base_y)
+	mobile_buttons[1].position = Vector2(base_x + 64, base_y + 126)
+	mobile_buttons[2].position = Vector2(base_x, base_y + 63)
+	mobile_buttons[3].position = Vector2(base_x + 128, base_y + 63)
+	mobile_buttons[4].position = Vector2(view_size.x - 100, view_size.y - 92)
+
+func _input(event: InputEvent) -> void:
+	if event is InputEventScreenDrag:
+		var viewport_width := get_viewport().get_visible_rect().size.x
+		if event.position.x > viewport_width * 0.38:
+			yaw -= event.relative.x * MOUSE_SENSITIVITY
+			pitch = clamp(pitch - event.relative.y * MOUSE_SENSITIVITY, -0.72, 0.18)
+			camera_pivot.rotation = Vector3(pitch, yaw, 0)
+	elif event is InputEventMouseButton and event.pressed:
+		Input.mouse_mode = Input.MOUSE_MODE_CAPTURED
+	elif event is InputEventMouseMotion and Input.mouse_mode == Input.MOUSE_MODE_CAPTURED:
+		yaw -= event.relative.x * MOUSE_SENSITIVITY
+		pitch = clamp(pitch - event.relative.y * MOUSE_SENSITIVITY, -0.72, 0.18)
+		camera_pivot.rotation = Vector3(pitch, yaw, 0)
+	elif event is InputEventKey and event.pressed and event.keycode == KEY_ESCAPE:
+		Input.mouse_mode = Input.MOUSE_MODE_VISIBLE
+
+func _process(_delta: float) -> void:
+	if is_instance_valid(info_label) and is_instance_valid(player):
+		info_label.text = "ARTY WORLD CRIME ONLINE  •  KHEHA BANG PHLI\nตำแหน่ง: %.0f, %.0f  •  WASD / ปุ่มสัมผัส" % [player.global_position.x, player.global_position.z]
+
+func _physics_process(delta: float) -> void:
+	if not is_instance_valid(player):
+		return
+	var input_vector := Input.get_vector("move_left", "move_right", "move_forward", "move_back")
+	var move_direction := Vector3(input_vector.x, 0, input_vector.y)
+	move_direction = move_direction.rotated(Vector3.UP, yaw).normalized()
+	var speed := PLAYER_SPEED * (1.55 if Input.is_action_pressed("run") else 1.0)
+	player.velocity.x = move_direction.x * speed
+	player.velocity.z = move_direction.z * speed
+	if not player.is_on_floor():
+		player.velocity.y -= 24.0 * delta
+	else:
+		player.velocity.y = -0.5
+	player.move_and_slide()

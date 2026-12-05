@@ -22,6 +22,15 @@ jobs:
           mkdir source
           curl -fL https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/refs/heads/main -o source.tar.gz
           tar -xzf source.tar.gz --strip-components=1 -C source
+      - name: Export Godot 4 Web build
+        run: |
+          mkdir -p source/public/godot
+          docker run --rm \
+            -v "$GITHUB_WORKSPACE/source/godot:/project" \
+            -v "$GITHUB_WORKSPACE/source/public/godot:/output" \
+            -w /project \
+            barichello/godot-ci:4.4.1 \
+            sh -lc 'godot --headless --path /project --editor --quit && godot --headless --path /project --export-release "Web" /output/index.html'
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
