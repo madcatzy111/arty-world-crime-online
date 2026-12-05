@@ -58,6 +58,16 @@ function Game() {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
       mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh;
     };
+    // Trees: low-poly trunks and layered foliage.
+    const tree = (x,z,s=1) => {
+      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.1*s,6),mat(0x765034));
+      trunk.position.set(x,1.05*s,z); trunk.castShadow=true; scene.add(trunk);
+      for(let i=0;i<4;i++) {
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.15*s-i*.12,12,10),mat(i===1?0x477e3b:0x568d42));
+        crown.position.set(x+(i-1.5)*.32*s,2.45*s+i*.22*s,z); crown.castShadow=true; crown.receiveShadow=true; scene.add(crown);
+      }
+    };
+
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1500,1500), groundMat);
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
@@ -235,16 +245,37 @@ function Game() {
       tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
     }
 
-    // Trees: low-poly trunks and layered foliage.
-    const tree = (x,z,s=1) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.1*s,6),mat(0x765034));
-      trunk.position.set(x,1.05*s,z); trunk.castShadow=true; scene.add(trunk);
-      for(let i=0;i<4;i++) {
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.15*s-i*.12,12,10),mat(i===1?0x477e3b:0x568d42));
-        crown.position.set(x+(i-1.5)*.32*s,2.45*s+i*.22*s,z); crown.castShadow=true; crown.receiveShadow=true; scene.add(crown);
-      }
-    };
     [[-31,-28],[-29,28],[12,42],[47,-13],[48,48],[-5,54]].forEach(([x,z])=>tree(x,z,1.15));
+
+    // Lightweight ambient traffic and local residents for a living Thai neighborhood.
+    const traffic=[];
+    const vehicle=(x,z,color=0xe6e6e0,rotation=0)=>{
+      const car=new THREE.Group();
+      const paint=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.22});
+      const glass=new THREE.MeshStandardMaterial({color:0x294554,roughness:.2,metalness:.35});
+      const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.72,4.1),paint);body.position.y=.72;body.castShadow=true;car.add(body);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,2.05),glass);cabin.position.set(0,1.38,-.18);cabin.castShadow=true;car.add(cabin);
+      for(const wx of [-.92,.92])for(const wz of [-1.35,1.35]){
+        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),mat(0x17191b));wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.38,wz);car.add(wheel);
+      }
+      car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
+    };
+    for(let i=0;i<9;i++){
+      const z=-90+i*22;
+      const car=vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
+      traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45});
+    }
+    const pedestrians=[];
+    const makePed=(x,z,shirt)=>{
+      const npc=new THREE.Group(),skin=mat(0xc58d6b,.85),top=mat(shirt,.82),pants=mat(0x343a40,.9);
+      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,4,8),top);torso.position.y=1.25;torso.castShadow=true;npc.add(torso);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
+      const legs=[];
+      for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,3,7),pants);leg.position.set(side*.11,.52,0);npc.add(leg);legs.push(leg);}
+      npc.position.set(x,0,z);scene.add(npc);
+      pedestrians.push({mesh:npc,legs,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
+    };
+    for(let i=0;i<18;i++)makePed(145+(i%6)*8,130+Math.floor(i/6)*12,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
 
     // Player avatar: pixel-inspired blocky 3D character.
     const player = new THREE.Group(); scene.add(player);
@@ -301,6 +332,8 @@ function Game() {
       if(moving){player.rotation.y=Math.atan2(dx,dz);animation+=dt*(keys.sprint||speed?13:8);}
       legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(animation+i*Math.PI)*.55:0;});
       arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(animation+i*Math.PI)*.4:0;});
+      traffic.forEach(t=>{t.mesh.position.z+=t.direction*t.speed*dt;if(t.mesh.position.z>125)t.mesh.position.z=-125;if(t.mesh.position.z< -125)t.mesh.position.z=125;});
+      pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.22);});
       cameraTarget.set(player.position.x,1.5,player.position.z);
       const distance=7.8, horizontal=Math.cos(pitch)*distance;
       const desired=new THREE.Vector3(cameraTarget.x-Math.sin(yaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(yaw)*horizontal);
@@ -327,7 +360,7 @@ function Game() {
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
       <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={()=>setHint('ยังไม่มีสิ่งที่โต้ตอบได้ใกล้ตัว')}>E<small>USE</small></button></div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.3.0 • EXPANDED THAILAND WORLD</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.4.0 • LIVING KHEHA BANG PHLI</span></footer>
   </main>;
 }
 
