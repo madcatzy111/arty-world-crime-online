@@ -2,6 +2,8 @@ import React, { useEffect, useRef, useState } from 'react';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import './style.css';
 
 function Game() {
@@ -512,6 +514,58 @@ function Game() {
     motorcycle.position.set(2,0,8);scene.add(motorcycle);
     let bikeVelocity=0,bikeSteer=0;
 
+    // Optional production GLB asset pipeline. Procedural models remain as fallbacks
+    // until licensed high-detail assets are added under public/assets/models/.
+    const modelLoader=new GLTFLoader();
+    const modelMixers=[];
+    const prepareModel=(source,{height=2.1,length=null}={})=>{
+      const model=cloneSkinnedModel(source);
+      model.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+      const horizontal=Math.max(size.x,size.z)||1;
+      const factor=length?length/horizontal:height/(size.y||1);
+      model.scale.multiplyScalar(factor);
+      model.updateMatrixWorld(true);
+      const fitted=new THREE.Box3().setFromObject(model),center=fitted.getCenter(new THREE.Vector3());
+      model.position.x-=center.x;model.position.z-=center.z;model.position.y-=fitted.min.y;
+      model.traverse(node=>{
+        if(node.isMesh){node.castShadow=true;node.receiveShadow=true;
+          if(node.material){const mats=Array.isArray(node.material)?node.material:[node.material];mats.forEach(m=>{if('envMapIntensity' in m)m.envMapIntensity=1.15;});}
+        }
+      });
+      return model;
+    };
+    const loadOptionalModel=async(path,onLoaded)=>{
+      try{
+        const response=await fetch(path,{method:'HEAD'});
+        if(!response.ok)return;
+        modelLoader.load(path,gltf=>onLoaded(gltf),undefined,error=>console.warn('Optional model load failed:',path,error));
+      }catch(error){console.warn('Optional model unavailable:',path,error);}
+    };
+    loadOptionalModel('/assets/models/player.glb',gltf=>{
+      const model=prepareModel(gltf.scene,{height:2.12});
+      player.clear();player.add(model);
+      if(gltf.animations?.length){
+        const mixer=new THREE.AnimationMixer(model);
+        const clip=gltf.animations.find(c=>/walk|idle|run/i.test(c.name))||gltf.animations[0];
+        mixer.clipAction(clip).play();modelMixers.push(mixer);
+      }
+    });
+    loadOptionalModel('/assets/models/sedan.glb',gltf=>{
+      traffic.forEach(item=>{
+        const model=prepareModel(gltf.scene,{length:4.45});
+        item.mesh.clear();item.mesh.add(model);
+      });
+    });
+    loadOptionalModel('/assets/models/motorcycle.glb',gltf=>{
+      const model=prepareModel(gltf.scene,{length:2.25});
+      motorcycle.clear();motorcycle.add(model);
+      if(gltf.animations?.length){
+        const mixer=new THREE.AnimationMixer(model);
+        mixer.clipAction(gltf.animations[0]).play();modelMixers.push(mixer);
+      }
+    });
+
     // Collision blockers around building footprints.
     const blockers=[...buildingBlockers,[-17,-8,11,13],[-19,13,13,11],[20,-22,14,13],[21,0,12,11],[35,15,11,10],[35,34,13,11]];
     const cameraTarget=new THREE.Vector3();
@@ -549,6 +603,7 @@ function Game() {
     const animate=()=>{
       frame=requestAnimationFrame(animate);
       const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
+      modelMixers.forEach(mixer=>mixer.update(dt));
       const keys=input.current;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x;
