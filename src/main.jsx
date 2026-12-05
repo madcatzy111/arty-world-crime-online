@@ -73,7 +73,7 @@ function Game() {
   const drivingRef = useRef(false);
   const speedRef = useRef(speed);
   speedRef.current = speed;
-  const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false });
+  const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false, jump: false });
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
@@ -1132,6 +1132,7 @@ function Game() {
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
+    let jumpVelocity=0,isGrounded=true;
 
     // Optional production GLB asset pipeline. Procedural models remain as fallbacks
     // until licensed high-detail assets are added under public/assets/models/.
@@ -1443,7 +1444,7 @@ function Game() {
     window.addEventListener('game-start-mission',onStartMission);
     const clock=new THREE.Clock();
     const hemiScene=scene;
-    const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
+    const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint',Space:'jump'};
     const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
     window.addEventListener('keydown',kd); window.addEventListener('keyup',ku);
@@ -1535,19 +1536,24 @@ function Game() {
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
       if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
+      if(!drivingRef.current){
+        if(keys.jump&&isGrounded){keys.jump=false;isGrounded=false;jumpVelocity=7.4;}
+        if(!isGrounded){jumpVelocity-=19*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);if(player.position.y===0){jumpVelocity=0;isGrounded=true;}}
+      }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
       if(!drivingRef.current){
         const gait=animation;
         const idleBreath=Math.sin(now*.0018)*.012;
+        const airborne=!isGrounded;
         const stride=Math.abs(Math.sin(gait*2));
-        torso.position.y=1.38+(moving?stride*(keys.sprint||speed?.055:.035):idleBreath);
-        torso.rotation.x=moving?(keys.sprint||speed?-.075:-.025):0;
+        torso.position.y=1.38+(airborne?.035:moving?stride*(keys.sprint||speed?.055:.035):idleBreath);
+        torso.rotation.x=airborne?-.08:(moving?(keys.sprint||speed?-.075:-.025):0);
         torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-side*.035:0,7,dt);
         head.position.y=2.2+(moving?Math.sin(gait*2)*.018:idleBreath*.45);
         head.rotation.x=THREE.MathUtils.damp(head.rotation.x,moving?Math.sin(gait*2)*.018:0,6,dt);
         head.rotation.z=THREE.MathUtils.damp(head.rotation.z,moving?-side*.022:0,6,dt);
-        legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
-        arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=(i===0?-1:1)*(moving?.055:0);});
+        legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
+        arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
       traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       pedestrians.forEach(p=>{
@@ -1609,7 +1615,7 @@ renderer.render(scene,camera);
   // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
   useEffect(()=>{
     const releaseAll=()=>{
-      input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false};
+      input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false,jump:false};
       touch.current={x:0,y:0,active:false};
       joystickRef.current=null;
       setSpeed(false);
@@ -1647,7 +1653,7 @@ renderer.render(scene,camera);
         <button className="dir-btn reverse" onPointerDown={e=>pressMove('back',e)} onPointerUp={e=>releaseMove('back',e)} onPointerCancel={e=>releaseMove('back',e)}>{driving?'REV':'▼'}</button>
         <small>{driving?'STEER':'MOVE'}</small>
       </div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{input.current.jump=true;setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
     <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.5.0 • SIAM BAY CITY</span></footer>
     <nav className="quick-menu">
