@@ -784,6 +784,10 @@ function Game() {
         p.route=marketWalkways[i%marketWalkways.length].map(([x,z])=>new THREE.Vector3(x,0,z));
         p.routeIndex=i%p.route.length;p.walkSpeed=1.05+(i%3)*.18;p.routeWait=0;
         p.mesh.position.copy(p.route[p.routeIndex]);
+      }else{
+        const ox=p.originX,oz=p.originZ,span=3.8+(i%4)*.65;
+        p.route=[[ox-span,oz-span],[ox+span,oz-span],[ox+span,oz+span],[ox-span,oz+span]].map(([x,z])=>new THREE.Vector3(x,0,z));
+        p.routeIndex=i%p.route.length;p.walkSpeed=.62+(i%4)*.12;p.routeWait=.25+(i%5)*.18;
       }
     });
 
@@ -1151,7 +1155,7 @@ function Game() {
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
-          torso.position.y=1.23;torso.rotation.x=-.2;head.position.y=2.04;legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
+          torso.position.y=1.23;torso.rotation.x=-.2-THREE.MathUtils.clamp(Math.abs(bikeVelocity)*.004,0,.11);torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-bikeSteer*.13,7,dt);head.position.y=2.04;head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-bikeSteer*.055,6,dt);legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         }else{
           carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
