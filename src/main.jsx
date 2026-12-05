@@ -379,209 +379,159 @@ function Game() {
       box(Math.min(w-1,5),0.62,0.18,mat(0x263b48),x,h>5?3.05:2.55,z-d/2-0.22,false);
       box(Math.min(w+.5,6),.12,.42,mat(0xd6a34c),x,h>5?3.43:2.93,z-d/2-.3,false);
     };
-    // SIAM BAY CITY — completely new metropolitan map, replacing the former Kheha town layout.
-    // A dense downtown core, elevated-style ring boulevards, airport, harbour, stadium and suburbs.
-    const lanePaint=mat(0xf2eee2,.72), curbPaint=mat(0xb8b9b4,.9), districtTrim=mat(0xe3e0d7,.82);
-    const roadLine=(x,z,w,d)=>box(w,.035,d,lanePaint,x,.13,z,false);
-    // Four-lane central boulevards and a rectangular orbital expressway.
-    box(34,.18,2600,roadMat,0,.02,0,false);
-    box(2600,.18,34,roadMat,0,.02,0,false);
-    for(const p of [-900,-600,-300,300,600,900]){
-      box(18,.16,2500,roadMat,p,.015,0,false);
-      box(2500,.16,18,roadMat,0,.015,p,false);
+    // KHEHA BANG PHLI — recreated Thai public-housing town, using real-world road and district references.
+    // Roads and blocks are original game geometry, not copied Google Maps imagery or 3D tiles.
+    const lanePaint=mat(0xf2eee2,.72),curbPaint=mat(0xb8b9b4,.9),districtTrim=mat(0xe3e0d7,.82);
+    const makeSurfaceTexture=(base,seed=1)=>{
+      const canvas=document.createElement('canvas');canvas.width=512;canvas.height=512;
+      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,512,512);
+      let v=seed;for(let i=0;i<18000;i++){v=(v*1664525+1013904223)>>>0;const x=v%512;v=(v*1664525+1013904223)>>>0;const y=v%512;const alpha=.025+((v>>>8)%35)/1000;ctx.fillStyle=(v&1)?'rgba(255,255,255,'+alpha+')':'rgba(0,0,0,'+alpha+')';ctx.fillRect(x,y,1+(v%3),1+(v%2));}
+      const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.anisotropy=mobileQuality?2:8;return tex;
+    };
+    const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:makeSurfaceTexture('#777b7b',31),roughness:.96});
+    const sidewalkMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:makeSurfaceTexture('#bab8ae',17),roughness:.92});
+    const roadTop=(x,z,w,d)=>{const m=box(w,.2,d,asphaltMat,x,.02,z,false);return m;};
+    const roadLine=(x,z,w,d)=>box(w,.035,d,lanePaint,x,.14,z,false);
+    // Local road hierarchy: SP.1006 Kheha Bang Phli arterial, National Housing access road,
+    // and narrower internal lanes linking housing projects and the market.
+    roadTop(0,0,22,1500);roadTop(0,0,1500,22);
+    box(1.15,.22,1500,mat(0xd2c6a2),0,.15,0,false);
+    for(const offset of [-8.5,8.5]){box(.45,.18,1500,curbPaint,offset,.16,0,false);box(1500,.18,.45,curbPaint,0,.16,offset,false);}
+    for(let z=-720;z<=720;z+=22){roadLine(-4.8,z,.16,9);roadLine(4.8,z,.16,9);}
+    for(let x=-720;x<=720;x+=22){roadLine(x,-4.8,9,.16);roadLine(x,4.8,9,.16);}
+    for(const p of [-600,-420,-240,240,420,600]){
+      roadTop(p,0,12,1500);roadTop(0,p,1500,12);
+      for(const side of [-1,1]){
+        box(.32,.14,1500,curbPaint,p+side*6.1,.15,0,false);
+        box(1500,.14,.32,curbPaint,0,.15,p+side*6.1,false);
+      }
+      for(let q=-700;q<=700;q+=24){roadLine(p-2.8,q,.12,8);roadLine(p+2.8,q,.12,8);roadLine(q,p-2.8,8,.12);roadLine(q,p+2.8,8,.12);}
     }
-    for(const side of [-1,1]){
-      box(.65,.2,2500,curbPaint,side*18,.12,0,false);
-      box(2500,.2,.65,curbPaint,0,.12,side*18,false);
+    // Smaller residential lanes and T-junctions, with footpaths and drains.
+    for(const p of [-510,-330,-150,150,330,510]){
+      roadTop(p,0,8,1500);roadTop(0,p,1500,8);
+      for(const side of [-1,1]){box(.22,.12,1500,curbPaint,p+side*4.1,.13,0,false);box(1500,.12,.22,curbPaint,0,.13,p+side*4.1,false);}
     }
-    for(let q=-1200;q<=1200;q+=(mobileQuality?72:22)){
-      roadLine(-5,q,.22,8);roadLine(5,q,.22,8);
-      roadLine(q,-5,8,.22);roadLine(q,5,8,.22);
-    }
-    // Broad orbital road is built as four clear straight segments for stable mobile rendering.
-    box(30,.18,1560,roadMat,-780,.025,0,false);
-    box(30,.18,1560,roadMat,780,.025,0,false);
-    box(1560,.18,30,roadMat,0,.025,-780,false);
-    box(1560,.18,30,roadMat,0,.025,780,false);
-    for(const p of [-780,780]){
-      for(let q=-740;q<=740;q+=mobileQuality?96:28){
-        roadLine(p-7,q,.18,7);roadLine(p+7,q,.18,7);
-        roadLine(q,p-7,7,.18);roadLine(q,p+7,7,.18);
+    for(const axis of [-600,-420,-240,240,420,600]){
+      for(let q=-690;q<=690;q+=90){
+        box(1.6,.18,7,mat(0x454b4c),axis+8.8,.12,q,false);
+        box(7,.18,1.6,mat(0x454b4c),q,.12,axis+8.8,false);
       }
     }
-    // Elevated expressway flyovers at the east and south approaches.
-    for(const [x,z,length,rot] of [[520,0,440,Math.PI/2],[0,520,440,0]]){
-      const deck=box(22,.9,length,mat(0x555b60,.82),x,5.2,z,false);deck.rotation.y=rot;
-      for(let k=-2;k<=2;k++)box(.5,5.2,.5,mat(0x858b8c),x+k*8,2.6,z-length*.38,false);
-      for(let q=-length/2+18;q<length/2;q+=18){
-        const rail=box(.35,.75,1.2,mat(0x9ca5a7),x+11,5.9,z+q,false);rail.rotation.y=rot;
+    // Raised pavements and shopfront sidewalks along the central market streets.
+    for(let q=-700;q<=700;q+=140){
+      for(const side of [-1,1]){
+        box(3.2,.34,116,sidewalkMat,side*16,.22,q,false);
+        box(116,.34,3.2,sidewalkMat,q,.22,side*16,false);
       }
     }
-    // New district signage.
-    const sign=(label,x,z,color=0x174d68)=>{
-      box(18,3.8,.55,mat(color),x,6,z,false);
-      const canvas=document.createElement('canvas');canvas.width=640;canvas.height=144;
-      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 48px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,320,72);
+    // Thai town signboards with Thai lettering rendered into texture.
+    const sign=(label,x,z,color=0x174d68,width=18)=>{
+      box(width,2.7,.55,mat(color),x,4.8,z,false);
+      const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=180;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#fff';ctx.font='bold 62px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,512,90);
       const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
-      const face=new THREE.Mesh(new THREE.PlaneGeometry(17.2,3.2),new THREE.MeshBasicMaterial({map:texture,transparent:true}));
-      face.position.set(x,6,z+.31);scene.add(face);
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(width-.8,2.25),new THREE.MeshBasicMaterial({map:texture,transparent:true}));
+      face.position.set(x,4.8,z+.31);scene.add(face);
     };
-    sign('SIAM BAY CITY',0,92,0x123d5c);
-    sign('DOWNTOWN • FINANCIAL DISTRICT',0,-330,0x244a69);
-    sign('INTERNATIONAL AIRPORT',-930,-360,0x365a71);
-    sign('EASTERN CONTAINER PORT',930,420,0x48535b);
-    sign('OLD TOWN • RIVERSIDE',-660,720,0x8b5737);
-    sign('INDUSTRIAL PARK',420,930,0x48535b);
-    sign('METRO STADIUM',-620,-900,0x356443);
-
-    // Downtown skyline: glass towers with varied silhouettes and illuminated roof crowns.
-    const tower=(x,z,w,d,h,color,accent=0x6aa4b9)=>{
-      const shell=box(w,h,d,mat(color,.34,.28),x,h/2,z,false);
-      box(w+1,.7,d+1,mat(0x384b58,.42,.3),x,h+.35,z,false);
-      for(let floor=1;floor<h/3;floor++){
-        box(w+.08,.12,d+.08,mat(accent,.32,.35),x,floor*3,z,false);
+    sign('เคหะบางพลี • KHEHA BANG PHLI',0,34,0x174d68,26);
+    sign('ตลาดสดเคหะบางพลี',105,105,0x8b5433,18);
+    sign('โครงการ 1 • ชุมชนที่อยู่อาศัย',-330,34,0x315d55,22);
+    sign('โครงการ 2 • แฟลตเคหะบางพลี',330,34,0x315d55,22);
+    sign('โครงการ 3 • ตลาดและชุมชน',0,-330,0x315d55,22);
+    // Dense but varied housing blocks: Thai walk-up flats, rowhouses and shop-houses.
+    const apartmentPalette=[0xd8d0c2,0xc6d0cd,0xd9d9d1,0xc5c9c7,0xe0d4c4,0xb9c7ca];
+    for(let bz=-3;bz<=3;bz++)for(let bx=-3;bx<=3;bx++){
+      if(Math.abs(bx)<=0&&Math.abs(bz)<=0)continue;
+      const cx=bx*180+90,cz=bz*180+90;
+      if(Math.abs(cx)<170&&Math.abs(cz)<170)continue;
+      const count=mobileQuality?2:3;
+      for(let k=0;k<count;k++){
+        const x=cx+(k-(count-1)/2)*34,z=cz+(k%2?24:-22);
+        const floors=3+((Math.abs(bx*7+bz*11+k*3))%3);
+        building(x,z,25+(k%2)*3,19+(k%3)*2,5+floors*2.65,apartmentPalette[Math.abs(bx+bz+k*2)%apartmentPalette.length],0x64777c);
+        if((bx+bz+k)%3===0)tree(x+17,z+14,.78);
       }
-      box(w*.56,.7,d*.56,mat(0x344b59,.42,.4),x,h+.95,z,false);
-      return shell;
-    };
-    const towers=[
-      [-230,-230,42,38,62,0x9baeb6],[-125,-245,34,32,44,0x8c9fa8],[10,-235,48,42,82,0x9eafb5],[145,-235,38,34,56,0x7d939f],[255,-225,34,34,38,0xb7b8b1],
-      [-250,-115,36,32,46,0x8b9eaa],[-135,-110,46,40,70,0x9caeb8],[5,-105,54,46,96,0x819ba8],[155,-110,42,38,66,0xaab8bd],[260,-105,32,30,42,0x9caaa9],
-      [-240,35,36,34,48,0xb1b4ad],[-125,45,42,38,62,0x8299a5],[25,40,46,42,76,0xa6b4ba],[165,40,42,38,52,0x899da6],[270,45,34,34,40,0xb6b8b0],
-      [-190,190,40,34,46,0x9eaaa9],[-70,195,34,32,58,0x8ba1aa],[70,195,42,36,66,0xaab5b6],[190,190,38,34,48,0x8a9aa1]
-    ];
-    towers.forEach(t=>tower(...t));
-    // Downtown street-level podiums and parking decks.
-    for(let i=0;i<8;i++){
-      const x=-260+(i%4)*175,z=285+Math.floor(i/4)*48;
-      building(x,z,48,30,9+(i%3)*2,[0xd5d8d4,0xbfcbd0,0xd9d2c6][i%3],0x53616b);
-      box(54,.3,36,mat(0x3c454a),x,10+(i%3)*2,z,false);
+      // Small planted courtyards between apartment slabs.
+      if((bx+bz)%2===0){box(18,.16,14,mat(0x69845b),cx, .08,cz+52,false);tree(cx-5,cz+50,.82);tree(cx+5,cz+55,.72);}
     }
-    // Residential suburbs: apartment clusters, townhouses and pocket parks north-west.
-    for(let row=0;row<5;row++)for(let col=0;col<6;col++){
-      const x=-1050+col*58,z=520+row*54;
-      building(x,z,30,24,12+(col%3)*5,[0xc9d2d0,0xd8cbb8,0xb9c7ce,0xdedbd1][(row+col)%4],0x65727a);
-      if((row+col)%2===0)tree(x+22,z+18,.9);
-    }
-    for(let i=0;i<22;i++){
-      const x=520+(i%6)*38,z=-850+Math.floor(i/6)*42;
-      building(x,z,22,18,5+(i%3)*2,[0xd8c8b2,0xc5d2ce,0xe0d9c9][i%3],0x8a5140);
-      if(i%3===0)tree(x+15,z+12,.85);
-    }
-    // Central riverfront promenade and canal system.
-    box(78,.6,820,waterMat,1110,-.34,160,false);
-    box(104,.35,18,mat(0x777d7d),1058,.18,220,false);
-    box(104,.35,18,mat(0x777d7d),1058,.18,-60,false);
-    for(let z=-220;z<=520;z+=72){
-      building(1000,z,34,25,7+(z%3)*1.2,z%2?0xd2c8b7:0xbfcfce,0x765144);
-      tree(960,z+18,.9);
-    }
-    // Eastern container harbour with cranes, stacked containers and loading yards.
-    box(340,.2,260,mat(0x747b7a),900,.02,600,false);
+    // Row houses and shop-houses on the busier local streets.
     for(let i=0;i<18;i++){
-      const x=760+(i%6)*54,z=500+Math.floor(i/6)*62;
-      const colors=[0x9c4639,0x315c7b,0x657b55,0xb18a43,0x59616a];
-      box(38,5.5,18,mat(colors[i%colors.length]),x,2.8,z);
-      if(i%2===0)box(38,.12,.12,mat(0xd6d1c2),x,5.6,z-8.8,false);
-      box(.12,5.2,18,mat(0x252f36),x-18.5,2.8,z,false);
+      const x=-520+i*60,z=(i%2?260:-260);
+      building(x,z,18,15,5.8+(i%3)*1.1,[0xd6c6b0,0xc5d0ce,0xd9d8d0][i%3],0x785b48);
     }
-    for(let i=0;i<3;i++){
-      const crane=new THREE.Group();
-      const mast=new THREE.Mesh(new THREE.BoxGeometry(1.4,30,1.4),mat(0xc1a65e));mast.position.y=15;crane.add(mast);
-      const boom=new THREE.Mesh(new THREE.BoxGeometry(2,2,48),mat(0xc1a65e));boom.position.set(0,29,-18);crane.add(boom);
-      const brace=new THREE.Mesh(new THREE.BoxGeometry(.7,26,.7),mat(0x7c6c4a));brace.position.set(0,17,-16);brace.rotation.x=-.65;crane.add(brace);
-      crane.position.set(690+i*180,0,720);scene.add(crane);
+    // Market quarter: compact covered stalls, awnings, produce counters and parking.
+    building(96,96,62,42,9,0xd8d1c2,0x735b49);
+    for(let row=0;row<3;row++)for(let col=0;col<6;col++){
+      const x=62+col*12,z=70+row*12;
+      box(8,.22,7,mat(0x8d8170),x,.85,z,false);
+      box(8,.16,7,mat([0xb84c3e,0x347c83,0xc49a46,0x52764e][(row+col)%4]),x,2.9,z,false);
+      for(const sx of [-3.6,3.6])box(.16,2.1,.16,mat(0x5b5147),x+sx,1.8,z,false);
+      box(6,.8,.3,mat(0xe7d8b8),x,1.55,z+3.6,false);
     }
-    // International airport and runway west of the city.
-    box(520,.18,76,mat(0x343a3e),-920,.02,-360,false);
-    for(let z=-600;z<=-120;z+=36)box(2,.035,15,mat(0xf3f0df),-920,.13,z,false);
-    for(const side of [-1,1])box(1.1,.08,500,mat(0xd9d9d2),-920+side*34,.13,-360,false);
-    building(-690,-360,120,28,15,0xc8d0d0,0x536d7b);
-    building(-690,-420,82,24,10,0xd8d8d0,0x64747a);
-    for(let i=0;i<5;i++)box(12,2.4,10,mat(0x9aa6a8),-740+i*24,-.0,-330,false);
-    // Stadium and surrounding sports campus south-west.
-    box(180,.18,140,mat(0x4a8150),-620,.02,-900,false);
-    box(120,.14,82,mat(0x39754b),-620,.14,-900,false);
-    box(126,.1,88,mat(0x2c6c44),-620,.22,-900,false);
-    for(const side of [-1,1])for(let row=0;row<4;row++)box(8,.42,100,mat(0xb4b7b2),-620+side*72,1+row*.5,-900,false);
-    building(-620,-805,95,22,16,0xd4d5ce,0x53616c);
-    // Civic landmarks in the new city: hospital, police HQ, mall and central fuel stop.
-    building(-520,600,68,38,18,0xe2e7e3,0x77868b);
-    building(-455,600,34,30,10,0xd5e0df,0x71848b);
-    box(26,.4,14,mat(0x315b70),-520,4,580,false);
-    box(2,5,.4,mat(0xf5f4ed),-520,8.2,579,false);
-    box(5,1.4,.45,mat(0xc83d3d),-520,8.2,579,false);
-    sign('SIAM BAY GENERAL HOSPITAL',-520,650,0x23647a);
-    building(520,650,62,34,12,0xd8d9d2,0x536477);
-    building(585,650,34,30,8,0xd9d4c5,0x9b493b);
-    for(let i=0;i<3;i++)box(9,3.8,.4,mat(0x354b60),490+i*22,2,632,false);
-    sign('POLICE & EMERGENCY HQ',550,690,0x284c6c);
-    building(420,-260,92,52,17,0xd9d5cb,0x5e6870);
-    box(112,.18,82,mat(0x8e9691),420,.02,-330,false);
-    for(let i=0;i<8;i++){const x=370+(i%4)*34;box(15,.2,9,mat([0x9b4a3c,0x376b83,0x557b4d][i%3]),x,.2,-310-Math.floor(i/4)*20,false);if(i%2===0)tree(x,-375,.8);}
-    sign('GRAND SIAM MALL',420,-205,0x8b5433);
-    building(300,850,34,24,7,0xd8d4c8,0x3c7184);
-    box(78,.5,34,mat(0xd6d6cf),300,5.1,850);
-    for(let x=270;x<=330;x+=20){box(.65,4.8,.65,districtTrim,x,2.5,835);box(2.4,1.4,1.4,mat(0xd04a3e),x,1.1,850);}
-    sign('CITY FUEL & 24H MART',300,890,0x346c56);
-    // Distinct street furniture, traffic lights and planted medians.
+    sign('ตลาดสด • อาหาร • ร้านค้าชุมชน',96,122,0x8b5433,24);
+    box(70,.18,38,mat(0x42494b),96,.12,151,false);
+    for(let x=65;x<=125;x+=10)box(.12,.04,24,mat(0xe8e2d2),x,.23,151,false);
+    // School campus and playground.
+    building(-260,160,58,28,12,0xe2d8c7,0x6d8290);
+    building(-315,160,22,18,7,0xd8d4c8,0x6d8290);
+    box(76,.18,48,mat(0x4d8054),-285,.12,218,false);
+    box(34,.12,20,mat(0xc9a56a),-285,.24,218,false);
+    for(let x=-315;x<=-255;x+=15)tree(x,245,.78);
+    sign('โรงเรียนชุมชนเคหะบางพลี',-285,190,0x285d79,22);
+    // Community health centre and police station on the arterial road.
+    building(-110,360,42,28,10,0xe1e5df,0x6a7e86);
+    sign('ศูนย์สุขภาพชุมชน',-110,380,0x287a72,18);
+    building(145,-360,38,28,9,0xdce1e1,0x435c70);
+    sign('สถานีตำรวจชุมชน',145,-340,0x24476b,18);
+    // Local canal and drainage retention pond at the edge of the housing estate.
+    box(36,.55,1050,waterMat,690,-.28,0,false);
+    box(42,.28,1050,mat(0x777c77),666,.12,0,false);box(42,.28,1050,mat(0x777c77),714,.12,0,false);
+    for(let z=-480;z<=480;z+=80){tree(650,z,.9);tree(752,z,.82);}
+    // Perimeter industrial/logistics fringe — low warehouses, not a fantasy harbour/airport skyline.
+    for(let i=0;i<8;i++){
+      const x=780+(i%4)*74,z=-420+Math.floor(i/4)*160;
+      building(x,z,52,38,8+(i%2)*2,[0xb9c1bd,0xc7c0b3,0xb9c6c8][i%3],0x5b6870);
+      box(58,.22,42,mat(0x4c5557),x,.12,z+34,false);
+      for(let bay=0;bay<3;bay++)box(9,5,.24,mat(0x56636a),x-16+bay*16,2.7,z-19,false);
+    }
+    // Lively Thai streetscape: lamps, overhead cables, signposts, trees and bus shelters.
     const utilityMat=mat(0x4e555a,.9);
-    for(const x of [-36,36])for(let z=-1000;z<=1000;z+=100){
+    for(const x of [-28,28])for(let z=-680;z<=680;z+=82){
       const pole=new THREE.Group();
       const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,8,9),utilityMat);shaft.position.y=4;pole.add(shaft);
       const arm=new THREE.Mesh(new THREE.BoxGeometry(2.6,.14,.16),utilityMat);arm.position.set(x<0?1:-1,7.2,0);pole.add(arm);
-      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:.24}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);
-      pole.position.set(x,0,z);scene.add(pole);
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:.24}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);pole.position.set(x,0,z);scene.add(pole);
     }
     const trafficSignals=[];
-    for(const [x,z] of [[-18,-18],[18,18],[-618,-900],[420,-330],[900,600]]){
-      box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);
-      const lamps=[];
-      for(let i=0;i<3;i++){
-        const color=[0xe33e35,0xe9b63e,0x36c66b][i];
-        const material=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.08});
-        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),material);
-        bulb.position.set(x,5.05-i*.42,z+.31);scene.add(bulb);lamps.push(material);
-      }
+    for(const [x,z] of [[-18,-18],[18,18],[-240,-240],[240,240],[0,420]]){
+      box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);const lamps=[];
+      for(let i=0;i<3;i++){const color=[0xe33e35,0xe9b63e,0x36c66b][i];const material=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.08});const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),material);bulb.position.set(x,5.05-i*.42,z+.31);scene.add(bulb);lamps.push(material);}
       trafficSignals.push(lamps);
     }
-    const crosswalk=(x,z)=>{
-      const paint=mat(0xf0eee4,.8);
-      for(const offset of [-12,12])for(let n=-5;n<=5;n++){
-        box(1.35,.045,.82,paint,x+n*2.05,.16,z+offset,false);
-        box(.82,.045,1.35,paint,x+offset,.16,z+n*2.05,false);
-      }
-      for(const [sx,sz] of [[-13,-13],[13,-13],[-13,13],[13,13]])box(2.2,.12,2.2,mat(0xc7c6bc),x+sx,.12,z+sz,false);
-    };
-    [[0,0],[420,-330],[-618,-900],[900,600],[-520,600]].forEach(([x,z])=>crosswalk(x,z));
+    const crosswalk=(x,z)=>{for(const offset of [-12,12])for(let n=-5;n<=5;n++){box(1.35,.045,.82,lanePaint,x+n*2.05,.16,z+offset,false);box(.82,.045,1.35,lanePaint,x+offset,.16,z+n*2.05,false);}};
+    [[0,0],[240,0],[-240,0],[0,240],[0,-240]].forEach(([x,z])=>crosswalk(x,z));
     const busStop=(x,z,rotation=0)=>{
       const shelter=new THREE.Group(),steel=mat(0x46535b,.55,.38),roof=mat(0x315d70,.38,.28),glass=new THREE.MeshPhysicalMaterial({color:0x9cc5d0,transparent:true,opacity:.32,roughness:.2});
       const part=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);shelter.add(o);return o;};
       part(new THREE.BoxGeometry(7,.22,2.8),roof,0,3,0);
       for(const sx of [-3,3])for(const sz of [-1,1])part(new THREE.BoxGeometry(.16,3,.16),steel,sx,1.5,sz);
-      part(new THREE.BoxGeometry(5.7,1.8,.07),glass,0,1.8,-1);
-      part(new THREE.BoxGeometry(4.2,.18,.55),steel,0,.72,.45);
-      part(new THREE.BoxGeometry(1.2,1.5,.12),roof,-4,1.5,0);
-      part(new THREE.BoxGeometry(1,.15,.16),mat(0xffd45a),-4,2.25,.08);
+      part(new THREE.BoxGeometry(5.7,1.8,.07),glass,0,1.8,-1);part(new THREE.BoxGeometry(4.2,.18,.55),steel,0,.72,.45);
+      part(new THREE.BoxGeometry(1.2,1.5,.12),roof,-4,1.5,0);part(new THREE.BoxGeometry(1,.15,.16),mat(0xffd45a),-4,2.25,.08);
       shelter.position.set(x,0,z);shelter.rotation.y=rotation;scene.add(shelter);
     };
-    busStop(48,36,0);busStop(455,-355,Math.PI/2);busStop(-560,620,0);
-    for(let i=0;i<(mobileQuality?20:85);i++){
-      const x=((i*149)%2100)-1050,z=((i*233)%2100)-1050;
-      if(Math.abs(x%150)<22||Math.abs(z%150)<22)continue;
-      if(Math.abs(x)<330&&Math.abs(z)<330)continue;
-      if(Math.abs(x)>1080||Math.abs(z)>1080)continue;
-      if(i%3===0)tree(x,z,.75+(i%4)*.12);
-      else building(x,z,14+(i%3)*4,13+(i%2)*4,5+(i%4)*2,[0xd4c8b7,0xc1cdca,0xe0d9cc][i%3],0x795144);
+    busStop(35,48,0);busStop(265,-35,Math.PI/2);busStop(-265,35,Math.PI/2);
+    // Pocket parks, informal food carts and tropical roadside planting.
+    for(let i=0;i<(mobileQuality?18:60);i++){
+      const x=((i*97)%1320)-660,z=((i*173)%1320)-660;
+      if(Math.abs(x%180)<26||Math.abs(z%180)<26||Math.abs(x)<70&&Math.abs(z)<70)continue;
+      if(i%4===0){tree(x,z,.72+(i%4)*.1);continue;}
+      const cart=new THREE.Group();const body=new THREE.Mesh(new THREE.BoxGeometry(2.8,1.1,1.7),mat([0xb64b3e,0x347c83,0xc49a46][i%3]));body.position.y=.8;cart.add(body);
+      const canopy=new THREE.Mesh(new THREE.BoxGeometry(3.2,.16,2),mat([0xe6d6b8,0xd8e0d9,0xe0c7a5][i%3]));canopy.position.y=1.55;cart.add(canopy);cart.position.set(x,0,z);scene.add(cart);
     }
-    // World edge scenery fades into green fields rather than a hard visible boundary.
-    for(let i=0;i<(mobileQuality?18:180);i++){
-      const angle=i*2.399, radius=900+(i%5)*32;
-      tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
-    }
-
-    [[-31,-28],[-29,28],[12,42],[47,-13],[48,48],[-5,54]].forEach(([x,z])=>tree(x,z,1.15));
-
+    // Green fringe and flat low-lying Samut Prakan horizon.
+    for(let i=0;i<(mobileQuality?22:110);i++){const angle=i*2.399,radius=760+(i%5)*34;tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.72+(i%4)*.12);}
+    [[-31,-28],[-29,28],[12,42],[47,-13],[48,48],[-5,54]].forEach(([x,z])=>tree(x,z,1.05));
     // Lightweight ambient traffic and local residents for a living Thai neighborhood.
     const traffic=[];
     const vehicle=(x,z,color=0xe6e6e0,rotation=0)=>{
