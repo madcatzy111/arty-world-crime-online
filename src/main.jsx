@@ -238,8 +238,18 @@ function Game() {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
         const wall=mat(color,.98),cap=mat(roof,.95),glass=new THREE.MeshBasicMaterial({color:0x456577});
-        box(w,h,d,wall,x,h/2,z,false);box(w+1,.3,d+1,cap,x,h+.12,z,false);
-        for(let floor=0;floor<Math.max(1,Math.floor(h/3));floor++)for(let side of [-1,1])box(1.15,1,.06,glass,x+side*w*.25,1.5+floor*2.6,z-d/2-.04,false);
+        box(w,h,d,wall,x,h/2,z,false);
+        box(w+1,.3,d+1,cap,x,h+.12,z,false);
+        // Low-cost facade details retain recognisable Thai shophouse silhouettes on phones.
+        for(let floor=0;floor<Math.max(1,Math.floor(h/3));floor++){
+          for(let side of [-1,1])box(1.15,1,.06,glass,x+side*w*.25,1.5+floor*2.6,z-d/2-.04,false);
+        }
+        box(Math.min(w-1,5),.48,.12,mat(0x244456),x,Math.min(h-1,3),z-d/2-.09,false);
+        box(Math.min(w+.4,6),.12,.34,mat(0xd1a052),x,Math.min(h-1,3.32),z-d/2-.16,false);
+        if(h<=7){
+          box(w+1.6,.16,d+1.6,cap,x,h+.35,z,false);
+          box(w+1.1,.12,.3,mat(0xe4d8c1),x,h+.48,z-d/2-.58,false);
+        }
         return;
       }
       const wall=mat(color,0.94), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.22,metalness:0.35}), wood=mat(0x69452d,0.82);
@@ -816,8 +826,8 @@ function Game() {
       if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(bikeVelocity)*3.6)):'0';
       const mapNode=document.getElementById('map-player');
       if(mapNode){
-        const mx=THREE.MathUtils.clamp((player.position.x+1000)/2000*100,4,96);
-        const mz=THREE.MathUtils.clamp((player.position.z+1000)/2000*100,4,96);
+        const mx=THREE.MathUtils.clamp((player.position.x+1300)/2600*100,4,96);
+        const mz=THREE.MathUtils.clamp((player.position.z+1300)/2600*100,4,96);
         mapNode.style.left=mx+'%'; mapNode.style.top=mz+'%';
         mapNode.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';
       }
