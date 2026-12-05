@@ -1229,7 +1229,7 @@ function Game() {
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
       const keys=input.current;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
-      const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x;
+      const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
