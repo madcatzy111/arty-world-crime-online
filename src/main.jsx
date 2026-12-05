@@ -749,7 +749,7 @@ function Game() {
     // Detailed air-cooled engine block with cooling fins and side covers.
     bikeAdd(new RoundedBoxGeometry(.64,.62,.58,5,.1),mat(0x777f82,.58,.5),0,.78,-.02);
     for(let i=0;i<6;i++)bikeAdd(new THREE.BoxGeometry(.69,.035,.62),bikeMetal,0,.57+i*.075,-.02);
-    bikeAdd(new CylinderGeometry(.2,.2,.12,20),bikeDarkRed,.36,.78,-.05);
+    bikeAdd(new THREE.CylinderGeometry(.2,.2,.12,20),bikeDarkRed,.36,.78,-.05);
     const crankCover=bikeAdd(new THREE.CylinderGeometry(.22,.22,.1,24),bikeChrome,.37,.78,-.05);crankCover.rotation.z=Math.PI/2;
     bikeAdd(new THREE.BoxGeometry(.28,.24,.38),bikeBlack,0,1.02,-.02);
     // Wheels, hubs, spokes and brake discs.
