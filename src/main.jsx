@@ -1184,22 +1184,22 @@ function Game() {
       const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
-      if(target.userData.type!=='road'&&target.userData.type!=='plaza'&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
-      for(const other of placedBuilds.values()){if(other===target)continue;if((target.userData.type==='road'||target.userData.type==='plaza')&&(other.userData.type==='road'||other.userData.type==='plaza'))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
+      if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
+      for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
       return true;
     };
     const tintPreview=valid=>{if(!builderPreview)return;builderPreview.traverse(o=>{if(o.isMesh&&o.material?.color)o.material.color.setHex(valid?0x9bc8d8:0xef7777);});};
     const snapBuilder=v=>Math.round(v/2)*2;
     const snapRoad=v=>Math.round(v/12)*12;
     let lastRoadStamp=null;
-    const stampRoadAt=(x,z)=>{const sx=snapRoad(x),sz=snapRoad(z);const exists=[...placedBuilds.values()].some(g=>g.userData.type==='road'&&Math.abs(g.position.x-sx)<1&&Math.abs(g.position.z-sz)<1);if(exists)return;const g=makePrefab('road',false);g.userData.buildId=nextBuildId++;g.position.set(sx,0,sz);scene.add(g);placedBuilds.set(g.userData.buildId,g);};
+    const stampRoadAt=(x,z)=>{const sx=snapRoad(x),sz=snapRoad(z);const exists=[...placedBuilds.values()].some(g=>g.userData.type==='road'&&Math.abs(g.position.x-sx)<1&&Math.abs(g.position.z-sz)<1);if(exists)return false;const blocked=buildingBlockers.some(([bx,bz,bw,bd])=>Math.abs(sx-bx)<6+bw/2+1&&Math.abs(sz-bz)<6+bd/2+1)||[...placedBuilds.values()].some(g=>!['road','plaza'].includes(g.userData.type)&&Math.abs(sx-g.position.x)<6+g.userData.width*g.scale.x/2+1&&Math.abs(sz-g.position.z)<6+g.userData.depth*g.scale.z/2+1);if(blocked){setHint('วางถนนตรงนี้ไม่ได้ เพราะทับพื้นที่อาคาร');return false;}const g=makePrefab('road',false);g.userData.buildId=nextBuildId++;g.position.set(sx,0,sz);scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;};
     const saveBuilds=()=>{const data=[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,y:g.position.y,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}};
     const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].filter(g=>!['road','plaza','streetlight','fence','water','parking'].includes(g.userData.type)).map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
     const placeSavedBuild=data=>{const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);scene.add(g);placedBuilds.set(g.userData.buildId,g);};
     try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved))saved.slice(0,180).forEach(placeSavedBuild);}catch{}
     updateBuilderBlockers();
     const removePreview=()=>{if(builderPreview){scene.remove(builderPreview);builderPreview=null;}};
-    const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+40),0,snapBuilder(player.position.z-40));scene.add(builderPreview);selectedBuild=null;};
+    const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+40),0,snapBuilder(player.position.z-40));scene.add(builderPreview);selectedBuild=null;tintPreview(canPlaceBuild(builderPreview));};
     const pointerWorld=e=>{const rect=host.getBoundingClientRect();builderPointer.x=((e.clientX-rect.left)/rect.width)*2-1;builderPointer.y=-((e.clientY-rect.top)/rect.height)*2+1;builderRaycaster.setFromCamera(builderPointer,camera);return builderRaycaster.ray.intersectPlane(builderGround,builderHit)?builderHit.clone():null;};
     const onBuilderMode=e=>{builderActive=!!e.detail?.active;builderDragging=false;builderGrid.visible=builderActive;if(!builderActive){removePreview();selectedBuild=null;builderTopDown=false;}};
     const onBuilderView=e=>{builderTopDown=!!e.detail?.topDown;};
