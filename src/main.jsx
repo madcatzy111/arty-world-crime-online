@@ -11,6 +11,21 @@ function Game() {
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
   const [speed, setSpeed] = useState(false);
   const [driving, setDriving] = useState(false);
+  const [panel, setPanel] = useState('');
+  const [profile, setProfile] = useState(() => {
+    try { return {cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',completed:0,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
+    catch { return {cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',completed:0}; }
+  });
+  const [activeMission, setActiveMission] = useState('');
+  const [notice, setNotice] = useState('');
+  useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
+  const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
+  const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
+  const chooseOutfit = (outfit,color) => { changeProfile({outfit});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
+  const startMission = name => { setActiveMission(name);setNotice('รับภารกิจ '+name+' แล้ว'); };
+  const finishMission = () => { if(!activeMission)return;changeProfile({cash:profile.cash+750,xp:profile.xp+100,completed:profile.completed+1});setActiveMission('');setNotice('ภารกิจสำเร็จ! ได้รับ ฿750 และ 100 XP'); };
+
   const drivingRef = useRef(false);
   const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false });
   const touch = useRef({ x: 0, y: 0, active: false });
@@ -767,7 +782,8 @@ function Game() {
     <header className="top-hud">
       <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD</b><small>LV. 01 • FREE ROAM</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
       <div className="server-pill"><i/> KHEHA BANG PHLI • THAILAND</div>
-      <button className="menu-btn" onClick={()=>setHint('ระบบเมนูกำลังพัฒนา')}>☰</button>
+      <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
+      <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
     <div className="mission"><small>MISSION • FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
@@ -783,6 +799,21 @@ function Game() {
       <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
     <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.1.0 • WORLD HUD</span></footer>
+    <nav className="quick-menu">
+      <button onClick={()=>setPanel('missions')}>📋 ภารกิจ</button><button onClick={()=>setPanel('jobs')}>💼 อาชีพ</button><button onClick={()=>setPanel('wallet')}>💰 เงิน</button><button onClick={()=>setPanel('home')}>🏠 บ้าน</button><button onClick={()=>setPanel('wardrobe')}>👕 แต่งตัว</button><button onClick={()=>setPanel('online')}>🌐 ออนไลน์</button>
+    </nav>
+    {panel && <section className="game-panel">
+      <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}</div>}
+      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุในเคหะบางพลี</b><p>รับงานส่งของในเมือง รับค่าตอบแทน ฿750 + 100 XP</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุในเคหะบางพลี')}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 ช่วยเหลือผู้โดยสาร</b><p>ภารกิจเสริมสำหรับผู้เล่นสายขับรถ</p><button disabled={!!activeMission} onClick={()=>startMission('ช่วยเหลือผู้โดยสาร')}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>โหมดทดสอบภารกิจ — กดจบงานเพื่อทดสอบการรับรางวัล</p><button onClick={finishMission}>จบภารกิจ (ทดสอบ)</button></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
+      {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
+      {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
+      {panel==='home' && <div className="panel-grid">{[['🏠','ห้องเช่าเคหะบางพลี',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
+      {panel==='wardrobe' && <div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div>}
+      {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
+      {notice&&<div className="game-notice">{notice}<button onClick={()=>setNotice('')}>ตกลง</button></div>}
+    </section>}
+
   </main>;
 }
 
