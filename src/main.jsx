@@ -419,9 +419,9 @@ function Game() {
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
     <div className="mobile-controls">
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
-      <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>{driving?'EXIT':'RIDE'}</small></button></div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('back',true)} onPointerUp={()=>setMove('back',false)} onPointerLeave={()=>setMove('back',false)} onPointerCancel={()=>setMove('back',false)}>◀<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('forward',true)} onPointerUp={()=>setMove('forward',false)} onPointerLeave={()=>setMove('forward',false)} onPointerCancel={()=>setMove('forward',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.6.1 • VEHICLE INTERACTION FIX</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.6.2 • MOBILE DRIVING CONTROLS</span></footer>
   </main>;
 }
 
