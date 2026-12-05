@@ -23,4 +23,4 @@ npm install
 npm run dev
 ```
 
-Current map milestone: 0.3.0. This is a procedural visual prototype using Three.js geometry and generated surface textures; it is not yet a finished photorealistic asset pack. The first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
+Current map milestone: 0.4.0. Added low-poly ambient traffic vehicles and pedestrian prototypes in the Kheha Bang Phli district. These are local visual simulations only; online multiplayer traffic synchronization and full NPC AI are future milestones. This is a procedural visual prototype using Three.js geometry and generated surface textures; it is not yet a finished photorealistic asset pack. The first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
