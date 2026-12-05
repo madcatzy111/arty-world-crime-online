@@ -1,0 +1,37 @@
+{
+  "schemaVersion": 1,
+  "format": "glTF 2.0 binary",
+  "runtime": "Three.js GLTFLoader",
+  "assets": {
+    "player": {
+      "path": "/assets/models/player.glb",
+      "targetHeightMeters": 2.12,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "animations": ["Idle", "Walk", "Run"]
+    },
+    "sedan": {
+      "path": "/assets/models/sedan.glb",
+      "targetLengthMeters": 4.45,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048
+    },
+    "motorcycle": {
+      "path": "/assets/models/motorcycle.glb",
+      "targetLengthMeters": 2.25,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048
+    }
+  },
+  "mobileProfiles": {
+    "lowEnd": { "textureMax": 512, "anisotropy": 2, "shadows": false, "distanceLod": true },
+    "standard": { "textureMax": 768, "anisotropy": 2, "shadows": false, "distanceLod": true },
+    "desktop": { "textureMax": 2048, "anisotropy": 8, "shadows": true, "distanceLod": true }
+  },
+  "assetPolicy": {
+    "licenseRequired": true,
+    "embeddedTextures": true,
+    "preferPbr": true,
+    "noCommercialGameRips": true
+  }
+}
