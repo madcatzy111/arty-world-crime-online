@@ -1296,6 +1296,28 @@ function Game() {
         scene.add(tree);
       });
     });
+    // Extra Thai neighbourhood dressing from verified CC0 GLBs.
+    loadOptionalModel('/assets/models/street-food-cart.glb',gltf=>{
+      const cart=prepareModel(gltf.scene,{length:3.7});
+      cart.position.set(114,0,145);
+      cart.rotation.y=Math.PI*.5;
+      scene.add(cart);
+    });
+    loadOptionalModel('/assets/models/auto-rickshaw.glb',gltf=>{
+      const tukTuk=prepareModel(gltf.scene,{length:2.9});
+      tukTuk.position.set(170,0,139);
+      tukTuk.rotation.y=-Math.PI*.5;
+      scene.add(tukTuk);
+    });
+    loadOptionalModel('/assets/models/coconut-palm-tree.glb',gltf=>{
+      [[24,0,168],[176,0,164],[-18,0,168]].forEach(([x,y,z],i)=>{
+        if(!isBuildingSiteClear(x,z,7,7,4))return;
+        const palm=prepareModel(gltf.scene,{height:8.8});
+        palm.position.set(x,y,z);
+        palm.rotation.y=i*Math.PI*.62;
+        scene.add(palm);
+      });
+    });
     // Collision blockers around building footprints.
     const blockers=[...buildingBlockers];
     // Admin World Builder: editable prefab transforms persist locally on this device.
