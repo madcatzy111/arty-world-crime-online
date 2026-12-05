@@ -24,3 +24,8 @@ npm run dev
 ```
 
 Current gameplay milestone: 0.6.2. Motorcycle interaction now requires the player to be within 5 world units; dismount places the player beside the motorcycle. Build 0.6.1 web artifact completed successfully. Added a player-controlled motorcycle prototype with throttle, steering, wheel rotation, collision checks and a USE mount/dismount toggle. Mobile driving controls now show dedicated GAS and BRAKE buttons while riding. This remains a local gameplay prototype; vehicle physics, animations, sound, traffic AI and multiplayer replication are not complete. Generated buildings now register collision footprints so the player cannot walk through apartment blocks, shophouses, warehouses and other structures. Traffic and pedestrians remain local visual prototypes; online synchronization and full AI are future milestones. Added low-poly ambient traffic vehicles and pedestrian prototypes in the Kheha Bang Phli district. These are local visual simulations only; online multiplayer traffic synchronization and full NPC AI are future milestones. This is a procedural visual prototype using Three.js geometry and generated surface textures; it is not yet a finished photorealistic asset pack. The first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
+
+
+## Live Preview
+
+Cloudflare Pages preview project: https://arty-world-crime-online.pages.dev
