@@ -652,6 +652,36 @@ function Game() {
         }
       }
     }
+    // Pedestrian crossings at selected arterial junctions. Markings sit on the asphalt
+    // and leave clear gaps for vehicle lanes and turning paths.
+    const zebraMat=mat(0xe8e4d7,.82);
+    for(const cross of [-600,-420,-240,240,420,600]){
+      for(let stripe=0;stripe<9;stripe++){
+        const pos=-8+stripe*2;
+        box(.92,.035,3.8,zebraMat,pos,.145,cross-15,false);
+        box(3.8,.035,.92,zebraMat,cross-15,.145,pos,false);
+      }
+    }
+    // Two compact bus shelters on the market arterial footpath, outside the road edge.
+    const shelterMat=mat(0x526a70,.78),shelterRoof=mat(0x29444d,.72),seatMat=mat(0x9a7654,.88);
+    for(const side of [-1,1]){
+      const sx=side*18.2,sz=side*1.0-178;
+      box(5.4,.18,2.8,shelterRoof,sx,3.25,sz,false);
+      for(const dx of [-2.45,2.45])for(const dz of [-1.15,1.15])box(.16,3,.16,shelterMat,sx+dx,1.65,sz+dz,false);
+      box(4.7,.18,.62,seatMat,sx,1.05,sz+.62,false);
+      box(4.5,.08,.12,shelterMat,sx,2.15,sz-1.28,false);
+      const stopPost=box(.16,2.5,.16,shelterMat,sx+side*3.2,1.3,sz,false);
+      box(.95,.78,.12,mat(0x176b65),sx+side*3.2,2.55,sz,false);
+      // Waste bins and benches are placed at the outer edge of the footpath, not on the carriageway.
+      for(const dz of [-5.5,5.5]){
+        box(.72,1.05,.72,mat(0x315e56),sx+side*2.4,.72,sz+dz,false);
+      }
+    }
+    // Street furniture in the market pedestrian pocket.
+    for(const [bx,bz] of [[38,132],[148,132],[-38,132],[-148,132]]){
+      box(3.2,.22,.62,seatMat,bx,.72,bz,false);
+      for(const leg of [-1,1])box(.12,.68,.12,shelterMat,bx+leg*1.25,.34,bz,false);
+    }
     // Thai town signboards with Thai lettering rendered into texture.
     const sign=(label,x,z,color=0x174d68,width=18)=>{
       box(width,2.7,.55,mat(color),x,4.8,z,false);
