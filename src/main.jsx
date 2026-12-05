@@ -128,7 +128,7 @@ function Game() {
         palmLeaves.setMatrixAt(i*5+f,dummy.matrix);
       }
     }
-    palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
+    palmTrunks.count=90;palmLeaves.count=450;palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
     const sky = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
