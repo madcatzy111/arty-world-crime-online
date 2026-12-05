@@ -46,7 +46,7 @@ function Game() {
   const [driving, setDriving] = useState(false);
   const [panel, setPanel] = useState('');
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x315f78,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
+    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Signature • Black Street',outfitColor:0x11151b,skinColor:0xf0d2c0,hairColor:0x8de5d2,completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -885,13 +885,13 @@ function Game() {
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=new THREE.MeshPhysicalMaterial({color:profile.outfitColor||0x315f78,roughness:.7,clearcoat:.16,clearcoatRoughness:.55});
+    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x11151b,roughness:.58,clearcoat:.28,clearcoatRoughness:.38});
     const onOutfitChange=e=>bodyMat.color.setHex(e.detail.color);
     const onCharacterChange=e=>{const d=e.detail||{};if(d.skinColor!==undefined)skinMat.color.setHex(d.skinColor);if(d.hairColor!==undefined)hairMat.color.setHex(d.hairColor);if(d.outfitColor!==undefined)bodyMat.color.setHex(d.outfitColor);};
     window.addEventListener('game-change-outfit',onOutfitChange);
     window.addEventListener('game-change-character',onCharacterChange);
-    const skinMat=new THREE.MeshPhysicalMaterial({color:profile.skinColor||0xc98f6d,roughness:.78,subsurface:0});
-    const darkMat=mat(0x202a32,.84),hairMat=mat(profile.hairColor||0x211b19,.9),shoeMat=mat(0x171b20,.55,.12);
+    const skinMat=new THREE.MeshPhysicalMaterial({color:0xf0d2c0,roughness:.72,subsurface:0});
+    const darkMat=mat(0x17191e,.72),hairMat=mat(0x8de5d2,.68),shoeMat=mat(0xf4f5f2,.42,.08);
     const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
     const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,12,32),mat(0xd8d2c2,.72));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.29,32,24),skinMat);head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
@@ -913,8 +913,26 @@ function Game() {
       const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.2,10,16),bodyMat);sleeve.position.set(x*.91,1.58,0);player.add(sleeve);
       const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,18,14),skinMat);hand.position.set(x,1.04,.02);player.add(hand);
     }
-    const backpack=new THREE.Mesh(new RoundedBoxGeometry(.42,.55,.2,5,.07),mat(0x594633,.86));backpack.position.set(0,1.42,-.29);backpack.castShadow=true;player.add(backpack);
-    for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.055,.58,.055,3,.02),mat(0x30291f,.9));strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
+    const duffelMat=mat(0x202329,.72,.12);
+    const backpack=new THREE.Mesh(new RoundedBoxGeometry(.58,.34,.29,7,.09),duffelMat);backpack.position.set(-.38,1.16,-.18);backpack.rotation.z=-.12;backpack.castShadow=true;player.add(backpack);
+    const bagEnd=new THREE.Mesh(new THREE.CylinderGeometry(.145,.145,.04,24),mat(0x353a40,.62));bagEnd.rotation.z=Math.PI/2;bagEnd.position.set(-.68,1.16,-.18);player.add(bagEnd);
+    const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x9aa2a4,.48,.35));bagHandle.rotation.z=Math.PI;bagHandle.position.set(-.38,1.37,-.18);player.add(bagHandle);
+    for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.045,.64,.055,4,.018),mat(0x292e33,.8));strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
+    // Signature mint side-swept fringe and paired forearm tattoo bands stay visible with imported character meshes.
+    const playerCosmetics=new THREE.Group();player.add(playerCosmetics);
+    const mintHair=mat(0x8de5d2,.58),inkMat=mat(0x20252a,.88),silverMat=mat(0xaeb9bd,.3,.72);
+    const fringe=new THREE.Mesh(new THREE.CapsuleGeometry(.105,.32,8,20),mintHair);fringe.position.set(.12,2.43,.2);fringe.rotation.z=-.82;fringe.rotation.x=-.18;fringe.scale.set(1,.82,.72);playerCosmetics.add(fringe);
+    const fringeTip=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.25,8,18),mintHair);fringeTip.position.set(.27,2.32,.24);fringeTip.rotation.z=-.94;fringeTip.scale.set(1,.8,.72);playerCosmetics.add(fringeTip);
+    const sideLock=new THREE.Mesh(new THREE.CapsuleGeometry(.07,.22,8,18),mintHair);sideLock.position.set(-.25,2.24,.02);sideLock.rotation.z=.2;playerCosmetics.add(sideLock);
+    for(const side of [-1,1]){
+      for(let band=0;band<3;band++){
+        const tattoo=new THREE.Mesh(new THREE.TorusGeometry(.075+band*.004,.008,5,22),inkMat);
+        tattoo.rotation.x=Math.PI/2;tattoo.rotation.z=side*.18;tattoo.position.set(side*.47,1.16+band*.045,.015);playerCosmetics.add(tattoo);
+      }
+      const tattooSlash=new THREE.Mesh(new THREE.CapsuleGeometry(.009,.11,4,8),inkMat);
+      tattooSlash.position.set(side*.47,1.25,.085);tattooSlash.rotation.z=side*.72;playerCosmetics.add(tattooSlash);
+    }
+    const chain=new THREE.Mesh(new THREE.TorusGeometry(.19,.012,6,32),silverMat);chain.rotation.x=Math.PI/2;chain.position.set(0,1.78,.055);playerCosmetics.add(chain);
     player.position.set(0,0,8);
 
     // Detailed Thai street motorcycle with visible engine, exhaust, suspension and road equipment.
@@ -990,6 +1008,25 @@ function Game() {
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
     motorcycle.position.set(2,0,8);scene.add(motorcycle);
+    // Alice Ying companion: blonde night-street rider standing beside her red superbike.
+    const aliceRoot=new THREE.Group(),aliceSkin=mat(0xf1d6c8,.7),aliceHair=mat(0xc99a55,.58),aliceBlack=new THREE.MeshPhysicalMaterial({color:0x111318,roughness:.48,clearcoat:.42}),aliceMetal=mat(0xb6a1a0,.35,.62);
+    const aliceTorso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.52,10,22),aliceBlack);aliceTorso.position.y=1.34;aliceTorso.castShadow=true;aliceRoot.add(aliceTorso);
+    const aliceHead=new THREE.Mesh(new THREE.SphereGeometry(.225,28,20),aliceSkin);aliceHead.position.y=1.98;aliceHead.castShadow=true;aliceRoot.add(aliceHead);
+    const aliceHairCap=new THREE.Mesh(new THREE.SphereGeometry(.245,28,18,0,Math.PI*2,0,Math.PI*.62),aliceHair);aliceHairCap.position.set(0,2.07,-.025);aliceRoot.add(aliceHairCap);
+    const aliceHairBack=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,8,18),aliceHair);aliceHairBack.position.set(0,1.77,-.16);aliceHairBack.scale.set(1,1,.72);aliceRoot.add(aliceHairBack);
+    for(const side of [-1,1]){
+      const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.32,8,16),aliceHair);lock.position.set(side*.19,1.84,.015);lock.rotation.z=side*.12;aliceRoot.add(lock);
+      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,8,18),mat(0x17191d,.8));leg.position.set(side*.12,.53,0);aliceRoot.add(leg);
+      const boot=new THREE.Mesh(new RoundedBoxGeometry(.17,.15,.31,4,.045),mat(0x17191d,.45,.1));boot.position.set(side*.12,.12,.045);aliceRoot.add(boot);
+      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.37,8,18),aliceBlack);arm.position.set(side*.3,1.32,.025);arm.rotation.z=side*.16;aliceRoot.add(arm);
+    }
+    const aliceNeck=new THREE.Mesh(new THREE.CylinderGeometry(.065,.07,.13,16),aliceSkin);aliceNeck.position.y=1.78;aliceRoot.add(aliceNeck);
+    const alicePistol=new THREE.Group();
+    const pistolGrip=new THREE.Mesh(new THREE.BoxGeometry(.055,.16,.07),mat(0x171a1d,.5,.4));pistolGrip.position.set(0,-.08,0);alicePistol.add(pistolGrip);
+    const pistolSlide=new THREE.Mesh(new RoundedBoxGeometry(.07,.065,.25,3,.012),mat(0x5e6870,.32,.78));pistolSlide.position.set(0,.015,.12);alicePistol.add(pistolSlide);
+    alicePistol.position.set(.34,1.42,.19);alicePistol.rotation.x=-.12;aliceRoot.add(alicePistol);
+    const aliceNameplate=document.createElement('div');aliceNameplate.className='world-nameplate alice-nameplate';aliceNameplate.textContent='ALICE YING • COMPANION';host.appendChild(aliceNameplate);
+    aliceRoot.position.set(4.2,0,7.2);aliceRoot.rotation.y=-.18;scene.add(aliceRoot);
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
 
@@ -1060,7 +1097,7 @@ function Game() {
     };
     loadOptionalModel('/assets/models/player.glb',gltf=>{
       const model=prepareModel(gltf.scene,{height:2.12});
-      player.clear();player.add(model);
+      player.clear();player.add(model);player.add(playerCosmetics);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(model);
         const clip=gltf.animations.find(c=>/walk|idle|run/i.test(c.name))||gltf.animations[0];
@@ -1345,6 +1382,9 @@ function Game() {
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
+      aliceRoot.position.y=Math.sin(now*.0017)*.012;
+      aliceRoot.rotation.y=-.18+Math.sin(now*.0008)*.025;
+      alicePistol.rotation.z=Math.sin(now*.0013)*.012;
       // Full in-game day lasts eight real minutes, beginning at 08:00.
       const gameHours=(8+clock.elapsedTime/20)%24;
       const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
@@ -1450,10 +1490,12 @@ function Game() {
           mesh.visible=dx*dx+dz*dz<range*range;
         });
       }
+      const aliceScreen=aliceRoot.getWorldPosition(new THREE.Vector3()).project(camera);
+      if(aliceScreen.z<1){const rect=host.getBoundingClientRect();aliceNameplate.style.display='block';aliceNameplate.style.left=((aliceScreen.x*.5+.5)*rect.width)+'px';aliceNameplate.style.top=((-aliceScreen.y*.5+.5)*rect.height-38)+'px';}else aliceNameplate.style.display='none';
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);aliceNameplate.remove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
@@ -1492,7 +1534,7 @@ function Game() {
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
-      <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD</b><small>LV. 01 • FREE ROAM</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
+      <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD CRIME</b><small>KHAHA BANHPHIL CITY ONLINE • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
       <div className="server-pill"><i/> KHEHA BANG PHLI • SAMUT PRAKAN</div>
       <div className="world-clock-pill">🕒 <b id="world-clock">08:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
