@@ -772,6 +772,20 @@ function Game() {
     const civicCrowd=mobileQuality?10:24,civicSpots=[[-520,600],[550,650],[420,-330],[300,850],[-620,-900]];
     for(let i=0;i<civicCrowd;i++){const spot=civicSpots[i%civicSpots.length],row=Math.floor(i/civicSpots.length);makePed(spot[0]-14+(i%3)*13,spot[1]-12+row*8,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);}
     for(let i=0;i<6;i++)makePed(420+(i%3)*18,-385+Math.floor(i/3)*18,[0x3d718d,0xc17c4e,0x627b56][i%3]);
+    // Market shoppers follow short pedestrian routes between stalls and the sidewalk.
+    const marketWalkways=[
+      [[46,48],[55,48],[68,58],[82,58],[96,48],[112,48]],
+      [[112,65],[98,65],[84,78],[70,78],[55,92],[44,92]],
+      [[45,112],[62,112],[78,126],[96,126],[116,112],[132,112]],
+      [[132,82],[118,82],[104,94],[88,94],[72,82],[56,82]]
+    ];
+    pedestrians.forEach((p,i)=>{
+      if(i<Math.min(pedestrians.length,mobileQuality?4:8)){
+        p.route=marketWalkways[i%marketWalkways.length].map(([x,z])=>new THREE.Vector3(x,0,z));
+        p.routeIndex=i%p.route.length;p.walkSpeed=1.05+(i%3)*.18;p.routeWait=0;
+        p.mesh.position.copy(p.route[p.routeIndex]);
+      }
+    });
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
@@ -1160,7 +1174,20 @@ function Game() {
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
       if(!drivingRef.current){torso.position.y=1.38;torso.rotation.x=0;head.position.y=2.2;legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(animation+i*Math.PI)*.55:0;leg.rotation.z=0;});arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(animation+i*Math.PI)*.4:0;arm.rotation.z=0;});}
       traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';t.mesh.position[key]+=t.direction*t.speed*dt;if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
-      pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.32);p.arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(p.phase*3+i*Math.PI)*.24);});
+      pedestrians.forEach(p=>{
+        let walking=true;
+        if(p.route?.length){
+          const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
+          if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
+          else if(p.routeWait>0){p.routeWait-=dt;walking=false;}
+          else {const step=Math.min(dist,p.walkSpeed*dt);p.mesh.position.x+=dx/dist*step;p.mesh.position.z+=dz/dist*step;p.mesh.rotation.y=Math.atan2(dx,dz);}
+          p.phase+=dt*(walking?2.5:.35);
+        }else{
+          p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;
+        }
+        p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*3+i*Math.PI)*.32:0);
+        p.arms.forEach((arm,i)=>arm.rotation.x=walking?-Math.sin(p.phase*3+i*Math.PI)*.24:0);
+      });
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=builderTopDown?78:7.8, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
