@@ -301,8 +301,8 @@ function Game() {
       }
       car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
     };
-    for(let i=0;i<9;i++){
-      const z=-90+i*22;
+    for(let i=0;i<15;i++){
+      const z=-125+i*18;
       const car=vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
       traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45});
     }
@@ -317,6 +317,10 @@ function Game() {
       pedestrians.push({mesh:npc,legs,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
     };
     for(let i=0;i<18;i++)makePed(145+(i%6)*8,130+Math.floor(i/6)*12,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
+    // More local residents around the market, park and residential walkways.
+    for(let i=0;i<8;i++)makePed(285+(i%4)*12,12+Math.floor(i/4)*12,[0x397b9b,0xb65c45,0x638d55,0xd5b978][i%4]);
+    for(let i=0;i<6;i++)makePed(48+(i%3)*12,158+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
+    for(let i=0;i<6;i++)makePed(155+(i%3)*13,178+Math.floor(i/3)*12,[0x3d718d,0xc17c4e,0x627b56][i%3]);
 
     // Player avatar: pixel-inspired blocky 3D character.
     const player = new THREE.Group(); scene.add(player);
