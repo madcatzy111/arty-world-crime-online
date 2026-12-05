@@ -1196,13 +1196,9 @@ function Game() {
       // Live vehicle dashboard and world-position minimap.
       const speedNode=document.getElementById('live-speed');
       if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(activeVehicle==='bike'?bikeVelocity:carVelocity)*3.6)):'0';
-      const mapNode=document.getElementById('map-player');
-      if(mapNode){
-        const mx=THREE.MathUtils.clamp((player.position.x+1300)/2600*100,4,96);
-        const mz=THREE.MathUtils.clamp((player.position.z+1300)/2600*100,4,96);
-        mapNode.style.left=mx+'%'; mapNode.style.top=mz+'%';
-        mapNode.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';
-      }
+      const mapNode=document.getElementById('map-player'),largeMapNode=document.getElementById('map-player-large');
+      const mx=THREE.MathUtils.clamp((player.position.x+1300)/2600*100,4,96),mz=THREE.MathUtils.clamp((player.position.z+1300)/2600*100,4,96);
+      [mapNode,largeMapNode].forEach(node=>{if(node){node.style.left=mx+'%';node.style.top=mz+'%';node.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';}});
       if(frame%6===0&&assetLodMeshes.length){
         const px=player.position.x,pz=player.position.z;
         assetLodMeshes.forEach(mesh=>{
@@ -1266,6 +1262,16 @@ function Game() {
     </nav>
     {panel && <section className="game-panel">
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'ADMIN WORLD BUILDER'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      {panel==='map' && <div className="panel-content map-panel-content">
+        <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>แผนที่เมืองภายในเกม • ตำแหน่งผู้เล่นแบบเรียลไทม์</small></div>
+        <div className="world-map-view" aria-label="แผนที่เมืองจำลอง">
+          <div className="map-water"/><div className="map-greenbelt"/><div className="map-road major-road-a"/><div className="map-road major-road-b"/><div className="map-road major-road-c"/><div className="map-road minor-road-a"/><div className="map-road minor-road-b"/><div className="map-road minor-road-c"/><div className="map-blocks"/>
+          <span className="map-place market-label">ตลาดชุมชน</span><span className="map-place school-label">โรงเรียน</span><span className="map-place hospital-label">ศูนย์สุขภาพ</span><span className="map-place police-label">สถานีตำรวจ</span><span className="map-place mall-label">ศูนย์การค้า</span>
+          <i className="map-player-large" id="map-player-large">▲</i><span className="map-north">N ↑</span><span className="map-scale">0 ───── 250 m</span>
+        </div>
+        <div className="map-legend"><span>🔵 ตำแหน่งผู้เล่น</span><span>━ ถนนหลัก</span><span>🟩 พื้นที่สีเขียว</span></div>
+        <small className="map-disclaimer">ผังจำลองจากโครงสร้างเมืองในเกม ไม่ใช่ภาพดาวเทียมหรือข้อมูล GIS ที่สำรวจจริง</small>
+      </div>}
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
       {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยัง Siam Bay General Hospital (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,630)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>ขับรถไปยังลานหน้า Grand Siam Mall แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
