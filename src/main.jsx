@@ -56,8 +56,9 @@ function Game() {
   const [builderType,setBuilderType]=useState('shop');
   const [builderTopDown,setBuilderTopDown]=useState(true);
   const [builderCategory,setBuilderCategory]=useState('all');
-  const [adminClock,setAdminClock]=useState({enabled:false,hours:12});
+  const [adminClock,setAdminClock]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-world-admin-clock')||'{"enabled":false,"hours":12}');}catch{return {enabled:false,hours:12};}});
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
+  useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
@@ -719,6 +720,28 @@ function Game() {
     }
     const streetLightPool=[];
     for(const x of [-28,28])for(let z=-640;z<=640;z+=164){const glow=new THREE.PointLight(0xffc987,mobileQuality?8:13,42,2);glow.position.set(x+(x<0?2.1:-2.1),6.8,z);scene.add(glow);streetLightPool.push(glow);}
+    // Extend street lighting to the full arterial grid and key neighborhood roads.
+    // Emissive lamp heads remain visible everywhere; only selected poles cast point lights for mobile performance.
+    const networkLampMat=new THREE.MeshStandardMaterial({color:0xffedc4,emissive:0xffc36b,emissiveIntensity:1.35,roughness:.38});
+    const networkLampAxes=[-600,-420,-240,0,240,420,600];
+    const addNetworkLamp=(x,z,rotation=0,castGlow=false)=>{
+      const pole=new THREE.Group();
+      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.075,.12,7.2,7),utilityMat);shaft.position.y=3.6;pole.add(shaft);
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.9,.12,.12),utilityMat);arm.position.set(rotation===0?.72:0,7.05,rotation===0?0:.72);arm.rotation.y=rotation;pole.add(arm);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(.68,.18,.42),networkLampMat);head.position.set(rotation===0?1.45:0,6.98,rotation===0?0:1.45);head.rotation.y=rotation;pole.add(head);
+      pole.position.set(x,0,z);scene.add(pole);
+      if(castGlow){const glow=new THREE.PointLight(0xffc987,mobileQuality?5.5:8.5,34,2);glow.position.set(x+(rotation===0?1.4:0),6.75,z+(rotation===0?0:1.4));scene.add(glow);streetLightPool.push(glow);}
+    };
+    let lampIndex=0;
+    for(const axis of networkLampAxes){
+      const offset=axis===0?16:10.5;
+      for(let q=-600;q<=600;q+=240){
+        for(const side of [-1,1]){
+          addNetworkLamp(axis+side*offset,q,0,lampIndex%4===0);lampIndex++;
+          addNetworkLamp(q,axis+side*offset,Math.PI/2,lampIndex%4===0);lampIndex++;
+        }
+      }
+    }
     const neonPink=new THREE.MeshStandardMaterial({color:0xff6edb,emissive:0xff159f,emissiveIntensity:2.4,roughness:.28});
     const neonCyan=new THREE.MeshStandardMaterial({color:0x6cecff,emissive:0x05bce9,emissiveIntensity:2.1,roughness:.25});
     const neonGold=new THREE.MeshStandardMaterial({color:0xffd28b,emissive:0xff9b32,emissiveIntensity:1.35,roughness:.32});
