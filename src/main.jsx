@@ -533,14 +533,39 @@ function Game() {
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:.24}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);
       pole.position.set(x,0,z);scene.add(pole);
     }
+    const trafficSignals=[];
     for(const [x,z] of [[-18,-18],[18,18],[-618,-900],[420,-330],[900,600]]){
-      const head=box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);
+      box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);
+      const lamps=[];
       for(let i=0;i<3;i++){
         const color=[0xe33e35,0xe9b63e,0x36c66b][i];
-        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.22}));
-        bulb.position.set(x,5.05-i*.42,z+.31);scene.add(bulb);
+        const material=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.08});
+        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),material);
+        bulb.position.set(x,5.05-i*.42,z+.31);scene.add(bulb);lamps.push(material);
       }
+      trafficSignals.push(lamps);
     }
+    const crosswalk=(x,z)=>{
+      const paint=mat(0xf0eee4,.8);
+      for(const offset of [-12,12])for(let n=-5;n<=5;n++){
+        box(1.35,.045,.82,paint,x+n*2.05,.16,z+offset,false);
+        box(.82,.045,1.35,paint,x+offset,.16,z+n*2.05,false);
+      }
+      for(const [sx,sz] of [[-13,-13],[13,-13],[-13,13],[13,13]])box(2.2,.12,2.2,mat(0xc7c6bc),x+sx,.12,z+sz,false);
+    };
+    [[0,0],[420,-330],[-618,-900],[900,600],[-520,600]].forEach(([x,z])=>crosswalk(x,z));
+    const busStop=(x,z,rotation=0)=>{
+      const shelter=new THREE.Group(),steel=mat(0x46535b,.55,.38),roof=mat(0x315d70,.38,.28),glass=new THREE.MeshPhysicalMaterial({color:0x9cc5d0,transparent:true,opacity:.32,roughness:.2});
+      const part=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);shelter.add(o);return o;};
+      part(new THREE.BoxGeometry(7,.22,2.8),roof,0,3,0);
+      for(const sx of [-3,3])for(const sz of [-1,1])part(new THREE.BoxGeometry(.16,3,.16),steel,sx,1.5,sz);
+      part(new THREE.BoxGeometry(5.7,1.8,.07),glass,0,1.8,-1);
+      part(new THREE.BoxGeometry(4.2,.18,.55),steel,0,.72,.45);
+      part(new THREE.BoxGeometry(1.2,1.5,.12),roof,-4,1.5,0);
+      part(new THREE.BoxGeometry(1,.15,.16),mat(0xffd45a),-4,2.25,.08);
+      shelter.position.set(x,0,z);shelter.rotation.y=rotation;scene.add(shelter);
+    };
+    busStop(48,36,0);busStop(455,-355,Math.PI/2);busStop(-560,620,0);
     for(let i=0;i<(mobileQuality?20:85);i++){
       const x=((i*149)%2100)-1050,z=((i*233)%2100)-1050;
       if(Math.abs(x%150)<22||Math.abs(z%150)<22)continue;
@@ -1003,6 +1028,8 @@ function Game() {
       skyMaterial.color.copy(scene.background);
       const hemi=scene.children.find(o=>o.isHemisphereLight);if(hemi)hemi.intensity=.28+daylight*1.2;
       const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.12+daylight*.2;
+      const signalPhase=Math.floor(clock.elapsedTime/6)%3;
+      trafficSignals.forEach(lamps=>lamps.forEach((material,i)=>{material.emissiveIntensity=i===signalPhase?1.35:.035;}));
       const timeNode=document.getElementById('world-clock');
       if(timeNode&&frame%12===0){const hh=Math.floor(gameHours),mm=Math.floor((gameHours-hh)*60);timeNode.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
