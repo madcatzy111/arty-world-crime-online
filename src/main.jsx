@@ -444,12 +444,18 @@ function Game() {
     const pedestrians=[];
     const makePed=(x,z,shirt)=>{
       const npc=new THREE.Group(),skin=mat(0xc58d6b,.85),top=mat(shirt,.82),pants=mat(0x343a40,.9);
-      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,4,8),top);torso.position.y=1.25;torso.castShadow=true;npc.add(torso);
-      const head=new THREE.Mesh(new THREE.SphereGeometry(.2,10,8),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
-      const legs=[];
-      for(const side of [-1,1]){const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,3,7),pants);leg.position.set(side*.11,.52,0);npc.add(leg);legs.push(leg);}
+      const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,5,10),top);torso.position.y=1.25;torso.castShadow=true;npc.add(torso);
+      const neck=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.16,8),skin);neck.position.y=1.66;npc.add(neck);
+      const head=new THREE.Mesh(new THREE.SphereGeometry(.2,14,12),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
+      const hair=new THREE.Mesh(new THREE.SphereGeometry(.205,12,8,0,Math.PI*2,0,Math.PI*.52),mat(0x29211e,.95));hair.position.set(0,2.02,-.015);npc.add(hair);
+      const legs=[],arms=[];
+      for(const side of [-1,1]){
+        const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,4,8),pants);leg.position.set(side*.11,.52,0);leg.castShadow=true;npc.add(leg);legs.push(leg);
+        const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.31,4,8),top);arm.position.set(side*.29,1.3,0);arm.rotation.z=side*.12;arm.castShadow=true;npc.add(arm);arms.push(arm);
+        const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,8,6),skin);hand.position.set(side*.3,1.02,.015);npc.add(hand);
+      }
       npc.position.set(x,0,z);scene.add(npc);
-      pedestrians.push({mesh:npc,legs,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
+      pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
     };
     for(let i=0;i<18;i++)makePed(145+(i%6)*8,130+Math.floor(i/6)*12,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // More local residents around the market, park and residential walkways.
@@ -567,7 +573,7 @@ function Game() {
       legs.forEach((leg,i)=>{leg.rotation.x=drivingRef.current?-.18:(moving?Math.sin(animation+i*Math.PI)*.55:0);});
       arms.forEach((arm,i)=>{arm.rotation.x=drivingRef.current?-.12:(moving?-Math.sin(animation+i*Math.PI)*.4:0);});
       traffic.forEach(t=>{t.mesh.position.z+=t.direction*t.speed*dt;if(t.mesh.position.z>125)t.mesh.position.z=-125;if(t.mesh.position.z< -125)t.mesh.position.z=125;});
-      pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.22);});
+      pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.32);p.arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(p.phase*3+i*Math.PI)*.24);});
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=7.8, horizontal=Math.cos(pitch)*distance;
       const cameraYaw=yaw;
