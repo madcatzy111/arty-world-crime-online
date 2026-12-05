@@ -90,6 +90,7 @@ function Game() {
     // Convert the procedural surface grain into tangent-space normal maps.
     // This adds real light-response detail without downloading large texture assets.
     const makeNormalTexture=(source,strength=2.2)=>{
+      if(mobileQuality){const texture=new THREE.DataTexture(new Uint8Array([128,128,255,255]),1,1);texture.needsUpdate=true;return texture;}
       const canvas=source.image,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
       const pixels=ctx.getImageData(0,0,w,h).data,normalCanvas=document.createElement('canvas');
       normalCanvas.width=w;normalCanvas.height=h;
@@ -127,6 +128,7 @@ function Game() {
     // Smooth, high-detail tropical trees with rounded canopy forms.
     const tree = (x,z,s=1) => {
       const bark=mat(0x68432d,.96),leafMats=[mat(0x315f35,.94),mat(0x477c3c,.92),mat(0x5c9148,.92)];
+      if(mobileQuality){const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.2*s,.32*s,3*s,5),bark);trunk.position.set(x,1.5*s,z);scene.add(trunk);const crown=new THREE.Mesh(new THREE.SphereGeometry(1.35*s,6,5),leafMats[1]);crown.position.set(x,3.1*s,z);scene.add(crown);return;}
       const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.38*s,3.15*s,18,3),bark);
       trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
       for(let b=0;b<4;b++){
@@ -147,16 +149,16 @@ function Game() {
     const foliageGroup=new THREE.Group(); scene.add(foliageGroup);
     const shrubGeo=new THREE.SphereGeometry(1,14,10);
     const shrubMats=[mat(0x477747,.98),mat(0x5b8b4c,.98),mat(0x386641,.98)];
-    const shrubInstances=shrubMats.map(m=>new THREE.InstancedMesh(shrubGeo,m,260));
+    const shrubInstances=shrubMats.map(m=>new THREE.InstancedMesh(shrubGeo,m,mobileQuality?60:260));
     shrubInstances.forEach(mesh=>{mesh.castShadow=true;mesh.receiveShadow=true;foliageGroup.add(mesh);});
     const grassGeo=new THREE.ConeGeometry(.16,.65,9,2);
     const grassMat=mat(0x6d8d4b,1);
-    const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,1250);
+    const grassInstances=new THREE.InstancedMesh(grassGeo,grassMat,mobileQuality?120:1250);
     grassInstances.receiveShadow=true;foliageGroup.add(grassInstances);
     const dummy=new THREE.Object3D();
     let shrubCounts=[0,0,0], grassCount=0, seed=9137;
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-    for(let i=0;i<260;i++){
+    for(let i=0;i<(mobileQuality?60:260);i++){
       const x=(rand()-.5)*1900,z=(rand()-.5)*1900;
       // Keep road corridors and the central Kheha market/play area clear.
       if(Math.abs(x%150)<17||Math.abs(z%150)<17)continue;
@@ -167,7 +169,7 @@ function Game() {
       mesh.setMatrixAt(idx,dummy.matrix);
     }
     shrubInstances.forEach((mesh,i)=>{mesh.count=shrubCounts[i];mesh.instanceMatrix.needsUpdate=true;});
-    for(let i=0;i<1250;i++){
+    for(let i=0;i<(mobileQuality?120:1250);i++){
       const x=(rand()-.5)*1950,z=(rand()-.5)*1950;
       if(Math.abs(x%150)<13||Math.abs(z%150)<13)continue;
       if(Math.abs(x)<65&&Math.abs(z)<105)continue;
@@ -179,9 +181,9 @@ function Game() {
     const palmTrunkGeo=new THREE.CylinderGeometry(.16,.34,5.8,7);
     const palmTrunkMat=mat(0x795438,.98),palmLeafGeo=new THREE.ConeGeometry(2.15,.42,7);
     const palmLeafMat=mat(0x347447,.95);
-    const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,90);
-    const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,450);
-    for(let i=0;i<90;i++){
+    const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,mobileQuality?0:90);
+    const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,mobileQuality?0:450);
+    for(let i=0;i<(mobileQuality?0:90);i++){
       const x=(rand()-.5)*1750,z=(rand()-.5)*1750;
       if(Math.abs(x%150)<20||Math.abs(z%150)<20)continue;
       if(Math.abs(x)<100&&Math.abs(z)<130)continue;
@@ -192,13 +194,13 @@ function Game() {
         palmLeaves.setMatrixAt(i*5+f,dummy.matrix);
       }
     }
-    palmTrunks.count=90;palmLeaves.count=450;palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
+    palmTrunks.count=mobileQuality?0:90;palmLeaves.count=mobileQuality?0:450;palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
     const sky = new THREE.Mesh(new THREE.SphereGeometry(720, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
     scene.add(sky);
     const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
-    for(let i=0;i<12;i++){
+    for(let i=0;i<(mobileQuality?3:12);i++){
       const cloud=new THREE.Group();
       for(let j=0;j<4;j++){
         const puff=new THREE.Mesh(new THREE.SphereGeometry(2.2+(j%2)*.7,10,8),cloudMat);
@@ -681,7 +683,9 @@ function Game() {
     const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
     window.addEventListener('keydown',kd); window.addEventListener('keyup',ku);
-    const onResize=()=>{const w=host.clientWidth,h=host.clientHeight;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
+    const onContextLost=(event)=>{event.preventDefault();const panel=document.createElement('div');panel.className='game-runtime-error';panel.textContent='กราฟิกมือถือหยุดทำงาน (WebGL context lost) • ลดคุณภาพภาพแล้ว กรุณาปิดแท็บอื่นและเปิดเกมใหม่';host.appendChild(panel);};
+    renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
+    const onResize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const ro=new ResizeObserver(onResize); ro.observe(host);
 
     const animate=()=>{
@@ -739,7 +743,7 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[speed]);
 
   const toggleVehicle=()=>{
