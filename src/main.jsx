@@ -561,6 +561,7 @@ function Game() {
     const traffic=[];
     const vehicle=(x,z,color=0xe6e6e0,rotation=0)=>{
       const car=new THREE.Group();
+      const rollingWheels=[];
       const paint=new THREE.MeshPhysicalMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
       const glass=new THREE.MeshPhysicalMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
       const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,.68,4.15,6,.18),paint);body.position.y=.72;body.castShadow=true;car.add(body);
@@ -579,12 +580,12 @@ function Game() {
       for(const sx of [-1,1]){
         const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.3),paint);mirror.position.set(sx*.95,1.35,.55);car.add(mirror);
         for(const wz of [-1.35,1.35]){
-          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.02,.38,wz);tire.castShadow=true;car.add(tire);
+          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.02,.38,wz);tire.castShadow=true;car.add(tire);rollingWheels.push(tire);
           const rim=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.255,16),chrome);rim.rotation.z=Math.PI/2;rim.position.set(sx*1.02,.38,wz);car.add(rim);
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.035),mat(0xe9e8dc));plate.position.set(0,.56,2.17);car.add(plate);
-      car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
+      car.position.set(x,0,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
     const policeVehicle=(x,z,rotation=0)=>{
@@ -1032,6 +1033,8 @@ function Game() {
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
           if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
+          driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
+          player.position.set(driveCar.position.x,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
       }else{
