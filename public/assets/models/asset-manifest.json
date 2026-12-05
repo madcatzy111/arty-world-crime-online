@@ -22,15 +22,17 @@
     },
     "motorcycle": {
       "path": "/assets/models/motorcycle.glb",
+      "source": "https://mint.gg/free-3d-models/adventure-touring-motorcycle",
+      "license": "CC0-1.0",
       "targetLengthMeters": 2.25,
-      "mobileTextureMax": 512,
-      "desktopTextureMax": 2048
+      "triangles": 18762
     },
     "pickup": {
       "path": "/assets/models/pickup.glb",
+      "source": "https://mint.gg/free-3d-models/blue-pickup-truck",
+      "license": "CC0-1.0",
       "targetLengthMeters": 5.25,
-      "mobileTextureMax": 512,
-      "desktopTextureMax": 2048
+      "triangles": 18960
     },
     "policeCar": {
       "path": "/assets/models/police-car.glb",
@@ -72,6 +74,27 @@
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
       "placement": "Kheha commercial strip"
+    },
+    "supermarket": {
+      "path": "/assets/models/supermarket.glb",
+      "source": "https://mint.gg/free-3d-models/supermarket-building",
+      "license": "CC0-1.0",
+      "targetHeightMeters": 12,
+      "triangles": 19690
+    },
+    "apartment": {
+      "path": "/assets/models/apartment.glb",
+      "source": "https://mint.gg/free-3d-models/apartment-tower-block",
+      "license": "CC0-1.0",
+      "targetHeightMeters": 28,
+      "triangles": 19944
+    },
+    "palmTree": {
+      "path": "/assets/models/palm-tree.glb",
+      "source": "https://mint.gg/free-3d-models/palm-tree",
+      "license": "CC0-1.0",
+      "targetHeightMeters": 9,
+      "triangles": 19100
     }
   },
   "mobileProfiles": {
