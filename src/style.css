@@ -96,3 +96,28 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 
 /* Portrait fallback: keep the 3D world visible instead of covering it with a dark orientation screen. */
 @media(orientation:portrait){.game-shell:after{content:none!important}.top-hud{gap:6px;padding:8px 10px}.player-card{transform:scale(.86);transform-origin:top left}.server-pill{font-size:8px;padding:5px 7px}.mission{top:58px;left:10px;padding:7px 9px}.mission b{font-size:11px}.status{top:58px;right:10px;padding:6px 7px;font-size:9px}.mobile-controls{bottom:18px;padding:0 10px}.direction-pad{transform:scale(.82);transform-origin:bottom left}.action-zone{gap:5px;transform:scale(.82);transform-origin:bottom right}.bottom-hud{display:none}}
+
+/* 1.2.0 RPG systems UI */
+.wallet-pill{padding:8px 12px;border:1px solid #ffe19a;border-radius:12px;background:linear-gradient(145deg,#80602aee,#382713ee);color:#fff4c8;font-weight:1000;font-size:12px;white-space:nowrap;box-shadow:0 4px 14px #0007}
+.quick-menu{position:absolute;z-index:4;left:50%;top:clamp(125px,19vh,170px);transform:translateX(-50%);display:flex;gap:7px;max-width:94vw;flex-wrap:wrap;justify-content:center}
+.quick-menu button{border:1px solid #bcecff88;border-radius:11px;padding:8px 11px;background:#071a2cce;color:#fff;font-size:11px;font-weight:800;box-shadow:0 4px 12px #0006;backdrop-filter:blur(8px)}
+.quick-menu button:active{transform:scale(.96);background:#17618b}
+.game-panel{position:absolute;z-index:15;left:50%;top:50%;transform:translate(-50%,-50%);width:min(620px,92vw);max-height:min(78vh,560px);overflow:auto;padding:18px;border:1px solid #8de4ff99;border-radius:18px;background:linear-gradient(145deg,#0c2035f5,#101723f7);box-shadow:0 20px 70px #000c,inset 0 1px #ffffff24;color:#f4faff;backdrop-filter:blur(16px);touch-action:pan-y}
+.game-panel>header{display:flex;align-items:center;justify-content:space-between;margin-bottom:15px;border-bottom:1px solid #ffffff25;padding-bottom:10px}
+.game-panel>header small{font-size:9px;letter-spacing:2px;color:#81dfff;font-weight:900}
+.game-panel h2{font-size:20px;margin:4px 0 0}
+.game-panel>header>button{width:36px;height:36px;border:1px solid #ffffff55;border-radius:10px;background:#ffffff14;color:white;font-size:17px}
+.panel-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px}
+.panel-grid>button{min-height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #8dcce65c;border-radius:13px;background:linear-gradient(145deg,#19364d,#101e2e);color:#fff;font-size:12px;font-weight:800;padding:10px}
+.panel-grid>button b{font-size:25px}.panel-grid>button small{color:#ffdf8b}.panel-grid>button.selected{border-color:#7affc5;background:linear-gradient(145deg,#175843,#102d31)}
+.panel-content{display:flex;flex-direction:column;gap:10px}.panel-content p{font-size:12px;line-height:1.6;color:#c4d6e4;margin:5px 0}
+.info-card,.active-task{padding:13px;border:1px solid #ffffff25;border-radius:13px;background:#ffffff0b}
+.info-card>b,.active-task>b{font-size:14px}.info-card p,.active-task p{font-size:11px;line-height:1.6;color:#c4d6e4}
+.info-card button,.active-task button,.game-notice button{border:1px solid #8de4ff99;border-radius:9px;background:linear-gradient(135deg,#167eaa,#17456c);color:#fff;padding:8px 13px;font-weight:900;font-size:11px}
+.info-card button:disabled{opacity:.45}
+.money-card{display:flex;flex-direction:column;gap:5px;padding:18px;border:1px solid #ffe19a77;border-radius:14px;background:linear-gradient(120deg,#57411b,#1e2b36)}
+.money-card small{color:#ffe6a9;font-size:11px}.money-card strong{font-size:30px;color:#ffdf83}.money-card span{font-size:11px;color:#d6e9f4}
+.connection-state{font-size:10px;color:#ffd27b;font-weight:900;letter-spacing:1px}
+.game-notice{position:sticky;bottom:0;display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px;border:1px solid #ffe19a88;border-radius:11px;background:#182b3bf5;color:#fff1c6;font-size:11px}
+@media(max-width:650px){.quick-menu{top:clamp(112px,19vh,145px);gap:5px}.quick-menu button{padding:7px 8px;font-size:9px}.wallet-pill{padding:6px 8px;font-size:10px}.game-panel{width:94vw;padding:13px}.game-panel h2{font-size:17px}.panel-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.panel-grid>button{min-height:76px;font-size:11px}}
+@media(orientation:portrait){.quick-menu{top:112px;left:50%;width:94vw}.quick-menu button{font-size:9px}.game-panel{max-height:72vh;top:54%;}}
