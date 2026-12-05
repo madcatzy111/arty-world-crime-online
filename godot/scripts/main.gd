@@ -211,7 +211,7 @@ func _build_street_details() -> void:
 	# Raised sidewalks, curbs and drainage channels along every main road.
 	for axis in [-216.0, -144.0, -72.0, 0.0, 72.0, 144.0, 216.0]:
 		for side in [-1.0, 1.0]:
-			var offset := side * (ROAD_WIDTH * 0.5 + 1.8)
+			var offset: float = float(side) * (ROAD_WIDTH * 0.5 + 1.8)
 			_box(self, Vector3(axis + offset, 0.12, 0), Vector3(2.8, 0.24, WORLD_EXTENT * 2.0), sidewalk)
 			_box(self, Vector3(axis + side * (ROAD_WIDTH * 0.5 + 0.35), 0.18, 0), Vector3(0.28, 0.36, WORLD_EXTENT * 2.0), curb)
 			_box(self, Vector3(0, 0.08, axis + offset), Vector3(WORLD_EXTENT * 2.0, 0.16, 2.8), sidewalk)
@@ -226,7 +226,7 @@ func _build_street_details() -> void:
 		for along_index in range(-3, 4):
 			var along := float(along_index) * 58.0 + 29.0
 			for side in [-1.0, 1.0]:
-				var pole_x := road_axis + side * 11.2
+				var pole_x: float = road_axis + float(side) * 11.2
 				var lamp_pole := Node3D.new()
 				lamp_pole.position = Vector3(pole_x, 0, along)
 				add_child(lamp_pole)
