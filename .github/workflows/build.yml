@@ -31,13 +31,22 @@ jobs:
             -w /project \
             barichello/godot-ci:4.4.1 \
             sh -lc 'godot --headless --path /project --editor --quit && godot --headless --path /project --export-release "Web" /output/index.html'
-      - name: Download licensed Thai stilt house GLB
+      - name: Download CC0 city and vehicle GLB assets
         run: |
+          set -euo pipefail
           mkdir -p source/public/assets/models
-          curl -fL --retry 3 --retry-delay 2 \\
-            https://cdn.mint.gg/owned-artifacts/f58dc5f516c534e6c35a95eea79adf3d08de2b9933b3d565a313d250c7dc57f3 \\
-            -o source/public/assets/models/thai-stilt-house.glb
-          test "$(stat -c%s source/public/assets/models/thai-stilt-house.glb)" -gt 1000000
+          download_model() {
+            url="$1"; file="$2"; expected="$3"
+            curl -fL --retry 3 --retry-delay 2 "$url" -o "source/public/assets/models/$file"
+            actual="$(stat -c%s "source/public/assets/models/$file")"
+            test "$actual" -ge "$expected"
+          }
+          download_model "https://cdn.mint.gg/owned-artifacts/f58dc5f516c534e6c35a95eea79adf3d08de2b9933b3d565a313d250c7dc57f3" "thai-stilt-house.glb" 2900000
+          download_model "https://cdn.mint.gg/owned-artifacts/0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9" "supermarket.glb" 1800000
+          download_model "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a" "apartment.glb" 3700000
+          download_model "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" "pickup.glb" 1850000
+          download_model "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" "motorcycle.glb" 2100000
+          download_model "https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f" "palm-tree.glb" 3400000
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
