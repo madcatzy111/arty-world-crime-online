@@ -24,11 +24,15 @@ function Game() {
     scene.background = new THREE.Color(0x9bbfd0);
     scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00115);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
-    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    const mobileQuality = window.matchMedia('(max-width: 760px)').matches;
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? 1.35 : 1.8));
+    // Device-aware rendering: prioritise stable frame time on Android phones.
+    const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    const memoryGB = navigator.deviceMemory || 4;
+    const cpuCores = navigator.hardwareConcurrency || 4;
+    const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
+    const renderer = new THREE.WebGLRenderer({ antialias: !mobileQuality, powerPreference: 'high-performance' });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, lowEndDevice ? 1 : mobileQuality ? 1.2 : 1.8));
     renderer.setSize(host.clientWidth, host.clientHeight);
-    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.enabled = !lowEndDevice;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -39,8 +43,8 @@ function Game() {
     scene.add(new THREE.HemisphereLight(0xd8edff, 0x66513b, 1.55));
     scene.add(new THREE.AmbientLight(0xffffff, 0.28));
     const sun = new THREE.DirectionalLight(0xffe2b8, 3.0);
-    sun.position.set(-42, 72, 32); sun.castShadow = true;
-    sun.shadow.mapSize.set(mobileQuality ? 1024 : 2048, mobileQuality ? 1024 : 2048);
+    sun.position.set(-42, 72, 32); sun.castShadow = !lowEndDevice;
+    sun.shadow.mapSize.set(lowEndDevice ? 512 : mobileQuality ? 1024 : 2048, lowEndDevice ? 512 : mobileQuality ? 1024 : 2048);
     sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
     sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
