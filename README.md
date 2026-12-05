@@ -4,7 +4,8 @@ A standalone Thailand-inspired open-world TPS roleplay game. This project is ind
 
 ## Product direction
 - Third-person camera with free 360-degree orbit
-- Hybrid 2.5D pixel-art-inspired visuals and 3D world geometry
+- Realistic-stylized hybrid 2.5D/3D visuals: ACES tone mapping, higher-resolution shadows, textured asphalt/concrete, facade details, street lamps, market stalls, sky and cloud dressing
+- Detailed third-person avatar with facial features, clothing layers, backpack and animated limbs
 - Seamless-feeling open-world prototype with streamed/procedural environment foundations
 - Mobile landscape controls and desktop keyboard/mouse support
 - Future systems: multiplayer, roleplay jobs, vehicles, missions, housing, economy and separate deathmatch arenas
@@ -20,4 +21,4 @@ npm install
 npm run dev
 ```
 
-This first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
+Current visual milestone: 0.2.0. This is a procedural visual prototype using Three.js geometry and generated surface textures; it is not yet a finished photorealistic asset pack. The first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
