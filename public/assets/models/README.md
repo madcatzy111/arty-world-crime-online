@@ -5,6 +5,9 @@ Place licensed glTF 2.0 binary models (.glb) in this folder using these exact na
 - `player.glb` — humanoid character, recommended 1.6–2.1 m tall, with skeletal walk/idle/run animations.
 - `sedan.glb` — sedan or pickup vehicle, forward direction should be local +Z or -Z; the runtime normalizes its horizontal length to about 4.45 m.
 - `motorcycle.glb` — motorcycle, runtime normalizes its horizontal length to about 2.25 m.
+- `pickup.glb` — Thai-style pickup truck, runtime normalizes its horizontal length to about 5.25 m.
+- `police-car.glb` — generic unbranded police vehicle, runtime normalizes its horizontal length to about 4.85 m.
+- `pedestrian.glb` — humanoid NPC, recommended 2.12 m tall, with Idle / Walk skeletal animation clips.
 
 The game checks for these files at runtime. If a file is absent or cannot load, the procedural fallback model remains active. Animated GLB clips are played when available.
 
