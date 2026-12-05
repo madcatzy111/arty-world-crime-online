@@ -146,7 +146,7 @@ function Game() {
     // Convert the procedural surface grain into tangent-space normal maps.
     // This adds real light-response detail without downloading large texture assets.
     const makeNormalTexture=(source,strength=2.2)=>{
-      const sourceCanvas=source.image;
+      const sourceCanvas=source;
       const w=mobileQuality?128:sourceCanvas.width,h=mobileQuality?128:sourceCanvas.height;
       const normalCanvas=document.createElement('canvas');normalCanvas.width=w;normalCanvas.height=h;
       const ctx=normalCanvas.getContext('2d');
