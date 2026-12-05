@@ -338,7 +338,25 @@ function Game() {
     }
 
     const buildingBlockers = [];
+    // Keep every building footprint outside the full road corridors, including
+    // the arterial, project roads and narrow residential lanes.
+    const roadCorridors=[
+      {axis:0,width:22},{axis:-600,width:12},{axis:-420,width:12},{axis:-240,width:12},
+      {axis:240,width:12},{axis:420,width:12},{axis:600,width:12},
+      {axis:-510,width:8},{axis:-330,width:8},{axis:-150,width:8},
+      {axis:150,width:8},{axis:330,width:8},{axis:510,width:8}
+    ];
+    const isBuildingSiteClear=(x,z,w,d,margin=3)=>{
+      const withinWorld=Math.abs(x)+w/2<742&&Math.abs(z)+d/2<742;
+      if(!withinWorld)return false;
+      for(const road of roadCorridors){
+        if(Math.abs(x-road.axis)<w/2+road.width/2+margin)return false;
+        if(Math.abs(z-road.axis)<d/2+road.width/2+margin)return false;
+      }
+      return true;
+    };
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
+      if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
         const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
@@ -1035,25 +1053,28 @@ function Game() {
     // Optional CC0 commercial shophouse strip. These models are additive;
     // existing procedural shopfronts and collision blockers remain as fallback.
     loadOptionalModel('/assets/models/thai-shophouse.glb',gltf=>{
-      const shopfronts=[[-650,0,720],[-638,0,720],[-626,0,720]];
-      shopfronts.forEach(([x,y,z],index)=>{
+      // A planned commercial block beside the local road, not on its carriageway.
+      const shopfronts=[[-660,0,660],[-648,0,660],[-636,0,660]];
+      shopfronts.forEach(([x,y,z])=>{
+        if(!isBuildingSiteClear(x,z,10,11,4))return;
         const shop=prepareModel(gltf.scene,{height:11});
         shop.position.set(x,y,z);
         shop.rotation.y=Math.PI;
         scene.add(shop);
-        buildingBlockers.push([x,z,9,10]);
+        buildingBlockers.push([x,z,11,12]);
       });
     });
     // Optional CC0 Thai village architecture pack. The procedural city remains
     // untouched; these houses appear only when the licensed GLB is supplied.
     loadOptionalModel('/assets/models/thai-stilt-house.glb',gltf=>{
-      const villageHomes=[[720,0,760],[744,0,786],[768,0,760]];
+      const villageHomes=[[660,0,660],[690,0,660],[720,0,660]];
       villageHomes.forEach(([x,y,z],index)=>{
+        if(!isBuildingSiteClear(x,z,12,12,5))return;
         const home=prepareModel(gltf.scene,{height:8.2});
         home.position.set(x,y,z);
         home.rotation.y=[0,Math.PI*.5,Math.PI][index];
         scene.add(home);
-        buildingBlockers.push([x,z,10,10]);
+        buildingBlockers.push([x,z,13,13]);
       });
     });
     loadOptionalModel('/assets/models/motorcycle.glb',gltf=>{
@@ -1068,19 +1089,25 @@ function Game() {
     // CC0 GLB city dressing: supermarket, apartment and tropical palms.
     loadOptionalModel('/assets/models/supermarket.glb',gltf=>{
       const market=prepareModel(gltf.scene,{height:12});
-      market.position.set(-690,0,760);
+      market.position.set(-660,0,540);
       market.rotation.y=Math.PI;
-      scene.add(market);
-      buildingBlockers.push([-690,760,24,20]);
+      if(isBuildingSiteClear(-660,540,28,24,5)){
+        scene.add(market);
+        buildingBlockers.push([-660,540,30,26]);
+      }
     });
     loadOptionalModel('/assets/models/apartment.glb',gltf=>{
       const apartment=prepareModel(gltf.scene,{height:28});
-      apartment.position.set(-735,0,690);
-      scene.add(apartment);
-      buildingBlockers.push([-735,690,24,22]);
+      apartment.position.set(660,0,540);
+      if(isBuildingSiteClear(660,540,28,26,5)){
+        scene.add(apartment);
+        buildingBlockers.push([660,540,30,28]);
+      }
     });
     loadOptionalModel('/assets/models/palm-tree.glb',gltf=>{
-      [[-705,0,730],[-675,0,745],[-650,0,765],[-625,0,745]].forEach(([x,y,z],i)=>{
+      // Palms are grouped in the planted verge, with road and building clearance.
+      [[-690,0,690],[-690,0,720],[-690,0,735],[-720,0,690]].forEach(([x,y,z],i)=>{
+        if(!isBuildingSiteClear(x,z,8,8,5))return;
         const tree=prepareModel(gltf.scene,{height:9});
         tree.position.set(x,y,z);
         tree.rotation.y=i*Math.PI*.5;
