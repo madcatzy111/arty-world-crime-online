@@ -17,8 +17,8 @@ function Game() {
     if (!host) return;
     const scene = new THREE.Scene();
     scene.background = new THREE.Color(0x9bbfd0);
-    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.0048);
-    const camera = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 500);
+    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.0016);
+    const camera = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 1800);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     renderer.setSize(host.clientWidth, host.clientHeight);
@@ -58,7 +58,7 @@ function Game() {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
       mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh;
     };
-    const ground = new THREE.Mesh(new THREE.PlaneGeometry(500,500), groundMat);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(1500,1500), groundMat);
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
     const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
     scene.add(sky);
@@ -136,6 +136,105 @@ function Game() {
     }
     for(let z=-18;z<10;z+=2.4) box(14,.025,.85,mat(0xe7e5dc),0,.09,z,false);
 
+    // EXPANDED THAILAND WORLD: a continuous 1.5 km x 1.5 km playable terrain.
+    // The central residential district is inspired by Kheha Bang Phli, Samut Prakan.
+    const districtRoads = [];
+    for(let p=-600;p<=600;p+=150){
+      box(18,.14,1320,roadMat,p,.015,0,false);
+      box(1320,.14,18,roadMat,0,.016,p,false);
+      for(let q=-620;q<620;q+=18){
+        box(.12,.025,5.5,mat(0xe8e3d5),p,.095,q,false);
+        box(5.5,.025,.12,mat(0xe8e3d5),q,.096,p,false);
+      }
+      districtRoads.push(p);
+    }
+    // A broad ring road links the residential estate, market, town centre and industrial edge.
+    const ringSegments=48;
+    for(let i=0;i<ringSegments;i++){
+      const a=i/ringSegments*Math.PI*2, b=(i+1)/ringSegments*Math.PI*2;
+      const x=(Math.cos(a)+Math.cos(b))*420/2, z=(Math.sin(a)+Math.sin(b))*420/2;
+      const length=Math.hypot(Math.cos(a)-Math.cos(b),Math.sin(a)-Math.sin(b))*420;
+      const seg=box(18,.14,length,roadMat,x,.025,z,false);
+      seg.rotation.y=-Math.atan2(Math.sin(b)-Math.sin(a),Math.cos(b)-Math.cos(a));
+    }
+    // District signs and simple landmark pylons.
+    const sign=(label,x,z,color=0x164d65)=>{
+      const board=box(15,3.4,.5,mat(color),x,5,z,false);
+      const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+      const ctx=canvas.getContext('2d');ctx.fillStyle='#ffffff';ctx.font='bold 44px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText(label,256,64);
+      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;
+      const face=new THREE.Mesh(new THREE.PlaneGeometry(14.4,2.9),new THREE.MeshBasicMaterial({map:texture,transparent:true}));
+      face.position.set(x,5,z+.28);scene.add(face);
+      return board;
+    };
+    sign('KHEHA BANG PHLI',0,118,0x145b70);
+    sign('BANG PHLI MARKET',300,0,0x8a4b2c);
+    sign('SAMUT PRAKAN CITY',-300,-150,0x31583f);
+    sign('INDUSTRIAL ZONE',450,300,0x454b58);
+
+    // Kheha Bang Phli residential estate: rows of apartment blocks, walkways and pocket parks.
+    for(let row=0;row<4;row++){
+      for(let col=0;col<5;col++){
+        const x=-95+col*48, z=145+row*43;
+        const height=14+(col%3)*2;
+        building(x,z,27,20,height,[0xd5d0c2,0xd9c7ad,0xbfcbd0,0xe0d7c5][(row+col)%4],0x77766e);
+        for(let floor=0;floor<Math.floor(height/2.8);floor++){
+          for(let w=0;w<4;w++) box(.8,.9,.07,mat(0x3e6273),x-10+w*6.5,1.8+floor*2.6,z-10.12,false);
+        }
+      }
+    }
+    // Community park, football court, playground and covered pavilion.
+    box(95,.18,62,mat(0x4d8a4c),70,.02,175,false);
+    box(48,.12,28,mat(0x3b7651),70,.14,175,false);
+    for(let side of [-1,1]) for(let z=145;z<=205;z+=18) tree(70+side*42,z,.85);
+    box(18,.18,10,mat(0xc6b58f),70,.2,215,false);
+    box(12,3,8,mat(0x9a7049),70,1.7,215);
+    // Local Kheha-style shophouses and food stalls.
+    for(let i=0;i<12;i++){
+      const x=155+(i%6)*22,z=140+Math.floor(i/6)*28;
+      building(x,z,16,15,5, i%2?0xe6d3b5:0xd9c4a5,0x984b3c);
+      box(5,.65,.22,mat([0x24617b,0x8b3e35,0x49784b][i%3]),x,3.1,z-7.7,false);
+    }
+    // A larger Thai fresh market with a covered roof and loading court.
+    box(100,.3,65,mat(0xb5a58b),310,.05,25,false);
+    box(88,1.1,55,mat(0x8a4a38),310,6,25);
+    for(let x=275;x<=345;x+=14) box(.8,5.8,.8,mat(0x6c6256),x,2.9,0);
+    for(let i=0;i<10;i++){
+      const x=275+(i%5)*17,z=8+Math.floor(i/5)*22;
+      box(12,1.6,9,mat(i%2?0x63836a:0xd4a45f),x,.9,z);
+      box(13,.2,10,mat(i%2?0x315d77:0x9b4336),x,1.85,z);
+    }
+    // Industrial / logistics edge: warehouses, loading bays and container stacks.
+    for(let i=0;i<8;i++){
+      const x=430+(i%4)*34,z=265+Math.floor(i/4)*58;
+      box(28,12,42,mat(i%2?0xb9b8ad:0x9da9a8),x,6,z);
+      box(29,.45,43,mat(0x56646b),x,12.2,z);
+      for(let c=0;c<3;c++) box(8,2.8,3,mat([0x9a4b3b,0x355f7b,0x66815b][c]),x-8+c*8,1.4,z-22,false);
+    }
+    // Canal-side settlement and a long bridge on the eastern side.
+    box(28,.5,360,waterMat,570,-.28,0,false);
+    box(38,.45,18,mat(0x777b78),548,.25,60,false);
+    for(let i=0;i<10;i++){
+      const z=-155+i*32;
+      building(520,z,22,18,5+(i%3)*2, i%2?0xd4c4a7:0xc4d0c7,0x8b5140);
+      tree(490,z,.95);
+    }
+    // Small suburban housing blocks and roadside trees across the expanded map.
+    for(let i=0;i<95;i++){
+      const gx=((i*137)%1100)-550, gz=((i*197)%1100)-550;
+      if(Math.abs(gx)<145 && gz>105 && gz<350) continue;
+      if(Math.abs(gx%150)<20 || Math.abs(gz%150)<20) continue;
+      if(Math.abs(gx)<65 && Math.abs(gz)<100) continue;
+      const w=13+(i%4)*2,d=12+(i%3)*3,h=4+(i%4)*1.5;
+      building(gx,gz,w,d,h,[0xd8c8ad,0xc6d1c8,0xe0d8c8,0xbfc7cb][i%4],0x875343);
+      if(i%3===0) tree(gx+12,gz+9,.8);
+    }
+    // World edge scenery fades into green fields rather than a hard visible boundary.
+    for(let i=0;i<180;i++){
+      const angle=i*2.399, radius=610+(i%5)*24;
+      tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
+    }
+
     // Trees: low-poly trunks and layered foliage.
     const tree = (x,z,s=1) => {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.1*s,6),mat(0x765034));
@@ -198,7 +297,7 @@ function Game() {
       const dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       const nx=player.position.x+dx,nz=player.position.z+dz;
       const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
-      if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-75,75);player.position.z=THREE.MathUtils.clamp(nz,-115,90);}
+      if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-680,680);player.position.z=THREE.MathUtils.clamp(nz,-680,680);}
       if(moving){player.rotation.y=Math.atan2(dx,dz);animation+=dt*(keys.sprint||speed?13:8);}
       legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(animation+i*Math.PI)*.55:0;});
       arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(animation+i*Math.PI)*.4:0;});
@@ -221,14 +320,14 @@ function Game() {
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
-    <header className="top-hud"><div className="brand"><span className="brand-mark">AW</span><div><b>ARTY WORLD</b><small>CRIME ONLINE</small></div></div><div className="server-pill"><i/> THAILAND • OPEN WORLD</div><button className="menu-btn" onClick={()=>setHint('ระบบเมนูกำลังพัฒนา')}>☰</button></header>
-    <div className="mission"><small>FREE ROAM</small><b>สำรวจเมืองประเทศไทย</b><span>{hint}</span></div>
+    <header className="top-hud"><div className="brand"><span className="brand-mark">AW</span><div><b>ARTY WORLD</b><small>CRIME ONLINE</small></div></div><div className="server-pill"><i/> KHEHA BANG PHLI • THAILAND</div><button className="menu-btn" onClick={()=>setHint('ระบบเมนูกำลังพัฒนา')}>☰</button></header>
+    <div className="mission"><small>FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
     <div className="mobile-controls">
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
       <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={()=>setHint('ยังไม่มีสิ่งที่โต้ตอบได้ใกล้ตัว')}>E<small>USE</small></button></div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.2.0 • REALISTIC HYBRID TPS</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.3.0 • EXPANDED THAILAND WORLD</span></footer>
   </main>;
 }
 
