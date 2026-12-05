@@ -586,9 +586,56 @@ function Game() {
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.035),mat(0xe9e8dc));plate.position.set(0,.56,2.17);car.add(plate);
       car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
     };
+    // Detailed Thai single-cab pickup truck: separate cabin, cargo bed, wheel arches and lamps.
+    const pickupVehicle=(x,z,color=0xd8d8d2,rotation=0)=>{
+      const truck=new THREE.Group();
+      const paint=new THREE.MeshPhysicalMaterial({color,roughness:.32,metalness:.28,clearcoat:.9,clearcoatRoughness:.18});
+      const glass=new THREE.MeshPhysicalMaterial({color:0x203b4a,roughness:.14,metalness:.18,clearcoat:.95});
+      const rubber=mat(0x17191b,.94),chrome=mat(0xb9c2c4,.28,.78),dark=mat(0x252a2d,.65,.2);
+      const add=(geometry,material,px,py,pz)=>{const m=new THREE.Mesh(geometry,material);m.position.set(px,py,pz);m.castShadow=!mobileQuality;m.receiveShadow=true;truck.add(m);return m;};
+      // Chassis, front bonnet and rear cargo bed.
+      add(new THREE.BoxGeometry(1.92,.28,4.65),dark,0,.52,0);
+      add(new RoundedBoxGeometry(2.02,.7,1.28,5,.16),paint,0,.86,1.48);
+      add(new RoundedBoxGeometry(1.94,.18,1.08,4,.07),paint,0,1.24,1.5);
+      add(new RoundedBoxGeometry(1.94,.48,1.55,4,.08),paint,0,.78,-1.28);
+      // Open cargo bed with inner floor and four raised sides.
+      add(new THREE.BoxGeometry(1.76,.08,1.38),dark,0,1.08,-1.3);
+      for(const sx of [-1,1])add(new RoundedBoxGeometry(.13,.46,1.62,3,.035),paint,sx*.91,1.27,-1.3);
+      add(new RoundedBoxGeometry(1.9,.46,.13,3,.035),paint,0,1.27,-2.03);
+      add(new RoundedBoxGeometry(1.9,.46,.13,3,.035),paint,0,1.27,-.57);
+      // Cab, windscreen, rear glass and side windows framed by visible pillars.
+      const cab=add(new RoundedBoxGeometry(1.78,.88,1.95,5,.18),glass,0,1.48,-.03);
+      cab.scale.set(.96,1,.98);
+      add(new RoundedBoxGeometry(1.82,.12,1.68,4,.06),paint,0,1.96,-.04);
+      for(const sx of [-1,1]){
+        add(new THREE.BoxGeometry(.055,.76,.07),paint,sx*.88,1.5,.73);
+        add(new THREE.BoxGeometry(.055,.76,.07),paint,sx*.88,1.5,-.82);
+        add(new THREE.BoxGeometry(.055,.76,.07),paint,sx*.88,1.5,-.03);
+        add(new THREE.BoxGeometry(.06,.08,1.48),paint,sx*.89,1.86,-.03);
+        add(new THREE.BoxGeometry(.18,.12,.32),paint,sx*1.02,1.42,.72);
+        add(new THREE.BoxGeometry(.08,.12,.34),dark,sx*1.02,1.39,.72);
+        add(new THREE.BoxGeometry(.055,.035,.36),chrome,sx*1.02,.9,.08);
+      }
+      // Front fascia, grille, headlamps, rear lamps and bumpers.
+      add(new THREE.BoxGeometry(.78,.28,.06),dark,0,.72,2.13);
+      add(new THREE.BoxGeometry(.68,.12,.07),chrome,0,.76,2.17);
+      for(const sx of [-1,1]){
+        add(new RoundedBoxGeometry(.43,.24,.08,3,.035),new THREE.MeshStandardMaterial({color:0xffedc6,emissive:0xffd18a,emissiveIntensity:.35}),sx*.69,.88,2.12);
+        add(new THREE.BoxGeometry(.32,.32,.09),new THREE.MeshStandardMaterial({color:0xb93430,emissive:0x4b0908}),sx*.73,.83,-2.08);
+      }
+      add(new THREE.BoxGeometry(2.08,.18,.18),chrome,0,.48,2.18);
+      add(new THREE.BoxGeometry(2.08,.18,.18),dark,0,.48,-2.13);
+      // Four road wheels with metallic hubs and arch lips.
+      for(const sx of [-1,1])for(const wz of [-1.48,1.48]){
+        const tire=add(new THREE.CylinderGeometry(.39,.39,.25,20),rubber,sx*1.02,.4,wz);tire.rotation.z=Math.PI/2;
+        const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
+        const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
+      }
+      truck.position.set(x,0,z);truck.rotation.y=rotation;scene.add(truck);return truck;
+    };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
-      const car=vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
+      const car=(i%4===1||i%4===3)?pickupVehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
       traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
     }
     // Light ambient traffic on outer arterial roads, with independent district routes.
