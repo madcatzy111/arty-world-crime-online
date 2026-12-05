@@ -621,6 +621,37 @@ function Game() {
         box(116,.34,3.2,sidewalkDetailMat,q,.22,side*16,false);
       }
     }
+    // Continuous pedestrian footpaths: each block-side segment stops before junctions,
+    // keeping crossings and carriageways clear while giving every street a defined edge.
+    const footpathMat=sidewalkDetailMat,footpathCurb=curbPaint;
+    const footpathAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
+    const footpathWidth=2.15,footpathY=.24;
+    const addFootpathRun=(horizontal,fixed,from,to,offset)=>{
+      const length=to-from;
+      if(length<8)return;
+      const mid=(from+to)/2;
+      if(horizontal){
+        box(length,.28,footpathWidth,footpathMat,mid,footpathY,fixed+offset,false);
+        box(length,.22,.18,footpathCurb,mid,footpathY+.05,fixed+offset-Math.sign(offset)*1.12,false);
+      }else{
+        box(footpathWidth,.28,length,footpathMat,fixed+offset,footpathY,mid,false);
+        box(.18,.22,length,footpathCurb,fixed+offset-Math.sign(offset)*1.12,footpathY+.05,mid,false);
+      }
+    };
+    for(const axis of footpathAxes){
+      const roadWidth=axis===0?22:axis%180===0?12:8;
+      const offset=roadWidth/2+1.45;
+      for(const side of [-1,1]){
+        const cuts=[-750,...footpathAxes.filter(v=>v!==axis).map(v=>v-13),...footpathAxes.filter(v=>v!==axis).map(v=>v+13),750].sort((a,b)=>a-b);
+        for(let i=0;i<cuts.length-1;i++){
+          const from=cuts[i],to=cuts[i+1];
+          const mid=(from+to)/2;
+          if(footpathAxes.some(v=>Math.abs(mid-v)<13))continue;
+          addFootpathRun(true,axis,from,to,side*offset);
+          addFootpathRun(false,axis,from,to,side*offset);
+        }
+      }
+    }
     // Thai town signboards with Thai lettering rendered into texture.
     const sign=(label,x,z,color=0x174d68,width=18)=>{
       box(width,2.7,.55,mat(color),x,4.8,z,false);
