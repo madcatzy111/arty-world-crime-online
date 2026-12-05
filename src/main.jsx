@@ -162,7 +162,9 @@ function Game() {
     };
     const onGraphicsChange = event => applyGraphicsMode(event.detail?.mode || 'auto');
     window.addEventListener('game-graphics-change', onGraphicsChange);
-    applyGraphicsMode(localStorage.getItem('arty-world-graphics') || 'auto');
+    let savedGraphicsMode = 'auto';
+    try { savedGraphicsMode = localStorage.getItem('arty-world-graphics') || 'auto'; } catch {}
+    applyGraphicsMode(savedGraphicsMode);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const makeNoiseTexture=(base,spread=18)=>{
