@@ -361,7 +361,8 @@ function Game() {
     const rainMaterial=new THREE.PointsMaterial({color:0xc9e6f5,size:mobileQuality?.075:.11,transparent:true,opacity:.68,depthWrite:false,sizeAttenuation:true});
     const rain=new THREE.Points(rainGeometry,rainMaterial);rain.visible=false;scene.add(rain);
     let weatherEnabled=false;
-    const onWeatherChange=e=>{weatherEnabled=!!e.detail?.rain;rain.visible=weatherEnabled;};
+    let setWetRoadAppearance=()=>{};
+    const onWeatherChange=e=>{weatherEnabled=!!e.detail?.rain;rain.visible=weatherEnabled;setWetRoadAppearance(weatherEnabled);};
     window.addEventListener('game-weather-change',onWeatherChange);
     const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
     for(let i=0;i<(mobileQuality?3:12);i++){
@@ -395,7 +396,7 @@ function Game() {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
-        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
+        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12,emissive:0x9a6338,emissiveIntensity:.22});
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?6:3,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
         box(w+1,.24,d+1,cap,x,h+.12,z,false);
@@ -428,7 +429,7 @@ function Game() {
         }
         return;
       }
-      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshPhysicalMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72}), wood=mat(0x69452d,0.82);
+      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshPhysicalMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
       box(w,h,d,wall,x,h/2,z);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
@@ -527,6 +528,23 @@ function Game() {
     const sidewalkDetailNormal=mobileQuality?null:makeNormalTexture(sidewalkDetailMap.image,1.35);
     const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:asphaltDetailMap,normalMap:asphaltDetailNormal,normalScale:new THREE.Vector2(.16,.16),roughness:.97,metalness:0});
     const sidewalkDetailMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:sidewalkDetailMap,normalMap:sidewalkDetailNormal,normalScale:new THREE.Vector2(.12,.12),roughness:.94,metalness:0});
+    // Rain reveals low-cost puddle reflections and a darker wet asphalt response.
+    const puddleMaterial=new THREE.MeshPhysicalMaterial({color:0x344c5b,roughness:.12,metalness:.38,clearcoat:1,clearcoatRoughness:.06,transparent:true,opacity:.38,depthWrite:false});
+    const puddleGeometry=new THREE.PlaneGeometry(1,1);
+    const puddleCount=mobileQuality?28:76;
+    const puddles=new THREE.InstancedMesh(puddleGeometry,puddleMaterial,puddleCount);
+    const puddleDummy=new THREE.Object3D();
+    const roadAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
+    for(let i=0;i<puddleCount;i++){
+      const axis=roadAxes[i%roadAxes.length],along=(Math.random()-.5)*1320;
+      const horizontal=i%2===0;
+      puddleDummy.position.set(horizontal?along:axis,.145,horizontal?axis:along);
+      puddleDummy.rotation.set(-Math.PI/2,0,Math.random()*Math.PI);
+      puddleDummy.scale.set(.8+Math.random()*2.2,.7+Math.random()*2.8,1);
+      puddleDummy.updateMatrix();puddles.setMatrixAt(i,puddleDummy.matrix);
+    }
+    puddles.instanceMatrix.needsUpdate=true;puddles.visible=false;scene.add(puddles);
+    setWetRoadAppearance=wet=>{asphaltMat.roughness=wet?.34:.97;asphaltMat.metalness=wet?.16:0;sidewalkDetailMat.roughness=wet?.58:.94;puddleMaterial.opacity=wet?.42:0;puddles.visible=wet;};
     const roadTop=(x,z,w,d)=>{const m=box(w,.2,d,asphaltMat,x,.02,z,false);return m;};
     const roadLine=(x,z,w,d)=>box(w,.035,d,lanePaint,x,.14,z,false);
     // Small, repeatable Thai-road details: drain covers and patched asphalt at selected junctions.
@@ -749,7 +767,7 @@ function Game() {
       for(const zf of [-2.08,2.08]){
         const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.12,.18,.16),bumperMat);bumper.position.set(0,.48,zf);car.add(bumper);
         for(const xh of [-.68,.68]){
-          const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.07),new THREE.MeshStandardMaterial({color:zf>0?0xfff0ce:0xd43b32,emissive:zf>0?0xffd58a:0x7a1010,emissiveIntensity:.22}));lamp.position.set(xh,.82,zf+(zf>0?.04:-.04));car.add(lamp);
+          const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.07),new THREE.MeshStandardMaterial({color:zf>0?0xfff0ce:0xd43b32,emissive:zf>0?0xffd58a:0x7a1010,emissiveIntensity:zf>0?1.35:1.05}));lamp.position.set(xh,.82,zf+(zf>0?.04:-.04));car.add(lamp);
         }
       }
       const grille=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,.055),chrome);grille.position.set(0,.68,2.13);car.add(grille);
