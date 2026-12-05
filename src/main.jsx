@@ -22,7 +22,7 @@ function Game() {
     scene.fog = new THREE.FogExp2(0xa9c7d0, 0.0016);
     const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 2200);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.8));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -36,7 +36,7 @@ function Game() {
     scene.add(new THREE.AmbientLight(0xffffff, 0.28));
     const sun = new THREE.DirectionalLight(0xffe2b8, 3.0);
     sun.position.set(-42, 72, 32); sun.castShadow = true;
-    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.mapSize.set(1024, 1024);
     sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
     sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
@@ -214,6 +214,38 @@ function Game() {
       const length=Math.hypot(Math.cos(a)-Math.cos(b),Math.sin(a)-Math.sin(b))*420;
       const seg=box(18,.14,length,roadMat,x,.025,z,false);
       seg.rotation.y=-Math.atan2(Math.sin(b)-Math.sin(a),Math.cos(b)-Math.cos(a));
+    }
+    // Lane markings, raised sidewalks and zebra crossings across the expanded road grid.
+    const lanePaint=mat(0xf4f0dc,.72), curbPaint=mat(0xc8c4b8,.9), sidewalkEdge=mat(0x777b78,.94);
+    for(let p=-600;p<=600;p+=150){
+      // Main road center dashes and shoulder edge lines.
+      for(let q=-630;q<630;q+=24){
+        box(.22,.035,8,lanePaint,p,.105,q,false);
+        box(8,.035,.22,lanePaint,q,.106,p,false);
+      }
+      for(const side of [-1,1]){
+        box(.55,.22,1320,curbPaint,p+side*9.35,.11,0,false);
+        box(1320,.22,.55,curbPaint,0,.11,p+side*9.35,false);
+        box(1.6,.16,1320,sidewalkMat,p+side*11,.08,0,false);
+        box(1320,.16,1.6,sidewalkMat,0,.08,p+side*11,false);
+      }
+      // Crosswalk bars around every major intersection.
+      for(let q=-600;q<=600;q+=150){
+        for(let stripe=0;stripe<6;stripe++){
+          const offset=-5+stripe*2;
+          box(8,.04,.72,lanePaint,p+offset,.12,q-11,false);
+          box(8,.04,.72,lanePaint,p+offset,.12,q+11,false);
+          box(.72,.04,8,lanePaint,q-11,.12,p+offset,false);
+          box(.72,.04,8,lanePaint,q+11,.12,p+offset,false);
+        }
+      }
+    }
+    // More visible road shoulders at the central Kheha town streets.
+    for(let side of [-1,1]){
+      box(.18,.06,220,mat(0xf0e7d4),side*7.15,.13,-10,false);
+      for(let z=-104;z<100;z+=16){
+        box(.18,.16,3.2,curbPaint,side*9.35,.16,z,false);
+      }
     }
     // District signs and simple landmark pylons.
     const sign=(label,x,z,color=0x164d65)=>{
@@ -434,7 +466,7 @@ function Game() {
         const targetSpeed=(keys.gas||keys.forward||keys.sprint||speed)?19:0;
         bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);
         if(keys.brake) bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-        bikeSteer=THREE.MathUtils.damp(bikeSteer,-side,7,dt);
+        bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);
         motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
         const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
         const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
@@ -488,7 +520,7 @@ function Game() {
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
       <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.8.0 • 3D WORLD & STEERING FIX</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.9.0 • ROAD & STEERING UPDATE</span></footer>
   </main>;
 }
 
