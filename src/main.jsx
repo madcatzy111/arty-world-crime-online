@@ -259,19 +259,21 @@ function Game() {
     const palmTrunks=new THREE.InstancedMesh(palmTrunkGeo,palmTrunkMat,palmCount);
     const palmLeaves=new THREE.InstancedMesh(palmLeafGeo,palmLeafMat,palmCount*palmFronds);
     palmTrunks.castShadow=!mobileQuality;palmLeaves.castShadow=!mobileQuality;
+    let placedPalms=0;
     for(let i=0;i<palmCount;i++){
       const x=(rand()-.5)*1750,z=(rand()-.5)*1750;
       if(Math.abs(x%150)<20||Math.abs(z%150)<20)continue;
       if(Math.abs(x)<100&&Math.abs(z)<130)continue;
-      const scale=.78+rand()*.48;
-      dummy.position.set(x,2.9*scale,z);dummy.scale.setScalar(scale);dummy.rotation.z=(rand()-.5)*.16;dummy.updateMatrix();palmTrunks.setMatrixAt(i,dummy.matrix);
+      const palmIndex=placedPalms++,scale=.78+rand()*.48;
+      dummy.position.set(x,2.9*scale,z);dummy.scale.setScalar(scale);dummy.rotation.z=(rand()-.5)*.16;dummy.updateMatrix();palmTrunks.setMatrixAt(palmIndex,dummy.matrix);
       for(let f=0;f<palmFronds;f++){
         const angle=f*Math.PI*2/palmFronds;
         dummy.position.set(x+Math.cos(angle)*1.02*scale,5.6*scale+rand()*.3,z+Math.sin(angle)*1.02*scale);
         dummy.scale.set(scale,scale,scale);dummy.rotation.set(.42,angle,(rand()-.5)*.24);dummy.updateMatrix();
-        palmLeaves.setMatrixAt(i*palmFronds+f,dummy.matrix);
+        palmLeaves.setMatrixAt(palmIndex*palmFronds+f,dummy.matrix);
       }
     }
+    palmTrunks.count=placedPalms;palmLeaves.count=placedPalms*palmFronds;
     palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
