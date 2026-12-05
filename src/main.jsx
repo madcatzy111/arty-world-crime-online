@@ -21,6 +21,8 @@ function Game() {
   const [notice, setNotice] = useState('');
   const [rainMode, setRainMode] = useState(false);
   const [builderType,setBuilderType]=useState('shop');
+  const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'auto';}catch{return 'auto';}});
+  useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
@@ -103,7 +105,9 @@ function Game() {
     const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
     const memoryGB = navigator.deviceMemory || 4;
     const cpuCores = navigator.hardwareConcurrency || 4;
-    const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
+    // navigator.deviceMemory is a coarse browser estimate (commonly 2/4/8 GB), not an exact RAM reading.
+    // Keep 2 GB devices conservative; 3–4 GB use balanced defaults; 6–8 GB may use high quality.
+    const lowEndDevice = mobileQuality && (memoryGB <= 2 || cpuCores <= 2);
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !lowEndDevice, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
@@ -131,6 +135,34 @@ function Game() {
     sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 3; scene.add(sun);
+
+    const detectedGraphicsTier = memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced');
+    const graphicsProfiles = {
+      low: {pixelRatio: mobileQuality ? 0.72 : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
+      balanced: {pixelRatio: mobileQuality ? 0.98 : 1.35, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      high: {pixelRatio: mobileQuality ? 1.15 : 1.8, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+    };
+    let activeGraphicsTier = 'balanced';
+    const applyGraphicsMode = mode => {
+      let tier = mode === 'auto' ? detectedGraphicsTier : mode;
+      // A manual setting cannot force unsafe high quality on very constrained phones.
+      if ((memoryGB <= 2 || cpuCores <= 2) && tier !== 'low') tier = 'low';
+      else if (memoryGB <= 4 && tier === 'high') tier = 'balanced';
+      const profile = graphicsProfiles[tier] || graphicsProfiles[detectedGraphicsTier];
+      activeGraphicsTier = tier;
+      renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatio));
+      renderer.setSize(host.clientWidth || window.innerWidth || 1, host.clientHeight || window.innerHeight || 1);
+      renderer.shadowMap.enabled = profile.shadows;
+      sun.castShadow = profile.shadows;
+      sun.shadow.mapSize.set(profile.shadowSize, profile.shadowSize);
+      sun.shadow.needsUpdate = true;
+      scene.fog.density = profile.fog;
+      renderer.domElement.dataset.graphicsTier = tier;
+      renderer.domElement.dataset.deviceMemory = String(memoryGB);
+    };
+    const onGraphicsChange = event => applyGraphicsMode(event.detail?.mode || 'auto');
+    window.addEventListener('game-graphics-change', onGraphicsChange);
+    applyGraphicsMode(localStorage.getItem('arty-world-graphics') || 'auto');
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const makeNoiseTexture=(base,spread=18)=>{
@@ -1218,7 +1250,7 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
@@ -1261,11 +1293,11 @@ function Game() {
     </div>
     <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.5.0 • SIAM BAY CITY</span></footer>
     <nav className="quick-menu">
-      <button onClick={()=>setPanel('missions')}>📋 ภารกิจ</button><button onClick={()=>setPanel('jobs')}>💼 อาชีพ</button><button onClick={()=>setPanel('wallet')}>💰 เงิน</button><button onClick={()=>setPanel('home')}>🏠 บ้าน</button><button onClick={()=>setPanel('wardrobe')}>👕 แต่งตัว</button><button onClick={()=>setPanel('online')}>🌐 ออนไลน์</button>
+      <button onClick={()=>setPanel('missions')}>📋 ภารกิจ</button><button onClick={()=>setPanel('jobs')}>💼 อาชีพ</button><button onClick={()=>setPanel('wallet')}>💰 เงิน</button><button onClick={()=>setPanel('home')}>🏠 บ้าน</button><button onClick={()=>setPanel('wardrobe')}>👕 แต่งตัว</button><button onClick={()=>setPanel('graphics')}>🎮 กราฟิก</button><button onClick={()=>setPanel('online')}>🌐 ออนไลน์</button>
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>🌦️ {rainMode?'หยุดฝน':'ฝนตก'}</button>
     </nav>
     {panel && <section className="game-panel">
-      <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'ADMIN WORLD BUILDER'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'ADMIN WORLD BUILDER'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='map' && <div className="panel-content map-panel-content">
         <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>แผนที่เมืองภายในเกม • ตำแหน่งผู้เล่นแบบเรียลไทม์</small></div>
         <div className="world-map-view" aria-label="แผนที่เมืองจำลอง">
@@ -1276,6 +1308,7 @@ function Game() {
         <div className="map-legend"><span>🔵 ตำแหน่งผู้เล่น</span><span>━ ถนนหลัก</span><span>🟩 พื้นที่สีเขียว</span></div>
         <small className="map-disclaimer">ผังจำลองจากโครงสร้างเมืองในเกม ไม่ใช่ภาพดาวเทียมหรือข้อมูล GIS ที่สำรวจจริง</small>
       </div>}
+      {panel==='graphics' && <div className="panel-content graphics-settings"><div className="info-card"><b>🎮 กราฟิกแบบปรับตามกำลังเครื่อง</b><p>อุปกรณ์: RAM โดยประมาณ {navigator.deviceMemory||'ไม่เปิดเผย'} GB • การตั้งค่า Auto จะเลือกคุณภาพตามข้อมูลที่เบราว์เซอร์รายงาน ซึ่งอาจไม่ตรงกับ RAM จริง</p></div><div className="panel-grid">{[['auto','⚙️','อัตโนมัติ'],['low','📱','Low • RAM 2GB'],['balanced','🏙️','Balanced • RAM 3–4GB'],['high','✨','High • RAM 6–8GB']].map(([mode,icon,label])=><button key={mode} className={graphicsMode===mode?'selected':''} onClick={()=>setGraphicsMode(mode)}><b>{icon}</b>{label}{graphicsMode===mode?' ✓':''}</button>)}</div><div className="info-card"><b>ระบบ Adaptive Quality</b><p>ปรับความละเอียดการเรนเดอร์ เงา และระยะหมอกตามโปรไฟล์ • เครื่อง RAM 2GB จะถูกจำกัด High เพื่อป้องกันอาการหน่วงและหน่วยความจำเต็ม</p><small>โหมดปัจจุบัน: {graphicsMode==='auto'?'Auto':graphicsMode.toUpperCase()}</small></div></div>}
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
       {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยัง Siam Bay General Hospital (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,630)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>ขับรถไปยังลานหน้า Grand Siam Mall แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
