@@ -62,12 +62,19 @@ function Game() {
     };
     // Trees: low-poly trunks and layered foliage.
     const tree = (x,z,s=1) => {
-      const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.1*s,6),mat(0x765034));
-      trunk.position.set(x,1.05*s,z); trunk.castShadow=true; scene.add(trunk);
-      for(let i=0;i<4;i++) {
-        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.15*s-i*.12,12,10),mat(i===1?0x477e3b:0x568d42));
-        crown.position.set(x+(i-1.5)*.32*s,2.45*s+i*.22*s,z); crown.castShadow=true; crown.receiveShadow=true; scene.add(crown);
+      const bark=mat(0x68432d,.96),leafMats=[mat(0x315f35,.94),mat(0x477c3c,.92),mat(0x5c9148,.92)];
+      const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.18*s,.38*s,3.15*s,9),bark);
+      trunk.position.set(x,1.55*s,z);trunk.castShadow=true;scene.add(trunk);
+      for(let b=0;b<4;b++){
+        const branch=new THREE.Mesh(new THREE.CylinderGeometry(.07*s,.13*s,1.55*s,7),bark);
+        branch.position.set(x+(b%2?1:-1)*.48*s,2.45*s,z+(b<2?-.35:.35)*s);
+        branch.rotation.z=(b%2?-.65:.65);branch.rotation.x=(b<2?.28:-.28);branch.castShadow=true;scene.add(branch);
       }
+      const crownPositions=[[0,3.35,0],[-.78,3.05,.18],[.78,3.12,-.12],[0,4.05,.1],[-.38,3.65,-.62],[.42,3.62,.62]];
+      crownPositions.forEach((p,i)=>{
+        const crown=new THREE.Mesh(new THREE.IcosahedronGeometry((i===0?1.28:.86)*s,2),leafMats[i%3]);
+        crown.position.set(x+p[0]*s,p[1]*s,z+p[2]*s);crown.scale.y=1.08;crown.castShadow=true;crown.receiveShadow=true;scene.add(crown);
+      });
     };
 
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(1500,1500), groundMat);
@@ -294,11 +301,27 @@ function Game() {
       const car=new THREE.Group();
       const paint=new THREE.MeshStandardMaterial({color,roughness:.48,metalness:.22});
       const glass=new THREE.MeshStandardMaterial({color:0x294554,roughness:.2,metalness:.35});
-      const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.72,4.1),paint);body.position.y=.72;body.castShadow=true;car.add(body);
-      const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.65,.78,2.05),glass);cabin.position.set(0,1.38,-.18);cabin.castShadow=true;car.add(cabin);
-      for(const wx of [-.92,.92])for(const wz of [-1.35,1.35]){
-        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.34,.34,.2,12),mat(0x17191b));wheel.rotation.z=Math.PI/2;wheel.position.set(wx,.38,wz);car.add(wheel);
+      const body=new THREE.Mesh(new THREE.BoxGeometry(2.05,.68,4.15),paint);body.position.y=.72;body.castShadow=true;car.add(body);
+      const hood=new THREE.Mesh(new THREE.BoxGeometry(1.9,.16,1.05),paint);hood.position.set(0,1.08,1.38);car.add(hood);
+      const trunk=new THREE.Mesh(new THREE.BoxGeometry(1.88,.18,.82),paint);trunk.position.set(0,1.06,-1.62);car.add(trunk);
+      const cabin=new THREE.Mesh(new THREE.BoxGeometry(1.66,.82,2.08),glass);cabin.position.set(0,1.38,-.18);cabin.castShadow=true;car.add(cabin);
+      const roof=new THREE.Mesh(new THREE.BoxGeometry(1.52,.12,1.62),paint);roof.position.set(0,1.83,-.2);car.add(roof);
+      const bumperMat=mat(0x262b2e,.55,.25),chrome=mat(0xb7c1c5,.32,.7);
+      for(const zf of [-2.08,2.08]){
+        const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.12,.18,.16),bumperMat);bumper.position.set(0,.48,zf);car.add(bumper);
+        for(const xh of [-.68,.68]){
+          const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.07),new THREE.MeshStandardMaterial({color:zf>0?0xfff0ce:0xd43b32,emissive:zf>0?0xffd58a:0x7a1010,emissiveIntensity:.22}));lamp.position.set(xh,.82,zf+(zf>0?.04:-.04));car.add(lamp);
+        }
       }
+      const grille=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,.055),chrome);grille.position.set(0,.68,2.13);car.add(grille);
+      for(const sx of [-1,1]){
+        const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.3),paint);mirror.position.set(sx*.95,1.35,.55);car.add(mirror);
+        for(const wz of [-1.35,1.35]){
+          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.02,.38,wz);tire.castShadow=true;car.add(tire);
+          const rim=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.255,16),chrome);rim.rotation.z=Math.PI/2;rim.position.set(sx*1.02,.38,wz);car.add(rim);
+        }
+      }
+      const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.035),mat(0xe9e8dc));plate.position.set(0,.56,2.17);car.add(plate);
       car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
     };
     for(let i=0;i<15;i++){
@@ -411,7 +434,7 @@ function Game() {
         const targetSpeed=(keys.gas||keys.forward||keys.sprint||speed)?19:0;
         bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);
         if(keys.brake) bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-        bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);
+        bikeSteer=THREE.MathUtils.damp(bikeSteer,-side,7,dt);
         motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
         const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
         const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
@@ -450,7 +473,7 @@ function Game() {
   };
   const setMove=(key,value)=>{input.current[key]=value;};
   const startStick=e=>{e.preventDefault();e.stopPropagation();joystickRef.current=e.currentTarget;e.currentTarget.setPointerCapture?.(e.pointerId);const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
-  const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
+  const moveStick=e=>{if(!joystickRef.current)return;e.preventDefault();const r=joystickRef.current.getBoundingClientRect();const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};\n  const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
   const startLook=e=>{if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
   const moveLook=e=>{if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
@@ -461,10 +484,10 @@ function Game() {
     <div className="mission"><small>FREE ROAM</small><b>เคหะบางพลี • สมุทรปราการ</b><span>{hint}</span></div>
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span></div>
     <div className="mobile-controls">
-      <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
+      <div className="stick-zone" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
       <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.7.0 • GTA-STYLE DRIVING HUD</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.8.0 • 3D WORLD & STEERING FIX</span></footer>
   </main>;
 }
 
