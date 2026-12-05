@@ -1032,6 +1032,18 @@ function Game() {
         }
       });
     });
+    // Optional CC0 Thai village architecture pack. The procedural city remains
+    // untouched; these houses appear only when the licensed GLB is supplied.
+    loadOptionalModel('/assets/models/thai-stilt-house.glb',gltf=>{
+      const villageHomes=[[720,0,760],[744,0,786],[768,0,760]];
+      villageHomes.forEach(([x,y,z],index)=>{
+        const home=prepareModel(gltf.scene,{height:8.2});
+        home.position.set(x,y,z);
+        home.rotation.y=[0,Math.PI*.5,Math.PI][index];
+        scene.add(home);
+        buildingBlockers.push([x,z,10,10]);
+      });
+    });
     loadOptionalModel('/assets/models/motorcycle.glb',gltf=>{
       const model=prepareModel(gltf.scene,{length:2.25});
       motorcycle.clear();motorcycle.add(model);
