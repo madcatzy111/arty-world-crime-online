@@ -368,3 +368,24 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .builder-panel{width:99vw!important;bottom:max(3px,env(safe-area-inset-bottom))!important}
   .builder-panel .builder-catalog button,.builder-panel.builder-topdown .builder-catalog button{flex-basis:98px!important}
 }
+
+
+/* Character identity and companion labels for the open-world HUD. */
+.player-card .player-info>b{
+  display:block;font-size:clamp(10px,1.25vw,14px);letter-spacing:.8px;
+  color:#f5fbff;text-shadow:0 2px 8px #000b;
+}
+.player-card .player-info>small{
+  display:block;font-size:clamp(7px,.78vw,9px);letter-spacing:.55px;
+  color:#9de8dc;text-shadow:0 1px 5px #000;
+}
+.world-nameplate{
+  position:absolute;z-index:4;pointer-events:none;white-space:nowrap;
+  transform:translate(-50%,-100%);padding:5px 9px;border-radius:7px;
+  color:#f8fbff;font-size:10px;font-weight:900;letter-spacing:.7px;
+  background:linear-gradient(120deg,rgba(8,17,26,.9),rgba(22,43,54,.84));
+  border:1px solid rgba(142,226,212,.72);
+  box-shadow:0 4px 15px #0008,0 0 12px #72d8c633;
+  text-shadow:0 1px 3px #000;
+}
+.alice-nameplate{color:#ffe2a8;border-color:#e7bb77;background:linear-gradient(120deg,rgba(28,19,16,.94),rgba(55,37,26,.88));}
