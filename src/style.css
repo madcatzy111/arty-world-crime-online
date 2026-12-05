@@ -257,3 +257,14 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .builder-topdown .builder-catalog button b{font-size:16px}
   .builder-topdown .builder-tools button,.builder-topdown .builder-import{font-size:8px;min-height:28px}
 }
+
+
+/* SimCity category rail and mobile map navigation controls */
+.builder-categories{display:flex;gap:6px;overflow-x:auto;padding:2px 0 7px;scrollbar-width:thin}
+.builder-categories button{flex:0 0 auto;min-height:30px;padding:6px 11px;border:1px solid #c9b77766;border-radius:999px;background:#263541;color:#e8edf0;font-size:10px;font-weight:900;white-space:nowrap}
+.builder-categories button.selected{background:linear-gradient(135deg,#d7bd72,#94763d);border-color:#fff0bd;color:#18212a}
+.builder-topdown .builder-categories{padding:0 0 4px}
+.builder-topdown .builder-categories button{min-height:25px;padding:4px 9px;font-size:9px}
+.builder-topdown .builder-dock-head small:after{content:" · สองนิ้วเลื่อน/ซูมแผนที่"}
+.builder-panel.builder-topdown{max-height:31vh}
+@media(max-width:650px){.builder-panel.builder-topdown{max-height:33vh}.builder-categories button{font-size:9px;min-height:28px;padding:5px 9px}}
