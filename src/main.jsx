@@ -13,17 +13,20 @@ function Game() {
   const [driving, setDriving] = useState(false);
   const [panel, setPanel] = useState('');
   const [profile, setProfile] = useState(() => {
-    try { return {cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',completed:0,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
-    catch { return {cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',completed:0}; }
+    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x315f78,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
+    try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
+    catch { return defaults; }
   });
   const [activeMission, setActiveMission] = useState('');
   const [notice, setNotice] = useState('');
   const [rainMode, setRainMode] = useState(false);
+  const [builderType,setBuilderType]=useState('shop');
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
   const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
-  const chooseOutfit = (outfit,color) => { changeProfile({outfit});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
+  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
+  const chooseCharacterColor=(kind,color)=>{changeProfile({[kind]:color});window.dispatchEvent(new CustomEvent('game-change-character',{detail:{[kind]:color}}));setNotice('บันทึกการปรับแต่งตัวละครแล้ว');};
   const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
   useEffect(()=>{const arrived=()=>{setActiveMission('');setProfile(p=>({...p,cash:p.cash+750,xp:p.xp+100,completed:p.completed+1}));setNotice('ถึงจุดหมายแล้ว! ภารกิจสำเร็จ รับ ฿750 และ 100 XP');};window.addEventListener('game-mission-arrived',arrived);return()=>window.removeEventListener('game-mission-arrived',arrived);},[]);
 
@@ -34,6 +37,8 @@ function Game() {
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
+  const builderModeRef = useRef(false);
+  useEffect(()=>{builderModeRef.current=panel==='builder';window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:panel==='builder'}}));},[panel]);
 
   // Surface startup/runtime failures instead of leaving a silent black game view.
   useEffect(() => {
@@ -66,15 +71,20 @@ function Game() {
     // Clearer tropical distance haze keeps the expanded town readable on phones.
     scene.background = new THREE.Color(0x9bbfd0);
     scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00058);
-    const camera = new THREE.PerspectiveCamera(68, host.clientWidth / host.clientHeight, 0.1, 3200);
+    const camera = new THREE.PerspectiveCamera(68, (host.clientWidth||window.innerWidth||1) / (host.clientHeight||window.innerHeight||1), 0.1, 3200);
     // Device-aware rendering: prioritise stable frame time on Android phones.
     const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
     const memoryGB = navigator.deviceMemory || 4;
     const cpuCores = navigator.hardwareConcurrency || 4;
     const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
-    const renderer = new THREE.WebGLRenderer({ antialias: !lowEndDevice, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+    let renderer;
+    try {
+      renderer = new THREE.WebGLRenderer({ antialias: !lowEndDevice, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+    } catch (error) {
+      const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
+    }
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.78 : 1.08) : 1.8));
-    renderer.setSize(host.clientWidth, host.clientHeight);
+    renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     renderer.shadowMap.enabled = !mobileQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -823,7 +833,7 @@ function Game() {
     const onContextLost=(event)=>{event.preventDefault();const panel=document.createElement('div');panel.className='game-runtime-error';panel.textContent='กราฟิกมือถือหยุดทำงาน (WebGL context lost) • ลดคุณภาพภาพแล้ว กรุณาปิดแท็บอื่นและเปิดเกมใหม่';host.appendChild(panel);};
     renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
     const onResize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
-    const ro=new ResizeObserver(onResize); ro.observe(host);
+    const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(onResize):null; if(ro)ro.observe(host);else window.addEventListener('resize',onResize);
 
     const animate=()=>{
       frame=requestAnimationFrame(animate);
@@ -905,7 +915,7 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
