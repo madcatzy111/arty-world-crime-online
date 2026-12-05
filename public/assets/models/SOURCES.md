@@ -29,3 +29,15 @@ The runtime does not hotlink the Mint download server. Download the GLB from the
 - Keep the original creator/source and licence details when importing any new asset.
 - Review scale, forward direction, origin, materials, texture sizes and animation clips before release.
 - CC0 assets can be modified and redistributed; attribution is optional, but this project keeps source records for traceability.
+
+## Modern commercial shophouse
+
+- Source page: https://factory.railisland.com/model/proc-building-commercial-modern/
+- Licence: CC0
+- Source dimensions: 8.6 × 9.6 × 11.0 m
+- Geometry: 1,690 triangles, 8 materials
+- Runtime filename: `public/assets/models/thai-shophouse.glb`
+- Runtime target height: 11 m
+- Placement: three-unit commercial strip in the Kheha-inspired extension
+
+The source page offers a downloadable GLB and configurable facade/storey variants. Download the GLB and save it using the exact runtime filename. This integration currently adds an optional model strip; the existing procedural buildings remain active as fallbacks.
