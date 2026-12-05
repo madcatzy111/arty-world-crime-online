@@ -38,3 +38,20 @@ html,body,#root{width:100%;height:100%;height:100dvh;min-height:100dvh;overscrol
 .action-btn{width:58px;height:58px}.bottom-hud{bottom:4px}
 }
 @media(orientation:portrait){.game-shell:after{content:"กรุณาหมุนโทรศัพท์เป็นแนวนอนเพื่อเล่น";position:absolute;z-index:20;inset:0;display:grid;place-items:center;padding:30px;text-align:center;background:#08131ef2;font-size:clamp(18px,4vw,26px);font-weight:900}}
+
+/* 0.8.0 edge-to-edge game canvas */
+html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-height:100%;margin:0;overflow:hidden}
+.game-shell{position:fixed;inset:0;width:100vw;height:100%;height:100svh;min-height:100%;overflow:hidden}
+.game-view{position:absolute;inset:0;width:100%;height:100%;overflow:hidden}
+.game-view canvas{position:absolute;inset:0;width:100%!important;height:100%!important;object-fit:cover;display:block}
+.game-shell:fullscreen{width:100vw;height:100vh;background:#000}
+.game-shell:fullscreen .game-view{inset:0}
+@media(orientation:landscape) and (max-height:520px){
+ .top-hud{padding-top:max(5px,env(safe-area-inset-top));padding-bottom:5px}
+ .mission,.status{top:54px}
+ .mobile-controls{bottom:max(16px,env(safe-area-inset-bottom))}
+ .bottom-hud{bottom:max(2px,env(safe-area-inset-bottom))}
+}
+@media(orientation:landscape) and (min-height:521px){
+ .mobile-controls{bottom:max(25px,env(safe-area-inset-bottom))}
+}
