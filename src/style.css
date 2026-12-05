@@ -9,3 +9,5 @@
 .action-btn{backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);touch-action:none;user-select:none;-webkit-user-select:none}
 .stick-base{backdrop-filter:blur(5px);-webkit-backdrop-filter:blur(5px);touch-action:none}
 @media(min-width:900px){.mobile-controls{opacity:.72}.mobile-controls:hover{opacity:1}.top-hud{padding-left:28px;padding-right:28px}.mission{left:28px}.status{right:28px}}
+
+.action-btn.throttle{background:#178a5dcc;border-color:#8dffd1}.action-btn.brake{background:#a33d42cc;border-color:#ffc0c0}.action-zone .action-btn{touch-action:none;user-select:none;-webkit-user-select:none}
