@@ -72,7 +72,7 @@ function Game() {
     const cpuCores = navigator.hardwareConcurrency || 4;
     const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
     const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.55 : 0.68) : 1.5));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.72 : 0.95) : 1.65));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = !mobileQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -96,9 +96,9 @@ function Game() {
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const makeNoiseTexture=(base,spread=18)=>{
-      const canvas=document.createElement('canvas');canvas.width=256;canvas.height=256;
-      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,256,256);
-      for(let i=0;i<(mobileQuality?4200:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*256,Math.random()*256,1.5,1.5);}
+      const canvas=document.createElement('canvas');canvas.width=mobileQuality?384:512;canvas.height=mobileQuality?384:512;
+      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,canvas.width,canvas.height);
+      for(let i=0;i<(mobileQuality?4200:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*canvas.width,Math.random()*canvas.height,1.5,1.5);}
       const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
@@ -620,7 +620,49 @@ function Game() {
       building(1115,z,24,18,5+(i%3)*1.5,i%2?0xd7cbb5:0xc4d0c9,0x8c5140);
     }
 
-// World edge scenery fades into green fields rather than a hard visible boundary.
+// NEW MAP DISTRICTS: hospital, police & fire station, community mall, fuel stop and sports park.
+    // These landmarks make the expanded Thai city feel like connected neighbourhoods, not empty road grid.
+    const districtTrim=mat(0xe4dfd2,.82), districtGlass=new THREE.MeshStandardMaterial({color:0x315c70,roughness:.25,metalness:.12});
+    // Bang Phli community hospital with emergency entrance, parking and a visible red-cross landmark.
+    building(660,700,58,34,16,0xe5e7df,0x7b8586);
+    building(710,700,30,28,9,0xd7e1df,0x7b8586);
+    box(24,.5,12,mat(0x315d70),660,4,676,false);
+    box(2.2,5,.35,mat(0xf4f4ed),660,8.2,675,false);
+    box(5.2,1.4,.4,mat(0xc83d3d),660,8.2,675,false);
+    box(1.2,5.4,.45,mat(0xc83d3d),660,8.2,675,false);
+    box(42,.16,32,mat(0x777f80),660,.02,744,false);
+    for(let i=0;i<4;i++){const x=642+i*12;box(2.2,.08,4,mat(0xe8e5d8),x,.13,738,false);box(.7,.18,.25,mat(0xc83d3d),x,.95,742,false);}
+    sign('BANG PHLI COMMUNITY HOSPITAL',660,770,0x23647a);
+    // Police and fire response centre with garage doors and a drill yard.
+    building(-760,-700,48,28,9,0xd8d9d2,0x536477);
+    building(-700,-700,34,24,7,0xd9d4c5,0x9b493b);
+    box(76,.16,42,mat(0x777d7c),-730,.02,-755,false);
+    for(let i=0;i<3;i++){box(8,3.6,.35,mat(0x354b60),-775+i*20,2,-714,false);box(7.4,.18,.5,mat(0xd4d6d2),-775+i*20,4,-714,false);}
+    sign('POLICE • FIRE & RESCUE',-730,-665,0x284c6c);
+    // Community mall, food court and landscaped pedestrian plaza.
+    building(680,-700,72,40,13,0xd9d5cb,0x5e6870);
+    box(90,.18,70,mat(0x8e9691),680,.02,-760,false);
+    for(let i=0;i<6;i++){const x=640+i*16;box(11,.18,8,mat([0x9b4a3c,0x376b83,0x557b4d][i%3]),x,.2,-735,false);if(i%2===0)tree(x,-785,.72);}
+    sign('BANG PHLI COMMUNITY MALL',680,-665,0x8b5433);
+    // Neighbourhood fuel station with canopy, pumps and convenience store.
+    building(-300,850,30,22,6,0xd8d4c8,0x3c7184);
+    box(66,.5,30,mat(0xd6d6cf),-300,5.1,850);
+    for(let x=-322;x<=-278;x+=22){box(.65,4.8,.65,districtTrim,x,2.5,838);box(2.4,1.4,1.4,mat(0xd04a3e),x,1.1,850);box(.22,2.2,.22,mat(0x333b3d),x+1,1.6,850);}
+    sign('FUEL • MINI MART',-300,880,0x346c56);
+    // Public sports park and football ground with running track and spectator stand.
+    box(120,.16,82,mat(0x4d8b51),0,.02,-850,false);box(88,.1,54,mat(0x347c4b),0,.13,-850,false);
+    for(let side of [-1,1]){box(5,1.6,62,mat(0x9b9d99),side*52,1,-850);for(let row=0;row<3;row++)box(5,.28,58,mat(0xc3c3bb),side*52,1.9+row*.38,-850);}
+    for(let x=-35;x<=35;x+=35)box(.22,.03,54,mat(0xf0f0e7),x,.2,-850,false);
+    for(let z of [-877,-823])box(88,.03,.22,mat(0xf0f0e7),0,.2,z,false);
+    sign('SAMUT PRAKAN SPORTS PARK',0,-800,0x397044);
+    // Pedestrian crossings and street lamps around the new civic districts.
+    for(const [cx,cz] of [[660,700],[-730,-700],[680,-700],[-300,850],[0,-850]])for(let side of [-1,1]){
+      const pole=new THREE.Group();const stem=new THREE.Mesh(new THREE.CylinderGeometry(.08,.12,6,8),mat(0x39434a));stem.position.y=3;pole.add(stem);
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.3,.09,.1),mat(0x39434a));arm.position.set(.48,5.7,0);pole.add(arm);
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.5,.18,.36),new THREE.MeshStandardMaterial({color:0xffe7b3,emissive:0xffcf7b,emissiveIntensity:.38}));lamp.position.set(.95,5.55,0);pole.add(lamp);pole.position.set(cx+side*44,0,cz+42);scene.add(pole);
+    }
+
+    // World edge scenery fades into green fields rather than a hard visible boundary.
     for(let i=0;i<(mobileQuality?18:180);i++){
       const angle=i*2.399, radius=900+(i%5)*32;
       tree(Math.cos(angle)*radius,Math.sin(angle)*radius,.7+(i%4)*.12);
@@ -660,7 +702,15 @@ function Game() {
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
       const car=vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
-      traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45});
+      traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
+    }
+    // Light ambient traffic on outer arterial roads, with independent district routes.
+    const outerTrafficCount=mobileQuality?4:10;
+    for(let i=0;i<outerTrafficCount;i++){
+      const route=i%5,lane=route===0?-750:route===1?750:route===2?-900:route===3?900:0;
+      const x=-760+(i%5)*340,z=lane+(i%2?5:-5);
+      const car=vehicle(x,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],Math.PI/2);
+      traffic.push({mesh:car,direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180});
     }
     const pedestrians=[];
     const makePed=(x,z,shirt)=>{
@@ -682,6 +732,9 @@ function Game() {
     // More local residents around the market, park and residential walkways.
     for(let i=0;i<8;i++)makePed(285+(i%4)*12,12+Math.floor(i/4)*12,[0x397b9b,0xb65c45,0x638d55,0xd5b978][i%4]);
     for(let i=0;i<6;i++)makePed(48+(i%3)*12,158+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
+    // Residents, shoppers and civic workers animate around the new landmarks.
+    const civicCrowd=mobileQuality?10:24,civicSpots=[[660,700],[-730,-700],[680,-700],[-300,850],[0,-850]];
+    for(let i=0;i<civicCrowd;i++){const spot=civicSpots[i%civicSpots.length],row=Math.floor(i/civicSpots.length);makePed(spot[0]-14+(i%3)*13,spot[1]-12+row*8,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);}
     for(let i=0;i<6;i++)makePed(155+(i%3)*13,178+Math.floor(i/3)*12,[0x3d718d,0xc17c4e,0x627b56][i%3]);
 
     // Player avatar: smooth, high-resolution human-style 3D character.
@@ -878,7 +931,7 @@ function Game() {
         const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
         const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         const bikeBlocked=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-        if(!bikeBlocked){motorcycle.position.x=THREE.MathUtils.clamp(bx,-980,980);motorcycle.position.z=THREE.MathUtils.clamp(bz,-980,980);}
+        if(!bikeBlocked){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}
         motorcycle.rotation.z=THREE.MathUtils.clamp(-bikeSteer* bikeVelocity*.012,-.22,.22);
         wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
         player.position.set(motorcycle.position.x,0,motorcycle.position.z);
@@ -887,13 +940,13 @@ function Game() {
       }else{
         const nx=player.position.x+dx,nz=player.position.z+dz;
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
-        if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-980,980);player.position.z=THREE.MathUtils.clamp(nz,-980,980);}
+        if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-1320,1320);player.position.z=THREE.MathUtils.clamp(nz,-1320,1320);}
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
       legs.forEach((leg,i)=>{leg.rotation.x=drivingRef.current?-.18:(moving?Math.sin(animation+i*Math.PI)*.55:0);});
       arms.forEach((arm,i)=>{arm.rotation.x=drivingRef.current?-.12:(moving?-Math.sin(animation+i*Math.PI)*.4:0);});
-      traffic.forEach(t=>{t.mesh.position.z+=t.direction*t.speed*dt;if(t.mesh.position.z>125)t.mesh.position.z=-125;if(t.mesh.position.z< -125)t.mesh.position.z=125;});
+      traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';t.mesh.position[key]+=t.direction*t.speed*dt;if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.32);p.arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(p.phase*3+i*Math.PI)*.24);});
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=7.8, horizontal=Math.cos(pitch)*distance;
@@ -965,7 +1018,7 @@ function Game() {
       </div>
       <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.1.0 • WORLD HUD</span></footer>
+    <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.2.0 • EXPANDED CITY</span></footer>
     <nav className="quick-menu">
       <button onClick={()=>setPanel('missions')}>📋 ภารกิจ</button><button onClick={()=>setPanel('jobs')}>💼 อาชีพ</button><button onClick={()=>setPanel('wallet')}>💰 เงิน</button><button onClick={()=>setPanel('home')}>🏠 บ้าน</button><button onClick={()=>setPanel('wardrobe')}>👕 แต่งตัว</button><button onClick={()=>setPanel('online')}>🌐 ออนไลน์</button>
     </nav>
