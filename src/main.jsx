@@ -586,13 +586,13 @@ function Game() {
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x315f78,roughness:.7,clearcoat:.16,clearcoatRoughness:.55});
+    const bodyMat=new THREE.MeshPhysicalMaterial({color:profile.outfitColor||0x315f78,roughness:.7,clearcoat:.16,clearcoatRoughness:.55});
     const onOutfitChange=e=>bodyMat.color.setHex(e.detail.color);
     const onCharacterChange=e=>{const d=e.detail||{};if(d.skinColor!==undefined)skinMat.color.setHex(d.skinColor);if(d.hairColor!==undefined)hairMat.color.setHex(d.hairColor);if(d.outfitColor!==undefined)bodyMat.color.setHex(d.outfitColor);};
     window.addEventListener('game-change-outfit',onOutfitChange);
     window.addEventListener('game-change-character',onCharacterChange);
-    const skinMat=new THREE.MeshPhysicalMaterial({color:0xc98f6d,roughness:.78,subsurface:0});
-    const darkMat=mat(0x202a32,.84),hairMat=mat(0x211b19,.9),shoeMat=mat(0x171b20,.55,.12);
+    const skinMat=new THREE.MeshPhysicalMaterial({color:profile.skinColor||0xc98f6d,roughness:.78,subsurface:0});
+    const darkMat=mat(0x202a32,.84),hairMat=mat(profile.hairColor||0x211b19,.9),shoeMat=mat(0x171b20,.55,.12);
     const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
     const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,12,32),mat(0xd8d2c2,.72));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.29,32,24),skinMat);head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
@@ -753,6 +753,18 @@ function Game() {
       else if(type==='fence'){part(g,def.w,.18,.2,0x8c8f89,0,1.1,0,ghost);for(let x=-5.5;x<=5.5;x+=1.8)part(g,.16,2,.2,0x777e7b,x,1,0,ghost);}
       const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(def.w,.08,def.d)),new THREE.LineBasicMaterial({color:ghost?0x7be5ff:0x263b4a,transparent:true,opacity:.85}));edge.position.y=.12;g.add(edge);return g;
     };
+    const canPlaceBuild=target=>{
+      if(!target)return false;
+      const w=target.userData.width*target.scale.x,d=target.userData.depth*target.scale.z;
+      const rw=Math.abs(Math.cos(target.rotation.y))*w/2+Math.abs(Math.sin(target.rotation.y))*d/2;
+      const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
+      if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
+      const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
+      if(buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
+      for(const other of placedBuilds.values()){if(other===target)continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
+      return true;
+    };
+    const tintPreview=valid=>{if(!builderPreview)return;builderPreview.traverse(o=>{if(o.isMesh&&o.material?.color)o.material.color.setHex(valid?0x9bc8d8:0xef7777);});};
     const snapBuilder=v=>Math.round(v/2)*2;
     const saveBuilds=()=>{const data=[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}};
     const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
@@ -765,9 +777,9 @@ function Game() {
     const onBuilderMode=e=>{builderActive=!!e.detail?.active;builderDragging=false;if(!builderActive){removePreview();selectedBuild=null;}};
     const onBuilderSelect=e=>{if(builderActive)setBuilderPreview(e.detail?.type||'shop');};
     const onBuilderTransform=e=>{if(!builderActive)return;const target=selectedBuild||builderPreview;if(!target)return;const action=e.detail?.action;if(action==='rotate')target.rotation.y+=Math.PI/4;if(action==='scale'){const n=THREE.MathUtils.clamp(target.scale.x+(e.detail.delta||.1),.5,2.5);target.scale.setScalar(n);}if(action==='delete'&&selectedBuild){scene.remove(selectedBuild);placedBuilds.delete(selectedBuild.userData.buildId);selectedBuild=null;saveBuilds();updateBuilderBlockers();}if(action==='save')saveBuilds();};
-    const onBuilderDown=e=>{if(!builderActive||e.button!==0)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const hit=builderRaycaster.intersectObjects([...placedBuilds.values()],true)[0];if(hit){let root=hit.object;while(root.parent&&!root.userData.builderObject)root=root.parent;if(root.userData.builderObject){selectedBuild=root;removePreview();builderDragging=true;selectedBuild.userData.dragOffset={x:selectedBuild.position.x-p.x,z:selectedBuild.position.z-p.z};return;}}if(!builderPreview)return;builderDragging=true;builderPreview.position.set(snapBuilder(p.x),0,snapBuilder(p.z));};
-    const onBuilderMove=e=>{if(!builderActive||!builderDragging)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const target=selectedBuild||builderPreview;if(!target)return;const off=target.userData.dragOffset||{x:0,z:0};target.position.set(snapBuilder(p.x+off.x),0,snapBuilder(p.z+off.z));};
-    const onBuilderUp=e=>{if(!builderActive||!builderDragging)return;e.preventDefault();e.stopPropagation();builderDragging=false;if(selectedBuild){delete selectedBuild.userData.dragOffset;saveBuilds();updateBuilderBlockers();return;}if(builderPreview){const g=builderPreview;builderPreview=null;g.traverse(o=>{if(o.isMesh&&o.material){const convert=m=>{const n=m.clone();n.transparent=false;n.opacity=1;n.depthWrite=true;return n;};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}});g.userData.buildId=nextBuildId++;scene.add(g);placedBuilds.set(g.userData.buildId,g);selectedBuild=g;saveBuilds();updateBuilderBlockers();}};
+    const onBuilderDown=e=>{if(!builderActive||e.button!==0)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const hit=builderRaycaster.intersectObjects([...placedBuilds.values()],true)[0];if(hit){let root=hit.object;while(root.parent&&!root.userData.builderObject)root=root.parent;if(root.userData.builderObject){selectedBuild=root;removePreview();builderDragging=true;selectedBuild.userData.dragOffset={x:selectedBuild.position.x-p.x,z:selectedBuild.position.z-p.z};return;}}if(!builderPreview)return;builderDragging=true;builderPreview.position.set(snapBuilder(p.x),0,snapBuilder(p.z));tintPreview(canPlaceBuild(builderPreview));};
+    const onBuilderMove=e=>{if(!builderActive||!builderDragging)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const target=selectedBuild||builderPreview;if(!target)return;const off=target.userData.dragOffset||{x:0,z:0};target.position.set(snapBuilder(p.x+off.x),0,snapBuilder(p.z+off.z));if(builderPreview)tintPreview(canPlaceBuild(builderPreview));};
+    const onBuilderUp=e=>{if(!builderActive||!builderDragging)return;e.preventDefault();e.stopPropagation();builderDragging=false;if(selectedBuild){if(!canPlaceBuild(selectedBuild)){const old=selectedBuild.userData.dragOffset||{x:0,z:0};selectedBuild.position.set(snapBuilder(selectedBuild.position.x-old.x),0,snapBuilder(selectedBuild.position.z-old.z));setHint('ตำแหน่งนี้ชนกับสิ่งก่อสร้างอื่น กรุณาเลือกพื้นที่ว่าง');}delete selectedBuild.userData.dragOffset;saveBuilds();updateBuilderBlockers();return;}if(builderPreview){if(!canPlaceBuild(builderPreview)){setHint('พื้นที่นี้มีสิ่งก่อสร้างอยู่แล้ว กรุณาวางบนพื้นที่ว่าง');return;}const g=builderPreview;builderPreview=null;g.traverse(o=>{if(o.isMesh&&o.material){const convert=m=>{const n=m.clone();n.transparent=false;n.opacity=1;n.depthWrite=true;return n;};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}});g.userData.buildId=nextBuildId++;scene.add(g);placedBuilds.set(g.userData.buildId,g);selectedBuild=g;saveBuilds();updateBuilderBlockers();}};
     const onBuilderClear=()=>{if(!builderActive)return;placedBuilds.forEach(g=>scene.remove(g));placedBuilds.clear();selectedBuild=null;saveBuilds();updateBuilderBlockers();};
     host.addEventListener('pointerdown',onBuilderDown);host.addEventListener('pointermove',onBuilderMove);host.addEventListener('pointerup',onBuilderUp);
     window.addEventListener('game-builder-mode',onBuilderMode);window.addEventListener('game-builder-select',onBuilderSelect);window.addEventListener('game-builder-transform',onBuilderTransform);window.addEventListener('game-builder-clear',onBuilderClear);
