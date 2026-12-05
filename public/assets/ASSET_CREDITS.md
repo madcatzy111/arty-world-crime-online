@@ -17,4 +17,4 @@ The following optional environment models are loaded as GLB files from the Quate
 
 **Attribution (optional):** 3D models by Quaternius. CC0-1.0.
 
-The runtime keeps procedural scene objects as fallbacks; remote GLB assets are additive and require an internet connection to load. They are not yet vendored into this repository.
+The build workflow downloads these GLB files into `public/assets/models/quaternius/` for each build. The game loads the bundled local copies, so the props do not require a live third-party request at play time. The source archive and this credit record remain available for license review.
