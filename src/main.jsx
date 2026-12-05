@@ -133,8 +133,8 @@ function Game() {
     if (!host) return;
     const scene = new THREE.Scene();
     // Clearer tropical distance haze keeps the expanded town readable on phones.
-    scene.background = new THREE.Color(0x9bbfd0);
-    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.00058);
+    scene.background = new THREE.Color(0x071126);
+    scene.fog = new THREE.FogExp2(0x10152b, 0.00062);
     const camera = new THREE.PerspectiveCamera(68, (host.clientWidth||window.innerWidth||1) / (host.clientHeight||window.innerHeight||1), 0.1, 3200);
     // Device-aware rendering: prioritise stable frame time on Android phones.
     const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
@@ -156,14 +156,14 @@ function Game() {
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
-    renderer.setClearColor(0x9bbfd0, 1);
+    renderer.setClearColor(0x071126, 1);
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xd8edff, 0x66513b, 1.48));
-    scene.add(new THREE.AmbientLight(0xffffff, 0.32));
-    const coolFill = new THREE.DirectionalLight(0xb8dcff, 0.48);
+    scene.add(new THREE.HemisphereLight(0x304f8a, 0x17111f, 0.42));
+    scene.add(new THREE.AmbientLight(0x8797c8, 0.18));
+    const coolFill = new THREE.DirectionalLight(0x789bdf, 0.32);
     coolFill.position.set(48, 26, -38); scene.add(coolFill);
-    const sun = new THREE.DirectionalLight(0xffe6c4, 3.15);
+    const sun = new THREE.DirectionalLight(0x9bb9ff, 0.16);
     sun.position.set(-42, 72, 32); sun.castShadow = !mobileQuality;
     sun.shadow.mapSize.set(lowEndDevice ? 512 : mobileQuality ? 1024 : 2048, lowEndDevice ? 512 : mobileQuality ? 1024 : 2048);
     sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
@@ -351,7 +351,7 @@ function Game() {
     palmTrunks.instanceMatrix.needsUpdate=true;palmLeaves.instanceMatrix.needsUpdate=true;
     palmTrunks.castShadow=true;palmLeaves.castShadow=true;scene.add(palmTrunks,palmLeaves);
 
-    const skyMaterial = new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide});
+    const skyMaterial = new THREE.MeshBasicMaterial({color:0x071126, side:THREE.BackSide});
     const sky = new THREE.Mesh(new THREE.SphereGeometry(1450, 32, 16), skyMaterial);
     scene.add(sky);
     // Local rain field recycles particles around the player to keep mobile GPU cost low.
@@ -693,8 +693,17 @@ function Game() {
       const pole=new THREE.Group();
       const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.12,.18,8,9),utilityMat);shaft.position.y=4;pole.add(shaft);
       const arm=new THREE.Mesh(new THREE.BoxGeometry(2.6,.14,.16),utilityMat);arm.position.set(x<0?1:-1,7.2,0);pole.add(arm);
-      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:.24}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);pole.position.set(x,0,z);scene.add(pole);
+      const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:1.25}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);pole.position.set(x,0,z);scene.add(pole);
     }
+    const streetLightPool=[];
+    for(const x of [-28,28])for(let z=-640;z<=640;z+=164){const glow=new THREE.PointLight(0xffc987,mobileQuality?8:13,42,2);glow.position.set(x+(x<0?2.1:-2.1),6.8,z);scene.add(glow);streetLightPool.push(glow);}
+    const neonPink=new THREE.MeshStandardMaterial({color:0xff6edb,emissive:0xff159f,emissiveIntensity:2.4,roughness:.28});
+    const neonCyan=new THREE.MeshStandardMaterial({color:0x6cecff,emissive:0x05bce9,emissiveIntensity:2.1,roughness:.25});
+    const neonGold=new THREE.MeshStandardMaterial({color:0xffd28b,emissive:0xff9b32,emissiveIntensity:1.35,roughness:.32});
+    const neonPanel=(x,y,z,w,h,material)=>{const panel=new THREE.Mesh(new THREE.BoxGeometry(w,h,.12),material);panel.position.set(x,y,z);scene.add(panel);};
+    neonPanel(-18,5.7,35,16,.22,neonPink);neonPanel(18,5.7,35,16,.22,neonCyan);neonPanel(105,5.1,121,12,.2,neonPink);neonPanel(96,4.2,150,18,.16,neonGold);
+    const neonPools=[];
+    for(const [x,z,color] of [[-18,35,0xff39c8],[18,35,0x20dfff],[105,121,0xff35b8],[96,150,0xffb44d],[-285,190,0x38cfff],[145,-340,0xff3b9c]]){const light=new THREE.PointLight(color,mobileQuality?4:7,30,2);light.position.set(x,5.4,z);scene.add(light);neonPools.push(light);}
     const trafficSignals=[];
     for(const [x,z] of [[-18,-18],[18,18],[-240,-240],[240,240],[0,420]]){
       box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);const lamps=[];
@@ -885,13 +894,13 @@ function Game() {
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x11151b,roughness:.58,clearcoat:.28,clearcoatRoughness:.38});
+    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x39434d,roughness:.68,clearcoat:.12,clearcoatRoughness:.5});
     const onOutfitChange=e=>bodyMat.color.setHex(e.detail.color);
     const onCharacterChange=e=>{const d=e.detail||{};if(d.skinColor!==undefined)skinMat.color.setHex(d.skinColor);if(d.hairColor!==undefined)hairMat.color.setHex(d.hairColor);if(d.outfitColor!==undefined)bodyMat.color.setHex(d.outfitColor);};
     window.addEventListener('game-change-outfit',onOutfitChange);
     window.addEventListener('game-change-character',onCharacterChange);
     const skinMat=new THREE.MeshPhysicalMaterial({color:0xf0d2c0,roughness:.72,subsurface:0});
-    const darkMat=mat(0x17191e,.72),hairMat=mat(0x8de5d2,.68),shoeMat=mat(0xf4f5f2,.42,.08);
+    const darkMat=mat(0x343b43,.78),hairMat=mat(0x282b31,.82),shoeMat=mat(0x777d82,.62,.05);
     const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
     const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,12,32),mat(0xd8d2c2,.72));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.29,32,24),skinMat);head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
@@ -1008,25 +1017,7 @@ function Game() {
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
     motorcycle.position.set(2,0,8);scene.add(motorcycle);
-    // Alice Ying companion: blonde night-street rider standing beside her red superbike.
-    const aliceRoot=new THREE.Group(),aliceSkin=mat(0xf1d6c8,.7),aliceHair=mat(0xc99a55,.58),aliceBlack=new THREE.MeshPhysicalMaterial({color:0x111318,roughness:.48,clearcoat:.42}),aliceMetal=mat(0xb6a1a0,.35,.62);
-    const aliceTorso=new THREE.Mesh(new THREE.CapsuleGeometry(.27,.52,10,22),aliceBlack);aliceTorso.position.y=1.34;aliceTorso.castShadow=true;aliceRoot.add(aliceTorso);
-    const aliceHead=new THREE.Mesh(new THREE.SphereGeometry(.225,28,20),aliceSkin);aliceHead.position.y=1.98;aliceHead.castShadow=true;aliceRoot.add(aliceHead);
-    const aliceHairCap=new THREE.Mesh(new THREE.SphereGeometry(.245,28,18,0,Math.PI*2,0,Math.PI*.62),aliceHair);aliceHairCap.position.set(0,2.07,-.025);aliceRoot.add(aliceHairCap);
-    const aliceHairBack=new THREE.Mesh(new THREE.CapsuleGeometry(.12,.48,8,18),aliceHair);aliceHairBack.position.set(0,1.77,-.16);aliceHairBack.scale.set(1,1,.72);aliceRoot.add(aliceHairBack);
-    for(const side of [-1,1]){
-      const lock=new THREE.Mesh(new THREE.CapsuleGeometry(.055,.32,8,16),aliceHair);lock.position.set(side*.19,1.84,.015);lock.rotation.z=side*.12;aliceRoot.add(lock);
-      const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.085,.48,8,18),mat(0x17191d,.8));leg.position.set(side*.12,.53,0);aliceRoot.add(leg);
-      const boot=new THREE.Mesh(new RoundedBoxGeometry(.17,.15,.31,4,.045),mat(0x17191d,.45,.1));boot.position.set(side*.12,.12,.045);aliceRoot.add(boot);
-      const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.37,8,18),aliceBlack);arm.position.set(side*.3,1.32,.025);arm.rotation.z=side*.16;aliceRoot.add(arm);
-    }
-    const aliceNeck=new THREE.Mesh(new THREE.CylinderGeometry(.065,.07,.13,16),aliceSkin);aliceNeck.position.y=1.78;aliceRoot.add(aliceNeck);
-    const alicePistol=new THREE.Group();
-    const pistolGrip=new THREE.Mesh(new THREE.BoxGeometry(.055,.16,.07),mat(0x171a1d,.5,.4));pistolGrip.position.set(0,-.08,0);alicePistol.add(pistolGrip);
-    const pistolSlide=new THREE.Mesh(new RoundedBoxGeometry(.07,.065,.25,3,.012),mat(0x5e6870,.32,.78));pistolSlide.position.set(0,.015,.12);alicePistol.add(pistolSlide);
-    alicePistol.position.set(.34,1.42,.19);alicePistol.rotation.x=-.12;aliceRoot.add(alicePistol);
-    const aliceNameplate=document.createElement('div');aliceNameplate.className='world-nameplate alice-nameplate';aliceNameplate.textContent='ALICE YING • COMPANION';host.appendChild(aliceNameplate);
-    aliceRoot.position.set(4.2,0,7.2);aliceRoot.rotation.y=-.18;scene.add(aliceRoot);
+    // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
 
@@ -1387,18 +1378,17 @@ function Game() {
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
-      aliceRoot.position.y=Math.sin(now*.0017)*.012;
-      aliceRoot.rotation.y=-.18+Math.sin(now*.0008)*.025;
-      alicePistol.rotation.z=Math.sin(now*.0013)*.012;
       // Full in-game day lasts eight real minutes, beginning at 08:00.
-      const gameHours=(8+clock.elapsedTime/20)%24;
+      const gameHours=(21+clock.elapsedTime/20)%24;
       const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
       sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
-      sun.intensity=.12+daylight*3.03;sun.color.setRGB(1,.72+.25*daylight,.52+.43*daylight);
-      scene.background.setRGB(.012+daylight*.59,.025+daylight*.72,.07+daylight*.74);
+      sun.intensity=.08+daylight*2.55;sun.color.setRGB(.58+.42*daylight,.66+.31*daylight,.94-.35*daylight);
+      scene.background.setRGB(.006+daylight*.36,.012+daylight*.44,.035+daylight*.56);
       skyMaterial.color.copy(scene.background);
-      const hemi=scene.children.find(o=>o.isHemisphereLight);if(hemi)hemi.intensity=.28+daylight*1.2;
-      const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.12+daylight*.2;
+      const hemi=scene.children.find(o=>o.isHemisphereLight);if(hemi)hemi.intensity=.22+daylight*.82;
+      const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.10+daylight*.17;
+      streetLightPool.forEach(light=>{light.intensity=(1-daylight*.88)*(mobileQuality?8:13);});
+      neonPools.forEach((light,i)=>{light.intensity=(1-daylight*.82)*(mobileQuality?4:7)*(i%2===0?.92:1);});
       const signalPhase=Math.floor(clock.elapsedTime/6)%3;
       trafficSignals.forEach(lamps=>lamps.forEach((material,i)=>{material.emissiveIntensity=i===signalPhase?1.35:.035;}));
       const timeNode=document.getElementById('world-clock');
@@ -1496,12 +1486,10 @@ function Game() {
           mesh.visible=dx*dx+dz*dz<range*range;
         });
       }
-      const aliceScreen=aliceRoot.getWorldPosition(new THREE.Vector3()).project(camera);
-      if(aliceScreen.z<1){const rect=host.getBoundingClientRect();aliceNameplate.style.display='block';aliceNameplate.style.left=((aliceScreen.x*.5+.5)*rect.width)+'px';aliceNameplate.style.top=((-aliceScreen.y*.5+.5)*rect.height-38)+'px';}else aliceNameplate.style.display='none';
-      renderer.render(scene,camera);
+renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);aliceNameplate.remove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
@@ -1540,9 +1528,9 @@ function Game() {
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
-      <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD CRIME</b><small>KHAHA BANHPHIL CITY ONLINE • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
+      <div className="player-card"><div className="avatar">KC</div><div className="player-info"><b>KHAHA BANHPHIL CITY</b><small>OPEN WORLD • NIGHT DISTRICT • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
       <div className="server-pill"><i/> KHEHA BANG PHLI • SAMUT PRAKAN</div>
-      <div className="world-clock-pill">🕒 <b id="world-clock">08:00</b></div>
+      <div className="world-clock-pill">🌙 <b id="world-clock">21:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
       <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
