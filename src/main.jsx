@@ -988,7 +988,7 @@ function Game() {
         const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,14,10),skin);hand.position.set(side*.3,1.02,.015);npc.add(hand);
       }
       npc.position.set(x,0,z);scene.add(npc);
-      pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
+      pedestrians.push({mesh:npc,legs,arms,torso,head,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5,lookPhase:Math.random()*Math.PI*2});
     };
     for(let i=0;i<(mobileQuality?6:18);i++)makePed(-100+(i%6)*24,110+Math.floor(i/6)*16,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // Shoppers and vendors around the Kheha fresh market pedestrian lanes.
@@ -1567,6 +1567,19 @@ function Game() {
         }else{
           p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;
         }
+        // Crowd response: residents make room for the player instead of walking through them.
+        const awayX=p.mesh.position.x-player.position.x,awayZ=p.mesh.position.z-player.position.z;
+        const playerGap=Math.hypot(awayX,awayZ);
+        if(playerGap<2.25&&!drivingRef.current&&playerGap>.001){
+          const push=(2.25-playerGap)*Math.min(1,dt*5.5);
+          p.mesh.position.x+=awayX/playerGap*push;
+          p.mesh.position.z+=awayZ/playerGap*push;
+        }
+        const nearPlayer=playerGap<8&&!drivingRef.current;
+        const desiredLook=nearPlayer?Math.atan2(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z)-p.mesh.rotation.y:0;
+        p.lookPhase=THREE.MathUtils.damp(p.lookPhase||0,desiredLook,nearPlayer?3.5:2,dt);
+        if(p.head)p.head.rotation.y=THREE.MathUtils.damp(p.head.rotation.y,THREE.MathUtils.clamp(p.lookPhase,-.72,.72),5,dt);
+        if(p.torso){p.torso.rotation.z=THREE.MathUtils.damp(p.torso.rotation.z,nearPlayer?Math.sin(now*.003+p.phase)*.025:0,3,dt);p.torso.rotation.x=walking?Math.sin(p.phase*3)*.035:0;}
         p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*3+i*Math.PI)*.32:0);
         p.arms.forEach((arm,i)=>arm.rotation.x=walking?-Math.sin(p.phase*3+i*Math.PI)*.24:0);
       });
