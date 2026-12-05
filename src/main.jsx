@@ -328,6 +328,25 @@ function Game() {
     let yaw=0, pitch=0.22, frame=0, previous=performance.now(), animation=0;
     const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
+    const onToggleVehicle=()=>{
+      if(drivingRef.current){
+        drivingRef.current=false;
+        bikeVelocity=0;
+        player.position.set(motorcycle.position.x+1.35,0,motorcycle.position.z);
+        player.rotation.y=motorcycle.rotation.y;
+        setHint('ลงจากมอเตอร์ไซค์แล้ว');
+        return;
+      }
+      const distance=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z);
+      if(distance>5){
+        setHint('เดินเข้าไปใกล้มอเตอร์ไซค์ก่อน จึงจะขึ้นขี่ได้');
+        return;
+      }
+      drivingRef.current=true;
+      bikeVelocity=0;
+      setHint('ขึ้นขี่มอเตอร์ไซค์แล้ว • กด USE เพื่อลง');
+    };
+    window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const clock=new THREE.Clock();
     const hemiScene=scene;
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
@@ -379,22 +398,13 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[speed]);
 
   const toggleVehicle=()=>{
-    const next=!drivingRef.current;
-    if(next){
-      const distance=Math.hypot(playerPositionRef.current?.x||0,0);
-      drivingRef.current=true;
-      setHint('ขึ้นขี่มอเตอร์ไซค์แล้ว • กด USE อีกครั้งเพื่อลง');
-    }else{
-      drivingRef.current=false;
-      setHint('ลงจากมอเตอร์ไซค์แล้ว');
-    }
-    setDriving(next);
+    window.dispatchEvent(new Event('game-toggle-vehicle'));
+    setDriving(drivingRef.current);
   };
-  const playerPositionRef=useRef({x:0,z:8});
   const setMove=(key,value)=>{input.current[key]=value;};
   const startStick=e=>{e.preventDefault();joystickRef.current=e.currentTarget;const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
   const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
@@ -411,7 +421,7 @@ function Game() {
       <div className="stick-zone" onPointerDown={startStick} onPointerMove={e=>{if(e.buttons)startStick(e)}} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-base"><div className="stick-knob">✥</div></div><small>MOVE</small></div>
       <div className="action-zone"><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>{driving?'EXIT':'RIDE'}</small></button></div>
     </div>
-    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.6.0 • MOTORCYCLE PROTOTYPE</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอย: เคลื่อนที่</span><span>ลากหน้าจอ: หมุนกล้อง</span><span>BUILD 0.6.1 • VEHICLE INTERACTION FIX</span></footer>
   </main>;
 }
 
