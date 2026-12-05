@@ -6,6 +6,39 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import './style.css';
 
+function BuilderThumbnail({ type }) {
+  const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f']})[type] || ['#d7d7cd','#8c9694','#56656b'];
+  const [front,side,roof]=colors;
+  const height=type==='tower'?12:type==='apartment'?19:type==='warehouse'?30:type==='house'?38:type==='shop'?34:27;
+  const isRoofed=type==='house'||type==='shop';
+  return <svg className="builder-thumbnail" viewBox="0 0 110 84" role="img" aria-label={'ภาพตัวอย่าง '+type}>
+    <defs><linearGradient id="builder-floor" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stopColor="#345568"/><stop offset="1" stopColor="#142735"/></linearGradient><linearGradient id="builder-glass" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stopColor="#d8f7ff"/><stop offset="1" stopColor="#5595a8"/></linearGradient></defs>
+    <ellipse cx="55" cy="70" rx="34" ry="8" fill="#000" opacity=".25"/>
+    <path d="M7 54 52 80 103 51 58 25Z" fill="url(#builder-floor)" stroke="#80a9b4" strokeOpacity=".35"/>
+    {type==='road' && <><path d="M11 54 54 78 99 52 56 28Z" fill="#343e45" stroke="#77878b"/><path d="m18 53 8-5 42 23-8 5Z" fill="#f3d982"/><path d="m44 38 7-4 42 24-7 4Z" fill="#e7e7dc"/>{[0,1,2,3,4].map(i=><path key={i} d={'M'+(48+i*7)+' '+(41+i*4)+'l3 -2'} stroke="#fff2bd" strokeWidth="1.5"/>)}</>}
+    {type==='bridge' && <><path d="M13 54 54 77 98 51 57 28Z" fill="#477f91"/><path d="M17 47 58 70 94 50 53 27Z" fill="#3d464c" stroke="#d7e0dc"/><path d="m18 46 4-2 42 23-4 3Z" fill="#e7d69f"/><path d="M20 42 22 32 57 52 90 34 92 45 57 64Z" fill="none" stroke="#c9d9d8" strokeWidth="2"/><path d="M25 36 26 25 31 28 31 39 M85 34 85 23 90 20 90 35" stroke="#d5e0db" strokeWidth="2" fill="none"/></>}
+    {type==='water' && <><path d="M8 53 53 78 102 50 58 25Z" fill="#187fa8" stroke="#84d9e8"/><path d="m20 53 12-7 10 6 12-7 10 6 12-7 10 5" stroke="#a9f0f6" strokeWidth="2" fill="none" opacity=".8"/><path d="m31 65 13-7 9 5 12-7" stroke="#6fd1e8" strokeWidth="1.5" fill="none"/></>}
+    {type==='park' && <><path d="M8 54 52 79 103 51 58 25Z" fill="#477d4e" stroke="#a0c47a"/>{[[35,45],[58,48],[75,39]].map((p,i)=><g key={i}><path d={'M'+p[0]+' '+(p[1]+7)+'v13'} stroke="#9b7049" strokeWidth="3"/><circle cx={p[0]} cy={p[1]} r={7+i%2*2} fill={i%2?'#4c9658':'#71a95c'} stroke="#b8d889" strokeWidth=".8"/></g>)}<path d="m15 58 35 19 16-9" stroke="#d8c89c" strokeWidth="2" fill="none"/></>}
+    {type==='parking' && <><path d="M9 54 53 79 102 51 58 25Z" fill="#4a555a" stroke="#aab7b4"/>{[-1,0,1].map(n=><path key={n} d={'M'+(37+n*12)+' 46l19 11'} stroke="#fff2c2" strokeWidth="1.5"/>)}<path d="m49 44 10-6 10 6-10 6Z" fill="#79a3b2"/><path d="M59 45v-8" stroke="#c8edf0"/></>}
+    {type==='plaza' && <><path d="M8 54 52 79 103 51 58 25Z" fill="#adb9b4" stroke="#e8eee5"/>{[-1,0,1].map(n=><path key={n} d={'M'+(22+n*10)+' 55l36 20'} stroke="#e7ece5" strokeWidth="1" opacity=".8"/>)}<circle cx="56" cy="53" r="6" fill="#6a9eaa"/><path d="M56 47v12m-5-6h10" stroke="#eef7e8" strokeWidth="1.5"/></>}
+    {type==='streetlight' && <><path d="M55 66V24" stroke="#9daeb0" strokeWidth="3"/><path d="M55 26h19l5 5" stroke="#d8e2dd" strokeWidth="3" fill="none"/><path d="M74 29h10l-2 5h-10Z" fill="#ffdf8d" stroke="#fff1bd"/><path d="M55 66 53 67" stroke="#c2a56a" strokeWidth="4"/></>}
+    {type==='fence' && <><path d="M14 59 52 79 96 54" stroke="#9aa9a8" strokeWidth="3" fill="none"/>{[0,1,2,3,4].map(i=><path key={i} d={'M'+(19+i*15)+' 50v13'} stroke="#d6d6c6" strokeWidth="2"/>)}<path d="M17 51 88 48" stroke="#e1e6dc" strokeWidth="2"/></>}
+    {type==='gasstation' && <><path d="M27 48 54 33 84 50 56 66Z" fill={roof}/><path d="M30 48v10l26 15V63Z" fill={side}/><path d="M56 63v10l28-16V50Z" fill={front}/>{[0,1,2].map(i=><g key={i}><path d={'M'+(39+i*13)+' 52v-9'} stroke="#f4e8c3" strokeWidth="2"/><rect x={36+i*13} y="51" width="6" height="8" rx="1" fill="#e8eae2" stroke="#73848a"/></g>)}<path d="M29 46 54 32 84 48" fill="none" stroke="#fff1bd" strokeWidth="2"/></>}
+    {!['road','bridge','water','park','parking','plaza','streetlight','fence','gasstation'].includes(type) && <>
+      <path d={'M29 '+(56-height)+' 55 '+(70-height)+' 55 69 29 55Z'} fill={front} stroke="#e7ece2" strokeOpacity=".45"/>
+      <path d={'M55 '+(70-height)+' 79 '+(56-height)+' 79 55 55 69Z'} fill={side} stroke="#d8e2da" strokeOpacity=".35"/>
+      <path d={'M29 '+(56-height)+' 53 '+(42-height)+' 79 '+(56-height-14)+' 55 '+(70-height)} fill={roof} stroke="#d5e2da" strokeOpacity=".5"/>
+      {Array.from({length:Math.max(1,Math.min(4,Math.floor(height/10)))},(_,i)=><g key={i}><path d={'M'+(34+i*4)+' '+(48-height+i*8)+'l7 4v5l-7-4Z'} fill="url(#builder-glass)" stroke="#effaff" strokeWidth=".5"/><path d={'M'+(60+i*4)+' '+(48-height+i*8)+'l8-4v5l-8 4Z'} fill="url(#builder-glass)" stroke="#effaff" strokeWidth=".5"/></g>)}
+      {isRoofed ? <path d="M25 36 52 12 84 31 56 49Z" fill={roof} stroke="#f7d49a" strokeWidth="1.1"/> : <path d="M29 56 53 42 81 57 56 72Z" fill={roof} stroke="#dbe5e2" strokeOpacity=".5"/>}
+      {type==='hospital' && <g><rect x="47" y="46" width="15" height="7" rx="1.2" fill="#c6484e"/><path d="M54.5 47v5m-2.5-2.5h5" stroke="#fff" strokeWidth="1.7"/></g>}
+      {type==='police' && <path d="M50 49 55 45 60 49 55 54Z" fill="#e4c76e" stroke="#fff2b4" strokeWidth=".7"/>}
+      {type==='warehouse' && <path d="M37 49 53 40 69 49v5L53 45 37 54Z" fill="#626e72"/>}
+      {type==='supermarket' && <path d="M31 50h43v5H31Z" fill="#f4d06c" stroke="#fff3c3" strokeWidth=".5"/>}
+      <path d="M43 58v8l7 4v-8Z" fill="#72513d" stroke="#efdfc7" strokeWidth=".5"/>
+    </>}
+  </svg>;
+}
+
 function Game() {
   const mountRef = useRef(null);
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
@@ -21,7 +54,7 @@ function Game() {
   const [notice, setNotice] = useState('');
   const [rainMode, setRainMode] = useState(false);
   const [builderType,setBuilderType]=useState('shop');
-  const [builderTopDown,setBuilderTopDown]=useState(false);
+  const [builderTopDown,setBuilderTopDown]=useState(true);
   const [builderCategory,setBuilderCategory]=useState('all');
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
@@ -42,7 +75,7 @@ function Game() {
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
   const builderModeRef = useRef(false);
-  useEffect(()=>{builderModeRef.current=panel==='builder';window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:panel==='builder'}}));},[panel]);
+  useEffect(()=>{builderModeRef.current=panel==='builder';if(panel==='builder'){setBuilderTopDown(true);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:true}}));}window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:panel==='builder'}}));},[panel]);
 
   // Capture actionable startup diagnostics; the previous one-line banner hid the stack.
   useEffect(() => {
@@ -965,6 +998,7 @@ function Game() {
     const modelLoader=new GLTFLoader();
     const modelMixers=[];
     const assetLodMeshes=[];
+    const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
     const mobileTextureLimit=lowEndDevice?512:mobileQuality?768:2048;
     const optimizeAssetTexture=texture=>{
@@ -1056,11 +1090,14 @@ function Game() {
     // Optional CC0 commercial shophouse strip. These models are additive;
     // existing procedural shopfronts and collision blockers remain as fallback.
     loadOptionalModel('/assets/models/thai-shophouse.glb',gltf=>{
+      // Share the licensed Thai storefront asset with the RTS construction catalog.
+      const shopTemplate=prepareModel(gltf.scene,{height:11});
+      builderModelTemplates.shop={model:shopTemplate,height:11};
       // A planned commercial block beside the local road, not on its carriageway.
       const shopfronts=[[-660,0,660],[-648,0,660],[-636,0,660]];
       shopfronts.forEach(([x,y,z])=>{
         if(!isBuildingSiteClear(x,z,10,11,4))return;
-        const shop=prepareModel(gltf.scene,{height:11});
+        const shop=cloneSkinnedModel(shopTemplate);
         shop.position.set(x,y,z);
         shop.rotation.y=Math.PI;
         scene.add(shop);
@@ -1070,10 +1107,12 @@ function Game() {
     // Optional CC0 Thai village architecture pack. The procedural city remains
     // untouched; these houses appear only when the licensed GLB is supplied.
     loadOptionalModel('/assets/models/thai-stilt-house.glb',gltf=>{
+      const houseTemplate=prepareModel(gltf.scene,{height:8.2});
+      builderModelTemplates.house={model:houseTemplate,height:8.2};
       const villageHomes=[[660,0,660],[690,0,660],[720,0,660]];
       villageHomes.forEach(([x,y,z],index)=>{
         if(!isBuildingSiteClear(x,z,12,12,5))return;
-        const home=prepareModel(gltf.scene,{height:8.2});
+        const home=cloneSkinnedModel(houseTemplate);
         home.position.set(x,y,z);
         home.rotation.y=[0,Math.PI*.5,Math.PI][index];
         scene.add(home);
@@ -1091,7 +1130,9 @@ function Game() {
 
     // CC0 GLB city dressing: supermarket, apartment and tropical palms.
     loadOptionalModel('/assets/models/supermarket.glb',gltf=>{
-      const market=prepareModel(gltf.scene,{height:12});
+      const marketTemplate=prepareModel(gltf.scene,{height:12});
+      builderModelTemplates.supermarket={model:marketTemplate,height:12};
+      const market=cloneSkinnedModel(marketTemplate);
       market.position.set(-660,0,540);
       market.rotation.y=Math.PI;
       if(isBuildingSiteClear(-660,540,28,24,5)){
@@ -1100,7 +1141,10 @@ function Game() {
       }
     });
     loadOptionalModel('/assets/models/apartment.glb',gltf=>{
-      const apartment=prepareModel(gltf.scene,{height:28});
+      const apartmentTemplate=prepareModel(gltf.scene,{height:28});
+      builderModelTemplates.apartment={model:apartmentTemplate,height:28};
+      builderModelTemplates.tower={model:apartmentTemplate,height:28};
+      const apartment=cloneSkinnedModel(apartmentTemplate);
       apartment.position.set(660,0,540);
       if(isBuildingSiteClear(660,540,28,26,5)){
         scene.add(apartment);
@@ -1126,9 +1170,9 @@ function Game() {
     const builderPanOffset=new THREE.Vector2(0,0);
     const builderGrid=new THREE.GridHelper(2600,130,0x5bb9d4,0x47758b);builderGrid.position.y=.035;builderGrid.visible=false;scene.add(builderGrid);
     const builderRaycaster=new THREE.Raycaster(),builderPointer=new THREE.Vector2(),builderGround=new THREE.Plane(new THREE.Vector3(0,1,0),0),builderHit=new THREE.Vector3();
-    const prefabCatalog={road:{label:'ถนนคอนกรีต',w:12,d:12},bridge:{label:'สะพานข้ามคลอง',w:18,d:42},plaza:{label:'ลานคอนกรีต',w:18,d:18},shop:{label:'ร้านค้า',w:10,d:8},house:{label:'บ้านเดี่ยว',w:12,d:10},apartment:{label:'อพาร์ตเมนต์',w:16,d:12},tower:{label:'ตึกสำนักงาน',w:22,d:18},hospital:{label:'โรงพยาบาล',w:28,d:24},police:{label:'สถานีตำรวจ',w:24,d:20},warehouse:{label:'โกดังสินค้า',w:24,d:18},parking:{label:'ลานจอดรถ',w:18,d:18},water:{label:'แหล่งน้ำ/คลอง',w:24,d:24},park:{label:'สวนสาธารณะ',w:18,d:18},gasstation:{label:'ปั๊มน้ำมัน',w:24,d:20},streetlight:{label:'เสาไฟถนน',w:2,d:2},fence:{label:'รั้ว',w:12,d:1}};
+    const prefabCatalog={road:{label:'ถนนคอนกรีต',w:12,d:12},bridge:{label:'สะพานข้ามคลอง',w:18,d:42},plaza:{label:'ลานคอนกรีต',w:18,d:18},shop:{label:'ร้านค้าไทย',w:10,d:8,height:11},house:{label:'บ้านไทย',w:12,d:10,height:8.2},apartment:{label:'อพาร์ตเมนต์',w:16,d:12,height:18},tower:{label:'อาคารสูง',w:22,d:18,height:28},supermarket:{label:'ซูเปอร์มาร์เก็ต',w:34,d:26,height:12},hospital:{label:'โรงพยาบาล',w:28,d:24,height:12},police:{label:'สถานีตำรวจ',w:24,d:20,height:10},warehouse:{label:'โกดังสินค้า',w:24,d:18,height:8},parking:{label:'ลานจอดรถ',w:18,d:18},water:{label:'แหล่งน้ำ/คลอง',w:24,d:24},park:{label:'สวนสาธารณะ',w:18,d:18},gasstation:{label:'ปั๊มน้ำมัน',w:24,d:20,height:8},streetlight:{label:'เสาไฟถนน',w:2,d:2},fence:{label:'รั้ว',w:12,d:1}};
     const bmat=(color,ghost=false)=>new THREE.MeshStandardMaterial({color,roughness:.78,transparent:ghost,opacity:ghost?.48:1,depthWrite:!ghost});
-    const part=(g,w,h,d,color,x,y,z,ghost=false)=>{const m=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),bmat(color,ghost));m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;g.add(m);};
+    const part=(g,w,h,d,color,x,y,z,ghost=false)=>{const radius=Math.max(.0005,Math.min(.16,Math.min(w,h,d)*.42));const geometry=new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?5:3,radius);const m=new THREE.Mesh(geometry,bmat(color,ghost));m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;g.add(m);};
     const makePrefab=(type,ghost=false)=>{
       const def=prefabCatalog[type]||prefabCatalog.shop,g=new THREE.Group();g.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d};
       const wall=ghost?0x9bc8d8:0xd8d0bd,roof=ghost?0x78b6cf:0x8f4938,glass=ghost?0x9ce5ff:0x315a70,trim=ghost?0xc4efff:0xf0e7d7;
@@ -1156,8 +1200,8 @@ function Game() {
         const floors=Math.floor(h/3.2),cols=type==='tower'?4:3;
         for(let f=0;f<floors;f++)for(let c=0;c<cols;c++){const x=(c-(cols-1)/2)*(def.w/(cols+1));part(g,Math.min(2.5,def.w/(cols+2)),1.35,.12,glass,x,2+f*3.15,def.d/2+.08,ghost);}
         if(type==='tower')part(g,def.w*.42,2,def.d*.42,trim,0,h+1.5,0,ghost);
-      }else if(type==='hospital'||type==='police'||type==='warehouse'){
-        const h=type==='warehouse'?8:10,body=type==='hospital'?0xe5e5df:type==='police'?0xdce3e8:0xb8a88e,accent=type==='hospital'?0xc53e43:type==='police'?0x244b70:0x59646a;
+      }else if(type==='hospital'||type==='police'||type==='warehouse'||type==='supermarket'){
+        const h=type==='warehouse'?8:type==='supermarket'?7:10,body=type==='hospital'?0xe5e5df:type==='police'?0xdce3e8:type==='supermarket'?0xe6e4da:0xb8a88e,accent=type==='hospital'?0xc53e43:type==='police'?0x244b70:type==='supermarket'?0xe0b34b:0x59646a;
         part(g,def.w,h,def.d,ghost?wall:body,0,h/2,0,ghost);part(g,def.w+1,.65,def.d+1,ghost?roof:0x58636a,0,h+.3,0,ghost);
         for(const z of [-1,1])for(let x=-def.w/2+4;x<=def.w/2-3;x+=5)part(g,1.5,2.2,.16,glass,x,3.1,z*def.d/2,ghost);
         part(g,def.w*.55,1.1,.5,ghost?trim:accent,0,h-.5,def.d/2+.3,ghost);
@@ -1175,7 +1219,29 @@ function Game() {
         part(g,4,.5,1.2,0x866c4d,0,.8,0,ghost);
       }else if(type==='streetlight'){part(g,.28,7,.28,0x4c555a,0,3.5,0,ghost);part(g,2.8,.2,.2,0x4c555a,1.1,6.8,0,ghost);part(g,.75,.22,.55,0xffe8b2,2.2,6.65,0,ghost);}
       else if(type==='fence'){part(g,def.w,.18,.2,0x8c8f89,0,1.1,0,ghost);for(let x=-5.5;x<=5.5;x+=1.8)part(g,.16,2,.2,0x777e7b,x,1,0,ghost);}
-      const edge=new THREE.LineSegments(new THREE.EdgesGeometry(new THREE.BoxGeometry(def.w,.08,def.d)),new THREE.LineBasicMaterial({color:ghost?0x7be5ff:0x263b4a,transparent:true,opacity:.85}));edge.position.y=.12;g.add(edge);return g;
+      const modelEntry=builderModelTemplates[type];
+      if(modelEntry?.model){
+        g.clear();
+        const model=cloneSkinnedModel(modelEntry.model);
+        model.updateMatrixWorld(true);
+        const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
+        const targetHeight=def.height||modelEntry.height||modelSize.y;
+        model.scale.set(model.scale.x*(def.w/Math.max(.001,modelSize.x)),model.scale.y*(targetHeight/Math.max(.001,modelSize.y)),model.scale.z*(def.d/Math.max(.001,modelSize.z)));
+        model.updateMatrixWorld(true);
+        const fittedBounds=new THREE.Box3().setFromObject(model);
+        model.position.y-=fittedBounds.min.y;
+        model.traverse(node=>{
+          if(!node.isMesh)return;
+          node.castShadow=!mobileQuality;node.receiveShadow=!mobileQuality;
+          if(node.material){
+            const convert=m=>{const material=m.clone();if(ghost){material.transparent=true;material.opacity=.52;material.depthWrite=false;if(material.color)material.color.lerp(new THREE.Color(0x91d7ee),.28);}return material;};
+            node.material=Array.isArray(node.material)?node.material.map(convert):convert(node.material);
+          }
+        });
+        g.add(model);
+      }
+      const edgeGeometry=new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-def.w/2,.14,-def.d/2),new THREE.Vector3(def.w/2,.14,-def.d/2),new THREE.Vector3(def.w/2,.14,def.d/2),new THREE.Vector3(-def.w/2,.14,def.d/2)]);
+      const edge=new THREE.LineLoop(edgeGeometry,new THREE.LineBasicMaterial({color:ghost?0x7be5ff:0x263b4a,transparent:true,opacity:.72}));g.add(edge);return g;
     };
     const canPlaceBuild=target=>{
       if(!target)return false;
@@ -1199,14 +1265,14 @@ function Game() {
     try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved))saved.slice(0,180).forEach(placeSavedBuild);}catch{}
     updateBuilderBlockers();
     const removePreview=()=>{if(builderPreview){scene.remove(builderPreview);builderPreview=null;}};
-    const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+40),0,snapBuilder(player.position.z-40));scene.add(builderPreview);selectedBuild=null;tintPreview(canPlaceBuild(builderPreview));};
+    const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+40),0,snapBuilder(player.position.z-40));builderPreview.visible=false;scene.add(builderPreview);selectedBuild=null;tintPreview(canPlaceBuild(builderPreview));};
     const pointerWorld=e=>{const rect=host.getBoundingClientRect();builderPointer.x=((e.clientX-rect.left)/rect.width)*2-1;builderPointer.y=-((e.clientY-rect.top)/rect.height)*2+1;builderRaycaster.setFromCamera(builderPointer,camera);return builderRaycaster.ray.intersectPlane(builderGround,builderHit)?builderHit.clone():null;};
     const onBuilderMode=e=>{builderActive=!!e.detail?.active;builderDragging=false;builderGrid.visible=builderActive;if(!builderActive){removePreview();selectedBuild=null;builderTopDown=false;}};
     const onBuilderView=e=>{builderTopDown=!!e.detail?.topDown;};
     const onBuilderResetView=()=>{builderPanOffset.set(0,0);builderCameraHeight=105;};
     const onBuilderSelect=e=>{if(builderActive)setBuilderPreview(e.detail?.type||'shop');};
     const onBuilderTransform=e=>{if(!builderActive)return;const target=selectedBuild||builderPreview;if(!target)return;const oldRotation=target.rotation.y,oldScale=target.scale.x;const action=e.detail?.action;if(action==='rotate')target.rotation.y+=Math.PI/12;if(action==='rotate90')target.rotation.y+=Math.PI/2;if(action==='scale'){const n=THREE.MathUtils.clamp(target.scale.x+(e.detail.delta||.1),.5,2.5);target.scale.setScalar(n);}if(action==='raise')target.position.y=Math.min(40,target.position.y+2);if(action==='lower')target.position.y=Math.max(0,target.position.y-2);if(selectedBuild&&(action==='rotate'||action==='rotate90'||action==='scale'||action==='raise'||action==='lower')){if(!canPlaceBuild(selectedBuild)){target.rotation.y=oldRotation;target.scale.setScalar(oldScale);setHint('ปรับขนาดหรือหมุนไม่ได้ เพราะพื้นที่ไม่พอ');}saveBuilds();updateBuilderBlockers();}if(action==='delete'&&selectedBuild){scene.remove(selectedBuild);placedBuilds.delete(selectedBuild.userData.buildId);selectedBuild=null;saveBuilds();updateBuilderBlockers();}if(action==='save')saveBuilds();};
-    const onBuilderDown=e=>{if(!builderActive)return;if(e.pointerType==='touch'){builderPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(builderTopDown&&builderPointers.size>=2){const pts=[...builderPointers.values()];builderPanDragging=true;builderPanLast={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};builderPinchDistance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);e.preventDefault();e.stopPropagation();host.setPointerCapture?.(e.pointerId);return;}}if(builderTopDown&&e.button===2){e.preventDefault();e.stopPropagation();builderPanDragging=true;builderPanLast={x:e.clientX,y:e.clientY};host.setPointerCapture?.(e.pointerId);return;}if(e.button!==0)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();host.setPointerCapture?.(e.pointerId);const hit=builderRaycaster.intersectObjects([...placedBuilds.values()],true)[0];if(hit){let root=hit.object;while(root.parent&&!root.userData.builderObject)root=root.parent;if(root.userData.builderObject){selectedBuild=root;removePreview();builderDragging=true;selectedBuild.userData.dragOrigin={x:selectedBuild.position.x,z:selectedBuild.position.z};selectedBuild.userData.dragOffset={x:selectedBuild.position.x-p.x,z:selectedBuild.position.z-p.z};return;}}if(!builderPreview)return;builderDragging=true;lastRoadStamp=null;if(builderPreview.userData.type==='road'){builderPreview.position.set(snapRoad(p.x),0,snapRoad(p.z));stampRoadAt(p.x,p.z);lastRoadStamp={x:snapRoad(p.x),z:snapRoad(p.z)};}else builderPreview.position.set(snapBuilder(p.x),0,snapBuilder(p.z));tintPreview(canPlaceBuild(builderPreview));};
+    const onBuilderDown=e=>{if(!builderActive)return;if(e.pointerType==='touch'){builderPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(builderTopDown&&builderPointers.size>=2){const pts=[...builderPointers.values()];builderPanDragging=true;builderPanLast={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2};builderPinchDistance=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);e.preventDefault();e.stopPropagation();host.setPointerCapture?.(e.pointerId);return;}}if(builderTopDown&&e.button===2){e.preventDefault();e.stopPropagation();builderPanDragging=true;builderPanLast={x:e.clientX,y:e.clientY};host.setPointerCapture?.(e.pointerId);return;}if(e.button!==0)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();host.setPointerCapture?.(e.pointerId);const hit=builderRaycaster.intersectObjects([...placedBuilds.values()],true)[0];if(hit){let root=hit.object;while(root.parent&&!root.userData.builderObject)root=root.parent;if(root.userData.builderObject){selectedBuild=root;removePreview();builderDragging=true;selectedBuild.userData.dragOrigin={x:selectedBuild.position.x,z:selectedBuild.position.z};selectedBuild.userData.dragOffset={x:selectedBuild.position.x-p.x,z:selectedBuild.position.z-p.z};return;}}if(!builderPreview)return;builderPreview.visible=true;builderDragging=true;lastRoadStamp=null;if(builderPreview.userData.type==='road'){builderPreview.position.set(snapRoad(p.x),0,snapRoad(p.z));stampRoadAt(p.x,p.z);lastRoadStamp={x:snapRoad(p.x),z:snapRoad(p.z)};}else builderPreview.position.set(snapBuilder(p.x),0,snapBuilder(p.z));tintPreview(canPlaceBuild(builderPreview));};
     const onBuilderMove=e=>{if(!builderActive)return;if(e.pointerType==='touch'&&builderPointers.has(e.pointerId))builderPointers.set(e.pointerId,{x:e.clientX,y:e.clientY});if(builderPanDragging&&builderPanLast){const pts=[...builderPointers.values()];if(pts.length>=2){const center={x:(pts[0].x+pts[1].x)/2,y:(pts[0].y+pts[1].y)/2},distanceNow=Math.hypot(pts[0].x-pts[1].x,pts[0].y-pts[1].y);const dx=center.x-builderPanLast.x,dy=center.y-builderPanLast.y;builderPanOffset.x-=dx*(builderCameraHeight/Math.max(240,host.clientHeight))*.82;builderPanOffset.y+=dy*(builderCameraHeight/Math.max(240,host.clientHeight))*.82;if(builderPinchDistance>0&&distanceNow>0){builderCameraHeight=THREE.MathUtils.clamp(builderCameraHeight+(builderPinchDistance-distanceNow)*.16,42,220);builderPinchDistance=distanceNow;}builderPanLast=center;}else{const dx=e.clientX-builderPanLast.x,dy=e.clientY-builderPanLast.y;builderPanOffset.x-=dx*(builderCameraHeight/Math.max(240,host.clientHeight))*.82;builderPanOffset.y+=dy*(builderCameraHeight/Math.max(240,host.clientHeight))*.82;builderPanLast={x:e.clientX,y:e.clientY};}return;}if(!builderDragging)return;const p=pointerWorld(e);if(!p)return;e.preventDefault();e.stopPropagation();const target=selectedBuild||builderPreview;if(!target)return;const off=target.userData.dragOffset||{x:0,z:0};if(!selectedBuild&&target.userData.type==='road'){const rx=snapRoad(p.x),rz=snapRoad(p.z);target.position.set(rx,0,rz);if(!lastRoadStamp||Math.hypot(rx-lastRoadStamp.x,rz-lastRoadStamp.z)>=11.5){stampRoadAt(rx,rz);lastRoadStamp={x:rx,z:rz};}}else target.position.set(snapBuilder(p.x+off.x),target.position.y,snapBuilder(p.z+off.z));if(builderPreview)tintPreview(canPlaceBuild(builderPreview));};
     const onBuilderUp=e=>{if(e.pointerType==='touch')builderPointers.delete(e.pointerId);if(builderPanDragging){if(builderPointers.size<2){builderPanDragging=false;builderPanLast=null;builderPinchDistance=0;builderDragging=false;}return;}if(!builderActive||!builderDragging)return;e.preventDefault();e.stopPropagation();builderDragging=false;if(selectedBuild){if(!canPlaceBuild(selectedBuild)){const old=selectedBuild.userData.dragOrigin||{x:selectedBuild.position.x,z:selectedBuild.position.z};selectedBuild.position.set(old.x,0,old.z);setHint('ตำแหน่งนี้ชนกับสิ่งก่อสร้างอื่น กรุณาเลือกพื้นที่ว่าง');}delete selectedBuild.userData.dragOffset;delete selectedBuild.userData.dragOrigin;saveBuilds();updateBuilderBlockers();return;}if(builderPreview){if(builderPreview.userData.type==='road'){stampRoadAt(builderPreview.position.x,builderPreview.position.z);builderPreview=null;selectedBuild=null;saveBuilds();updateBuilderBlockers();lastRoadStamp=null;return;}if(!canPlaceBuild(builderPreview)){setHint('พื้นที่นี้มีสิ่งก่อสร้างอยู่แล้ว กรุณาวางบนพื้นที่ว่าง');return;}const g=builderPreview;builderPreview=null;g.traverse(o=>{if(o.isMesh&&o.material){const convert=m=>{const n=m.clone();n.transparent=false;n.opacity=1;n.depthWrite=true;return n;};o.material=Array.isArray(o.material)?o.material.map(convert):convert(o.material);}});g.userData.buildId=nextBuildId++;scene.add(g);placedBuilds.set(g.userData.buildId,g);selectedBuild=g;saveBuilds();updateBuilderBlockers();}};
     const onBuilderClear=()=>{if(!builderActive)return;placedBuilds.forEach(g=>scene.remove(g));placedBuilds.clear();selectedBuild=null;saveBuilds();updateBuilderBlockers();};
@@ -1332,7 +1398,19 @@ function Game() {
       }
       if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
-      if(!drivingRef.current){torso.position.y=1.38;torso.rotation.x=0;head.position.y=2.2;legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(animation+i*Math.PI)*.55:0;leg.rotation.z=0;});arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(animation+i*Math.PI)*.4:0;arm.rotation.z=0;});}
+      if(!drivingRef.current){
+        const gait=animation;
+        const idleBreath=Math.sin(now*.0018)*.012;
+        const stride=Math.abs(Math.sin(gait*2));
+        torso.position.y=1.38+(moving?stride*(keys.sprint||speed?.055:.035):idleBreath);
+        torso.rotation.x=moving?(keys.sprint||speed?-.075:-.025):0;
+        torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-side*.035:0,7,dt);
+        head.position.y=2.2+(moving?Math.sin(gait*2)*.018:idleBreath*.45);
+        head.rotation.x=THREE.MathUtils.damp(head.rotation.x,moving?Math.sin(gait*2)*.018:0,6,dt);
+        head.rotation.z=THREE.MathUtils.damp(head.rotation.z,moving?-side*.022:0,6,dt);
+        legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
+        arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=(i===0?-1:1)*(moving?.055:0);});
+      }
       traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       pedestrians.forEach(p=>{
         let walking=true;
@@ -1439,7 +1517,7 @@ function Game() {
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>🌦️ {rainMode?'หยุดฝน':'ฝนตก'}</button>
     </nav>
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
-      <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'ADMIN WORLD BUILDER'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'SIMCITY • ADMIN BUILD MODE'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='map' && <div className="panel-content map-panel-content">
         <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>แผนที่เมืองภายในเกม • ตำแหน่งผู้เล่นแบบเรียลไทม์</small></div>
         <div className="world-map-view" aria-label="แผนที่เมืองจำลอง">
@@ -1457,7 +1535,18 @@ function Game() {
       {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
       {panel==='home' && <div className="panel-grid">{[['🏠','อพาร์ตเมนต์เมืองสยามเบย์',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
       {panel==='wardrobe' && <div className="panel-content"><b>ชุดตัวละคร</b><div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70],['🧢','ชุดนักกีฬา',0x2f805e],['🦺','ชุดกู้ภัย',0xc44b32]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div><b>โทนสีผิว</b><div className="color-swatches">{[[0xc98f6d,'ธรรมชาติ'],[0x8d5b43,'แทน'],[0xe0b18d,'สว่าง'],[0x684331,'เข้ม']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('skinColor',c)}/>)}</div><b>สีผม</b><div className="color-swatches">{[[0x211b19,'ดำ'],[0x68452c,'น้ำตาล'],[0xb58a45,'ทอง'],[0x8a3545,'แดงไวน์'],[0x293d65,'น้ำเงิน']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('hairColor',c)}/>)}</div></div>}
-      {panel==='builder' && <div className="panel-content builder-content"><div className="builder-dock-head"><b>🏙️ SIMCITY • CITY BUILDER</b><small>{builderTopDown?'มุมมองแผนที่':'มุมมอง 3D'} · แตะเลือกแล้วแตะพื้นเพื่อวาง</small></div><div className="builder-warning">บันทึกในอุปกรณ์นี้เท่านั้น • ยังไม่มีระบบตรวจสิทธิ์แอดมินบนเซิร์ฟเวอร์</div><div className="builder-categories">{[["all","ทั้งหมด"],["road","ถนน/โครงสร้าง"],["home","ที่อยู่อาศัย"],["business","พาณิชย์"],["civic","บริการเมือง"],["industry","อุตสาหกรรม"],["green","สวน/ธรรมชาติ"]].map(([key,label])=><button key={key} className={builderCategory===key?"selected":""} onClick={()=>setBuilderCategory(key)}>{label}</button>)}</div><div className="builder-catalog">{[['road','🛣️','ถนน วาดต่อเนื่อง'],['bridge','🌉','สะพาน 18×42'],['plaza','◻️','ลานคอนกรีต'],['shop','🏪','ร้านค้า 10×8'],['house','🏠','บ้าน 12×10'],['apartment','🏢','อพาร์ตเมนต์ 16×12'],['tower','🏙️','ตึกสำนักงาน 22×18'],['hospital','🏥','โรงพยาบาล'],['police','🚓','สถานีตำรวจ'],['warehouse','🏭','โกดังสินค้า'],['parking','🅿️','ลานจอดรถ'],['water','🌊','คลอง/แหล่งน้ำ'],['gasstation','⛽','ปั๊มน้ำมัน'],['park','🌳','สวนสาธารณะ'],['streetlight','💡','เสาไฟถนน'],['fence','🚧','รั้ว 12 ม.']].filter(([type])=>builderCategory==='all'||(builderCategory==='road'&&['road','bridge','plaza','parking','water','streetlight','fence'].includes(type))||(builderCategory==='home'&&['house','apartment','tower'].includes(type))||(builderCategory==='business'&&['shop','gasstation'].includes(type))||(builderCategory==='civic'&&['hospital','police'].includes(type))||(builderCategory==='industry'&&type==='warehouse')||(builderCategory==='green'&&type==='park')).map(([type,ico,label])=><button key={type} className={builderType===type?'selected':''} onClick={()=>{setBuilderType(type);window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));}}><b>{ico}</b>{label}</button>)}</div><div className="builder-tools"><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate'}}))}>↻ หมุน 15°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate90'}}))}>⤾ หมุน 90°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:.1}}))}>＋ ขยาย</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:-.1}}))}>－ ย่อ</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'raise'}}))}>⬆️ ยกสูง 2 ม.</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'lower'}}))}>⬇️ ลดต่ำ 2 ม.</button><button className={builderTopDown?'selected':''} onClick={()=>{setBuilderTopDown(true);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:true}}));}}>🗺️ มุมมองแผนที่</button><button className={!builderTopDown?'selected':''} onClick={()=>{setBuilderTopDown(false);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:false}}));}}>🎮 มุมมอง 3D</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-reset-view'))}>🎯 จัดกึ่งกลางแผนที่</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'delete'}}))}>🗑️ ลบที่เลือก</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-export'))}>⬇️ ส่งออกแผนที่</button><label className='builder-import'>⬆️ นำเข้าแผนที่<input type='file' accept='application/json,.json' style={{display:'none'}} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());window.dispatchEvent(new CustomEvent('game-builder-import',{detail:data}));}catch{setHint('ไฟล์แผนที่ไม่ถูกต้อง');}e.target.value='';}}/></label><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-clear'))}>ล้างสิ่งก่อสร้างที่วาง</button></div><small>แตะวัตถุที่วางไว้เพื่อเลือก แล้วลากเพื่อย้าย • บันทึกใน Local Storage ของอุปกรณ์นี้</small></div>}
+      {panel==='builder' && <div className="panel-content builder-content">
+        <div className="builder-dock-head"><div><b>🏙️ SIMCITY • RTS BUILD MODE</b><small>เลือกภาพอาคาร แล้วแตะพื้นที่บนแผนที่เพื่อวาง • พรีวิวจะขึ้นตรงจุดที่แตะ</small></div><button className="builder-dock-close" aria-label="ปิดหน้าสร้างเมือง" onClick={()=>setPanel('')}>✕</button></div>
+        <div className="builder-warning">การก่อสร้างและแผนที่บันทึกในอุปกรณ์นี้ • ระบบสิทธิ์ Admin บนเซิร์ฟเวอร์ยังไม่เชื่อมต่อ</div>
+        <div className="builder-categories">{[["all","ทั้งหมด"],["road","ถนน/โครงสร้าง"],["home","ที่อยู่อาศัย"],["business","พาณิชย์"],["civic","บริการเมือง"],["industry","อุตสาหกรรม"],["green","สวน/ธรรมชาติ"]].map(([key,label])=><button key={key} className={builderCategory===key?"selected":""} onClick={()=>setBuilderCategory(key)}>{label}</button>)}</div>
+        <div className="builder-catalog">{[
+          ['road','ถนนหลัก','ROAD • 12×12'],['bridge','สะพาน','BRIDGE • 18×42'],['plaza','ลานเมือง','PLAZA • 18×18'],
+          ['shop','ร้านค้าไทย','SHOP • 10×8'],['house','บ้านไทย','HOME • 12×10'],['apartment','อพาร์ตเมนต์','RESIDENTIAL • 16×12'],
+          ['tower','อาคารสูง','TOWER • 22×18'],['supermarket','ซูเปอร์มาร์เก็ต','MARKET • 34×26'],['hospital','โรงพยาบาล','CIVIC • 28×24'],
+          ['police','สถานีตำรวจ','POLICE • 24×20'],['warehouse','โกดังสินค้า','INDUSTRIAL • 24×18'],['parking','ลานจอดรถ','PARKING • 18×18'],
+          ['water','คลอง/บ่อน้ำ','WATER • 24×24'],['gasstation','ปั๊มน้ำมัน','SERVICE • 24×20'],['park','สวนสาธารณะ','GREEN • 18×18'],
+          ['streetlight','เสาไฟถนน','LIGHT • 2×2'],['fence','รั้วชุมชน','FENCE • 12×1']
+        ].filter(([type])=>builderCategory==='all'||(builderCategory==='road'&&['road','bridge','plaza','parking','water','streetlight','fence'].includes(type))||(builderCategory==='home'&&['house','apartment','tower'].includes(type))||(builderCategory==='business'&&['shop','supermarket','gasstation'].includes(type))||(builderCategory==='civic'&&['hospital','police'].includes(type))||(builderCategory==='industry'&&type==='warehouse')||(builderCategory==='green'&&type==='park')).map(([type,label,meta])=><button key={type} className={builderType===type?'selected':''} onClick={()=>{setBuilderType(type);window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));}}><span className="builder-thumb"><BuilderThumbnail type={type}/></span><span className="builder-card-copy"><b>{label}</b><small>{meta}</small></span></button>)}</div><div className="builder-tools"><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate'}}))}>↻ หมุน 15°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate90'}}))}>⤾ หมุน 90°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:.1}}))}>＋ ขยาย</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:-.1}}))}>－ ย่อ</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'raise'}}))}>⬆️ ยกสูง 2 ม.</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'lower'}}))}>⬇️ ลดต่ำ 2 ม.</button><button className={builderTopDown?'selected':''} onClick={()=>{setBuilderTopDown(true);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:true}}));}}>🗺️ มุมมองแผนที่</button><button className={!builderTopDown?'selected':''} onClick={()=>{setBuilderTopDown(false);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:false}}));}}>🎮 มุมมอง 3D</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-reset-view'))}>🎯 จัดกึ่งกลางแผนที่</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'delete'}}))}>🗑️ ลบที่เลือก</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-export'))}>⬇️ ส่งออกแผนที่</button><label className='builder-import'>⬆️ นำเข้าแผนที่<input type='file' accept='application/json,.json' style={{display:'none'}} onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());window.dispatchEvent(new CustomEvent('game-builder-import',{detail:data}));}catch{setHint('ไฟล์แผนที่ไม่ถูกต้อง');}e.target.value='';}}/></label><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-clear'))}>ล้างสิ่งก่อสร้างที่วาง</button></div><small>แตะวัตถุที่วางไว้เพื่อเลือก แล้วลากเพื่อย้าย • บันทึกใน Local Storage ของอุปกรณ์นี้</small></div>}
       {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
       {notice&&<div className="game-notice">{notice}<button onClick={()=>setNotice('')}>ตกลง</button></div>}
     </section>}
