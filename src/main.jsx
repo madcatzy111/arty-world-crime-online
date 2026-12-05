@@ -666,7 +666,11 @@ function Game() {
     window.dispatchEvent(new Event('game-toggle-vehicle'));
     setDriving(drivingRef.current);
   };
-  const setMove=(key,value)=>{input.current[key]=value;};
+  // Pointer capture keeps each mobile control active during multi-touch gestures.
+  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;};
+  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;};
+  const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);setSpeed(true);};
+  const releaseRun=e=>{e.preventDefault();e.stopPropagation();setSpeed(false);};
   const startStick=e=>{e.preventDefault();e.stopPropagation();joystickRef.current=e.currentTarget;e.currentTarget.setPointerCapture?.(e.pointerId);const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
   const moveStick=e=>{if(!joystickRef.current)return;e.preventDefault();const r=joystickRef.current.getBoundingClientRect();const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};
   const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
@@ -686,13 +690,13 @@ function Game() {
     <div className="minimap"><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>MAP</small></div>
     <div className="mobile-controls">
       <div className="direction-pad">
-        <button className="dir-btn left" onPointerDown={()=>setMove('left',true)} onPointerUp={()=>setMove('left',false)} onPointerLeave={()=>setMove('left',false)} onPointerCancel={()=>setMove('left',false)}>◀</button>
-        <button className="dir-btn right" onPointerDown={()=>setMove('right',true)} onPointerUp={()=>setMove('right',false)} onPointerLeave={()=>setMove('right',false)} onPointerCancel={()=>setMove('right',false)}>▶</button>
-        <button className="dir-btn forward" onPointerDown={()=>setMove('forward',true)} onPointerUp={()=>setMove('forward',false)} onPointerLeave={()=>setMove('forward',false)} onPointerCancel={()=>setMove('forward',false)}>▲</button>
-        <button className="dir-btn reverse" onPointerDown={()=>setMove('back',true)} onPointerUp={()=>setMove('back',false)} onPointerLeave={()=>setMove('back',false)} onPointerCancel={()=>setMove('back',false)}>{driving?'REV':'▼'}</button>
+        <button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button>
+        <button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button>
+        <button className="dir-btn forward" onPointerDown={e=>pressMove('forward',e)} onPointerUp={e=>releaseMove('forward',e)} onPointerCancel={e=>releaseMove('forward',e)}>▲</button>
+        <button className="dir-btn reverse" onPointerDown={e=>pressMove('back',e)} onPointerUp={e=>releaseMove('back',e)} onPointerCancel={e=>releaseMove('back',e)}>{driving?'REV':'▼'}</button>
         <small>{driving?'STEER':'MOVE'}</small>
       </div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={()=>setMove('brake',true)} onPointerUp={()=>setMove('brake',false)} onPointerLeave={()=>setMove('brake',false)} onPointerCancel={()=>setMove('brake',false)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={()=>setMove('gas',true)} onPointerUp={()=>setMove('gas',false)} onPointerLeave={()=>setMove('gas',false)} onPointerCancel={()=>setMove('gas',false)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={()=>setSpeed(true)} onPointerUp={()=>setSpeed(false)} onPointerLeave={()=>setSpeed(false)} onPointerCancel={()=>setSpeed(false)}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>setHint('กระโดด — ระบบแอนิเมชันกำลังพัฒนา')}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
     </div>
     <footer className="bottom-hud"><span>ปุ่มทิศทาง: เคลื่อนที่ / เลี้ยว</span><span>ลากพื้นที่ว่าง: หมุนกล้อง</span><span>BUILD 1.1.0 • WORLD HUD</span></footer>
   </main>;
