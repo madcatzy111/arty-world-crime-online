@@ -102,6 +102,7 @@ function Game() {
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
     const concreteMap=makeNoiseTexture('#aaa89f',28);concreteMap.repeat.set(4,35);
     const terrainMap=makeNoiseTexture('#71885a',34);terrainMap.repeat.set(85,85);
+    const facadeMap=makeNoiseTexture('#e4e0d6',22);facadeMap.repeat.set(1.2,2.4);
     // Convert the procedural surface grain into tangent-space normal maps.
     // This adds real light-response detail without downloading large texture assets.
     const makeNormalTexture=(source,strength=2.2)=>{
@@ -132,8 +133,9 @@ function Game() {
     const asphaltNormal=makeNormalTexture(asphaltMap.image,2.8);
     const concreteNormal=makeNormalTexture(concreteMap.image,1.8);
     const terrainNormal=makeNormalTexture(terrainMap.image,1.25);
+    const facadeNormal=makeNormalTexture(facadeMap.image,1.1);
     const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:8);
-    [asphaltMap,concreteMap,terrainMap,asphaltNormal,concreteNormal,terrainNormal].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
+    [asphaltMap,concreteMap,terrainMap,facadeMap,asphaltNormal,concreteNormal,terrainNormal,facadeNormal].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
     const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality?.12:.22,mobileQuality?.12:.22),roughness:1});
     const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality?.2:.34,mobileQuality?.2:.34),roughness:0.98});
     const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality?.14:.24,mobileQuality?.14:.24),roughness:0.96});
@@ -255,7 +257,7 @@ function Game() {
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(mobileQuality){
-        const wall=mat(color,.92),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
+        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality?.10:.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12});
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,3,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
         box(w+1,.24,d+1,cap,x,h+.12,z,false);
@@ -288,7 +290,7 @@ function Game() {
         }
         return;
       }
-      const wall=mat(color,0.94), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.22,metalness:0.35}), wood=mat(0x69452d,0.82);
+      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshPhysicalMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72}), wood=mat(0x69452d,0.82);
       box(w,h,d,wall,x,h/2,z);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
