@@ -529,6 +529,46 @@ function Game() {
       for(const sx of [-3.6,3.6])box(.16,2.1,.16,mat(0x5b5147),x+sx,1.8,z,false);
       box(6,.8,.3,mat(0xe7d8b8),x,1.55,z+3.6,false);
     }
+    // Busy neighbourhood market frontage: produce crates, baskets, hanging lamps and Thai shop signs.
+    const produceMats=[mat(0xc94d3d),mat(0xe2a83b),mat(0x54834e),mat(0x8c5d9e),mat(0xd9c7a0)];
+    for(let row=0;row<3;row++)for(let col=0;col<6;col++){
+      const sx=62+col*12,sz=70+row*12;
+      for(let bin=0;bin<3;bin++){
+        const bx=sx-2.1+bin*2.1,bz=sz+1.5;
+        box(1.65,.48,1.25,mat(0x79583c),bx,1.23,bz,false);
+        for(let p=0;p<5;p++){
+          const fruit=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),produceMats[(col+row+p)%produceMats.length]);
+          fruit.position.set(bx-.48+(p%3)*.42,1.62+Math.floor(p/3)*.16,bz-.2+(p%2)*.28);scene.add(fruit);
+        }
+      }
+      // Warm stall bulbs and a coloured fascia strip.
+      box(7.4,.09,.12,mat(0xffd58a),sx,3.04,sz-3.48,false);
+      for(let bulb=0;bulb<4;bulb++){
+        const light=new THREE.Mesh(new THREE.SphereGeometry(.09,8,6),new THREE.MeshStandardMaterial({color:0xffd18a,emissive:0xffa83a,emissiveIntensity:.55}));
+        light.position.set(sx-2.7+bulb*1.8,2.78,sz-3.42);scene.add(light);
+      }
+    }
+    // Food carts and parked scooters at the market edge.
+    for(let i=0;i<4;i++){
+      const x=38+i*19,z=145;
+      const cart=new THREE.Group(),frame=mat(0x4a5153,.65),paint=mat([0xb64b3e,0x347c83,0xc49a46,0x52764e][i]);
+      const part=(geo,m,px,py,pz)=>{const o=new THREE.Mesh(geo,m);o.position.set(px,py,pz);cart.add(o);return o;};
+      part(new THREE.BoxGeometry(3.2,.8,1.8),paint,0,1.05,0);
+      part(new THREE.BoxGeometry(3.5,.14,2.1),mat(0xe8d9bd),0,1.52,0);
+      part(new THREE.BoxGeometry(3.7,.13,2.2),paint,0,2.35,0);
+      for(const wx of [-1.2,1.2])part(new THREE.CylinderGeometry(.32,.32,.16,16),frame,wx,.42,.82).rotation.x=Math.PI/2;
+      cart.position.set(x,0,z);scene.add(cart);
+    }
+    for(let i=0;i<3;i++){
+      const x=150+i*3.2,z=139;
+      const scooter=new THREE.Group(),rubber=mat(0x202326,.95),body=mat([0x2672a1,0xb84438,0xe4e0d4][i],.48,.18);
+      const wheel=(px)=>{const w=new THREE.Mesh(new THREE.TorusGeometry(.36,.11,8,16),rubber);w.rotation.y=Math.PI/2;w.position.set(px,.42,0);scooter.add(w);};
+      wheel(-.85);wheel(.82);
+      const shell=new THREE.Mesh(new THREE.BoxGeometry(1.15,.48,.48),body);shell.position.set(0,.88,0);scooter.add(shell);
+      const seat=new THREE.Mesh(new THREE.BoxGeometry(.65,.14,.42),mat(0x292c2e));seat.position.set(-.12,1.2,0);scooter.add(seat);
+      const handle=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.8,8),frame);handle.rotation.z=Math.PI/2;handle.position.set(.62,1.32,0);scooter.add(handle);
+      scooter.position.set(x,0,z);scooter.rotation.y=-.15;scene.add(scooter);
+    }
     sign('ตลาดสด • อาหาร • ร้านค้าชุมชน',96,122,0x8b5433,24);
     box(70,.18,38,mat(0x42494b),96,.12,151,false);
     for(let x=65;x<=125;x+=10)box(.12,.04,24,mat(0xe8e2d2),x,.23,151,false);
@@ -723,6 +763,8 @@ function Game() {
       pedestrians.push({mesh:npc,legs,arms,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5});
     };
     for(let i=0;i<(mobileQuality?6:18);i++)makePed(-100+(i%6)*24,110+Math.floor(i/6)*16,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
+    // Shoppers and vendors around the Kheha fresh market pedestrian lanes.
+    for(let i=0;i<(mobileQuality?5:12);i++)makePed(48+(i%4)*15,52+Math.floor(i/4)*15,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // More local residents around the market, park and residential walkways.
     for(let i=0;i<8;i++)makePed(390+(i%4)*14,-300+Math.floor(i/4)*18,[0x397b9b,0xb65c45,0x638d55,0xd5b978][i%4]);
     for(let i=0;i<6;i++)makePed(-1010+(i%3)*18,520+Math.floor(i/3)*18,[0x4e658b,0x9c5146,0x467d65][i%3]);
