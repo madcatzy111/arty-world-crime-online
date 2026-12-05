@@ -40,9 +40,9 @@ function Game() {
   const builderModeRef = useRef(false);
   useEffect(()=>{builderModeRef.current=panel==='builder';window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:panel==='builder'}}));},[panel]);
 
-  // Surface startup/runtime failures instead of leaving a silent black game view.
+  // Capture actionable startup diagnostics; the previous one-line banner hid the stack.
   useEffect(() => {
-    const showFailure = (reason) => {
+    const showFailure = (reason, stack = '') => {
       const host = mountRef.current;
       if (!host) return;
       let panel = host.querySelector('.game-runtime-error');
@@ -52,10 +52,37 @@ function Game() {
         panel.setAttribute('role', 'alert');
         host.appendChild(panel);
       }
-      panel.textContent = 'เกมเริ่มทำงานไม่สำเร็จ: ' + String(reason || 'Unknown error').slice(0, 220) + ' • กรุณาลองโหลดหน้าใหม่';
+      const message = String(reason || 'Unknown error').slice(0, 500);
+      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('\n');
+      panel.replaceChildren();
+      const heading = document.createElement('strong');
+      heading.textContent = 'เกมเริ่มทำงานไม่สำเร็จ';
+      const summary = document.createElement('p');
+      summary.textContent = message + ' • กรุณาคัดลอกรายละเอียดส่งกลับมา';
+      const details = document.createElement('pre');
+      details.textContent = diagnostic;
+      details.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;max-height:32vh;overflow:auto;font-size:11px;text-align:left;background:#101923;padding:10px;border-radius:8px;user-select:text';
+      const copy = document.createElement('button');
+      copy.type = 'button';
+      copy.textContent = 'คัดลอกรายละเอียดข้อผิดพลาด';
+      copy.style.cssText = 'padding:10px 14px;border:0;border-radius:8px;background:#62c7e8;color:#07131c;font-weight:700';
+      copy.addEventListener('click', async () => {
+        try {
+          await navigator.clipboard.writeText(diagnostic);
+          copy.textContent = 'คัดลอกแล้ว • วางส่งในแชตได้เลย';
+        } catch {
+          const range = document.createRange();
+          range.selectNodeContents(details);
+          const selection = window.getSelection();
+          selection.removeAllRanges();
+          selection.addRange(range);
+          copy.textContent = 'เลือกข้อความแล้ว • กดคัดลอก';
+        }
+      });
+      panel.append(heading, summary, details, copy);
     };
-    const onError = event => showFailure(event.message || event.error?.message || 'JavaScript error');
-    const onRejection = event => showFailure(event.reason?.message || event.reason || 'Async loading error');
+    const onError = event => showFailure(event.message || event.error?.message || 'JavaScript error', event.error?.stack || event.filename || '');
+    const onRejection = event => showFailure(event.reason?.message || event.reason || 'Async loading error', event.reason?.stack || '');
     window.addEventListener('error', onError);
     window.addEventListener('unhandledrejection', onRejection);
     return () => {
