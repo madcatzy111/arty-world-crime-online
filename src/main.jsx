@@ -790,7 +790,7 @@ function Game() {
     }
     bikeRod([-.08,.42,-.1],[-.18,.08,-.38],.025,bikeMetal,8);
     // Handlebar, mirrors, headlight, indicators and rear lamp.
-    bikeAdd(new THREE.BoxGeometry(1.02,.065,.07),bikeMetal,0,1.42,.66);
+    const bikeHandlebar=bikeAdd(new THREE.BoxGeometry(1.02,.065,.07),bikeMetal,0,1.42,.66);
     for(const side of [-1,1]){
       bikeRod([side*.34,1.43,.66],[side*.48,1.72,.62],.018,bikeMetal,8);
       const mirror=bikeAdd(new THREE.SphereGeometry(.105,14,10),bikeChrome,side*.49,1.76,.62);mirror.scale.set(1,.72,.28);
@@ -802,7 +802,8 @@ function Game() {
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
     motorcycle.position.set(2,0,8);scene.add(motorcycle);
-    let bikeVelocity=0,bikeSteer=0;
+    const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
+    let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
 
     // Optional production GLB asset pipeline. Procedural models remain as fallbacks
     // until licensed high-detail assets are added under public/assets/models/.
@@ -960,20 +961,14 @@ function Game() {
     const onToggleVehicle=()=>{
       if(drivingRef.current){
         drivingRef.current=false;
-        bikeVelocity=0;
-        player.position.set(motorcycle.position.x+1.35,0,motorcycle.position.z);
-        player.rotation.y=motorcycle.rotation.y;
-        setHint('ลงจากมอเตอร์ไซค์แล้ว');
+        if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,0,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
+        else{carVelocity=0;player.visible=true;player.position.set(driveCar.position.x+2.1,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('ลงจากรถยนต์แล้ว');}
         return;
       }
-      const distance=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z);
-      if(distance>5){
-        setHint('เดินเข้าไปใกล้มอเตอร์ไซค์ก่อน จึงจะขึ้นขี่ได้');
-        return;
-      }
-      drivingRef.current=true;
-      bikeVelocity=0;
-      setHint('ขึ้นขี่แล้ว • ปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอยหลัง');
+      const bd=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z),cd=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z);
+      if(Math.min(bd,cd)>5.5){setHint('เดินเข้าใกล้มอเตอร์ไซค์หรือรถยนต์ก่อน แล้วกด E เพื่อขึ้นขับ');return;}
+      activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
+      setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอย');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const assetWorldPosition=new THREE.Vector3();
@@ -1018,20 +1013,27 @@ function Game() {
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
-        const targetSpeed=keys.back?-8:((keys.gas||keys.forward||keys.sprint||speedRef.current)?19:0);
-        bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);
-        if(keys.brake) bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-        bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);
-        motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
-        const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;
-        const bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
-        const bikeBlocked=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-        if(!bikeBlocked){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}
-        motorcycle.rotation.z=THREE.MathUtils.clamp(-bikeSteer* bikeVelocity*.012,-.22,.22);
-        wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
-        player.position.set(motorcycle.position.x,0,motorcycle.position.z);
-        player.rotation.y=motorcycle.rotation.y;
-        dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
+        const targetSpeed=keys.back?-7:((keys.gas||keys.forward||keys.sprint||speedRef.current)?(activeVehicle==='bike'?19:27):0);
+        if(activeVehicle==='bike'){
+          bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);if(keys.brake)bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
+          bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
+          const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
+          const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
+          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}
+          motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
+          bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
+          player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
+          torso.position.y=1.23;torso.rotation.x=-.2;head.position.y=2.04;legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
+          dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
+        }else{
+          carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
+          carSteer=THREE.MathUtils.damp(carSteer,side,5.5,dt);driveCar.rotation.y+=carSteer*dt*Math.min(1,Math.abs(carVelocity)*.12)*(carVelocity<0?-1:1);
+          const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
+          const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
+          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}
+          driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
+          dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
+        }
       }else{
         const nx=player.position.x+dx,nz=player.position.z+dz;
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
@@ -1040,8 +1042,7 @@ function Game() {
       }
       if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
-      legs.forEach((leg,i)=>{leg.rotation.x=drivingRef.current?-.18:(moving?Math.sin(animation+i*Math.PI)*.55:0);});
-      arms.forEach((arm,i)=>{arm.rotation.x=drivingRef.current?-.12:(moving?-Math.sin(animation+i*Math.PI)*.4:0);});
+      if(!drivingRef.current){torso.position.y=1.38;torso.rotation.x=0;head.position.y=2.2;legs.forEach((leg,i)=>{leg.rotation.x=moving?Math.sin(animation+i*Math.PI)*.55:0;leg.rotation.z=0;});arms.forEach((arm,i)=>{arm.rotation.x=moving?-Math.sin(animation+i*Math.PI)*.4:0;arm.rotation.z=0;});}
       traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';t.mesh.position[key]+=t.direction*t.speed*dt;if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       pedestrians.forEach(p=>{p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;p.legs.forEach((leg,i)=>leg.rotation.x=Math.sin(p.phase*3+i*Math.PI)*.32);p.arms.forEach((arm,i)=>arm.rotation.x=-Math.sin(p.phase*3+i*Math.PI)*.24);});
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
@@ -1051,7 +1052,7 @@ function Game() {
       camera.position.lerp(desired,1-Math.pow(.001,dt)); camera.lookAt(cameraTarget);
       // Live vehicle dashboard and world-position minimap.
       const speedNode=document.getElementById('live-speed');
-      if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(bikeVelocity)*3.6)):'0';
+      if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(activeVehicle==='bike'?bikeVelocity:carVelocity)*3.6)):'0';
       const mapNode=document.getElementById('map-player');
       if(mapNode){
         const mx=THREE.MathUtils.clamp((player.position.x+1300)/2600*100,4,96);
