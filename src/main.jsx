@@ -1213,7 +1213,7 @@ function Game() {
     loadOptionalModel('/assets/models/police-car.glb',gltf=>replaceTrafficModels('police',gltf,4.85));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
-    const cc0AssetBase='https://raw.githubusercontent.com/trebeljahr/quaternius-showcase/main/public/glb/';
+    const cc0AssetBase='/assets/models/quaternius/';
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
       const url=cc0AssetBase+relativePath;
       modelLoader.load(url,gltf=>{
@@ -1227,23 +1227,23 @@ function Game() {
       },undefined,error=>console.warn('CC0 environment model unavailable:',relativePath,error));
     };
     // Nature Kit: varied tropical greenery for park edges and residential medians.
-    loadCC0Prop('simple_nature_pack/Tree1.glb',{height:8.2,placements:[
+    loadCC0Prop('tree-1.glb',{height:8.2,placements:[
       {x:-178,z:178,scale:1.05},{x:-190,z:188,scale:.88},{x:178,z:178,scale:1.1},
       {x:190,z:188,scale:.9},{x:-178,z:-178,scale:1.02},{x:178,z:-178,scale:.94}
     ]});
-    loadCC0Prop('simple_nature_pack/Tree3.glb',{height:7.2,placements:[
+    loadCC0Prop('tree-3.glb',{height:7.2,placements:[
       {x:-202,z:176,scale:1},{x:202,z:176,scale:1.08},{x:-202,z:-176,scale:.92},{x:202,z:-176,scale:1}
     ]});
     // Modular Streets Kit: add authentic 3D street furniture at selected junctions.
-    loadCC0Prop('street_pack/Streetlight_Double.glb',{height:8.5,placements:[
+    loadCC0Prop('streetlight-double.glb',{height:8.5,placements:[
       {x:-14,z:18,rotation:Math.PI/2},{x:14,z:18,rotation:-Math.PI/2},
       {x:-14,z:-18,rotation:Math.PI/2},{x:14,z:-18,rotation:-Math.PI/2}
     ]});
-    loadCC0Prop('street_pack/TrafficLight.glb',{height:5.2,placements:[
+    loadCC0Prop('traffic-light.glb',{height:5.2,placements:[
       {x:-12,z:13,rotation:0},{x:12,z:-13,rotation:Math.PI}
     ]});
     // Buildings Pack 2: CC0 modular low-rise structures used as distant skyline accents.
-    loadCC0Prop('buildings_pack_2/Building2_Large.glb',{height:24,placements:[
+    loadCC0Prop('building-large.glb',{height:24,placements:[
       {x:-720,z:720,rotation:.15},{x:720,z:720,rotation:-.2},
       {x:-720,z:-720,rotation:.35},{x:720,z:-720,rotation:-.3}
     ]});
