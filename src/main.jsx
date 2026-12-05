@@ -380,6 +380,11 @@ function Game() {
       box(Math.min(w+.5,6),.12,.42,mat(0xd6a34c),x,h>5?3.43:2.93,z-d/2-.3,false);
     };
     // KHEHA BANG PHLI — recreated Thai public-housing town, using real-world road and district references.
+    // Georeference anchor supplied by the player from Google Maps (Kheha Bang Phli).
+    // The game world uses a local metre-like coordinate grid; this anchor is metadata for future GIS alignment,
+    // not a claim that every generated street/building is already traced from surveyed map data.
+    const KHEHA_MAP_ANCHOR={latitude:13.5871409,longitude:100.7809495,initialRadiusMeters:1000};
+    scene.userData.cityIdentity={name:'เคหะบางพลี',province:'สมุทรปราการ',mapAnchor:KHEHA_MAP_ANCHOR};
     // Roads and blocks are original game geometry, not copied Google Maps imagery or 3D tiles.
     const lanePaint=mat(0xf2eee2,.72),curbPaint=mat(0xb8b9b4,.9),districtTrim=mat(0xe3e0d7,.82);
     const makeSurfaceTexture=(base,seed=1)=>{
@@ -1112,12 +1117,12 @@ function Game() {
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
       <div className="player-card"><div className="avatar">AW</div><div className="player-info"><b>ARTY WORLD</b><small>LV. 01 • FREE ROAM</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
-      <div className="server-pill"><i/> SIAM BAY CITY • THAILAND</div>
+      <div className="server-pill"><i/> KHEHA BANG PHLI • SAMUT PRAKAN</div>
       <div className="world-clock-pill">🕒 <b id="world-clock">08:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
       <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
-    <div className="mission"><small>MISSION • FREE ROAM</small><b>SIAM BAY CITY • THAILAND</b><span>{hint}</span></div>
+    <div className="mission"><small>MISSION • FREE ROAM</small><b>KHEHA BANG PHLI • SAMUT PRAKAN</b><span>{hint}</span></div>
     <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
     <div className="minimap"><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>MAP</small></div>
     <div className="mobile-controls">
