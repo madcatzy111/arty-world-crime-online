@@ -13,7 +13,7 @@ The following optional environment models are loaded as GLB files from the Quate
 
 **Per-model license register:** https://github.com/trebeljahr/quaternius-showcase/blob/main/LICENSES.md
 
-**License:** Creative Commons CC0 1.0 Universal. The upstream license register lists the legacy Simple Nature, Modular Streets, and Buildings Pack 2 assets as CC0-1.0. Re-check the upstream register before changing model sources or shipping a materially different pack.
+**License:** Creative Commons CC0 1.0 Universal. The upstream license register lists the legacy Simple Nature, Modular Streets, and Buildings Pack assets (the upstream repository maps its `buildings_pack_2` model directory to the `buildings_pack_1` pack id) as CC0-1.0. Re-check the upstream register before changing model sources or shipping a materially different pack.
 
 **Attribution (optional):** 3D models by Quaternius. CC0-1.0.
 
