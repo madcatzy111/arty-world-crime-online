@@ -16,8 +16,8 @@ function Game() {
     const host = mountRef.current;
     if (!host) return;
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x91c9e8);
-    scene.fog = new THREE.Fog(0x91c9e8, 55, 190);
+    scene.background = new THREE.Color(0x9bbfd0);
+    scene.fog = new THREE.FogExp2(0xa9c7d0, 0.0048);
     const camera = new THREE.PerspectiveCamera(62, host.clientWidth / host.clientHeight, 0.1, 500);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.6));
@@ -25,25 +25,44 @@ function Game() {
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.12;
+    renderer.setClearColor(0x9bbfd0, 1);
     host.appendChild(renderer.domElement);
 
-    scene.add(new THREE.HemisphereLight(0xe8f6ff, 0x58734a, 2.0));
-    const sun = new THREE.DirectionalLight(0xffedcf, 2.2);
-    sun.position.set(-35, 65, 25); sun.castShadow = true;
-    sun.shadow.mapSize.set(1024, 1024); scene.add(sun);
+    scene.add(new THREE.HemisphereLight(0xd8edff, 0x66513b, 1.55));
+    scene.add(new THREE.AmbientLight(0xffffff, 0.28));
+    const sun = new THREE.DirectionalLight(0xffe2b8, 3.0);
+    sun.position.set(-42, 72, 32); sun.castShadow = true;
+    sun.shadow.mapSize.set(2048, 2048);
+    sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
+    sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
+    sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
+    sun.shadow.radius = 3; scene.add(sun);
 
-    const mat = (color, roughness = 1) => new THREE.MeshStandardMaterial({ color, roughness, flatShading: true });
+    const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const groundMat = mat(0x6b9b55);
     const roadMat = mat(0x343b42);
     const sidewalkMat = mat(0xb8b5a8);
     const sandMat = mat(0xd9c18f);
-    const waterMat = new THREE.MeshStandardMaterial({ color: 0x42b9c9, roughness: 0.35, metalness: 0.08 });
+    const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
       const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
       mesh.position.set(x,y,z); mesh.castShadow = cast; mesh.receiveShadow = true; scene.add(mesh); return mesh;
     };
     const ground = new THREE.Mesh(new THREE.PlaneGeometry(500,500), groundMat);
     ground.rotation.x = -Math.PI/2; ground.position.y = -0.12; ground.receiveShadow = true; scene.add(ground);
+    const sky = new THREE.Mesh(new THREE.SphereGeometry(420, 32, 16), new THREE.MeshBasicMaterial({color:0x9bbfd0, side:THREE.BackSide}));
+    scene.add(sky);
+    const cloudMat = new THREE.MeshStandardMaterial({color:0xf4f3e9, roughness:1});
+    for(let i=0;i<12;i++){
+      const cloud=new THREE.Group();
+      for(let j=0;j<4;j++){
+        const puff=new THREE.Mesh(new THREE.SphereGeometry(2.2+(j%2)*.7,10,8),cloudMat);
+        puff.position.set(j*2.5,Math.sin(j*1.7)*.45,Math.cos(j)*.8); cloud.add(puff);
+      }
+      cloud.position.set(-75+(i*29)%160,34+(i%3)*5,-95+(i*37)%180); scene.add(cloud);
+    }
 
     // Thai town street, sidewalks, canal and market blocks.
     box(15,0.12,220,roadMat,0,0,-10,false);
@@ -55,12 +74,30 @@ function Game() {
     box(9,0.12,22,sidewalkMat,18,0.04,25,false);
 
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
-      box(w,h,d,mat(color),x,h/2,z);
-      box(w+0.6,0.35,d+0.6,mat(roof),x,h+0.17,z);
-      for(let i=-1;i<=1;i++) {
-        box(0.8,1.4,0.08,mat(0x263b4a),x+i*w*0.27,1.35,z-d/2-0.045,false);
-        box(0.95,0.12,0.12,mat(0xe9d8b7),x+i*w*0.27,0.65,z-d/2-0.1,false);
+      const wall=mat(color,0.94), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.22,metalness:0.35}), wood=mat(0x69452d,0.82);
+      box(w,h,d,wall,x,h/2,z);
+      box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
+      box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
+      // Front facade: framed windows, sills and wooden shopfront.
+      for(let floor=0;floor<Math.max(1,Math.floor(h/2.7));floor++){
+        for(let i=-1;i<=1;i++){
+          const wx=x+i*w*0.29, wy=1.35+floor*2.35;
+          box(1.05,1.55,0.12,trim,wx,wy,z-d/2-0.09,false);
+          box(0.82,1.28,0.035,glass,wx,wy,z-d/2-0.17,false);
+          box(0.9,0.07,0.22,wood,wx,wy-0.82,z-d/2-0.12,false);
+          box(0.06,1.34,0.06,trim,wx,wy,z-d/2-0.2,false);
+        }
       }
+      box(1.35,2.15,0.16,wood,x,h>5?1.08:1.02,z-d/2-0.16,false);
+      box(0.08,2.1,0.2,trim,x-0.72,1.08,z-d/2-0.18,false);
+      // Thai roof ridge and eaves.
+      box(w+1.7,0.18,0.28,mat(roof),x,h+0.62,z,false);
+      box(w+1.2,0.14,0.22,trim,x,h+0.22,z-d/2-0.55,false);
+      // Air conditioners and small signboard.
+      for(const side of [-1,1]){
+        box(0.72,0.38,0.38,mat(0xd7d9d5),x+side*w*0.34,2.65,z-d/2-0.34,false);
+      }
+      box(Math.min(w-1,5),0.62,0.18,mat(0x263b48),x,h>5?3.05:2.55,z-d/2-0.22,false);
     };
     building(-17,-8,10,12,6,0xe8d9bb);
     building(-19,13,12,10,5,0xd8c5a0);
@@ -69,20 +106,35 @@ function Game() {
     building(35,15,10,9,4,0xe7bd79);
     building(35,34,12,10,5,0xe8d9bb);
 
-    // Small Thai-style market awnings and stalls.
+    // Thai-style market stalls with striped fabric canopies and counters.
     for(let i=0;i<5;i++) {
       const x=28+(i%3)*5, z=2+Math.floor(i/3)*6;
       box(3.8,1.8,3,mat(i%2?0xe7bd69:0x6b9d86),x,0.9,z);
       box(4.2,0.18,3.5,mat(i%2?0xb54d3d:0x315d77),x,1.95,z);
+      for(let k=0;k<5;k++) box(.72,.2,3.52,mat(k%2?0xf2dfb9:0x9c3f37),x-1.7+k*.85,2.08,z,false);
+      box(3.9,.12,.18,mat(0x5b3926),x,.85,z-1.58,false);
+      for(let k=0;k<4;k++) box(.45,.4,.45,mat([0xd9a64a,0x8cbb65,0xc95e45,0xe8d8b0][k]),x-1.3+k*.85,1.08,z-1.58,false);
     }
+    // Road markings, curb stones, crosswalk and street lamps.
+    for(let side of [-1,1]){
+      for(let z=-105;z<95;z+=7) box(.22,.16,5.8,mat(0x8b8980),side*7.75,.12,z,false);
+      for(let z=-80;z<85;z+=34){
+        const pole=new THREE.Group();
+        const stem=new THREE.Mesh(new THREE.CylinderGeometry(.07,.11,4.5,8),mat(0x303943));stem.position.y=2.25;pole.add(stem);
+        const arm=new THREE.Mesh(new THREE.BoxGeometry(.75,.09,.09),mat(0x303943));arm.position.set(side*.25,4.4,0);pole.add(arm);
+        const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.16,.34),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:.25}));lamp.position.set(side*.55,4.32,0);pole.add(lamp);
+        pole.position.set(side*12,0,z);scene.add(pole);
+      }
+    }
+    for(let z=-18;z<10;z+=2.4) box(14,.025,.85,mat(0xe7e5dc),0,.09,z,false);
 
     // Trees: low-poly trunks and layered foliage.
     const tree = (x,z,s=1) => {
       const trunk = new THREE.Mesh(new THREE.CylinderGeometry(.22*s,.34*s,2.1*s,6),mat(0x765034));
       trunk.position.set(x,1.05*s,z); trunk.castShadow=true; scene.add(trunk);
-      for(let i=0;i<3;i++) {
-        const crown = new THREE.Mesh(new THREE.IcosahedronGeometry(1.35*s-i*.12,1),mat(i===1?0x4d873e:0x5e9846));
-        crown.position.set(x+(i-1)*.45*s,2.45*s+i*.25*s,z); crown.castShadow=true; scene.add(crown);
+      for(let i=0;i<4;i++) {
+        const crown = new THREE.Mesh(new THREE.SphereGeometry(1.15*s-i*.12,12,10),mat(i===1?0x477e3b:0x568d42));
+        crown.position.set(x+(i-1.5)*.32*s,2.45*s+i*.22*s,z); crown.castShadow=true; crown.receiveShadow=true; scene.add(crown);
       }
     };
     [[-31,-28],[-29,28],[12,42],[47,-13],[48,48],[-5,54]].forEach(([x,z])=>tree(x,z,1.15));
