@@ -160,11 +160,15 @@ function Game() {
       renderer.domElement.dataset.graphicsTier = tier;
       renderer.domElement.dataset.deviceMemory = String(memoryGB);
     };
-    const onGraphicsChange = event => applyGraphicsMode(event.detail?.mode || 'auto');
+    const onGraphicsChange = event => {savedGraphicsMode=event.detail?.mode||'auto';applyGraphicsMode(savedGraphicsMode);adaptivePixelRatio=renderer.getPixelRatio();};
     window.addEventListener('game-graphics-change', onGraphicsChange);
     let savedGraphicsMode = 'auto';
     try { savedGraphicsMode = localStorage.getItem('arty-world-graphics') || 'auto'; } catch {}
     applyGraphicsMode(savedGraphicsMode);
+    let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
+    let adaptivePixelRatio = renderer.getPixelRatio();
+    const adaptivePixelFloor = mobileQuality ? 0.58 : 0.85;
+    const adaptivePixelCeiling = () => Math.min(window.devicePixelRatio || 1, graphicsProfiles[activeGraphicsTier].pixelRatio);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const makeNoiseTexture=(base,spread=18)=>{
@@ -1156,6 +1160,20 @@ function Game() {
     const animate=()=>{
       frame=requestAnimationFrame(animate);
       const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
+      adaptiveFrameCount++;
+      if(now-adaptiveSampleAt>=2000){
+        const measuredFps=adaptiveFrameCount*1000/(now-adaptiveSampleAt);
+        adaptiveFrameCount=0;adaptiveSampleAt=now;
+        if(savedGraphicsMode==='auto'){
+          const ceiling=adaptivePixelCeiling();
+          if(measuredFps<25)adaptivePixelRatio=Math.max(adaptivePixelFloor,adaptivePixelRatio*.88);
+          else if(measuredFps>48)adaptivePixelRatio=Math.min(ceiling,adaptivePixelRatio+.035);
+          if(Math.abs(renderer.getPixelRatio()-adaptivePixelRatio)>.015){
+            renderer.setPixelRatio(adaptivePixelRatio);
+            renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
+          }
+        }
+      }
       modelMixers.forEach(mixer=>mixer.update(dt));
       // Full in-game day lasts eight real minutes, beginning at 08:00.
       const gameHours=(8+clock.elapsedTime/20)%24;
