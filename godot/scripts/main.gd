@@ -111,6 +111,16 @@ func _build_city() -> void:
 	ground.material_override = grass
 	ground.position.y = -0.16
 	add_child(ground)
+	# Continuous collision floor; PlaneMesh itself is visual only.
+	var ground_body := StaticBody3D.new()
+	ground_body.name = "WorldGroundCollision"
+	ground_body.position.y = -0.5
+	var ground_shape := CollisionShape3D.new()
+	var ground_box := BoxShape3D.new()
+	ground_box.size = Vector3(WORLD_EXTENT * 2.0, 1.0, WORLD_EXTENT * 2.0)
+	ground_shape.shape = ground_box
+	ground_body.add_child(ground_shape)
+	add_child(ground_body)
 
 	for axis in [-216.0, -144.0, -72.0, 0.0, 72.0, 144.0, 216.0]:
 		_box(self, Vector3(axis, -0.04, 0), Vector3(ROAD_WIDTH, 0.12, WORLD_EXTENT * 2.0), asphalt)
@@ -128,9 +138,9 @@ func _build_city() -> void:
 	]
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 20261206
-	for row_index in range(9):
-		var x := -144 + row_index * 36
-		for z in range(-144, 145, 36):
+	for row_index in range(6):
+		var x := -180 + row_index * 72
+		for z in range(-180, 181, 72):
 			if abs(x) < 25 and abs(z) < 25:
 				continue
 			var width := rng.randf_range(17.0, 25.0)
@@ -174,9 +184,18 @@ func _build_city() -> void:
 			roof.position.y = height + 0.19
 			building.add_child(roof)
 		world_progress = row_index + 1
-		info_label.text = "ARTY WORLD CRIME ONLINE\nกำลังสร้างเมืองเคหะบางพลี... %d%%" % int(float(world_progress) / 9.0 * 100.0)
+		info_label.text = "ARTY WORLD CRIME ONLINE\nกำลังสร้างเมืองเคหะบางพลี... %d%%" % int(float(world_progress) / 6.0 * 100.0)
 		await get_tree().process_frame
 
+	# Restored Thai neighborhood landmarks: market, convenience store, police, hospital and community.
+	_build_landmark("ตลาดสดเคหะบางพลี", Vector3(-36, 0, -36), Vector3(25, 7, 22), Color(0.78, 0.57, 0.32), Color(0.72, 0.16, 0.12))
+	_build_landmark("ร้านสะดวกซื้อ", Vector3(36, 0, -36), Vector3(22, 6.5, 18), Color(0.83, 0.82, 0.72), Color(0.12, 0.48, 0.32))
+	_build_landmark("สถานีตำรวจ", Vector3(-108, 0, 36), Vector3(25, 9, 20), Color(0.78, 0.81, 0.82), Color(0.12, 0.27, 0.55))
+	_build_landmark("โรงพยาบาลชุมชน", Vector3(108, 0, 36), Vector3(26, 12, 22), Color(0.88, 0.89, 0.85), Color(0.72, 0.12, 0.16))
+	_build_landmark("อาคารพาณิชย์", Vector3(-180, 0, -36), Vector3(22, 10, 18), Color(0.83, 0.72, 0.58), Color(0.12, 0.34, 0.58))
+	_build_landmark("ศูนย์ชุมชน", Vector3(180, 0, -36), Vector3(24, 8, 20), Color(0.78, 0.78, 0.68), Color(0.62, 0.38, 0.16))
+	_build_landmark("อพาร์ตเมนต์", Vector3(36, 0, 108), Vector3(22, 16, 20), Color(0.72, 0.74, 0.77), Color(0.22, 0.32, 0.49))
+	_build_landmark("วัดชุมชน", Vector3(-36, 0, 108), Vector3(24, 8, 20), Color(0.84, 0.75, 0.55), Color(0.72, 0.52, 0.16))
 	# Park and market landmarks near the central residential district.
 	_box(self, Vector3(-42, 0.04, 42), Vector3(44, 0.12, 38), _material(Color(0.28, 0.43, 0.25)))
 	for i in range(7):
@@ -203,6 +222,26 @@ func _build_city() -> void:
 	world_ready = true
 	info_label.text = "ARTY WORLD CRIME ONLINE  •  KHEHA BANG PHLI\nเมืองพร้อมแล้ว กำลังเข้าสู่เกม..."
 
+func _build_landmark(title: String, pos: Vector3, dimensions: Vector3, wall_color: Color, accent_color: Color) -> void:
+	var structure := StaticBody3D.new()
+	structure.name = title
+	structure.position = pos
+	add_child(structure)
+	var wall := _material(wall_color)
+	var accent := _material(accent_color, 0.55)
+	var glass := _material(Color(0.16, 0.34, 0.43), 0.2, 0.25)
+	_box(structure, Vector3(0, dimensions.y * 0.5, 0), dimensions, wall, true)
+	_box(structure, Vector3(0, dimensions.y + 0.25, 0), Vector3(dimensions.x + 0.8, 0.5, dimensions.z + 0.8), accent)
+	_box(structure, Vector3(0, dimensions.y * 0.68, dimensions.z * 0.5 + 0.09), Vector3(dimensions.x * 0.78, dimensions.y * 0.25, 0.16), glass)
+	_box(structure, Vector3(0, 1.25, dimensions.z * 0.5 + 0.12), Vector3(2.0, 2.5, 0.18), accent)
+	_box(structure, Vector3(0, dimensions.y + 0.85, dimensions.z * 0.5 + 0.2), Vector3(dimensions.x * 0.78, 0.8, 0.25), accent)
+	var sign_text := Label3D.new()
+	sign_text.text = title
+	sign_text.font_size = 42
+	sign_text.pixel_size = 0.012
+	sign_text.position = Vector3(0, dimensions.y + 0.9, dimensions.z * 0.5 + 0.36)
+	structure.add_child(sign_text)
+
 func _build_player() -> void:
 	player = CharacterBody3D.new()
 	player.name = "Player"
@@ -216,22 +255,82 @@ func _build_player() -> void:
 	collider.position.y = 0.95
 	player.add_child(collider)
 
-	var body := MeshInstance3D.new()
-	var body_mesh := CapsuleMesh.new()
-	body_mesh.radius = 0.43
-	body_mesh.height = 1.85
-	body.mesh = body_mesh
-	body.material_override = _material(Color(0.12, 0.31, 0.48))
-	body.position.y = 0.95
-	player.add_child(body)
+	# Layered third-person character silhouette: face, hair, jacket, limbs, shoes and backpack.
+	var skin := _material(Color(0.72, 0.48, 0.34), 0.92)
+	var jacket := _material(Color(0.08, 0.25, 0.43), 0.78)
+	var shirt := _material(Color(0.78, 0.82, 0.84), 0.82)
+	var pants := _material(Color(0.10, 0.13, 0.18), 0.9)
+	var shoes := _material(Color(0.035, 0.04, 0.05), 0.72)
+	var torso := MeshInstance3D.new()
+	var torso_mesh := CapsuleMesh.new()
+	torso_mesh.radius = 0.39
+	torso_mesh.height = 1.12
+	torso.mesh = torso_mesh
+	torso.material_override = jacket
+	torso.position.y = 1.27
+	player.add_child(torso)
+	var chest := MeshInstance3D.new()
+	var chest_mesh := BoxMesh.new()
+	chest_mesh.size = Vector3(0.43, 0.52, 0.08)
+	chest.mesh = chest_mesh
+	chest.material_override = shirt
+	chest.position = Vector3(0, 1.35, -0.355)
+	player.add_child(chest)
 	var head := MeshInstance3D.new()
 	var head_mesh := SphereMesh.new()
-	head_mesh.radius = 0.29
-	head_mesh.height = 0.58
+	head_mesh.radius = 0.27
+	head_mesh.height = 0.55
 	head.mesh = head_mesh
-	head.material_override = _material(Color(0.78, 0.57, 0.43))
+	head.material_override = skin
 	head.position.y = 2.12
 	player.add_child(head)
+	var hair_cap := MeshInstance3D.new()
+	var hair_mesh := SphereMesh.new()
+	hair_mesh.radius = 0.28
+	hair_mesh.height = 0.3
+	hair_cap.mesh = hair_mesh
+	hair_cap.material_override = _material(Color(0.075, 0.055, 0.04))
+	hair_cap.position = Vector3(0, 2.31, 0.025)
+	player.add_child(hair_cap)
+	for side in [-1.0, 1.0]:
+		var arm := MeshInstance3D.new()
+		var arm_mesh := CapsuleMesh.new()
+		arm_mesh.radius = 0.13
+		arm_mesh.height = 0.82
+		arm.mesh = arm_mesh
+		arm.material_override = jacket
+		arm.position = Vector3(side * 0.48, 1.28, 0)
+		arm.rotation.z = side * -0.12
+		player.add_child(arm)
+		var hand := MeshInstance3D.new()
+		var hand_mesh := SphereMesh.new()
+		hand_mesh.radius = 0.13
+		hand.mesh = hand_mesh
+		hand.material_override = skin
+		hand.position = Vector3(side * 0.49, 0.82, -0.02)
+		player.add_child(hand)
+		var leg := MeshInstance3D.new()
+		var leg_mesh := CapsuleMesh.new()
+		leg_mesh.radius = 0.17
+		leg_mesh.height = 0.82
+		leg.mesh = leg_mesh
+		leg.material_override = pants
+		leg.position = Vector3(side * 0.2, 0.43, 0)
+		player.add_child(leg)
+		var foot := MeshInstance3D.new()
+		var foot_mesh := BoxMesh.new()
+		foot_mesh.size = Vector3(0.32, 0.16, 0.48)
+		foot.mesh = foot_mesh
+		foot.material_override = shoes
+		foot.position = Vector3(side * 0.2, 0.1, -0.09)
+		player.add_child(foot)
+	var backpack := MeshInstance3D.new()
+	var pack_mesh := BoxMesh.new()
+	pack_mesh.size = Vector3(0.48, 0.62, 0.2)
+	backpack.mesh = pack_mesh
+	backpack.material_override = _material(Color(0.16, 0.2, 0.23))
+	backpack.position = Vector3(0, 1.32, 0.36)
+	player.add_child(backpack)
 
 	camera_pivot = Node3D.new()
 	camera_pivot.position.y = 1.55
