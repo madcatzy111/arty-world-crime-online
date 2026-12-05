@@ -8,7 +8,11 @@
       "targetHeightMeters": 2.12,
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
-      "animations": ["Idle", "Walk", "Run"]
+      "animations": [
+        "Idle",
+        "Walk",
+        "Run"
+      ]
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
@@ -21,12 +25,49 @@
       "targetLengthMeters": 2.25,
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048
+    },
+    "pickup": {
+      "path": "/assets/models/pickup.glb",
+      "targetLengthMeters": 5.25,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048
+    },
+    "policeCar": {
+      "path": "/assets/models/police-car.glb",
+      "targetLengthMeters": 4.85,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048
+    },
+    "pedestrian": {
+      "path": "/assets/models/pedestrian.glb",
+      "targetHeightMeters": 2.12,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "animations": [
+        "Idle",
+        "Walk"
+      ]
     }
   },
   "mobileProfiles": {
-    "lowEnd": { "textureMax": 512, "anisotropy": 2, "shadows": false, "distanceLod": true },
-    "standard": { "textureMax": 768, "anisotropy": 2, "shadows": false, "distanceLod": true },
-    "desktop": { "textureMax": 2048, "anisotropy": 8, "shadows": true, "distanceLod": true }
+    "lowEnd": {
+      "textureMax": 512,
+      "anisotropy": 2,
+      "shadows": false,
+      "distanceLod": true
+    },
+    "standard": {
+      "textureMax": 768,
+      "anisotropy": 2,
+      "shadows": false,
+      "distanceLod": true
+    },
+    "desktop": {
+      "textureMax": 2048,
+      "anisotropy": 8,
+      "shadows": true,
+      "distanceLod": true
+    }
   },
   "assetPolicy": {
     "licenseRequired": true,
