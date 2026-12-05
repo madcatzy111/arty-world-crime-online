@@ -18,7 +18,10 @@
       "path": "/assets/models/sedan.glb",
       "targetLengthMeters": 4.45,
       "mobileTextureMax": 512,
-      "desktopTextureMax": 2048
+      "desktopTextureMax": 2048,
+      "source": "https://mint.gg/free-3d-models/black-sedan-car",
+      "license": "CC0-1.0",
+      "triangles": 19884
     },
     "motorcycle": {
       "path": "/assets/models/motorcycle.glb",
@@ -38,17 +41,20 @@
       "path": "/assets/models/police-car.glb",
       "targetLengthMeters": 4.85,
       "mobileTextureMax": 512,
-      "desktopTextureMax": 2048
+      "desktopTextureMax": 2048,
+      "source": "https://mint.gg/free-3d-models/black-and-white-police-car",
+      "license": "CC0-1.0",
+      "triangles": 19778
     },
     "pedestrian": {
       "path": "/assets/models/pedestrian.glb",
       "targetHeightMeters": 2.12,
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
-      "animations": [
-        "Idle",
-        "Walk"
-      ]
+      "animations": "Runtime checks available clips; procedural movement fallback remains",
+      "source": "https://mint.gg/free-3d-models/walking-pedestrian-man",
+      "license": "CC0-1.0",
+      "triangles": 19204
     },
     "thaiStiltHouse": {
       "path": "/assets/models/thai-stilt-house.glb",
@@ -63,7 +69,7 @@
     "thaiShophouse": {
       "path": "/assets/models/thai-shophouse.glb",
       "targetHeightMeters": 11,
-      "source": "https://factory.railisland.com/model/proc-building-commercial-modern/",
+      "source": "https://mint.gg/free-3d-models/downtown-storefront-row",
       "license": "CC0-1.0",
       "sourceDimensionsMeters": [
         8.6,
@@ -73,7 +79,9 @@
       "triangleCount": 1690,
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
-      "placement": "Kheha commercial strip"
+      "placement": "Kheha commercial strip",
+      "triangles": 19120,
+      "description": "Downtown Storefront Row used for the commercial strip"
     },
     "supermarket": {
       "path": "/assets/models/supermarket.glb",
