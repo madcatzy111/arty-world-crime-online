@@ -56,6 +56,8 @@ function Game() {
   const [builderType,setBuilderType]=useState('shop');
   const [builderTopDown,setBuilderTopDown]=useState(true);
   const [builderCategory,setBuilderCategory]=useState('all');
+  const [adminClock,setAdminClock]=useState({enabled:false,hours:12});
+  const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
@@ -305,10 +307,12 @@ function Game() {
     const dummy=new THREE.Object3D();
     let shrubCounts=[0,0,0], grassCount=0, seed=9137;
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    const roadAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
+    const onRoadCorridor=(v,clearance=25)=>roadAxes.some(axis=>Math.abs(v-axis)<clearance);
     for(let i=0;i<(mobileQuality?60:260);i++){
       const x=(rand()-.5)*1900,z=(rand()-.5)*1900;
       // Keep road corridors and the central Kheha market/play area clear.
-      if(Math.abs(x%150)<17||Math.abs(z%150)<17)continue;
+      if(onRoadCorridor(x,27)||onRoadCorridor(z,27))continue;
       if(Math.abs(x)<75&&Math.abs(z)<115)continue;
       const type=i%3,mesh=shrubInstances[type],idx=shrubCounts[type]++;
       dummy.position.set(x,.48,z);const scale=.65+rand()*.9;
@@ -318,7 +322,7 @@ function Game() {
     shrubInstances.forEach((mesh,i)=>{mesh.count=shrubCounts[i];mesh.instanceMatrix.needsUpdate=true;});
     for(let i=0;i<(mobileQuality?120:1250);i++){
       const x=(rand()-.5)*1950,z=(rand()-.5)*1950;
-      if(Math.abs(x%150)<13||Math.abs(z%150)<13)continue;
+      if(onRoadCorridor(x,24)||onRoadCorridor(z,24))continue;
       if(Math.abs(x)<65&&Math.abs(z)<105)continue;
       dummy.position.set(x,.12,z);dummy.scale.set(.65+rand()*.8,.65+rand()*.9,.65+rand()*.8);
       dummy.rotation.y=rand()*Math.PI*2;dummy.updateMatrix();grassInstances.setMatrixAt(grassCount++,dummy.matrix);
@@ -336,7 +340,7 @@ function Game() {
     let placedPalms=0;
     for(let i=0;i<palmCount;i++){
       const x=(rand()-.5)*1750,z=(rand()-.5)*1750;
-      if(Math.abs(x%150)<20||Math.abs(z%150)<20)continue;
+      if(onRoadCorridor(x,30)||onRoadCorridor(z,30))continue;
       if(Math.abs(x)<100&&Math.abs(z)<130)continue;
       const palmIndex=placedPalms++,scale=.78+rand()*.48;
       dummy.position.set(x,2.9*scale,z);dummy.scale.setScalar(scale);dummy.rotation.z=(rand()-.5)*.16;dummy.updateMatrix();palmTrunks.setMatrixAt(palmIndex,dummy.matrix);
@@ -1370,8 +1374,9 @@ function Game() {
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
-      // Full in-game day lasts eight real minutes, beginning at 08:00.
-      const gameHours=(21+clock.elapsedTime/20)%24;
+      // Default to noon; an admin override can freeze the clock at a chosen time.
+      const adminOverride=window.__artyAdminClock;
+      const gameHours=adminOverride?.enabled?adminOverride.hours:(12+clock.elapsedTime/20)%24;
       const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
       sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
       sun.intensity=.08+daylight*2.55;sun.color.setRGB(.58+.42*daylight,.66+.31*daylight,.94-.35*daylight);
@@ -1379,8 +1384,8 @@ function Game() {
       skyMaterial.color.copy(scene.background);
       const hemi=scene.children.find(o=>o.isHemisphereLight);if(hemi)hemi.intensity=.22+daylight*.82;
       const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.10+daylight*.17;
-      streetLightPool.forEach(light=>{light.intensity=(1-daylight*.88)*(mobileQuality?8:13);});
-      neonPools.forEach((light,i)=>{light.intensity=(1-daylight*.82)*(mobileQuality?4:7)*(i%2===0?.92:1);});
+      streetLightPool.forEach(light=>{light.intensity=(1-daylight*.84)*(mobileQuality?11:16);});
+      neonPools.forEach((light,i)=>{light.intensity=(1-daylight*.78)*(mobileQuality?5:8)*(i%2===0?.92:1);});
       const signalPhase=Math.floor(clock.elapsedTime/6)%3;
       trafficSignals.forEach(lamps=>lamps.forEach((material,i)=>{material.emissiveIntensity=i===signalPhase?1.35:.035;}));
       const timeNode=document.getElementById('world-clock');
@@ -1520,9 +1525,9 @@ renderer.render(scene,camera);
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
-      <div className="player-card"><div className="avatar">KC</div><div className="player-info"><b>KHAHA BANHPHIL CITY</b><small>OPEN WORLD • NIGHT DISTRICT • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
+      <div className="player-card"><div className="avatar">KC</div><div className="player-info"><b>KHAHA BANHPHIL CITY</b><small>OPEN WORLD • THAI CITY DISTRICT • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
       <div className="server-pill"><i/> KHEHA BANG PHLI • SAMUT PRAKAN</div>
-      <div className="world-clock-pill">🌙 <b id="world-clock">21:00</b></div>
+      <div className="world-clock-pill">☀️ <b id="world-clock">12:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
       <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
@@ -1546,6 +1551,7 @@ renderer.render(scene,camera);
     </nav>
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'SIMCITY • ADMIN BUILD MODE'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
         <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>แผนที่เมืองภายในเกม • ตำแหน่งผู้เล่นแบบเรียลไทม์</small></div>
         <div className="world-map-view" aria-label="แผนที่เมืองจำลอง">
@@ -1557,7 +1563,7 @@ renderer.render(scene,camera);
         <small className="map-disclaimer">ผังจำลองจากโครงสร้างเมืองในเกม ไม่ใช่ภาพดาวเทียมหรือข้อมูล GIS ที่สำรวจจริง</small>
       </div>}
       {panel==='graphics' && <div className="panel-content graphics-settings"><div className="info-card"><b>🎮 กราฟิกแบบปรับตามกำลังเครื่อง</b><p>อุปกรณ์: RAM โดยประมาณ {navigator.deviceMemory||'ไม่เปิดเผย'} GB • การตั้งค่า Auto จะเลือกคุณภาพตามข้อมูลที่เบราว์เซอร์รายงาน ซึ่งอาจไม่ตรงกับ RAM จริง</p></div><div className="panel-grid">{[['auto','⚙️','อัตโนมัติ'],['low','📱','Low • RAM 2GB'],['balanced','🏙️','Balanced • RAM 3–4GB'],['high','✨','High • RAM 6–8GB']].map(([mode,icon,label])=><button key={mode} className={graphicsMode===mode?'selected':''} onClick={()=>setGraphicsMode(mode)}><b>{icon}</b>{label}{graphicsMode===mode?' ✓':''}</button>)}</div><div className="info-card"><b>ระบบ Adaptive Quality</b><p>ปรับความละเอียดการเรนเดอร์ เงา และระยะหมอกตามโปรไฟล์ • เครื่อง RAM 2GB จะถูกจำกัด High เพื่อป้องกันอาการหน่วงและหน่วยความจำเต็ม</p><small>โหมดปัจจุบัน: {graphicsMode==='auto'?'Auto':graphicsMode.toUpperCase()}</small></div></div>}
-      {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
+      {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}{isGameAdmin&&<button onClick={()=>setPanel('time')}><b>🕒</b>ควบคุมเวลาแอดมิน</button>}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
       {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยัง Siam Bay General Hospital (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,630)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>ขับรถไปยังลานหน้า Grand Siam Mall แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
       {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
