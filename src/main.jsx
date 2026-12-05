@@ -137,6 +137,43 @@ function Game() {
       box(3.9,.12,.18,mat(0x5b3926),x,.85,z-1.58,false);
       for(let k=0;k<4;k++) box(.45,.4,.45,mat([0xd9a64a,0x8cbb65,0xc95e45,0xe8d8b0][k]),x-1.3+k*.85,1.08,z-1.58,false);
     }
+    // Thai roadside infrastructure: utility poles, overhead cables, traffic signals and street furniture.
+    const utilityMat=mat(0x555b5c,.9), cableMat=new THREE.MeshStandardMaterial({color:0x24292d,roughness:.8});
+    for(let side of [-1,1]){
+      for(let z=-96;z<=96;z+=32){
+        const pole=new THREE.Group();
+        const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.13,.18,7.8,8),utilityMat);shaft.position.y=3.9;shaft.castShadow=true;pole.add(shaft);
+        const cross=new THREE.Mesh(new THREE.BoxGeometry(2.1,.12,.16),utilityMat);cross.position.set(0,6.8,0);pole.add(cross);
+        for(let k=-1;k<=1;k++){
+          const ins=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,.45,8),mat(0xddd7c7));ins.position.set(k*.7,7.05,0);pole.add(ins);
+        }
+        pole.position.set(side*13.8,0,z);scene.add(pole);
+      }
+      const points=[];
+      for(let z=-96;z<=96;z+=32)points.push(new THREE.Vector3(side*13.8,7.1,z));
+      const cable=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points),80,.025,5,false),cableMat);scene.add(cable);
+      const cable2=new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(p.x+.32,p.y-.55,p.z))),80,.018,5,false),cableMat);scene.add(cable2);
+    }
+    // Traffic lights at the central Thai town junction.
+    for(const [x,z] of [[-9,-13],[9,13]]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(.09,.12,5.4,8),utilityMat);post.position.set(x,2.7,z);scene.add(post);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(.48,1.35,.38),mat(0x20282d));head.position.set(x,4.65,z);scene.add(head);
+      for(let i=0;i<3;i++){
+        const colors=[0xe33e35,0xe9b63e,0x36c66b];
+        const bulb=new THREE.Mesh(new THREE.SphereGeometry(.14,10,8),new THREE.MeshStandardMaterial({color:colors[i],emissive:colors[i],emissiveIntensity:i===2?.45:.08}));
+        bulb.position.set(x,5.08-i*.42,z+.21);scene.add(bulb);
+      }
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(2.8,.1,.1),utilityMat);arm.position.set(x+(x<0?1.25:-1.25),5.15,z);scene.add(arm);
+    }
+    // Roadside planters and small public bins add scale and detail to the walkable streets.
+    for(let side of [-1,1])for(let z=-90;z<=90;z+=24){
+      const planter=box(1.5,.55,1.5,mat(0x8b8170),side*11.2,.28,z,false);
+      const shrub=new THREE.Mesh(new THREE.DodecahedronGeometry(.72,1),mat(z%48?0x477b43:0x568c4c));shrub.position.set(side*11.2,.95,z);shrub.castShadow=true;scene.add(shrub);
+      if(z%48===0){
+        const bin=box(.55,.9,.55,mat(0x34736c),side*10.8,.48,z+5,false);
+        box(.6,.08,.6,mat(0x252d31),side*10.8,.95,z+5,false);
+      }
+    }
     // Road markings, curb stones, crosswalk and street lamps.
     for(let side of [-1,1]){
       for(let z=-105;z<95;z+=7) box(.22,.16,5.8,mat(0x8b8980),side*7.75,.12,z,false);
