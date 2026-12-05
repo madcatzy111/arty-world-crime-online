@@ -308,15 +308,15 @@ function Game() {
     const dummy=new THREE.Object3D();
     let shrubCounts=[0,0,0], grassCount=0, seed=9137;
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-    const roadAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
-    const onRoadCorridor=(v,clearance=25)=>roadAxes.some(axis=>Math.abs(v-axis)<clearance);
+    const foliageRoadAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
+    const onRoadCorridor=(v,clearance=25)=>foliageRoadAxes.some(axis=>Math.abs(v-axis)<clearance);
     // Planting is laid out in deliberate verge strips beside roads and in park pockets,
     // rather than scattered randomly across carriageways or building lots.
     const plantingSites=[];
-    for(const axis of roadAxes){
+    for(const axis of foliageRoadAxes){
       for(let side of [-1,1]){
         for(let along=-660;along<=660;along+=92){
-          if(roadAxes.some(cross=>Math.abs(along-cross)<24))continue;
+          if(foliageRoadAxes.some(cross=>Math.abs(along-cross)<24))continue;
           let x=axis+side*36+(rand()-.5)*3;
           let z=along+(rand()-.5)*8;
           if(Math.abs(x)<92&&Math.abs(z)<132)continue;
