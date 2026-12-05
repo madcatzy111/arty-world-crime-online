@@ -24,8 +24,8 @@ function Game() {
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
   const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
   const chooseOutfit = (outfit,color) => { changeProfile({outfit});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
-  const startMission = name => { setActiveMission(name);setNotice('รับภารกิจ '+name+' แล้ว'); };
-  const finishMission = () => { if(!activeMission)return;changeProfile({cash:profile.cash+750,xp:profile.xp+100,completed:profile.completed+1});setActiveMission('');setNotice('ภารกิจสำเร็จ! ได้รับ ฿750 และ 100 XP'); };
+  const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
+  useEffect(()=>{const arrived=()=>{setActiveMission('');setProfile(p=>({...p,cash:p.cash+750,xp:p.xp+100,completed:p.completed+1}));setNotice('ถึงจุดหมายแล้ว! ภารกิจสำเร็จ รับ ฿750 และ 100 XP');};window.addEventListener('game-mission-arrived',arrived);return()=>window.removeEventListener('game-mission-arrived',arrived);},[]);
 
   const drivingRef = useRef(false);
   const speedRef = useRef(speed);
@@ -72,8 +72,8 @@ function Game() {
     const memoryGB = navigator.deviceMemory || 4;
     const cpuCores = navigator.hardwareConcurrency || 4;
     const lowEndDevice = mobileQuality && (memoryGB <= 4 || cpuCores <= 4);
-    const renderer = new THREE.WebGLRenderer({ antialias: false, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.72 : 0.95) : 1.65));
+    const renderer = new THREE.WebGLRenderer({ antialias: !lowEndDevice, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.78 : 1.08) : 1.8));
     renderer.setSize(host.clientWidth, host.clientHeight);
     renderer.shadowMap.enabled = !mobileQuality;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -911,6 +911,12 @@ function Game() {
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const assetWorldPosition=new THREE.Vector3();
+    let missionDestination=null;
+    const missionMarker=new THREE.Group();
+    const markerRing=new THREE.Mesh(new THREE.TorusGeometry(5,.35,8,36),new THREE.MeshBasicMaterial({color:0xffd45e}));markerRing.rotation.x=Math.PI/2;markerRing.position.y=.25;missionMarker.add(markerRing);
+    const markerBeam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,9,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.48}));markerBeam.position.y=5;missionMarker.add(markerBeam);missionMarker.visible=false;scene.add(missionMarker);
+    const onStartMission=e=>{missionDestination={x:e.detail.x,z:e.detail.z};missionMarker.position.set(e.detail.x,0,e.detail.z);missionMarker.visible=true;};
+    window.addEventListener('game-start-mission',onStartMission);
     const clock=new THREE.Clock();
     const hemiScene=scene;
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint'};
@@ -966,6 +972,7 @@ function Game() {
         if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-1320,1320);player.position.z=THREE.MathUtils.clamp(nz,-1320,1320);}
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
+      if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
       legs.forEach((leg,i)=>{leg.rotation.x=drivingRef.current?-.18:(moving?Math.sin(animation+i*Math.PI)*.55:0);});
       arms.forEach((arm,i)=>{arm.rotation.x=drivingRef.current?-.12:(moving?-Math.sin(animation+i*Math.PI)*.4:0);});
@@ -1001,7 +1008,7 @@ function Game() {
       renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);ro.disconnect();window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
@@ -1049,8 +1056,8 @@ function Game() {
     </nav>
     {panel && <section className="game-panel">
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
-      {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}</div>}
-      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุในเคหะบางพลี</b><p>รับงานส่งของในเมือง รับค่าตอบแทน ฿750 + 100 XP</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุในเคหะบางพลี')}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 ช่วยเหลือผู้โดยสาร</b><p>ภารกิจเสริมสำหรับผู้เล่นสายขับรถ</p><button disabled={!!activeMission} onClick={()=>startMission('ช่วยเหลือผู้โดยสาร')}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>โหมดทดสอบภารกิจ — กดจบงานเพื่อทดสอบการรับรางวัล</p><button onClick={finishMission}>จบภารกิจ (ทดสอบ)</button></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
+      {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
+      {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลบางพลี</b><p>เดินทางไปยังจุดหมายโรงพยาบาล (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลบางพลี',660,700)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Community Mall</b><p>เดินทางไปยังลานหน้าศูนย์การค้าบางพลี แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Community Mall',680,-760)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
       {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
       {panel==='home' && <div className="panel-grid">{[['🏠','ห้องเช่าเคหะบางพลี',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
