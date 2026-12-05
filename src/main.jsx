@@ -586,6 +586,30 @@ function Game() {
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.035),mat(0xe9e8dc));plate.position.set(0,.56,2.17);car.add(plate);
       car.position.set(x,0,z);car.rotation.y=rotation;scene.add(car);return car;
     };
+    // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
+    const policeVehicle=(x,z,rotation=0)=>{
+      const patrol=vehicle(x,z,0xf0f0e9,rotation);
+      const navy=mat(0x172e4c,.42,.22),white=mat(0xf4f3eb,.48,.08);
+      const red=new THREE.MeshStandardMaterial({color:0xe33b35,emissive:0x7d0908,emissiveIntensity:.8});
+      const blue=new THREE.MeshStandardMaterial({color:0x287bff,emissive:0x124cff,emissiveIntensity:1.15});
+      const add=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);o.castShadow=!mobileQuality;patrol.add(o);return o;};
+      // Deep-blue lower body stripe on both doors.
+      for(const side of [-1,1]){
+        add(new THREE.BoxGeometry(.035,.2,1.72),navy,side*1.035,.78,-.12);
+        add(new THREE.BoxGeometry(.045,.43,.48),white,side*1.045,.91,-.12);
+        add(new THREE.CircleGeometry(.16,20),navy,side*1.073,.94,-.12).rotation.y=Math.PI/2;
+        add(new THREE.BoxGeometry(.035,.08,.54),white,side*1.04,.68,-.12);
+      }
+      // Compact roof-mounted red/blue emergency lightbar.
+      add(new RoundedBoxGeometry(1.12,.13,.32,4,.055),navy,0,1.94,-.2);
+      add(new RoundedBoxGeometry(.43,.18,.28,4,.07),red,-.29,2.08,-.2);
+      add(new RoundedBoxGeometry(.43,.18,.28,4,.07),blue,.29,2.08,-.2);
+      // Antenna and front push bar.
+      add(new THREE.CylinderGeometry(.018,.025,.42,8),navy,0,2.13,-.72);
+      add(new THREE.BoxGeometry(1.72,.1,.12),navy,0,.43,2.2);
+      patrol.userData={...(patrol.userData||{}),vehicleType:"thai-police-patrol"};
+      return patrol;
+    };
     // Detailed Thai single-cab pickup truck: separate cabin, cargo bed, wheel arches and lamps.
     const pickupVehicle=(x,z,color=0xd8d8d2,rotation=0)=>{
       const truck=new THREE.Group();
@@ -635,7 +659,7 @@ function Game() {
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
-      const car=(i%4===1||i%4===3)?pickupVehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
+      const car=i===2?policeVehicle(i%2?-5.1:5.1,z,i%2?0:Math.PI):(i%4===1||i%4===3)?pickupVehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
       traffic.push({mesh:car,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
     }
     // Light ambient traffic on outer arterial roads, with independent district routes.
