@@ -310,22 +310,43 @@ function Game() {
     const rand=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
     const roadAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
     const onRoadCorridor=(v,clearance=25)=>roadAxes.some(axis=>Math.abs(v-axis)<clearance);
-    for(let i=0;i<(mobileQuality?60:260);i++){
-      const x=(rand()-.5)*1900,z=(rand()-.5)*1900;
-      // Keep road corridors and the central Kheha market/play area clear.
+    // Planting is laid out in deliberate verge strips beside roads and in park pockets,
+    // rather than scattered randomly across carriageways or building lots.
+    const plantingSites=[];
+    for(const axis of roadAxes){
+      for(let side of [-1,1]){
+        for(let along=-660;along<=660;along+=92){
+          if(roadAxes.some(cross=>Math.abs(along-cross)<24))continue;
+          let x=axis+side*36+(rand()-.5)*3;
+          let z=along+(rand()-.5)*8;
+          if(Math.abs(x)<92&&Math.abs(z)<132)continue;
+          plantingSites.push([x,z]);
+        }
+      }
+    }
+    // Small green pockets in residential blocks and beside the market plaza.
+    for(const [cx,cz] of [[-690,-690],[690,-690],[-690,690],[690,690],[-690,0],[690,0],[0,-690],[0,690]]){
+      for(let row=-2;row<=2;row++)for(let col=-2;col<=2;col++){
+        plantingSites.push([cx+col*8+(rand()-.5)*2,cz+row*8+(rand()-.5)*2]);
+      }
+    }
+    const maxShrubs=mobileQuality?60:260;
+    for(let i=0;i<Math.min(maxShrubs,plantingSites.length);i++){
+      const [x,z]=plantingSites[i];
       if(onRoadCorridor(x,27)||onRoadCorridor(z,27))continue;
-      if(Math.abs(x)<75&&Math.abs(z)<115)continue;
       const type=i%3,mesh=shrubInstances[type],idx=shrubCounts[type]++;
-      dummy.position.set(x,.48,z);const scale=.65+rand()*.9;
-      dummy.scale.set(scale,.55+rand()*.65,scale);dummy.rotation.y=rand()*Math.PI*2;dummy.updateMatrix();
+      dummy.position.set(x,.48,z);const scale=.65+rand()*.55;
+      dummy.scale.set(scale,.5+rand()*.45,scale);dummy.rotation.y=rand()*Math.PI*2;dummy.updateMatrix();
       mesh.setMatrixAt(idx,dummy.matrix);
     }
     shrubInstances.forEach((mesh,i)=>{mesh.count=shrubCounts[i];mesh.instanceMatrix.needsUpdate=true;});
-    for(let i=0;i<(mobileQuality?120:1250);i++){
-      const x=(rand()-.5)*1950,z=(rand()-.5)*1950;
+    const maxGrass=mobileQuality?120:1250;
+    for(let i=0;i<Math.min(maxGrass,plantingSites.length*2);i++){
+      const [baseX,baseZ]=plantingSites[i%plantingSites.length];
+      const x=baseX+(rand()-.5)*12,z=baseZ+(rand()-.5)*12;
       if(onRoadCorridor(x,24)||onRoadCorridor(z,24))continue;
       if(Math.abs(x)<65&&Math.abs(z)<105)continue;
-      dummy.position.set(x,.12,z);dummy.scale.set(.65+rand()*.8,.65+rand()*.9,.65+rand()*.8);
+      dummy.position.set(x,.12,z);dummy.scale.set(.55+rand()*.45,.55+rand()*.55,.55+rand()*.45);
       dummy.rotation.y=rand()*Math.PI*2;dummy.updateMatrix();grassInstances.setMatrixAt(grassCount++,dummy.matrix);
     }
     grassInstances.count=grassCount;grassInstances.instanceMatrix.needsUpdate=true;
