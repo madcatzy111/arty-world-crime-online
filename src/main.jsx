@@ -1065,6 +1065,28 @@ function Game() {
       }
     });
 
+    // CC0 GLB city dressing: supermarket, apartment and tropical palms.
+    loadOptionalModel('/assets/models/supermarket.glb',gltf=>{
+      const market=prepareModel(gltf.scene,{height:12});
+      market.position.set(-690,0,760);
+      market.rotation.y=Math.PI;
+      scene.add(market);
+      buildingBlockers.push([-690,760,24,20]);
+    });
+    loadOptionalModel('/assets/models/apartment.glb',gltf=>{
+      const apartment=prepareModel(gltf.scene,{height:28});
+      apartment.position.set(-735,0,690);
+      scene.add(apartment);
+      buildingBlockers.push([-735,690,24,22]);
+    });
+    loadOptionalModel('/assets/models/palm-tree.glb',gltf=>{
+      [[-705,0,730],[-675,0,745],[-650,0,765],[-625,0,745]].forEach(([x,y,z],i)=>{
+        const tree=prepareModel(gltf.scene,{height:9});
+        tree.position.set(x,y,z);
+        tree.rotation.y=i*Math.PI*.5;
+        scene.add(tree);
+      });
+    });
     // Collision blockers around building footprints.
     const blockers=[...buildingBlockers];
     // Admin World Builder: editable prefab transforms persist locally on this device.
