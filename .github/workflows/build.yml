@@ -47,6 +47,10 @@ jobs:
           download_model "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" "pickup.glb" 1850000
           download_model "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" "motorcycle.glb" 2100000
           download_model "https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f" "palm-tree.glb" 3400000
+          download_model "https://cdn.mint.gg/owned-artifacts/781544459e0c069e93fd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6" "sedan.glb" 1850000
+          download_model "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" "police-car.glb" 1700000
+          download_model "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed" "pedestrian.glb" 1400000
+          download_model "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f" "thai-shophouse.glb" 2300000
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
