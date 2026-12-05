@@ -63,11 +63,37 @@ function Game() {
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
     const concreteMap=makeNoiseTexture('#aaa89f',28);concreteMap.repeat.set(4,35);
     const terrainMap=makeNoiseTexture('#71885a',34);terrainMap.repeat.set(85,85);
+    // Convert the procedural surface grain into tangent-space normal maps.
+    // This adds real light-response detail without downloading large texture assets.
+    const makeNormalTexture=(source,strength=2.2)=>{
+      const canvas=source.image,ctx=canvas.getContext('2d'),w=canvas.width,h=canvas.height;
+      const pixels=ctx.getImageData(0,0,w,h).data,normalCanvas=document.createElement('canvas');
+      normalCanvas.width=w;normalCanvas.height=h;
+      const nctx=normalCanvas.getContext('2d'),out=nctx.createImageData(w,h);
+      const sample=(x,y)=>pixels[(Math.max(0,Math.min(h-1,y))*w+Math.max(0,Math.min(w-1,x)))*4];
+      for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+        const dx=(sample(x+1,y)-sample(x-1,y))/255*strength;
+        const dy=(sample(x,y+1)-sample(x,y-1))/255*strength;
+        const nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz),i=(y*w+x)*4;
+        out.data[i]=(nx/len*.5+.5)*255;
+        out.data[i+1]=(ny/len*.5+.5)*255;
+        out.data[i+2]=(nz/len*.5+.5)*255;
+        out.data[i+3]=255;
+      }
+      nctx.putImageData(out,0,0);
+      const texture=new THREE.CanvasTexture(normalCanvas);
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+      texture.colorSpace=THREE.NoColorSpace;
+      return texture;
+    };
+    const asphaltNormal=makeNormalTexture(asphaltMap.image,2.8);
+    const concreteNormal=makeNormalTexture(concreteMap.image,1.8);
+    const terrainNormal=makeNormalTexture(terrainMap.image,1.25);
     const textureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:8);
-    [asphaltMap,concreteMap,terrainMap].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
-    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,roughness:1});
-    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,bumpMap:asphaltMap,bumpScale:0.045,roughness:0.98});
-    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,bumpMap:concreteMap,bumpScale:0.025,roughness:0.96});
+    [asphaltMap,concreteMap,terrainMap,asphaltNormal,concreteNormal,terrainNormal].forEach(tex=>{tex.anisotropy=textureAnisotropy;tex.needsUpdate=true;});
+    const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(.22,.22),roughness:1});
+    const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(.34,.34),roughness:0.98});
+    const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(.24,.24),roughness:0.96});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
