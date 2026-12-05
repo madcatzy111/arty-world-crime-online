@@ -1345,6 +1345,23 @@ function Game() {
   const startStick=e=>{e.preventDefault();e.stopPropagation();joystickRef.current=e.currentTarget;e.currentTarget.setPointerCapture?.(e.pointerId);const r=e.currentTarget.getBoundingClientRect();const move=ev=>{const p=ev.touches?ev.touches[0]:ev;const dx=p.clientX-(r.left+r.width/2),dy=p.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};move(e);};
   const moveStick=e=>{if(!joystickRef.current)return;e.preventDefault();const r=joystickRef.current.getBoundingClientRect();const dx=e.clientX-(r.left+r.width/2),dy=e.clientY-(r.top+r.height/2);const len=Math.max(1,Math.hypot(dx,dy));touch.current.x=Math.max(-1,Math.min(1,dx/len));touch.current.y=Math.max(-1,Math.min(1,dy/len));};
   const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;};
+  // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
+  useEffect(()=>{
+    const releaseAll=()=>{
+      input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false};
+      touch.current={x:0,y:0,active:false};
+      joystickRef.current=null;
+      setSpeed(false);
+    };
+    const onVisibility=()=>{if(document.visibilityState!=='visible')releaseAll();};
+    window.addEventListener('blur',releaseAll);
+    document.addEventListener('visibilitychange',onVisibility);
+    return ()=>{
+      window.removeEventListener('blur',releaseAll);
+      document.removeEventListener('visibilitychange',onVisibility);
+    };
+  },[]);
+
   const startLook=e=>{if(builderModeRef.current)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
   const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
