@@ -141,7 +141,8 @@ func _build_city() -> void:
 	for row_index in range(6):
 		var x := -180 + row_index * 72
 		for z in range(-180, 181, 72):
-			if abs(x) < 25 and abs(z) < 25:
+			# Reserve landmark plots so signature buildings never overlap procedural blocks.
+			if (abs(x) <= 36 and abs(z) <= 36) or (x == -108 and z == 36) or (x == 108 and z == 36) or (x == -180 and z == -36) or (x == 180 and z == -36) or (abs(x) == 36 and z == 108):
 				continue
 			var width := rng.randf_range(17.0, 25.0)
 			var depth := rng.randf_range(17.0, 25.0)
