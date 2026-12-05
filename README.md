@@ -6,7 +6,9 @@ A standalone Thailand-inspired open-world TPS roleplay game. This project is ind
 - Third-person camera with free 360-degree orbit
 - Realistic-stylized hybrid 2.5D/3D visuals: ACES tone mapping, higher-resolution shadows, textured asphalt/concrete, facade details, street lamps, market stalls, sky and cloud dressing
 - Detailed third-person avatar with facial features, clothing layers, backpack and animated limbs
-- Seamless-feeling open-world prototype with streamed/procedural environment foundations
+- Expanded 1.5 km x 1.5 km continuous-feeling Thailand-inspired prototype map
+- Kheha Bang Phli residential district inspired by Samut Prakan, with apartment blocks, shophouses, park, market, canal-side community and industrial outskirts
+- Ring road and connected road grid linking districts
 - Mobile landscape controls and desktop keyboard/mouse support
 - Future systems: multiplayer, roleplay jobs, vehicles, missions, housing, economy and separate deathmatch arenas
 
@@ -21,4 +23,4 @@ npm install
 npm run dev
 ```
 
-Current visual milestone: 0.2.0. This is a procedural visual prototype using Three.js geometry and generated surface textures; it is not yet a finished photorealistic asset pack. The first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
+Current map milestone: 0.3.0. This is a procedural visual prototype using Three.js geometry and generated surface textures; it is not yet a finished photorealistic asset pack. The first milestone is a playable single-player TPS foundation. MMO networking, persistence, vehicles and combat are planned milestones, not represented as complete in this prototype.
