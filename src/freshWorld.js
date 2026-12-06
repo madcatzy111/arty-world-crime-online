@@ -1,4 +1,6 @@
 import * as THREE from 'three';
+import RAPIER from '@dimforge/rapier3d-compat';
+import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
@@ -43,6 +45,25 @@ export function createFreshWorld(host) {
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
+  // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
+  const pmremGenerator=new THREE.PMREMGenerator(renderer);
+  pmremGenerator.compileEquirectangularShader();
+  let hdriEnvironmentTarget=null;
+  let worldDisposed=false;
+  const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
+  scene.environmentIntensity=mobile?0.58:0.9;
+  new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
+    if(worldDisposed){texture.dispose();return;}
+    try{
+      texture.mapping=THREE.EquirectangularReflectionMapping;
+      hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
+      scene.environment=hdriEnvironmentTarget.texture;
+      scene.environmentIntensity=mobile?0.58:0.9;
+      scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
+      console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
+    }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
+    texture.dispose();
+  },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
@@ -120,10 +141,10 @@ export function createFreshWorld(host) {
     return value;
   };
   const mat=(color,roughness=0.88,extra={},cache=true)=>{
-    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,...extra});
+    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});
     const key=JSON.stringify([materialKeyValue(color),roughness,materialKeyValue(extra)]);
     let material=materialCache.get(key);
-    if(!material){material=new THREE.MeshStandardMaterial({color,roughness,...extra});materialCache.set(key,material);}
+    if(!material){material=new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});materialCache.set(key,material);}
     return material;
   };
   // These base materials receive unique canvas maps and must not be shared with cached variants.
@@ -821,6 +842,54 @@ export function createFreshWorld(host) {
   const distanceManagedBuildings=[];
   const worldSolidObjects=new Set(),worldCollisionBoxes=[];
   let collisionRefreshTimer=0;
+  // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
+  let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierStaticColliderSignature=null,rapierReady=false,rapierLastPosition=null;
+  const syncRapierStaticColliders=()=>{
+    if(!rapierWorld||!rapierReady)return;
+    // Avoid destroying and recreating every fixed body when a collision-cache refresh
+    // produces the same bounds. This prevents needless physics-world churn on phones.
+    const signature=worldCollisionBoxes.map(({bounds:b})=>[
+      b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z
+    ].map(value=>Math.round(value*100)/100).join(',')).join(';');
+    if(signature===rapierStaticColliderSignature)return;
+    for(const body of rapierStaticBodies)rapierWorld.removeRigidBody(body);
+    rapierStaticBodies=[];
+    for(const item of worldCollisionBoxes){
+      const b=item.bounds;
+      const sx=(b.max.x-b.min.x)/2,sy=(b.max.y-b.min.y)/2,sz=(b.max.z-b.min.z)/2;
+      if(sx<0.08||sy<0.08||sz<0.08||sx>90||sy>45||sz>90)continue;
+      const body=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2));
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(sx,sy,sz).setFriction(0.82),body);
+      rapierStaticBodies.push(body);
+    }
+    rapierStaticColliderSignature=signature;
+  };
+  const initializeRapierPhysics=async()=>{
+    try{
+      await RAPIER.init();
+      if(worldDisposed)return;
+      rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
+      rapierWorld.timestep=1/60;
+      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
+      rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
+      rapierController=rapierWorld.createCharacterController(0.025);
+      rapierController.setSlideEnabled(true);
+      rapierController.setMaxSlopeClimbAngle(Math.PI/4);
+      rapierController.setMinSlopeSlideAngle(Math.PI/4);
+      rapierController.setApplyImpulsesToDynamicBodies(true);
+      rapierLastPosition={x:player.position.x,z:player.position.z};
+      rapierReady=true;
+      syncRapierStaticColliders();
+      window.__artyPhysics={engine:'Rapier3D',ready:true,version:'0.17',controller:'capsule'};
+      console.info('[ArtyWorld] Rapier3D character physics ready');
+    }catch(error){
+      rapierReady=false;
+      window.__artyPhysics={engine:'Rapier3D',ready:false,fallback:'legacy collision'};
+      console.warn('[ArtyWorld] Rapier3D initialization failed; legacy collision remains active.',error);
+    }
+  };
   const registerWorldSolid=object=>{if(object?.userData?.worldSolid){worldSolidObjects.add(object);collisionRefreshTimer=1;}};
   window.addEventListener('game-world-collider-register',event=>registerWorldSolid(event.detail?.object));
   function rebuildWorldCollisionCache(){
@@ -836,6 +905,7 @@ export function createFreshWorld(host) {
       else addCollider(root);
     }
     collisionRefreshTimer=1.0;
+    syncRapierStaticColliders();
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
@@ -1964,7 +2034,6 @@ export function createFreshWorld(host) {
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
-    if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
     const buildings = [
@@ -2717,6 +2786,7 @@ export function createFreshWorld(host) {
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   populateImportedModels();
 
+  void initializeRapierPhysics();
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
   const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
@@ -3062,6 +3132,25 @@ export function createFreshWorld(host) {
         model.visible=(dx*dx+dz*dz)<=limitSq;
       }
     }
+    if(rapierReady&&rapierWorld&&rapierController&&rapierPlayerBody&&rapierPlayerCollider){
+      if(activeVehicle||ragdollActive){
+        // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
+        // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.8,z:player.position.z});
+        rapierWorld.step();
+        rapierLastPosition={x:player.position.x,z:player.position.z};
+      }else{
+        const previous=rapierLastPosition||{x:player.position.x,z:player.position.z};
+        const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
+        rapierController.computeColliderMovement(rapierPlayerCollider,desired);
+        const movement=rapierController.computedMovement();
+        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
+        rapierWorld.step();
+        const physicsPosition=rapierPlayerBody.translation();
+        player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
+        rapierLastPosition={x:physicsPosition.x,z:physicsPosition.z};
+      }
+    }
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
     }catch(error){
@@ -3072,6 +3161,10 @@ export function createFreshWorld(host) {
   animate();
 
   return ()=>{
+    worldDisposed=true;
+    if(rapierWorld){try{rapierWorld.free();}catch{}}
+    if(hdriEnvironmentTarget)hdriEnvironmentTarget.dispose();
+    pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
