@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -47,13 +48,13 @@ export function createFreshWorld(host) {
   if(getComputedStyle(host).position==='static')host.style.position='relative';
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
-  const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,20),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
+  const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,48,32),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
   skyDome.userData.dynamic=true;scene.add(skyDome);
-  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,24,16),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
+  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,32,24),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
   sunDisc.position.set(-360,260,-720);sunDisc.userData.dynamic=true;scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
-  const cloudGeo=new THREE.SphereGeometry(9,mobile?8:12,mobile?6:8);
+  const cloudGeo=new THREE.SphereGeometry(9,mobile?12:18,mobile?8:12);
   for(let i=0;i<(mobile?5:15);i++){
     const cloud=new THREE.Group();
     for(let p=0;p<(mobile?2:5);p++){
@@ -731,7 +732,8 @@ export function createFreshWorld(host) {
     const floorHeight=3.15;
     const height=floors*floorHeight;
     const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
-    addBox(width,height,depth,facade,0,height/2,0,group,true);
+    const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
+    facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
     addBox(width+0.3,0.38,0.38,buildingMats[index%buildingMats.length],0,0.24,depth/2+0.16,group,false);
     // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
@@ -812,10 +814,10 @@ export function createFreshWorld(host) {
   const treeBarkMat=mat(0x62422e,0.96),treeBranchMat=mat(0x674830,0.94),treeTopMat=mat(0x407e43,0.95);
   const treeLeafMaterial=mat(0xffffff,0.94);
   const treeLeafColors=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b];
-  const treeTrunkGeometry=new THREE.CylinderGeometry(0.22,0.38,5.1,mobile?8:14);
-  const treeBranchGeometry=new THREE.CylinderGeometry(0.07,0.15,2.1,mobile?6:9);
-  const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?8:18,mobile?6:13);
-  const treeTopGeometry=new THREE.SphereGeometry(1,mobile?9:20,mobile?7:14);
+  const treeTrunkGeometry=new THREE.CylinderGeometry(0.22,0.38,5.1,mobile?12:18);
+  const treeBranchGeometry=new THREE.CylinderGeometry(0.07,0.15,2.1,mobile?8:12);
+  const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?14:22,mobile?10:16);
+  const treeTopGeometry=new THREE.SphereGeometry(1,mobile?16:24,mobile?12:18);
   const treeInstances={shadow:[],trunk:[],branch:[],leaf:[],top:[]};
   const treeDummy=new THREE.Object3D();
   function recordTreeInstance(bucket,x,y,z,rx,ry,rz,sx,sy,sz,color=null){
@@ -830,7 +832,7 @@ export function createFreshWorld(host) {
       const angle=i*Math.PI/2+0.25;
       recordTreeInstance('branch',x+Math.cos(angle)*0.78*s,4.35*s,z+Math.sin(angle)*0.78*s,Math.sin(angle)*0.48,0,-Math.cos(angle)*0.48,s,s,s);
     }
-    const leafCount=mobile?5:10;
+    const leafCount=mobile?8:12;
     for(let i=0;i<leafCount;i++){
       const angle=i*Math.PI*2/leafCount,radius=(0.9+(i%3)*0.42)*s,leafRadius=(1.5+(i%2)*0.24)*s;
       recordTreeInstance('leaf',x+Math.cos(angle)*radius,5.5*s+(i%3)*0.32*s,z+Math.sin(angle)*radius,0,0,0,leafRadius*1.18,leafRadius*0.76,leafRadius*0.96,treeLeafColors[i%treeLeafColors.length]);
@@ -984,8 +986,8 @@ export function createFreshWorld(host) {
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
     housePlots.push({x:px,z,side,shop});
   }
-  const houseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(14,5.4,20),mat(0xd2c2a6,0.96),housePlots.length);
-  const houseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(15,0.8,21),mat(0x8b6250,0.9),housePlots.length);
+  const houseBodyMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(14,5.4,20,2,0.12),mat(0xd2c2a6,0.96),housePlots.length);
+  const houseRoofMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(15,0.8,21,2,0.1),mat(0x8b6250,0.9),housePlots.length);
   const houseWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,1.35,1.55),darkGlass,housePlots.length*2);
   const houseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,2.1,1.5),mat(0x76523b,0.88),housePlots.length);
   const houseAcMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.82,0.62,1.18),mat(0xd2d7d4,0.72),housePlots.length);
@@ -1878,7 +1880,7 @@ export function createFreshWorld(host) {
       addBox(0.42,0.2,0.12,taillamp,side*0.82,1.05,-2.38,g,false);
     }
     for(const wx of [-1.22,1.22]) for(const wz of [-1.55,1.55]) {
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,12),mat(0x171b20));
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,20),mat(0x171b20));
       wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
     }
     g.position.set(x,0,z);scene.add(g);return g;
