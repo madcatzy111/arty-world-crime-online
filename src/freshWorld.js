@@ -177,10 +177,51 @@ export function createFreshWorld(host) {
     });
     return object;
   }
+  function styleImportedModel(object,file) {
+    const path=file.toLowerCase();
+    let palette;
+    if(path.includes('/buildings/')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
+    else if(path.includes('/nature/')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
+    else if(path.includes('/vehicles/')) palette=[0xc43b32,0xe1e2dc,0x235b9a,0xd2a52e,0x28343d];
+    else if(path.includes('/characters/')) palette=[0x244e8a,0xb64c35,0x3b7952,0xd0a16b,0x393a42];
+    else palette=[0x777777];
+    let index=0;
+    object.traverse(node=>{
+      if(!node.isMesh)return;
+      const sourceMaterials=Array.isArray(node.material)?node.material:[node.material];
+      const styled=sourceMaterials.map((source)=>{
+        const material=source.clone();
+        const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
+        // Preserve original packed PBR textures. Give untextured meshes a deliberate,
+        // category-specific palette instead of Three's default white material.
+        if(!material.map && material.color) {
+          let color=palette[index++ % palette.length];
+          if(/window|glass|windshield/.test(label)) color=0x31566a;
+          else if(/roof|tile/.test(label)) color=0x56504a;
+          else if(/trunk|wood|bark/.test(label)) color=0x765033;
+          else if(/leaf|foliage|crown/.test(label)) color=0x397b3b;
+          else if(/road|asphalt|pavement/.test(label)) color=0x343a3d;
+          else if(/line|marking/.test(label)) color=0xe8dfbf;
+          else if(/wheel|tire|rubber/.test(label)) color=0x202326;
+          else if(/skin|face|hand/.test(label)) color=0xc99068;
+          material.color.setHex(color);
+        }
+        if(material.color && material.color.r>0.96 && material.color.g>0.96 && material.color.b>0.96 && !material.map) {
+          material.color.setHex(palette[index++ % palette.length]);
+        }
+        material.needsUpdate=true;
+        return material;
+      });
+      node.material=Array.isArray(node.material)?styled:styled[0];
+      node.castShadow=!mobile;
+      node.receiveShadow=true;
+    });
+  }
   function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model = fitModel(source,height,fitLongest);
+      styleImportedModel(model,file);
       model.position.x=x;
       model.position.z=z;
       model.rotation.y=rotation;
