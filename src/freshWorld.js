@@ -968,13 +968,37 @@ export function createFreshWorld(host) {
     const g=new THREE.Group();
     addBox(2.5,0.85,4.8,mat(color,0.48,{metalness:0.25}),0,0.9,0,g);
     addBox(2.0,0.8,2.4,glass,0,1.65,-0.15,g);
+    const headlamp=mat(0xfff1c5,0.28,{emissive:0xffe5a0,emissiveIntensity:0.35});
+    const taillamp=mat(0xc52c25,0.3,{emissive:0x7d100d,emissiveIntensity:0.22});
+    for(const side of [-1,1]){
+      addBox(0.42,0.2,0.12,headlamp,side*0.82,1.05,2.38,g,false);
+      addBox(0.42,0.2,0.12,taillamp,side*0.82,1.05,-2.38,g,false);
+    }
     for(const wx of [-1.22,1.22]) for(const wz of [-1.55,1.55]) {
       const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,12),mat(0x171b20));
       wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
     }
-    g.position.set(x,0,z);scene.add(g);
+    g.position.set(x,0,z);scene.add(g);return g;
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
+
+  // Ambient traffic follows the four marked lanes on Route 1006.
+  // These are lightweight local cars, independent of the player's drivable vehicles.
+  const ambientTraffic=[];
+  const trafficLanes=[
+    {z:-90.7,dir:1,speed:12.5,colors:[0xe5e8e7,0x3475a8,0xc74b3c]},
+    {z:-82.2,dir:1,speed:16,colors:[0xd9bd57,0x68777b,0xe1e6e8]},
+    {z:-73.8,dir:-1,speed:13.5,colors:[0x3675a2,0xe1e6e8,0xc74b3c]},
+    {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]}
+  ];
+  trafficLanes.forEach((lane,laneIndex)=>{
+    for(let i=0;i<3;i++){
+      const x=lane.dir>0?-690+i*470:690-i*470;
+      const car=makeCar(x,lane.z,lane.colors[i]);
+      car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
+      ambientTraffic.push({car,dir:lane.dir,speed:lane.speed+(i%2)*1.2});
+    }
+  });
 
   // Thai-language district signs, generated locally as canvas textures (no image downloads).
   function makeThaiSign(x,z,title,subtitle,rotation=0) {
@@ -1064,6 +1088,11 @@ export function createFreshWorld(host) {
     raf=requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.04);
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
+    for(const traffic of ambientTraffic){
+      traffic.car.position.x+=traffic.dir*traffic.speed*dt;
+      if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
+      else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
+    }
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const sprint=keys.ShiftLeft||keys.ShiftRight;
