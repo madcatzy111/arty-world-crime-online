@@ -12,13 +12,21 @@ export function createFreshWorld(host) {
   scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
 
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 1.8));
+  // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
+  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
+  const renderer = new THREE.WebGLRenderer({
+    antialias: !mobile,
+    alpha: false,
+    powerPreference: mobile ? 'low-power' : 'high-performance',
+    stencil: false,
+    depth: true,
+    preserveDrawingBuffer: false
+  });
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.82 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
 
@@ -40,8 +48,8 @@ export function createFreshWorld(host) {
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
-  sun.castShadow = true;
-  sun.shadow.mapSize.set(mobile ? 768 : 2048, mobile ? 768 : 2048);
+  sun.castShadow = !mobile;
+  sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
