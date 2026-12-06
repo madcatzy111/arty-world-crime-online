@@ -523,49 +523,55 @@ export function createFreshWorld(host) {
     scene.add(group);
     return {group,angle:group.rotation.y,length};
   }
-  // Route 3268 is now an outer arterial, offset west of the built-up plan.
-  // Short access links reconnect it to Route 1006 and the residential edge without cutting through lots.
-  const route3268=addDiagonalRoad(-680,1250,-520,-260,28,asphalt);
+  // Route 3268 follows the same western alignment shown by the live city map.
+  // The road deck sits above Khlong Bang Pu; the canal remains only beside and below the bridge.
+  const route3268=addDiagonalRoad(-980,1250,-820,-260,28,asphalt);
   for(let z=-245;z<1240;z+=22){
-    const t=(1250-z)/1510,x=-680+160*t;
+    const t=(1250-z)/1510,x=-980+160*t;
     const g=new THREE.Group();
     g.position.set(x,0.018,z);
     g.rotation.y=route3268.angle;
     addBox(0.18,0.025,9,yellowLine,0,0,0,g,false);
     scene.add(g);
   }
-  // Short feeder roads meet the eastern shoulder and enter the urban grid at separate junctions.
+  // Feeder roads connect the arterial to the western edge of the urban street grid.
   for(const z of [95,295,495,695]){
-    const routeX=-680+160*((1250-z)/1510),startX=routeX+14,endX=-400;
+    const routeX=-980+160*((1250-z)/1510),startX=routeX+14,endX=-750;
     const width=endX-startX,centerX=(startX+endX)/2;
     const link=makeEditableMapGroup('ทางเชื่อมถนน 3268 เข้าเมือง','route-3268-link-'+z,centerX,z);
     addBox(width,0.2,10,asphalt,0,-0.13,0,link,false);
     for(let x=startX+12;x<endX;x+=18)addBox(2.8,0.025,0.12,roadMark,x-centerX,0.005,0,link,false);
   }
-  const route3268At1006=-680+160*((1250-(-78))/1510);
+  const route3268At1006=-980+160*((1250-(-78))/1510);
   const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',route3268At1006,-78,route3268.angle);
   addBox(34,0.2,18,asphalt,0,-0.13,0,route3268MainLink,false);
-  // Route 3268 crosses Khlong Bang Pu on a raised, driveable bridge.
-  // Keep the canal water continuous underneath and visible on both sides of the deck.
-  const bridgeCrossZ=735,bridgeCrossX=-680+160*((1250-bridgeCrossZ)/1510);
+  // Raised driveable road deck overlays the canal footprint at the Route 3268 crossing.
+  const bridgeCrossZ=735,bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
   const bridgeRailMat=mat(0x59666b,.55,{metalness:.55},false);
   const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
-  route3268CanalBridge.position.y=0;
-  // Road-grade bridge deck overlays the canal footprint, with water visible on either side.
-  addBox(34,0.2,58,concrete,0,-0.12,0,route3268CanalBridge,false);
-  addBox(31,0.05,56,asphalt,0,0.005,0,route3268CanalBridge,false);
-  addBox(.22,.035,56,roadMark,-14.6,.045,0,route3268CanalBridge,false);
-  addBox(.22,.035,56,roadMark,14.6,.045,0,route3268CanalBridge,false);
-  for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.045,z,route3268CanalBridge,false);
+  route3268CanalBridge.position.y=0.12;
+  addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
+  addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
+  addBox(.22,.035,56,roadMark,-14.6,.69,0,route3268CanalBridge,false);
+  addBox(.22,.035,56,roadMark,14.6,.69,0,route3268CanalBridge,false);
+  for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.69,z,route3268CanalBridge,false);
+  // Sloped approaches connect the raised deck smoothly to the ground-level arterial.
   for(const side of [-1,1]){
-    addBox(0.42,0.95,58,concrete,side*16.6,0.53,0,route3268CanalBridge,false);
-    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.05,0,route3268CanalBridge,false);
-    for(let z=-25;z<=25;z+=5)addBox(0.2,0.85,0.22,bridgeRailMat,side*16.25,0.55,z,route3268CanalBridge,false);
+    const ramp=new THREE.Group();ramp.position.set(0,.27,side*35);ramp.rotation.x=side>0?.057:-.057;
+    route3268CanalBridge.add(ramp);
+    addBox(31,.22,14,asphalt,0,0,0,ramp,false);
+    addBox(.2,.03,14,roadMark,-14.4,.12,0,ramp,false);
+    addBox(.2,.03,14,roadMark,14.4,.12,0,ramp,false);
+  }
+  for(const side of [-1,1]){
+    addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
+    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
+    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,bridgeRailMat,side*16.25,1.05,z,route3268CanalBridge,false);
   }
   for(const z of [-23,23]){
-    for(const x of [-11,11])addBox(2.2,3.0,3.2,concrete,x,-1.55,z,route3268CanalBridge,false);
+    for(const x of [-11,11])addBox(2.2,3.2,3.2,concrete,x,-1.25,z,route3268CanalBridge,false);
   }
-  for(const z of [-29,29])addBox(38,0.55,2.2,concrete,0,-0.22,z,route3268CanalBridge,false);
+  for(const z of [-29,29])addBox(38,0.85,2.2,concrete,0,-0.15,z,route3268CanalBridge,false);
   // Every primary access road and residential street is now an independently editable map object.
   for(const z of [-145,-205]){
     const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
