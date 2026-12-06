@@ -331,10 +331,10 @@ export function createFreshWorld(host) {
   const bridgeDeck=mat(0x777d7c,0.9),bridgeRail=mat(0x59666a,0.72,{metalness:0.22});
   for(const x of [-720,-540,-360,-180,0,180,360,540,720]){
     for(const z of [-245,735]){
-      addBox(13,0.48,30,bridgeDeck,x,-0.02,z,scene,false);
+      addBox(13,0.48,38,bridgeDeck,x,-0.02,z,scene,false);
       for(const side of [-1,1]){
-        addBox(0.32,1.05,30,bridgeRail,x+side*6.15,0.68,z,scene,false);
-        for(let p=-12;p<=12;p+=6)addBox(0.42,0.62,0.42,bridgeRail,x+side*6.15,0.38,z+p,scene,false);
+        addBox(0.32,1.05,38,bridgeRail,x+side*6.15,0.68,z,scene,false);
+        for(let p=-16;p<=16;p+=8)addBox(0.42,0.62,0.42,bridgeRail,x+side*6.15,0.38,z+p,scene,false);
       }
       addBox(1.2,0.04,24,roadMark,x,0.23,z,scene,false);
     }
@@ -503,10 +503,10 @@ export function createFreshWorld(host) {
   [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
-  for(const z of [-230,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
+  for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
   for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
   const warehousePlots=[];
-  for(const z of [-160,-370,-535])for(let x=-690;x<=690;x+=115)warehousePlots.push({x,z});
+  for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115)warehousePlots.push({x,z});
   const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
   const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,47),mat(0x747d7c,0.88),warehousePlots.length);
   const warehouseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(8,5.4,0.2),mat(0x596b73,0.72),warehousePlots.length*2);
@@ -760,15 +760,6 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',30,145,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',-30,445,8.2,0],
       ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
-      ['quaternius/building-large.glb',-205,-175,18,0],
-      ['quaternius/building-large.glb',-135,-175,18,0],
-      ['quaternius/building-large.glb',-65,-175,18,0],
-      ['quaternius/building-large.glb',5,-175,18,0],
-      ['quaternius/building-large.glb',75,-175,18,0],
-      ['quaternius/building-large.glb',145,-175,18,0],
-      ['quaternius/building-large.glb',215,-175,18,0],
-      ['mint/storefront-row.glb',-205,45,8.8,0],
-      ['mint/storefront-row.glb',205,145,8.8,Math.PI],
       ['mint/thai-stilt-house.glb',-90,95,8.2,Math.PI/2],
       ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2]
     ];
