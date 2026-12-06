@@ -2548,12 +2548,14 @@ export function createFreshWorld(host) {
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
-      const braking=!!(keys.Space||keys.KeyS||keys.ArrowDown);
+      const brakeHeld=!!(keys.Space||keys.KeyS||keys.ArrowDown);
+      const handbrake=!!keys.Space;
+      const reverseGear=brakeHeld&&!handbrake&&Math.abs(vehicleSpeed)<0.7;
       const maxForward=23;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
-      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-8:0);
-      const accel=braking?30:(forward===0?1.9:forward*vehicleSpeed<0?18:7.2);
+      const targetSpeed=handbrake?0:reverseGear?-6:brakeHeld?0:(forward>0?maxForward:forward<0?-8:0);
+      const accel=handbrake?34:reverseGear?5:brakeHeld?30:(forward===0?1.9:forward*vehicleSpeed<0?18:7.2);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
