@@ -70,8 +70,8 @@ jobs:
           }
           download_cc0 "simple_nature_pack/Tree1.glb" "tree-1.glb" 26000
           download_cc0 "simple_nature_pack/Tree3.glb" "tree-3.glb" 16000
-          download_cc0 "simple_nature_pack/Bush1.glb" "bush-1.glb" 10000
-          download_cc0 "simple_nature_pack/Bush2.glb" "bush-2.glb" 10000
+          download_cc0 "simple_nature_pack/Bush1.glb" "bush-1.glb" 5000
+          download_cc0 "simple_nature_pack/Bush2.glb" "bush-2.glb" 5000
           download_cc0 "street_pack/Streetlight_Double.glb" "streetlight-double.glb" 130000
           download_cc0 "street_pack/Streetlight_Single.glb" "streetlight-single.glb" 30000
           download_cc0 "street_pack/TrafficLight.glb" "traffic-light.glb" 26000
