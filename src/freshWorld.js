@@ -1486,7 +1486,6 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
-      ['mint/thai-stilt-house.glb',450,-845,8.2,0]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
