@@ -243,11 +243,11 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const vehicles = [
-      ['kenney/vehicles/k-car-sedan.glb',-8,22,2.3,Math.PI,true],
-      ['kenney/vehicles/k-car-taxi.glb',8,72,2.35,0,true],
-      ['kenney/vehicles/k-car-police.glb',-9,230,2.5,Math.PI,true],
-      ['kenney/vehicles/k-car-suv.glb',10,345,2.5,Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',-12,92,2.5,0,true]
+      ['kenney/vehicles/k-car-sedan.glb',-8,22,2.3,Math.PI],
+      ['kenney/vehicles/k-car-taxi.glb',8,72,2.35,0],
+      ['kenney/vehicles/k-car-police.glb',-9,230,2.5,Math.PI],
+      ['kenney/vehicles/k-car-suv.glb',10,345,2.5,Math.PI/2],
+      ['kenney/vehicles/k-car-delivery.glb',-12,92,2.5,0]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
