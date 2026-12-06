@@ -4,6 +4,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
+import { addThaiTransitStops } from './thaiTransit.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -1307,6 +1308,9 @@ export function createFreshWorld(host) {
   });
   shrubMesh.instanceMatrix.needsUpdate=true;if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
   shrubMesh.castShadow=!mobile;shrubMesh.receiveShadow=true;scene.add(shrubMesh);
+  // Add grounded transit shelters and public street furniture after the road/sidewalk network exists.
+  addThaiTransitStops(scene,THREE,mobile);
+
   // Additional perimeter trees fill the edge greenbelts without blocking roads or building lots.
   for(let z=80;z<=680;z+=120){makeTree(-865,z,.68);makeTree(865,z+35,.68);}
 
