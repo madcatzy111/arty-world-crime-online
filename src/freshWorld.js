@@ -3,6 +3,7 @@ import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+import { createWorldBuilder } from './worldBuilder.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -2097,16 +2098,18 @@ export function createFreshWorld(host) {
   const onCameraDrag=e=>{yaw-=e.detail?.dx*0.006||0;pitch=THREE.MathUtils.clamp(pitch-(e.detail?.dy||0)*0.003,-0.08,0.62);};
   window.addEventListener('game-camera-drag',onCameraDrag);
 
+  const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
   let pointer=null;
-  const onPointerDown=e=>{pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY};renderer.domElement.setPointerCapture?.(e.pointerId);};
+  const onPointerDown=e=>{if(worldBuilder.active)return;pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY};renderer.domElement.setPointerCapture?.(e.pointerId);};
   const onPointerMove=e=>{
+    if(worldBuilder.active)return;
     if(!pointer||pointer.id!==e.pointerId)return;
     const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;
     if(pointer.x>window.innerWidth*0.42){yaw-=dx*0.006;pitch=THREE.MathUtils.clamp(pitch-dy*0.003,-0.08,0.62);}
     else {touchMove.x=THREE.MathUtils.clamp((e.clientX-pointer.x)/70,-1,1);touchMove.y=THREE.MathUtils.clamp((e.clientY-pointer.y)/70,-1,1);}
     pointer.lastX=e.clientX;pointer.lastY=e.clientY;
   };
-  const onPointerUp=()=>{pointer=null;touchMove.x=0;touchMove.y=0;};
+  const onPointerUp=()=>{if(worldBuilder.active)return;pointer=null;touchMove.x=0;touchMove.y=0;};
   renderer.domElement.addEventListener('pointerdown',onPointerDown);
   renderer.domElement.addEventListener('pointermove',onPointerMove);
   renderer.domElement.addEventListener('pointerup',onPointerUp);
@@ -2338,6 +2341,7 @@ export function createFreshWorld(host) {
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
+    worldBuilder.update();
     // Animate walking pedestrians with imported clips only while moving; use root-motion-safe locomotion.
     for(const npc of npcControllers){
       npc.phase+=dt*npc.speed*5.2;
@@ -2400,6 +2404,7 @@ export function createFreshWorld(host) {
 
   return ()=>{
     cancelAnimationFrame(raf);
+    worldBuilder.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
     renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
     if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);
