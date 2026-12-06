@@ -1642,14 +1642,14 @@ function Game() {
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
       if(drivingRef.current){
-        drivingRef.current=false;
+        drivingRef.current=false;playerVelocityX=0;playerVelocityZ=0;playerFacingYaw=player.rotation.y;
         if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,0,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
         else{carVelocity=0;player.visible=true;player.position.set(driveCar.position.x+2.1,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('ลงจากรถยนต์แล้ว');}
         return;
       }
       const bd=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z),cd=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z);
       if(Math.min(bd,cd)>5.5){setHint('เดินเข้าใกล้มอเตอร์ไซค์หรือรถยนต์ก่อน แล้วกด E เพื่อขึ้นขับ');return;}
-      activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
+      activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;playerVelocityX=0;playerVelocityZ=0;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
       setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอย');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -1831,8 +1831,8 @@ function Game() {
           const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
           if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
           else if(p.routeWait>0){p.routeWait-=dt;walking=false;}
-          else {const step=Math.min(dist,p.walkSpeed*dt);p.mesh.position.x+=dx/dist*step;p.mesh.position.z+=dz/dist*step;p.mesh.rotation.y=Math.atan2(dx,dz);}
-          p.phase+=dt*(walking?2.5:.35);p.mesh.position.y=walking?Math.abs(Math.sin(p.phase*2.8))*.035:Math.sin(p.phase)*.008;
+          else {const step=Math.min(dist,p.walkSpeed*dt);p.mesh.position.x+=dx/dist*step;p.mesh.position.z+=dz/dist*step;const targetYaw=Math.atan2(dx,dz),yawDelta=Math.atan2(Math.sin(targetYaw-p.mesh.rotation.y),Math.cos(targetYaw-p.mesh.rotation.y));p.mesh.rotation.y+=yawDelta*Math.min(1,dt*8.5);}
+          p.phase+=dt*(walking?Math.max(2,p.walkSpeed*5.4):.35);p.mesh.position.y=walking?Math.abs(Math.sin(p.phase*2.8))*.035:Math.sin(p.phase)*.008;
         }else{
           p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;
         }
