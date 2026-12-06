@@ -1402,7 +1402,6 @@ export function createFreshWorld(host) {
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
       if(!playerActions.sprint)playerActions.sprint=playerActions.run;
       if(!playerActions.jump&&!playerActions.jumpTakeoff)playerActions.jump=playerActions.jumpAir||playerActions.jumpLand;
-      if(!playerActions.crouch)playerActions.crouch=playerMixer.clipAction(new THREE.AnimationClip('crouch',0,[]));
       if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       if(playerActions.idle)setPlayerAction('idle',false,0);
       console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
