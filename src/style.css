@@ -389,3 +389,19 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   text-shadow:0 1px 3px #000;
 }
 .alice-nameplate{color:#ffe2a8;border-color:#e7bb77;background:linear-gradient(120deg,rgba(28,19,16,.94),rgba(55,37,26,.88));}
+
+/* 1.6.0 GTA-style movement stick and dedicated driving steering */
+.direction-pad{width:clamp(142px,20vw,190px);height:clamp(120px,18vw,160px)}
+.direction-pad .stick-zone{width:100%;height:100%;transform:none;display:grid;place-items:center;position:relative}
+.direction-pad .stick-base{width:clamp(92px,13vw,126px);height:clamp(92px,13vw,126px);display:grid;place-items:center;touch-action:none;cursor:grab}
+.direction-pad .stick-knob{pointer-events:none}
+.direction-pad .stick-zone>small,.vehicle-steering>small{position:absolute;bottom:-4px;left:50%;transform:translateX(-50%);font-size:9px;letter-spacing:1.5px;font-weight:900;white-space:nowrap;text-shadow:0 2px 4px #000}
+.vehicle-steering{position:absolute;inset:0}
+.vehicle-steering .dir-btn{width:clamp(52px,6vw,68px);height:clamp(52px,6vw,68px);border-radius:50%;top:36px}
+.vehicle-steering .dir-btn.left{left:0}
+.vehicle-steering .dir-btn.right{right:0}
+@media(orientation:landscape) and (max-height:520px){
+ .direction-pad{width:132px;height:112px}
+ .direction-pad .stick-base{width:86px;height:86px}
+ .vehicle-steering .dir-btn{width:46px;height:46px;top:31px}
+}
