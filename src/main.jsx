@@ -1138,7 +1138,7 @@ function Game() {
     // Optional production GLB asset pipeline. Procedural models remain as fallbacks
     // until licensed high-detail assets are added under public/assets/models/.
     const modelLoader=new GLTFLoader();
-    const modelAsset=path=>`${import.meta.env.BASE_URL}${String(path).replace(/^\\/+/, '')}`;
+    const modelAsset=path=>`${import.meta.env.BASE_URL}${String(path).split('/').filter(Boolean).join('/')}`;
     const modelMixers=[];
     const playerAnimation={actions:{},active:null};
     const switchPlayerAnimation=name=>{const next=playerAnimation.actions[name]||playerAnimation.actions.idle;if(!next||next===playerAnimation.active)return;next.reset().fadeIn(.22).play();playerAnimation.active?.fadeOut(.22);playerAnimation.active=next;};
