@@ -117,15 +117,17 @@ export function createFreshWorld(host) {
     }
     return value;
   };
-  const mat=(color,roughness=0.88,extra={})=>{
+  const mat=(color,roughness=0.88,extra={},cache=true)=>{
+    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,...extra});
     const key=JSON.stringify([materialKeyValue(color),roughness,materialKeyValue(extra)]);
     let material=materialCache.get(key);
     if(!material){material=new THREE.MeshStandardMaterial({color,roughness,...extra});materialCache.set(key,material);}
     return material;
   };
-  const asphalt = mat(0x30383d, 0.98);
-  const concrete = mat(0xb8b9b2, 0.96);
-  const grass = mat(0xffffff, 1);
+  // These base materials receive unique canvas maps and are intentionally not shared with cached variants.
+  const asphalt = mat(0x30383d, 0.98, {}, false);
+  const concrete = mat(0xb8b9b2, 0.96, {}, false);
+  const grass = mat(0xffffff, 1, {}, false);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
   for(let i=0;i<(mobile?3000:18000);i++){
@@ -1733,7 +1735,10 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('pointerup',onPointerUp);
   renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
-  // Flush static box batches after the full city, landmarks, vehicles and furniture are created.\n  flushBoxBatches();\n\n  const clock=new THREE.Clock();
+  // Flush static box batches after the full city, landmarks, vehicles and furniture are created.
+  flushBoxBatches();
+
+  const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
   const rainPositions=new Float32Array(rainCount*2*3);
   for(let i=0;i<rainCount;i++){
