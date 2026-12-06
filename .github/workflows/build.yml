@@ -11,7 +11,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: read
+  contents: write
   pages: write
   id-token: write
 
@@ -19,6 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Checkout repository for persistent CC0 character asset
+        uses: actions/checkout@v4
       - name: Download source archive
         run: |
           mkdir source
@@ -101,6 +103,35 @@ jobs:
           print(f"Verified {len(files)} CC0 humanoid GLB assets")
           print("Animation clips: "+", ".join(p.stem for p in files))
           PY
+      - name: Download high-poly rigged EMA player character (CC0)
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/hero"
+          mkdir -p "$root"
+          if [ -s "$root/ema.glb" ]; then
+            echo "Using the already versioned EMA character asset"
+          else
+            curl -fL --retry 4 --retry-delay 2 "https://theunseenvulga.itch.io/3d-character-riggedema/download/eyJpZCI6NTA2ODU5NywiZXhwaXJlcyI6MTc5NjU5ODgyMn0%3D.IMHYg4opgS9kjeN7ZQGef920ZAs%3D" -o "$root/ema.glb"
+          fi
+          size="$(stat -c%s "$root/ema.glb")"
+          test "$size" -ge 7000000
+          magic="$(od -An -tx1 -N4 "$root/ema.glb" | tr -d ' \\n')"
+          test "$magic" = "676c5446"
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          p=Path("source/public/assets/models/hero/ema.glb")
+          data=p.read_bytes()
+          length,kind=struct.unpack_from("<II",data,12)
+          if kind != 0x4E4F534A: raise SystemExit("EMA GLB JSON chunk missing")
+          doc=json.loads(data[20:20+length].decode("utf-8"))
+          skins=doc.get("skins",[])
+          joints=sum(len(s.get("joints",[])) for s in skins)
+          if not skins or joints < 15:
+              raise SystemExit(f"EMA model must contain a humanoid rig; skins={len(skins)}, joints={joints}")
+          print(f"Verified EMA high-poly rig: {p.stat().st_size} bytes, {len(skins)} skins, {joints} joints")
+          print("Mesh materials:", ", ".join(m.get("name","unnamed") for m in doc.get("materials",[])))
+          PY
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
           set -euo pipefail
@@ -130,6 +161,21 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Persist EMA player asset in repository for future builds
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        run: |
+          set -euo pipefail
+          mkdir -p public/assets/models/hero
+          cp source/public/assets/models/hero/ema.glb public/assets/models/hero/ema.glb
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/assets/models/hero/ema.glb
+          if git diff --cached --quiet; then
+            echo "EMA asset is already versioned"
+          else
+            git commit -m "Add CC0 rigged EMA player character [skip ci]"
+            git push origin HEAD:main
+          fi
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
