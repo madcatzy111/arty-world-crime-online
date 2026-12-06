@@ -749,7 +749,7 @@ export function createFreshWorld(host) {
     const turnRate=2.55;
     if(activeVehicle){
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,forward*(keys.ShiftLeft?22:15),forward===0?3.2:1.8,dt);
-      activeVehicle.rotation.y-=turn*1.45*dt*Math.max(0.35,Math.abs(vehicleSpeed)/8);
+      activeVehicle.rotation.y+=turn*1.45*dt*Math.max(0.35,Math.abs(vehicleSpeed)/8);
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-20.2,20.2);
@@ -760,7 +760,7 @@ export function createFreshWorld(host) {
       yaw=THREE.MathUtils.damp(yaw,playerYaw,5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),3,dt);
     }else{
-      if(Math.abs(turn)>0.015){playerYaw-=turn*turnRate*dt;yaw=THREE.MathUtils.damp(yaw,playerYaw,7,dt);}
+      if(Math.abs(turn)>0.015){playerYaw+=turn*turnRate*dt;yaw=THREE.MathUtils.damp(yaw,playerYaw,7,dt);}
       direction.set(Math.sin(playerYaw)*forward,0,Math.cos(playerYaw)*forward);
       player.position.addScaledVector(direction,moveSpeed*dt);
       speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
