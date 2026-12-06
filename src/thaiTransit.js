@@ -62,7 +62,7 @@ export function addThaiTransitStops(scene,THREE,mobile=false){
     window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:group}}));
   });
   // Four small route markers connect the residential grid to the main arterial service.
-  for(const [x,z,rotation] of [[-652.5,95,0],[-292.5,295,0],[292.5,495,0],[652.5,695,0]]){
+  for(const [x,z,rotation] of [[-652.5,89.5,0],[-292.5,301,0],[292.5,489.5,0],[652.5,701,0]]){
     const pole=new THREE.Group();
     pole.name='ป้ายจุดรับส่งผู้โดยสารชุมชน';
     pole.position.set(x,0,z);
