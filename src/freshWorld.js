@@ -273,6 +273,33 @@ export function createFreshWorld(host) {
       if(Math.abs(x+203)>42)addBox(7.2,0.028,0.18,roadMark,x,0.025,z,scene,false);
     }
   }
+  // A proper zebra crossing and stop bars mark the Route 3268 / Route 1006 junction.
+  // The crossing is kept inside the arterial footprint and does not cover the side streets.
+  const crosswalkMat=mat(0xf0eee4,0.82);
+  for(let x=-230;x<=-176;x+=4){
+    addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
+  }
+  for(const x of [-242,-164]){
+    addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
+  }
+  // Four compact signal posts at the junction corners, outside the four travel lanes.
+  const signalPoleMat=mat(0x4c5558,0.72,{metalness:0.25});
+  const signalHousingMat=mat(0x20272b,0.55,{metalness:0.18});
+  const signalRed=mat(0xff3028,0.28,{emissive:0x7a0804,emissiveIntensity:0.65});
+  const signalAmber=mat(0xffc12e,0.3,{emissive:0x694000,emissiveIntensity:0.45});
+  const signalGreen=mat(0x38d56b,0.3,{emissive:0x075a22,emissiveIntensity:0.45});
+  for(const x of [-249,-157])for(const z of [-101,-55]){
+    const post=new THREE.Group();
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,5.8,8),signalPoleMat);
+    pole.position.y=2.9;pole.castShadow=!mobile;post.add(pole);
+    const head=new THREE.Mesh(new THREE.BoxGeometry(0.78,2.05,0.62),signalHousingMat);
+    head.position.set(0,5.25,0);post.add(head);
+    for(const [y,lens] of [[5.85,signalRed],[5.25,signalAmber],[4.65,signalGreen]]){
+      const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),lens);
+      lamp.position.set(0,y,0.34);post.add(lamp);
+    }
+    post.position.set(x,0,z);scene.add(post);
+  }
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
   function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
     const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
