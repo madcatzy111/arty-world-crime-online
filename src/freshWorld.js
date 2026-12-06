@@ -642,6 +642,10 @@ export function createFreshWorld(host) {
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
   const buildingViewDistance=mobile?245:420;
+  // The first frame must start with spawn-near assets only; waiting for the first LOD tick
+  // would briefly submit every distant building to WebGL and can trigger an early GPU reset.
+  const initialSpawnX=-9,initialSpawnZ=18;
+  const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
     const isShop=kind==='shop';
@@ -696,6 +700,7 @@ export function createFreshWorld(host) {
     }
     group.position.set(x,0,z);
     group.userData.maxViewDistance=buildingViewDistance;
+    group.visible=isWithinInitialView(x,z,buildingViewDistance);
     distanceManagedBuildings.push(group);
     scene.add(group);
     return group;
@@ -1182,6 +1187,8 @@ export function createFreshWorld(host) {
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? 240 :
         path.includes('palm') || path.includes('/nature/') ? 255 :
         path.includes('/vehicles/') || path.includes('sedan') ? 260 : (mobile ? 260 : 360);
+      const maxViewDistance=model.userData.maxViewDistance;
+      model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
