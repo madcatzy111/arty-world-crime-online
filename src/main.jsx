@@ -1719,7 +1719,14 @@ function Game() {
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
       const lookTarget=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget;
-      if(!cameraInitialized){camera.position.copy(desired);camera.lookAt(lookTarget);cameraInitialized=true;}
+      if(debug3d){
+        // Diagnostic view: lock a known, level TPS-style camera down the central
+        // Kheha road so camera yaw/input state cannot hide the procedural city.
+        camera.up.set(0,1,0);
+        camera.position.set(0,18,-38);
+        camera.lookAt(0,2,58);
+        cameraInitialized=true;
+      }else if(!cameraInitialized){camera.position.copy(desired);camera.lookAt(lookTarget);cameraInitialized=true;}
       else{camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(lookTarget);}
       // Live vehicle dashboard and world-position minimap.
       const speedNode=document.getElementById('live-speed');
