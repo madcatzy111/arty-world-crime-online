@@ -903,9 +903,28 @@ export function createFreshWorld(host) {
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245','-90:345','30:245','90:345','-90:545','30:645','90:645','-30:545','30:445','-30:345','-90:645']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)&&!detailedInfillLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
-    // Secondary house lots stay on the same parcel centreline and are spaced down-block
-    // far enough to keep their footprints clear of the primary home and adjacent landmark assets.
     if(index%5!==1)makeBuilding(x,z+24,'house',buildingIndex++);
+  }
+  // Dense outer-city infill: add continuous residential and mixed-use blocks between every
+  // second pair of sois, while reserving imported landmarks, retail anchors and public facilities.
+  const outerReservedSites=[
+    [-705.8,35,30],[-599.2,135,30],[-435.8,235,30],[-329.2,335,30],[-165.8,435,30],
+    [165.8,535,30],[329.2,635,30],[435.8,35,30],[599.2,135,30],[705.8,235,30],
+    [202.5,245,42],[382.5,345,45],[-382.5,545,45],[247.5,145,28],[292.5,145,28],
+    [247.5,445,28],[292.5,445,28],[562.5,245,38],[-562.5,345,38],[-607.5,145,38],
+    [472.5,45,25],[517.5,45,25],[562.5,45,25],[652.5,245,12],[607.5,245,28],
+    [472.5,345,25],[517.5,345,25],[562.5,345,25],[607.5,445,28],[-517.5,545,30],[150,645,24]
+  ];
+  const outerBlockXs=[-697.5,-607.5,-517.5,-427.5,-337.5,-247.5,247.5,337.5,427.5,517.5,607.5,697.5];
+  for(let row=0;row<7;row++)for(let col=0;col<outerBlockXs.length;col++){
+    const x=outerBlockXs[col],z=45+row*100;
+    if(outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z-rz)<r))continue;
+    const pattern=(row*3+col)%9;
+    const kind=pattern===0?'shop':pattern===4?'apartment':pattern===7?'tower':'house';
+    makeBuilding(x,z,kind,buildingIndex++);
+    if((row+col)%3===0&&!outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z+23-rz)<r)){
+      makeBuilding(x,z+23,pattern%2?'house':'shop',buildingIndex++);
+    }
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
