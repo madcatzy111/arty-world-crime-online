@@ -284,6 +284,11 @@ export function createFreshWorld(host) {
     mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   };
+  const makeEditableMapGroup=(name,key,x=0,z=0,rotation=0)=>{
+    const group=new THREE.Group();group.name=name;group.position.set(x,0,z);group.rotation.y=rotation;
+    group.userData={editorSelectable:true,editorKind:'road',editorLabel:name,editorKey:'map:'+key,editorNoOverlap:true,worldSolid:false};
+    scene.add(group);return group;
+  };
   // Partition static geometry into local world cells so the camera can frustum-cull distant districts.
   // A single city-wide merged mesh defeats culling and submits the whole map every frame.
   const staticBatchCellSize=180;
@@ -309,7 +314,7 @@ export function createFreshWorld(host) {
       if(geometry?.drawRange&&(geometry.drawRange.start!==0||geometry.drawRange.count!==Infinity))return;
       let ancestor=object.parent,blocked=false;
       while(ancestor&&ancestor!==scene){
-        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||!ancestor.visible){blocked=true;break;}
+        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||ancestor.userData?.editorSelectable||!ancestor.visible){blocked=true;break;}
         ancestor=ancestor.parent;
       }
       if(blocked)return;
@@ -353,7 +358,7 @@ export function createFreshWorld(host) {
       if(object.geometry?.morphAttributes&&Object.keys(object.geometry.morphAttributes).length)return;
       let ancestor=object.parent,blocked=false;
       while(ancestor&&ancestor!==scene){
-        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged){blocked=true;break;}
+        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||ancestor.userData?.editorSelectable){blocked=true;break;}
         ancestor=ancestor.parent;
       }
       if(blocked)return;
@@ -489,28 +494,28 @@ export function createFreshWorld(host) {
   const roadMark=mat(0xe7e6d8,0.72),yellowLine=mat(0xe3c34d,0.72);
   // Route 1006 is the left-to-right, four-lane arterial shown in the satellite references:
   // two lanes in each direction, a double centre line and clear outer edge markings.
-  addBox(1600,0.24,34,asphalt,0,-0.12,-78,scene,false);
-  for(const z of [-94,-62])addBox(1600,0.035,0.28,roadMark,0,0.025,z,scene,false);
-  for(const z of [-78.58,-77.42])addBox(1600,0.035,0.22,yellowLine,0,0.03,z,scene,false);
+  const arterial1006=makeEditableMapGroup('ถนนสายหลัก 1006','arterial-1006');
+  addBox(1600,0.24,34,asphalt,0,-0.12,-78,arterial1006,false);
+  for(const z of [-94,-62])addBox(1600,0.035,0.28,roadMark,0,0.025,z,arterial1006,false);
+  for(const z of [-78.58,-77.42])addBox(1600,0.035,0.22,yellowLine,0,0.03,z,arterial1006,false);
   for(const z of [-86.5,-69.5]){
     for(let x=-790;x<800;x+=15){
-      if(Math.abs(x+203)>42)addBox(7.2,0.028,0.18,roadMark,x,0.025,z,scene,false);
+      if(Math.abs(x+203)>42)addBox(7.2,0.028,0.18,roadMark,x,0.025,z,arterial1006,false);
     }
   }
   // A proper zebra crossing and stop bars mark the Route 3268 / Route 1006 junction.
   // The crossing is kept inside the arterial footprint and does not cover the side streets.
   const crosswalkMat=mat(0xf0eee4,0.82);
   for(const centerX of [-203,-120,120]){
-    for(let x=centerX-26;x<=centerX+26;x+=4)addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
-    for(const x of [centerX-34,centerX+34])addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
+    for(let x=centerX-26;x<=centerX+26;x+=4)addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,arterial1006,false);
+    for(const x of [centerX-34,centerX+34])addBox(1.25,0.045,31,roadMark,x,0.04,-78,arterial1006,false);
   }
   // The four main-junction signal heads use the bundled traffic-light GLB models below.
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
   function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
     const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
-    const group=new THREE.Group();
-    group.position.set((x1+x2)/2,y,(z1+z2)/2);
-    group.rotation.y=Math.atan2(dx,dz);
+    const group=makeEditableMapGroup('ถนนเชื่อมต่อ 3268','arterial-3268',(x1+x2)/2,(z1+z2)/2,Math.atan2(dx,dz));
+    group.position.y=y;
     addBox(width,0.22,length,material,0,0,0,group,false);
     scene.add(group);
     return {group,angle:group.rotation.y,length};
@@ -525,15 +530,25 @@ export function createFreshWorld(host) {
     addBox(0.18,0.025,9,yellowLine,0,0,0,g,false);
     scene.add(g);
   }
-  // Industrial estate access roads and warehouse service lanes north of Route 1006.
-  for(const z of [-145,-205])addBox(1500,0.2,10,asphalt,0,-0.13,z,scene,false);
-  for(const x of [-150,-75,0,75,150])addBox(10,0.2,135,asphalt,x,-0.13,-160,scene,false);
+  // Every primary access road and residential street is now an independently editable map object.
+  for(const z of [-145,-205]){
+    const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
+    addBox(1500,0.2,10,asphalt,0,-0.13,0,road,false);
+  }
+  for(const x of [-150,-75,0,75,150]){
+    const road=makeEditableMapGroup('ถนนบริการโรงงาน','factory-access-'+x,x,-160);
+    addBox(10,0.2,135,asphalt,0,-0.13,0,road,false);
+  }
   // The residential street grid follows the long north-south blocks in the satellite images.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
-  for(const x of soiXs)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+  for(const x of soiXs){
+    const road=makeEditableMapGroup('ถนนซอยแนวตั้ง','soi-vertical-'+x,x,345);
+    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+  }
   for(const z of soiZs){
-    addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-    for(let x=-745;x<750;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
+    const road=makeEditableMapGroup('ถนนซอยแนวนอน','soi-horizontal-'+z,0,z);
+    addBox(1500,0.2,9,asphalt,0,-0.13,0,road,false);
+    for(let x=-745;x<750;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,0,road,false);
   }
 
   // Utility poles, cross-arms, insulators and overhead cables along the arterial,
