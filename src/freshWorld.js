@@ -176,13 +176,57 @@ export function createFreshWorld(host) {
   };
 
   // Continuous terrain: a broad green ground plane beneath the whole playable district.
-  // Its top surface is at y=-0.34; roads and sidewalks sit slightly above it.
+  // Its top surface is at y=-0.04; roads and segmented sidewalks sit slightly above it.
+  // Canal and creek footprints are cut out of the terrain so the water sits below the banks,
+  // rather than being hidden underneath one uninterrupted ground plane.
+  const creekPoints=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
+  const terrainShape=new THREE.Shape();
+  terrainShape.moveTo(-1100,-1550);
+  terrainShape.lineTo(1100,-1550);
+  terrainShape.lineTo(1100,1050);
+  terrainShape.lineTo(-1100,1050);
+  terrainShape.closePath();
+  function addTerrainWaterHole(worldPoints){
+    const localPoints=worldPoints.map(([x,z])=>[x,-z]);
+    let signedArea=0;
+    for(let i=0;i<localPoints.length;i++){
+      const a=localPoints[i],b=localPoints[(i+1)%localPoints.length];
+      signedArea+=a[0]*b[1]-b[0]*a[1];
+    }
+    if(signedArea>0)localPoints.reverse();
+    const hole=new THREE.Path();
+    localPoints.forEach(([x,y],i)=>{if(i===0)hole.moveTo(x,y);else hole.lineTo(x,y);});
+    hole.closePath();
+    terrainShape.holes.push(hole);
+  }
+  for(const z of [-245,735])addTerrainWaterHole([[-760,z-19],[760,z-19],[760,z+19],[-760,z+19]]);
+  // One continuous cut-out follows the full creek centreline; joined segment holes would overlap.
+  const creekLeft=[],creekRight=[];
+  for(let i=0;i<creekPoints.length;i++){
+    const p=creekPoints[i],prev=creekPoints[Math.max(0,i-1)],next=creekPoints[Math.min(creekPoints.length-1,i+1)];
+    const d1x=p[0]-prev[0],d1z=p[1]-prev[1],d2x=next[0]-p[0],d2z=next[1]-p[1];
+    const l1=Math.hypot(d1x,d1z)||1,l2=Math.hypot(d2x,d2z)||1;
+    let nx=-(d1z/l1+d2z/l2),nz=(d1x/l1+d2x/l2);
+    const nLen=Math.hypot(nx,nz)||1;nx/=nLen;nz/=nLen;
+    const scale=i===0||i===creekPoints.length-1?17:17/Math.max(0.65,Math.abs(nx*(-d1z/l1)+nz*(d1x/l1)));
+    creekLeft.push([p[0]+nx*scale,p[1]+nz*scale]);
+    creekRight.push([p[0]-nx*scale,p[1]-nz*scale]);
+  }
+  addTerrainWaterHole([...creekLeft,...creekRight.reverse()]);
+  addTerrainWaterHole([[745,1082],[835,1082],[835,1158],[745,1158]]);
+  const terrainGeometry=new THREE.ShapeGeometry(terrainShape,2);
+  const terrainPositions=terrainGeometry.attributes.position;
+  const terrainUvs=terrainGeometry.attributes.uv;
+  for(let i=0;i<terrainPositions.count;i++){
+    terrainUvs.setXY(i,(terrainPositions.getX(i)+1100)/2200,(terrainPositions.getY(i)+1550)/2600);
+  }
+  terrainUvs.needsUpdate=true;
   const terrain = new THREE.Mesh(
-    new THREE.PlaneGeometry(2200, 2600, 1, 1),
+    terrainGeometry,
     new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
   );
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.set(0, -0.04, 250);
+  terrain.position.set(0, -0.04, 0);
   terrain.receiveShadow = true;
   terrain.userData.groundCollider = true;
   terrain.material.map=grassTexture;
@@ -219,14 +263,17 @@ export function createFreshWorld(host) {
   // Khaha Bang Phli reference layout: Route 1006 runs east-west above the housing estate.
   // Route 3268 enters diagonally from the south-west and joins 1006 near the industrial edge.
   const roadMark=mat(0xe7e6d8,0.72),yellowLine=mat(0xe3c34d,0.72);
-  const curbPaint=[0xf0eee4,0x24282b,0xc94136,0xf0eee4,0xe8c43d,0xf0eee4,0xc94136,0x24282b].map(v=>mat(v,0.86));
-  // Main arterial: Route 1006 / Bang Phli industrial frontage.
-  addBox(1600,0.22,26,asphalt,0,-0.12,-78,scene,false);
-  addBox(1600,0.24,4,concrete,0,-0.08,-94,scene,false);
-  addBox(1600,0.24,4,concrete,0,-0.08,-62,scene,false);
-  for(const z of [-90,-66])addBox(1600,0.035,0.28,yellowLine,0,0.025,z,scene,false);
-  for(let x=-790;x<800;x+=13)addBox(4.5,0.025,0.16,roadMark,x,0.018,-78,scene,false);
-  // Route 3268: diagonal connector from the south-west, crossing 1006 at a broad junction.
+  // Route 1006 is the left-to-right, four-lane arterial shown in the satellite references:
+  // two lanes in each direction, a double centre line and clear outer edge markings.
+  addBox(1600,0.24,34,asphalt,0,-0.12,-78,scene,false);
+  for(const z of [-94,-62])addBox(1600,0.035,0.28,roadMark,0,0.025,z,scene,false);
+  for(const z of [-78.58,-77.42])addBox(1600,0.035,0.22,yellowLine,0,0.03,z,scene,false);
+  for(const z of [-86.5,-69.5]){
+    for(let x=-790;x<800;x+=15){
+      if(Math.abs(x+203)>42)addBox(7.2,0.028,0.18,roadMark,x,0.025,z,scene,false);
+    }
+  }
+  // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
   function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
     const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
     const group=new THREE.Group();
@@ -236,17 +283,7 @@ export function createFreshWorld(host) {
     scene.add(group);
     return {group,angle:group.rotation.y,length};
   }
-  const route3268=addDiagonalRoad(-850,1250,-115,-260,20,asphalt);
-  const diagonalSidewalk=(offset,material,width)=>{
-    const g=new THREE.Group();
-    g.position.copy(route3268.group.position);
-    g.rotation.y=route3268.angle;
-    addBox(width,0.2,route3268.length,material,offset,-0.015,0,g,false);
-    scene.add(g);
-  };
-  diagonalSidewalk(-11,concrete,2.2);
-  diagonalSidewalk(11,concrete,2.2);
-  // Double centre line on the diagonal highway, split into short road-marking segments.
+  const route3268=addDiagonalRoad(-850,1250,-115,-260,24,asphalt);
   for(let z=-245;z<1240;z+=22){
     const t=(z+260)/1510;
     const x=-115-735*t;
@@ -259,34 +296,13 @@ export function createFreshWorld(host) {
   // Industrial estate access roads and warehouse service lanes north of Route 1006.
   for(const z of [-145,-205])addBox(1500,0.2,10,asphalt,0,-0.13,z,scene,false);
   for(const x of [-150,-75,0,75,150])addBox(10,0.2,135,asphalt,x,-0.13,-160,scene,false);
-  // Residential sois south of Route 1006. The blocks remain long and narrow like the real estate.
+  // The residential street grid follows the long north-south blocks in the satellite images.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
-  for(const x of soiXs){
-    addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
-    addBox(1.1,0.035,760,concrete,x-5.05,-0.02,345,scene,false);
-    addBox(1.1,0.035,760,concrete,x+5.05,-0.02,345,scene,false);
-  }
+  for(const x of soiXs)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
   for(const z of soiZs){
     addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-    addBox(1500,0.035,2.8,concrete,0,-0.02,z-6.35,scene,false);
-    addBox(1500,0.035,2.8,concrete,0,-0.02,z+6.35,scene,false);
     for(let x=-745;x<750;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
   }
-  // Painted curb blocks along the 1006 frontage and selected neighbourhood sois.
-  function curbRun(horizontal,center,from,to,side,styleOffset=0){
-    const step=4,count=Math.ceil((to-from)/step);
-    for(let i=0;i<count;i++){
-      const p=from+i*step,len=Math.min(step,to-p);
-      const color=curbPaint[((Math.floor(p/step)+styleOffset)%curbPaint.length+curbPaint.length)%curbPaint.length];
-      if(horizontal)addBox(len,0.18,0.24,color,p+len/2,0.075,center+side*5.72,scene,false);
-      else addBox(0.24,0.18,len,color,center+side*5.72,0.075,p+len/2,scene,false);
-    }
-  }
-  curbRun(true,-78,-260,260,-1,0);curbRun(true,-78,-260,260,1,2);
-  for(const z of [-145,-205])for(const side of [-1,1])curbRun(true,z,-235,235,side,z===-145?1:3);
-  for(const x of [-150,-75,0,75,150])for(const side of [-1,1])curbRun(false,x,-225,-95,side,Math.abs(x/75)%4);
-  for(const x of soiXs)for(const side of [-1,1])curbRun(false,x,-225,720,side,Math.abs(x/60)%4);
-  for(const z of soiZs)for(const side of [-1,1])curbRun(true,z,-260,260,side,Math.floor(Math.abs(z/100))%4);
 
   // Utility poles, cross-arms, insulators and overhead cables along the arterial,
   // industrial access streets and every residential soi.
@@ -321,11 +337,31 @@ export function createFreshWorld(host) {
   for(const z of soiZs){
     for(let x=-245;x<=245;x+=102){addPowerPole(x,z-8,0);}
   }
-  // Two canals form recognizable edges to the local district; banks and water are 3D meshes.
-  const canalMat=mat(0x287e91,0.22,{metalness:0.12});
+  // Real recessed canals with moving surface texture and visible concrete embankments.
+  const waterCanvas=document.createElement('canvas');waterCanvas.width=512;waterCanvas.height=256;
+  const waterCtx=waterCanvas.getContext('2d');
+  const waterGradient=waterCtx.createLinearGradient(0,0,0,256);
+  waterGradient.addColorStop(0,'#286f80');waterGradient.addColorStop(0.5,'#398a98');waterGradient.addColorStop(1,'#1c596d');
+  waterCtx.fillStyle=waterGradient;waterCtx.fillRect(0,0,512,256);
+  for(let i=0;i<520;i++){
+    const x=Math.random()*512,y=Math.random()*256,w=8+Math.random()*62;
+    waterCtx.strokeStyle=i%4===0?'rgba(193,229,220,0.24)':'rgba(7,55,68,0.22)';
+    waterCtx.lineWidth=0.6+Math.random()*1.2;
+    waterCtx.beginPath();waterCtx.moveTo(x,y);waterCtx.quadraticCurveTo(x+w*.5,y-2-Math.random()*3,x+w,y+(Math.random()-.5)*3);waterCtx.stroke();
+  }
+  const waterTexture=new THREE.CanvasTexture(waterCanvas);
+  waterTexture.colorSpace=THREE.SRGBColorSpace;
+  waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
+  waterTexture.repeat.set(42,1);
+  waterTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  const canalMat=mat(0xffffff,0.22,{metalness:0.12});
+  canalMat.map=waterTexture;
   for(const z of [-245,735]){
     addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
-    for(const side of [-1,1])addBox(1500,0.48,2.4,concrete,0,-0.22,z+side*16,scene,false);
+    for(const side of [-1,1]){
+      addBox(1500,0.48,2.4,concrete,0,-0.22,z+side*16,scene,false);
+      addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
+    }
   }
   // Concrete crossings over the north and south canals connect the estate's sois.
   const bridgeDeck=mat(0x777d7c,0.9),bridgeRail=mat(0x59666a,0.72,{metalness:0.22});
@@ -469,16 +505,29 @@ export function createFreshWorld(host) {
   // Satellite-aligned expansion: long residential soi blocks, factory compounds and wetlands.
   const expansionSoiX=[];
   for(let x=-720;x<=720;x+=45)if(Math.abs(x)>140)expansionSoiX.push(x);
-  for(const x of expansionSoiX){
-    addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
-    for(const side of [-1,1]){
-      addBox(2.8,0.035,760,concrete,x+side*6.15,-0.02,345,scene,false);
-      addBox(0.24,0.18,760,curbPaint[side===1?0:2],x+side*4.58,0.075,345,scene,false);
+  for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+  // Sidewalks are built as separate block-length segments. Each segment ends before
+  // the cross-street pavement, so no footpath slab covers an intersection or road lane.
+  const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
+  const sidewalkMat=mat(0xb8b9b2,0.96);
+  const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
+  for(const x of districtRoadXs){
+    for(let i=0;i<soiZs.length-1;i++){
+      const start=soiZs[i]+5.8,end=soiZs[i+1]-5.8;
+      if(end<=start)continue;
+      for(const side of [-1,1]){
+        addBox(sidewalkWidth,sidewalkThickness,end-start,sidewalkMat,x+side*sidewalkRoadOffset,sidewalkY,(start+end)/2,scene,false);
+      }
     }
   }
-  for(const side of [-1,1]){
-    addBox(1600,0.035,3.2,concrete,0,-0.015,-78+side*17.8,scene,false);
-    addBox(1600,0.18,0.22,curbPaint[side===1?0:2],0,0.075,-78+side*19.45,scene,false);
+  for(const z of soiZs){
+    for(let i=0;i<districtRoadXs.length-1;i++){
+      const start=districtRoadXs[i]+5.8,end=districtRoadXs[i+1]-5.8;
+      if(end<=start)continue;
+      for(const side of [-1,1]){
+        addBox(end-start,sidewalkThickness,sidewalkWidth,sidewalkMat,(start+end)/2,sidewalkY,z+side*sidewalkRoadOffset,scene,false);
+      }
+    }
   }
   // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
   const housePlots=[];
@@ -530,7 +579,6 @@ export function createFreshWorld(host) {
   southSheds.forEach((p,i)=>{houseDummy.position.set(p.x,5,p.z);houseDummy.updateMatrix();southShedMesh.setMatrixAt(i,houseDummy.matrix);southShedMesh.setColorAt(i,new THREE.Color(i%2?0xc6c5b9:0xb9c1bc));houseDummy.position.set(p.x,10.4,p.z);houseDummy.updateMatrix();southRoofMesh.setMatrixAt(i,houseDummy.matrix);});
   [southShedMesh,southRoofMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;scene.add(m);});
   for(const z of [800,930,1090])addBox(1450,0.2,9,asphalt,0,-0.13,z,scene,false);
-  const creekPoints=[[500,748],[590,790],[680,855],[745,930],[790,1015],[900,1080],[1020,1180]];
   for(let i=0;i<creekPoints.length-1;i++){
     const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx),channel=new THREE.Group();
     channel.position.set((a[0]+b[0])/2,-0.45,(a[1]+b[1])/2);channel.rotation.y=angle;
@@ -538,10 +586,8 @@ export function createFreshWorld(host) {
     for(const side of [-1,1])addBox(length,0.46,2.2,concrete,0,0.15,side*15.1,channel,false);
     scene.add(channel);
   }
-  const marshMat=mat(0x58794a,1);
-  addBox(300,0.08,430,marshMat,850,-0.06,990,scene,false);
+  // Preserve the open marsh grass around the creek; never place a solid ground slab above its water.
   addBox(90,0.24,76,canalMat,790,-0.44,1120,scene,false);
-  addBox(110,0.24,84,canalMat,940,-0.44,1210,scene,false);
   for(let i=0;i<10;i++)makeTree(735+(i%5)*48,815+Math.floor(i/5)*150,0.55);
   // Sparse tree rows mark main residential lanes while keeping the compact street grid readable.
   for(const x of expansionSoiX){if(Math.abs(x)%180===0)for(let z=80;z<680;z+=300)makeTree(x+9,z,0.5);}
@@ -970,6 +1016,7 @@ export function createFreshWorld(host) {
   const animate=()=>{
     raf=requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.04);
+    waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const sprint=keys.ShiftLeft||keys.ShiftRight;
@@ -1070,6 +1117,7 @@ export function createFreshWorld(host) {
     renderer.domElement.removeEventListener('pointercancel',onPointerUp);
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
     scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
+    waterTexture.dispose();
     renderer.dispose();
     if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);
   };

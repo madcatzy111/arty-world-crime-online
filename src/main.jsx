@@ -79,22 +79,29 @@ function DistrictPlanMap(){
       <rect x="0" y="102" width="1000" height="176" fill="#747869" stroke="#c9c1ae" strokeWidth="3"/>
       {warehouses}
       <text x="500" y="271" fill="white" textAnchor="middle" fontSize="17" fontWeight="bold">นิคมอุตสาหกรรมบางพลี • โรงงานและคลังสินค้าขนาดใหญ่</text>
-      <rect x="0" y="294" width="1000" height="50" fill="#30383d"/>
-      <path d="M0 300H1000M0 338H1000" stroke="#c8c6b8" strokeWidth="3"/>
-      <path d="M0 319H1000" stroke="#e8c84f" strokeWidth="3"/>
-      {Array.from({length:25},(_,i)=><path key={'dash'+i} d={`M${i*42} 319h22`} stroke="#f2eee0" strokeWidth="2.5"/>)}
-      <rect x="415" y="302" width="170" height="30" rx="5" fill="#17394b" stroke="#f1d46b" strokeWidth="2"/>
-      <text x="500" y="323" fill="white" textAnchor="middle" fontSize="16" fontWeight="bold">ถนน 1006</text>
-      <rect x="0" y="344" width="1000" height="546" fill="#657e5a"/>
+      <rect x="0" y="284" width="1000" height="68" fill="#30383d"/>
+      <path d="M0 286H1000M0 350H1000" stroke="#e3e0d3" strokeWidth="2.5"/>
+      <path d="M0 318H1000" stroke="#e8c84f" strokeWidth="2.4"/>
+      <path d="M0 315.5H1000M0 320.5H1000" stroke="#e8c84f" strokeWidth="1.2"/>
+      <path d="M0 302H1000M0 334H1000" stroke="#eeeadd" strokeWidth="1.6" strokeDasharray="22 17"/>
+      <rect x="415" y="303" width="170" height="30" rx="5" fill="#17394b" stroke="#f1d46b" strokeWidth="2"/>
+      <text x="500" y="323" fill="white" textAnchor="middle" fontSize="16" fontWeight="bold">ถนน 1006 • 4 เลน</text>
+      <rect x="0" y="352" width="1000" height="538" fill="#657e5a"/>
       {houses}
       {roadsX.map((x,i)=><g key={'soi'+i}>
-        <rect x={x-4.5} y="344" width="9" height="546" fill="#343d42"/>
-        <rect x={x-7.5} y="344" width="2.8" height="546" fill="#aaa99e"/>
-        <rect x={x+4.7} y="344" width="2.8" height="546" fill="#aaa99e"/>
+        <rect x={x-4.5} y="352" width="9" height="538" fill="#343d42"/>
+        {roadsY.slice(0,-1).map((y,j)=><g key={'vertical-walk-'+j}>
+          <rect x={x-6.85} y={y+5.8} width="2.1" height={roadsY[j+1]-y-11.6} fill="#aaa99e"/>
+          <rect x={x+4.75} y={y+5.8} width="2.1" height={roadsY[j+1]-y-11.6} fill="#aaa99e"/>
+        </g>)}
       </g>)}
       {roadsY.map((y,i)=><g key={'cross'+i}>
         <rect x="0" y={y-4.5} width="1000" height="9" fill="#343d42"/>
         <path d={`M0 ${y}H1000`} stroke="#d0d0c5" strokeWidth="1.2" strokeDasharray="18 15"/>
+        {roadsX.slice(0,-1).map((x,j)=><g key={'horizontal-walk-'+j}>
+          <rect x={x+5.8} y={y-6.85} width={roadsX[j+1]-x-11.6} height="2.1" fill="#aaa99e"/>
+          <rect x={x+5.8} y={y+4.75} width={roadsX[j+1]-x-11.6} height="2.1" fill="#aaa99e"/>
+        </g>)}
       </g>)}
       <rect x="180" y="520" width="110" height="78" fill="#8c7a5d" stroke="#e1d2b7" strokeWidth="3"/>
       <rect x="192" y="532" width="86" height="50" fill="#b5a18a"/>
