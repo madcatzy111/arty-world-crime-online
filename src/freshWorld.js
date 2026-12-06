@@ -1581,13 +1581,15 @@ export function createFreshWorld(host) {
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
-      if(isEditableBuilding||isEditableStreetProp){
+      const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
+      if(isEditableBuilding||isEditableStreetProp||isEditableNature){
         model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
-        model.userData.worldSolid=isEditableBuilding||/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path);
+        model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path)&&!isEditableNature);
         if(model.userData.worldSolid)registerWorldSolid(model);
-        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
-        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
+        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;
+        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
         model.userData.editorNoOverlap=!isEditableBuilding;
         const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
@@ -1601,7 +1603,7 @@ export function createFreshWorld(host) {
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
-      if(isEditableBuilding)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
+      if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/auto-rickshaw'))driveableVehicles.push(model);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
