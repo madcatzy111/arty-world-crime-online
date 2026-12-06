@@ -48,7 +48,7 @@ function DistrictPlanMap(){
     const x=22+col*56,y=112+row*56;
     warehouses.push(<g key={'w'+row+'-'+col}>
       <rect x={x} y={y} width="47" height="39" rx="2" fill="#a9aaa0" stroke="#e0d8c6" strokeWidth="2"/>
-      <path d={\`M\${x+4} \${y+8}H\${x+43}M\${x+4} \${y+16}H\${x+43}M\${x+4} \${y+24}H\${x+43}\`} stroke="#707d7a" strokeWidth="2"/>
+      <path d={`M${x+4} ${y+8}H${x+43}M${x+4} ${y+16}H${x+43}M${x+4} ${y+24}H${x+43}`} stroke="#707d7a" strokeWidth="2"/>
       <rect x={x+17} y={y+27} width="13" height="12" fill="#536970"/>
     </g>);
   }
@@ -63,7 +63,7 @@ function DistrictPlanMap(){
         <rect x={x+3} y={y+4+n*16} width="7" height="10" fill="#627f86"/>
         <rect x={x+14} y={y+4+n*16} width="7" height="10" fill="#627f86"/>
       </g>)}
-      <path d={\`M\${x-1} \${y}l12 -6 14 6\`} stroke="#765447" strokeWidth="3" fill="none"/>
+      <path d={`M${x-1} ${y}l12 -6 14 6`} stroke="#765447" strokeWidth="3" fill="none"/>
     </g>);
   }
   return <div className="district-plan">
@@ -82,7 +82,7 @@ function DistrictPlanMap(){
       <rect x="0" y="294" width="1000" height="50" fill="#30383d"/>
       <path d="M0 300H1000M0 338H1000" stroke="#c8c6b8" strokeWidth="3"/>
       <path d="M0 319H1000" stroke="#e8c84f" strokeWidth="3"/>
-      {Array.from({length:25},(_,i)=><path key={'dash'+i} d={\`M\${i*42} 319h22\`} stroke="#f2eee0" strokeWidth="2.5"/>)}
+      {Array.from({length:25},(_,i)=><path key={'dash'+i} d={`M${i*42} 319h22`} stroke="#f2eee0" strokeWidth="2.5"/>)}
       <rect x="415" y="302" width="170" height="30" rx="5" fill="#17394b" stroke="#f1d46b" strokeWidth="2"/>
       <text x="500" y="323" fill="white" textAnchor="middle" fontSize="16" fontWeight="bold">ถนน 1006</text>
       <rect x="0" y="344" width="1000" height="546" fill="#657e5a"/>
@@ -94,7 +94,7 @@ function DistrictPlanMap(){
       </g>)}
       {roadsY.map((y,i)=><g key={'cross'+i}>
         <rect x="0" y={y-4.5} width="1000" height="9" fill="#343d42"/>
-        <path d={\`M0 \${y}H1000\`} stroke="#d0d0c5" strokeWidth="1.2" strokeDasharray="18 15"/>
+        <path d={`M0 ${y}H1000`} stroke="#d0d0c5" strokeWidth="1.2" strokeDasharray="18 15"/>
       </g>)}
       <rect x="180" y="520" width="110" height="78" fill="#8c7a5d" stroke="#e1d2b7" strokeWidth="3"/>
       <rect x="192" y="532" width="86" height="50" fill="#b5a18a"/>
@@ -109,7 +109,7 @@ function DistrictPlanMap(){
         const x=500+v*0.42;
         return <g key={'bridge'+i}>
           <rect x={x-9} y="887" width="18" height="60" fill="#4f5d62" stroke="#cdd6d1" strokeWidth="2"/>
-          <path d={\`M\${x-6} 890V944M\${x+6} 890V944\`} stroke="#eee9d8" strokeWidth="1.4"/>
+          <path d={`M${x-6} 890V944M${x+6} 890V944`} stroke="#eee9d8" strokeWidth="1.4"/>
         </g>;
       })}
       <path d="M115 1100L275 294" stroke="#343b40" strokeWidth="24" fill="none"/>
