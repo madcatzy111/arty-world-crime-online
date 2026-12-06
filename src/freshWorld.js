@@ -1007,8 +1007,8 @@ export function createFreshWorld(host) {
 
   // 7-Eleven, Big C and Lotus's are recognisable low-poly storefront models with branded fascia.
   makeRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(382.5,345,42,58,'BIG C',0xe6b92f,'SUPERCENTER',0x145da0);
-  makeRetailAnchor(-382.5,545,42,58,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
+  makeRetailAnchor(382.5,345,34,58,'BIG C',0xe6b92f,'SUPERCENTER',0x145da0);
+  makeRetailAnchor(-382.5,545,34,58,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
 
   // Neighbourhood gold shops, phone repair and 24-hour laundromats.
   makeShopUnit(247.5,145,'ร้านทอง',0xb88a2e);
@@ -1025,9 +1025,9 @@ export function createFreshWorld(host) {
   makeParkingBay(382.5,382,7,3.5);
   makeParkingBay(-382.5,582,7,3.5);
   // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
-  addBox(47,0.2,54,concrete,562.5,-0.02,245,scene,false);
-  addBox(43,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
-  for(const x of [542,562.5,583])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
+  addBox(34,0.2,54,concrete,562.5,-0.02,245,scene,false);
+  addBox(31,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
+  for(const x of [551,562.5,574])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
   for(let row=0;row<2;row++)for(let i=0;i<4;i++){
     const sx=548+i*9,sz=232+row*26;
     addBox(7.5,1.8,7.5,mat([0x9b7045,0x8c9e63,0xb65e50,0xd1ae64][i],0.82),sx,0.95,sz,scene,false);
@@ -1044,31 +1044,43 @@ export function createFreshWorld(host) {
   addBox(8,3.2,0.2,darkGlass,-562.5,2.1,359.35,scene,false);
   makeMotorcycle(-549,329,Math.PI,0x1f4f86);
   // Children's playground: fenced soft ground, colourful slides, swings and climbing frame.
-  addBox(45,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
-  for(const x of [-628,-587])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
-  for(const z of [122,168])addBox(41,0.12,0.12,mat(0xe4e1d5),-607.5,1.1,z,scene,false);
+  addBox(34,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
+  for(const x of [-623,-592])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
+  for(const z of [122,168])addBox(30,0.12,0.12,mat(0xe4e1d5),-607.5,1.1,z,scene,false);
   addBox(1.2,3.5,0.7,mat(0xe45c46),-617,1.75,143,scene,false);
   addBox(4.5,0.25,0.7,mat(0xe8c34f),-615,3.35,143,scene,false);
   addBox(3.8,0.18,2.1,mat(0x3984ad),-599,0.55,146,scene,false);
   for(const x of [-620,-613])addBox(0.14,3.2,0.14,mat(0x48545a),x,1.6,158,scene,false);
   addBox(7,0.12,0.12,mat(0x48545a),-616.5,3.15,158,scene,false);
-  for(const x of [-620,-613]){const swing=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12),mat(0xc2c5c5),scene);swing.position.set(x,2.25,158);scene.add(swing);}
+  for(const x of [-620,-613]){const swing=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12),mat(0xc2c5c5));swing.position.set(x,2.25,158);scene.add(swing);}
   // Community sports ground with football pitch, basketball court and a proper swimming pool.
-  addBox(52,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
-  addBox(30,0.12,42,mat(0x397c4b,0.92),-618,0.08,540,scene,false);
+  addBox(34,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
+  addBox(24,0.12,42,mat(0x397c4b,0.92),-613.5,0.08,540,scene,false);
   for(const z of [519,561])addBox(30,0.04,0.18,white,-618,0.17,z,scene,false);
-  addBox(18,0.14,26,mat(0x4c83a2,0.82),-589,0.08,560,scene,false);
-  for(const x of [-598,-580])addBox(0.16,0.18,26,white,x,0.2,560,scene,false);
-  addBox(17,0.5,24,mat(0xd7dedb,0.78),-607.5,0.18,585,scene,false);
-  addBox(14,0.35,20,mat(0x2996c0,0.36,{metalness:0.12}),-607.5,0.48,585,scene,false);
-  for(const x of [-617,-598])for(const z of [573,597])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
+  addBox(14,0.14,26,mat(0x4c83a2,0.82),-601,0.08,560,scene,false);
+  for(const x of [-608,-594])addBox(0.16,0.18,26,white,x,0.2,560,scene,false);
+  addBox(15,0.5,24,mat(0xd7dedb,0.78),-607.5,0.18,585,scene,false);
+  addBox(12,0.35,20,mat(0x2996c0,0.36,{metalness:0.12}),-607.5,0.48,585,scene,false);
+  for(const x of [-616,-599])for(const z of [573,597])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
   makeCitySign(-607.5,7.1,578,30,1.8,'สนามกีฬาและสระว่ายน้ำ','#236b45','#ffffff','COMMUNITY SPORTS');
   // Taxi and songthaew waiting area: covered passenger shelter, marked bays and local vehicles.
-  addBox(46,0.18,52,concrete,652.5,-0.03,345,scene,false);
-  addBox(35,0.35,11,mat(0x4d626a,0.82),652.5,4.1,332,scene,false);
-  for(const x of [637,668])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
+  addBox(34,0.18,52,concrete,652.5,-0.03,345,scene,false);
+  addBox(30,0.35,11,mat(0x4d626a,0.82),652.5,4.1,332,scene,false);
+  for(const x of [640,665])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
   for(let i=0;i<4;i++)addBox(0.14,0.04,13,roadMark,638+i*9,0.08,361,scene,false);
   makeCitySign(652.5,5.1,338,29,2.1,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
+  // Local songthaew pickup and taxi queue parked inside the terminal lay-by.
+  function makeSongthaew(x,z){
+    const g=new THREE.Group();
+    addBox(2.7,1.0,4.8,mat(0x2d7d91,0.5,{metalness:0.12}),0,1.0,0,g,false);
+    addBox(2.45,0.65,2.9,mat(0x343b3e,0.6),0,1.85,-0.1,g,false);
+    addBox(2.55,0.18,3.2,mat(0xe5e4dc,0.55),0,2.35,-0.1,g,false);
+    for(const side of [-1,1])for(const wz of [-0.9,0,0.9])addBox(0.12,0.8,0.12,mat(0xb8c0c0,0.6),side*1.18,1.75,wz,g,false);
+    addBox(0.9,0.15,0.9,mat(0x24282b),0,1.65,-1.65,g,false);
+    g.position.set(x,0,z);g.rotation.y=Math.PI/2;scene.add(g);return g;
+  }
+  const terminalTaxi=makeCar(640,352,0xe3bd38);terminalTaxi.rotation.y=Math.PI/2;
+  makeSongthaew(661,352);
   // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
   makeSidecarVendor(529,278,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
   makeSidecarVendor(548,278,'ผลไม้สด','#4d8d4e',Math.PI/2);
