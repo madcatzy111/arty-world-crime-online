@@ -528,20 +528,31 @@ function Game() {
     const buildingBlockers = [];
     // Keep every building footprint outside the full road corridors, including
     // the arterial, project roads and narrow residential lanes.
-    const roadCorridors=[
-      {axis:0,width:22},{axis:-600,width:12},{axis:-420,width:12},{axis:-240,width:12},
-      {axis:240,width:12},{axis:420,width:12},{axis:600,width:12},
-      {axis:-510,width:8},{axis:-330,width:8},{axis:-150,width:8},
-      {axis:150,width:8},{axis:330,width:8},{axis:510,width:8}
-    ];
+    // Road and canal exclusion is derived from the actual Khaha Bang Phli street grid.
+    const cityRoadXs=[];for(let axis=-720;axis<=720;axis+=45)if(Math.abs(axis)>140)cityRoadXs.push(axis);
+    cityRoadXs.push(-120,-60,0,60,120);
+    const cityRoadZs=[-5,95,195,295,395,495,595,695];
+    const industrialRoadXs=[];for(let axis=-700;axis<=700;axis+=230)industrialRoadXs.push(axis);
+    const industrialRoadZs=[-145,-205,-275,-300,-420,-490,-590];
+    const pointToSegmentDistance=(px,pz,ax,az,bx,bz)=>{
+      const dx=bx-ax,dz=bz-az,lenSq=dx*dx+dz*dz||1;
+      const t=THREE.MathUtils.clamp(((px-ax)*dx+(pz-az)*dz)/lenSq,0,1);
+      return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));
+    };
+    const roadFootprintBlocked=(x,z,halfW,halfD,margin=1.5)=>{
+      if(Math.abs(z+78)<halfD+19.7+margin)return true;
+      if(cityRoadXs.some(axis=>Math.abs(x-axis)<halfW+6+margin))return true;
+      if(cityRoadZs.some(axis=>Math.abs(z-axis)<halfD+6+margin))return true;
+      if(industrialRoadXs.some(axis=>Math.abs(x-axis)<halfW+6+margin))return true;
+      if(industrialRoadZs.some(axis=>Math.abs(z-axis)<halfD+6+margin))return true;
+      if(pointToSegmentDistance(x,z,-850,1250,-115,-260)<12+Math.hypot(halfW,halfD)+margin)return true;
+      if([-245,735].some(axis=>Math.abs(z-axis)<halfD+20+margin))return true;
+      return false;
+    };
     const isBuildingSiteClear=(x,z,w,d,margin=3)=>{
       const withinWorld=Math.abs(x)+w/2<742&&Math.abs(z)+d/2<742;
       if(!withinWorld)return false;
-      for(const road of roadCorridors){
-        if(Math.abs(x-road.axis)<w/2+road.width/2+margin)return false;
-        if(Math.abs(z-road.axis)<d/2+road.width/2+margin)return false;
-      }
-      return true;
+      return !roadFootprintBlocked(x,z,w/2,d/2,Math.max(1.5,margin-1.5));
     };
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
@@ -1551,6 +1562,8 @@ function Game() {
       const rw=Math.abs(Math.cos(target.rotation.y))*w/2+Math.abs(Math.sin(target.rotation.y))*d/2;
       const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
+      const isBuilding=!['road','plaza','streetlight','fence','water','parking'].includes(target.userData.type);
+      if(isBuilding&&roadFootprintBlocked(target.position.x,target.position.z,rw,rd,2))return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
       if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
       for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
@@ -1563,8 +1576,13 @@ function Game() {
     const stampRoadAt=(x,z)=>{const sx=snapRoad(x),sz=snapRoad(z);const exists=[...placedBuilds.values()].some(g=>g.userData.type==='road'&&Math.abs(g.position.x-sx)<1&&Math.abs(g.position.z-sz)<1);if(exists)return false;const blocked=buildingBlockers.some(([bx,bz,bw,bd])=>Math.abs(sx-bx)<6+bw/2+1&&Math.abs(sz-bz)<6+bd/2+1)||[...placedBuilds.values()].some(g=>!['road','plaza'].includes(g.userData.type)&&Math.abs(sx-g.position.x)<6+g.userData.width*g.scale.x/2+1&&Math.abs(sz-g.position.z)<6+g.userData.depth*g.scale.z/2+1);if(blocked){setHint('วางถนนตรงนี้ไม่ได้ เพราะทับพื้นที่อาคาร');return false;}const g=makePrefab('road',false);g.userData.buildId=nextBuildId++;g.position.set(sx,0,sz);scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;};
     const saveBuilds=()=>{const data=[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,y:g.position.y,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}};
     const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].filter(g=>!['road','plaza','streetlight','fence','water','parking'].includes(g.userData.type)).map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
-    const placeSavedBuild=data=>{const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);scene.add(g);placedBuilds.set(g.userData.buildId,g);};
-    try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved))saved.slice(0,180).forEach(placeSavedBuild);}catch{}
+    const placeSavedBuild=data=>{
+      const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);
+      g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);
+      if(!canPlaceBuild(g)){console.warn('[ArtyWorld] Skipped saved building on a road, canal or occupied parcel:',data.id);return false;}
+      scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;
+    };
+    try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved)){saved.slice(0,180).forEach(placeSavedBuild);if(placedBuilds.size!==Math.min(saved.length,180))saveBuilds();}}catch{}
     updateBuilderBlockers();
     const removePreview=()=>{if(builderPreview){scene.remove(builderPreview);builderPreview=null;}};
     const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+40),0,snapBuilder(player.position.z-40));builderPreview.visible=false;scene.add(builderPreview);selectedBuild=null;tintPreview(canPlaceBuild(builderPreview));};
