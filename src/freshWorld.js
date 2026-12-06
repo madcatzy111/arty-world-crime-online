@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 
@@ -284,6 +285,51 @@ export function createFreshWorld(host) {
     mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   };
+  // Merge the remaining static meshes by material and vertex layout after Instancing repeated boxes.
+  // This is intentionally limited to non-transparent, non-animated and non-LOD-managed objects.
+  function mergeStaticMeshes(){
+    scene.updateMatrixWorld(true);
+    const buckets=new Map();
+    scene.traverse(object=>{
+      if(!object.isMesh||object.isInstancedMesh||object.isSkinnedMesh||object.morphTargetInfluences)return;
+      if(object.userData?.dynamic||object.userData?.lodManaged||object.userData?.groundCollider||object.userData?.staticBatch)return;
+      if(!object.visible||object.renderOrder!==0||object.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return;
+      const material=object.material,geometry=object.geometry;
+      if(!material||Array.isArray(material)||(!material.isMeshStandardMaterial&&!material.isMeshBasicMaterial)||material.transparent||material.opacity<1||material.depthWrite===false)return;
+      if(geometry?.morphAttributes&&Object.keys(geometry.morphAttributes).length)return;
+      if(geometry?.drawRange&&(geometry.drawRange.start!==0||geometry.drawRange.count!==Infinity))return;
+      let ancestor=object.parent,blocked=false;
+      while(ancestor&&ancestor!==scene){
+        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||!ancestor.visible){blocked=true;break;}
+        ancestor=ancestor.parent;
+      }
+      if(blocked)return;
+      const attributes=Object.keys(geometry.attributes).sort().map(name=>{
+        const a=geometry.attributes[name];
+        return name+':'+a.itemSize+':'+a.normalized+':'+a.array.constructor.name;
+      }).join(',');
+      const key=material.uuid+'|'+attributes+'|'+(geometry.index?'indexed':'nonindexed');
+      let bucket=buckets.get(key);
+      if(!bucket){bucket={material,attributes,geometries:[],objects:[]};buckets.set(key,bucket);}
+      const clone=geometry.clone();clone.applyMatrix4(object.matrixWorld);clone.clearGroups();
+      bucket.geometries.push(clone);bucket.objects.push(object);
+    });
+    let mergedCount=0,sourceCount=0;
+    for(const bucket of buckets.values()){
+      if(bucket.geometries.length<2){for(const geometry of bucket.geometries)geometry.dispose();continue;}
+      let merged=null;
+      try{merged=mergeGeometries(bucket.geometries,false);}catch(error){console.warn('[ArtyWorld] Static merge skipped:',error);}
+      for(const geometry of bucket.geometries)geometry.dispose();
+      if(!merged)continue;
+      merged.computeBoundingSphere();
+      const mesh=new THREE.Mesh(merged,bucket.material);
+      mesh.name='Merged static city geometry';mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.userData.staticBatch=true;
+      scene.add(mesh);
+      for(const object of bucket.objects)if(object.parent)object.parent.remove(object);
+      mergedCount++;sourceCount+=bucket.objects.length;
+    }
+    return {batches:mergedCount,meshes:sourceCount};
+  }
   // Batch static meshes across otherwise-static groups into shared instanced draw calls.
   // Dynamic actors, animated sky/clouds, LOD-managed buildings and imported models stay independent.
   function batchStaticMeshes(){
@@ -1796,7 +1842,8 @@ export function createFreshWorld(host) {
   // Flush repeated boxes first, then batch the remaining static city props across parent groups.
   flushBoxBatches();
   const staticBatchStats=batchStaticMeshes();
-  console.info('[ArtyWorld] Static scene batches:',staticBatchStats.batches,'from',staticBatchStats.meshes,'meshes');
+  const mergedStaticStats=mergeStaticMeshes();
+  console.info('[ArtyWorld] Static scene batches:',staticBatchStats.batches,'from',staticBatchStats.meshes,'meshes; merged',mergedStaticStats.batches,'groups from',mergedStaticStats.meshes,'meshes');
 
   const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
