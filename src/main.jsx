@@ -45,7 +45,7 @@ function BuilderThumbnail({ type }) {
 function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
   const mapX=x=>(x+1000)/2000*1000;
   const mapY=z=>(z+950)/2400*1200;
-  const route3268X=z=>-980+160*((1250-z)/1510);
+  const route3268X=z=>-680+160*((1250-z)/1510);
   const playerX=mapX(position.x),playerY=mapY(position.z);
   const playerRotation=(Number(position.yaw)||0)*180/Math.PI+180;
   const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
@@ -92,24 +92,24 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
       <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
-      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
-      <path d={'M'+mapX(-925)+' '+mapY(-78)+'H'+mapX(-900)} stroke="#343b40" strokeWidth="9" fill="none"/>
-      <text x={mapX(-925)+12} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลักด้านนอก</text>
+      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
+      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
+      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-400)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
+      <path d={'M'+mapX(route3268X(-78))+' '+mapY(-78)+'L'+mapX(route3268X(-78)+24)+' '+mapY(-78)} stroke="#343b40" strokeWidth="9" fill="none"/>
+      <text x={mapX(-610)} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลัก</text>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#258ca0" strokeWidth="18" fill="none"/>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#9bd7df" strokeWidth="1.8" fill="none"/>
       <text x="500" y={mapY(-245)-10} fill="#e7ffff" fontSize="14" fontWeight="bold" textAnchor="middle">คลองหัวเกลือ • คลองด้านเหนือ</text>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#16849a" strokeWidth="24" fill="none"/>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#a8dce1" strokeWidth="2" fill="none"/>
-      <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู • ทางเดินริมคลองและสะพานเชื่อม</text>
+      <path d={'M0 '+mapY(735)+'H'+mapX(route3268X(735)-25)+'M'+mapX(route3268X(735)+25)+' '+mapY(735)+'H1000'} stroke="#16849a" strokeWidth="24" fill="none"/>
+      <path d={'M0 '+mapY(735)+'H'+mapX(route3268X(735)-25)+'M'+mapX(route3268X(735)+25)+' '+mapY(735)+'H1000'} stroke="#a8dce1" strokeWidth="2" fill="none"/>
+      <text x="650" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู • สะพานถนน 3268 พาดผ่าน</text>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#414b50" strokeWidth="24" fill="none"/>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
       <text x={mapX(route3268X(735))+20} y={mapY(735)-12} fill="#fff3bb" fontSize="11" fontWeight="bold">สะพานถนน 3268</text>
       <g opacity=".65">
-        {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
+        {[-720,-625,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
       </g>
       <g opacity=".34">
         {Array.from({length:7},(_,row)=>Array.from({length:20},(_,col)=><rect key={'house-'+row+'-'+col} x={mapX(-690+col*70)} y={mapY(45+row*100)-13} width="21" height="24" rx="2" fill="#c5b69a" stroke="#e9d7b7" strokeWidth="1"/>))}
@@ -1907,7 +1907,7 @@ renderer.render(scene,camera);
     return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
-  useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);setHint(active?'กำลังขับรถ • ใช้ปุ่มซ้ายขวาเพื่อเลี้ยว':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
+  useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setAutoWalk(false);input.current.forward=false;window.dispatchEvent(new CustomEvent('game-fresh-input',{detail:{key:'KeyW',down:false}}));}setHint(active?'กำลังขับรถ • กดปุ่มซ้ายขวาค้างเพื่อเลี้ยว':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
   const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
   const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
   useEffect(()=>{const onSpawn=e=>setNotice(e.detail?.ok?'เสกรถ '+e.detail.label+' สำเร็จแล้ว':(e.detail?.message||'เสกรถไม่สำเร็จ'));const onInteraction=e=>{if(e.detail?.message)setHint(e.detail.message);};window.addEventListener('game-vehicle-spawned',onSpawn);window.addEventListener('game-vehicle-interaction',onInteraction);return()=>{window.removeEventListener('game-vehicle-spawned',onSpawn);window.removeEventListener('game-vehicle-interaction',onInteraction);};},[]);
