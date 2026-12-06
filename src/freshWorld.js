@@ -242,6 +242,61 @@ export function createFreshWorld(host) {
     addBox(520,0.035,1.1,concrete,0,-0.02,z+5.05,scene,false);
     for(let x=-250;x<260;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
   }
+
+  // Continuous walkable sidewalks on both sides of every street, with
+  // alternating Thai curb paint patterns (white/black, red/white, yellow/white, red/black).
+  const curbPaint=[0xf0eee4,0x24282b,0xc94136,0xf0eee4,0xe8c43d,0xf0eee4,0xc94136,0x24282b].map(v=>mat(v,0.86));
+  function curbRun(horizontal,center,from,to,side,styleOffset=0){
+    const step=horizontal?4:4, count=Math.ceil((to-from)/step);
+    for(let i=0;i<count;i++){
+      const p=from+i*step, len=Math.min(step,to-p);
+      const color=curbPaint[(Math.floor(p/step)+styleOffset)%curbPaint.length];
+      if(horizontal){
+        addBox(len,0.18,0.24,color,p+len/2,0.075,center+side*5.72,scene,false);
+      }else{
+        addBox(0.24,0.18,len,color,center+side*5.72,0.075,p+len/2,scene,false);
+      }
+    }
+  }
+  // The four curb styles rotate by street so every soi is legible and consistent.
+  curbRun(true,-78,-260,260,-1,0);curbRun(true,-78,-260,260,1,2);
+  for(const z of [-145,-205])for(const side of [-1,1])curbRun(true,z,-235,235,side,z===-145?1:3);
+  for(const x of [-150,-75,0,75,150])for(const side of [-1,1])curbRun(false,x,-225,-95,side,Math.abs(x/75)%4);
+  for(const x of soiXs)for(const side of [-1,1])curbRun(false,x,-225,720,side,Math.abs(x/60)%4);
+  for(const z of soiZs)for(const side of [-1,1])curbRun(true,z,-260,260,side,Math.abs(z/100)%4);
+
+  // Utility poles, cross-arms, insulators and overhead cables along the arterial,
+  // industrial access streets and every residential soi.
+  const utilityMetal=mat(0x485158,0.58,{metalness:0.42});
+  const utilityConcrete=mat(0x858982,0.92);
+  const utilityWire=mat(0x252d31,0.52,{metalness:0.62});
+  function addPowerPole(x,z,rotation=0){
+    const pole=new THREE.Group();
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.23,9.2,9),utilityConcrete);
+    shaft.position.y=4.6;shaft.castShadow=true;pole.add(shaft);
+    const cross=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.13,0.16),utilityMetal);
+    cross.position.set(0,8.35,0);pole.add(cross);
+    for(const px of [-0.78,0,0.78]){
+      const insulator=new THREE.Mesh(new THREE.CylinderGeometry(0.075,0.095,0.42,8),mat(0xd9ded8,0.42));
+      insulator.position.set(px,8.62,0);pole.add(insulator);
+    }
+    const transformer=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.82,0.72),utilityMetal);
+    transformer.position.set(0.38,7.1,0.34);pole.add(transformer);
+    pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
+  }
+  // Main road poles on both verges.
+  for(let x=-240;x<=240;x+=48){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  // Every industrial lane and residential soi receives a regularly spaced row.
+  for(const x of [-150,-75,0,75,150]){
+    for(let z=-215;z<=-105;z+=42){addPowerPole(x-8,z,Math.PI/2);}
+  }
+  for(const x of soiXs){
+    for(let z=-15;z<=700;z+=54){addPowerPole(x-8,z,Math.PI/2);}
+  }
+  // Smaller low-voltage poles along east-west neighbourhood roads.
+  for(const z of soiZs){
+    for(let x=-245;x<=245;x+=68){addPowerPole(x,z-8,0);}
+  }
   // Two canals form recognizable edges to the local district; banks and water are 3D meshes.
   const canalMat=mat(0x287e91,0.22,{metalness:0.12});
   for(const z of [-245,735]){
