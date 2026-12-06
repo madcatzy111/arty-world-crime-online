@@ -327,6 +327,23 @@ export function createFreshWorld(host) {
     addBox(520,0.55,18,canalMat,0,-0.48,z,scene,false);
     for(const side of [-1,1])addBox(520,0.48,2,concrete,0,-0.22,z+side*10,scene,false);
   }
+  // Concrete crossings over the north and south canals connect the estate's sois.
+  const bridgeDeck=mat(0x777d7c,0.9),bridgeRail=mat(0x59666a,0.72,{metalness:0.22});
+  for(const x of [-120,-60,0,60,120]){
+    for(const z of [-245,735]){
+      addBox(13,0.48,30,bridgeDeck,x,-0.02,z,scene,false);
+      for(const side of [-1,1]){
+        addBox(0.32,1.05,30,bridgeRail,x+side*6.15,0.68,z,scene,false);
+        for(let p=-12;p<=12;p+=6)addBox(0.42,0.62,0.42,bridgeRail,x+side*6.15,0.38,z+p,scene,false);
+      }
+      addBox(1.2,0.04,24,roadMark,x,0.23,z,scene,false);
+    }
+  }
+  // Small bridge warning signs at the canal approaches.
+  for(const x of [-120,0,120]){
+    makeThaiSign(x,-265,'สะพานข้ามคลอง','โปรดใช้ความระมัดระวัง',0);
+    makeThaiSign(x,755,'สะพานข้ามคลอง','โปรดใช้ความระมัดระวัง',Math.PI);
+  }
   // Small public park/school recreation ground in the residential grid.
   const parkMat=mat(0x719a50,1);
   addBox(38,0.12,48,parkMat,-89,-0.13,345,scene,false);
@@ -662,10 +679,17 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',30,145,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',-30,445,8.2,0],
       ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
-      ['quaternius/building-large.glb',-112,-175,18,0],
-      ['quaternius/building-large.glb',-37,-175,18,0],
-      ['quaternius/building-large.glb',38,-175,18,0],
-      ['quaternius/building-large.glb',113,-175,18,0]
+      ['quaternius/building-large.glb',-205,-175,18,0],
+      ['quaternius/building-large.glb',-135,-175,18,0],
+      ['quaternius/building-large.glb',-65,-175,18,0],
+      ['quaternius/building-large.glb',5,-175,18,0],
+      ['quaternius/building-large.glb',75,-175,18,0],
+      ['quaternius/building-large.glb',145,-175,18,0],
+      ['quaternius/building-large.glb',215,-175,18,0],
+      ['mint/storefront-row.glb',-205,45,8.8,0],
+      ['mint/storefront-row.glb',205,145,8.8,Math.PI],
+      ['mint/thai-stilt-house.glb',-90,95,8.2,Math.PI/2],
+      ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
