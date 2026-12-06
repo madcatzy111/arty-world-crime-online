@@ -1343,11 +1343,13 @@ export function createFreshWorld(host) {
       }));
       for(const [key,clip] of loaded)if(clip)playerActions[key]=playerMixer.clipAction(clip);
       if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
+      if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
       if(!playerActions.idle&&playerActions.walk)playerActions.idle=playerActions.walk;
       if(playerActions.idle)setPlayerAction('idle',false,0);
       console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
+      playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
       console.warn('[ArtyWorld] CC0 animation set unavailable; procedural locomotion fallback active:',error);
     }
   }
@@ -1910,8 +1912,8 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
-  const onKeyUp=e=>{keys[e.code]=false;};
+  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;};
   const onFreshAction=e=>{
     const {action,down=true}=e.detail||{};
     if(action==='jump'){if(down)keys.Space=true;return;}
@@ -1967,7 +1969,7 @@ export function createFreshWorld(host) {
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;if(;};
+  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;};
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
