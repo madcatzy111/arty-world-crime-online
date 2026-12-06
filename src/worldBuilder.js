@@ -271,8 +271,28 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     {id:8229,type:'park',x:157.5,z:245,source:'seed'},{id:8230,type:'playground',x:157.5,z:445,source:'seed'},
     {id:8231,type:'sport',x:-157.5,z:245,source:'seed'},{id:8232,type:'pool',x:-157.5,z:545,source:'seed'}
   ];
+  // Extend the same building catalogue across four outer-city corridors. These are
+  // deliberately placed between the existing 100m building rows, away from the canal
+  // and the main road corridors, so every major Admin Building type is represented.
+  const outerAdminTypes=[
+    'seven','bigc','lotus','shop','goldshop','phone','laundry',
+    'restaurant','apartment','tower','factory','warehouse','gasstation','hospital',
+    'police','school','clothing','barber','autoshop','spraybooth','dealer','carwash',
+    'freshmarket','foodcart','park','playground','sport','sportsfield'
+  ];
+  const outerAdminAssets=[];
+  let outerAdminId=8301;
+  for(const x of [-562.5,-382.5,382.5,562.5]){
+    for(let row=0;row<7;row++){
+      outerAdminAssets.push({
+        id:outerAdminId++,
+        type:outerAdminTypes[(row*4+Math.round(Math.abs(x)/180))%outerAdminTypes.length],
+        x,z:95+row*100,source:'seed'
+      });
+    }
+  }
   const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>item.id));
-  for(const item of [...starterCityAssets,...cityFillAssets])if(!savedSeedIds.has(item.id)&&!removedBuildIds.has(item.id))add(item);
+  for(const item of [...starterCityAssets,...cityFillAssets,...outerAdminAssets])if(!savedSeedIds.has(item.id)&&!removedBuildIds.has(item.id))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
