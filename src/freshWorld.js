@@ -177,67 +177,60 @@ export function createFreshWorld(host) {
     });
     return object;
   }
-  async function populateImportedModels() {
-    const files = [
-      'thai-stilt-house.glb','supermarket.glb','apartment.glb','pickup.glb',
-      'motorcycle.glb','palm-tree.glb','sedan.glb','police-car.glb',
-      'pedestrian.glb','thai-shophouse.glb','street-food-cart.glb',
-      'auto-rickshaw.glb','coconut-palm-tree.glb',
-      'quaternius/tree-1.glb','quaternius/tree-3.glb',
-      'quaternius/streetlight-double.glb','quaternius/traffic-light.glb',
-      'quaternius/building-large.glb'
-    ];
-    const loaded = await Promise.all(files.map(file => loadModel(file)));
-    if (!modelLoadActive) return;
-    const assets = Object.fromEntries(files.map((file,index)=>[file,loaded[index]]));
-    const addFitted = (file,x,z,height,rotation=0) => {
-      const source=assets[file];
-      if(!source)return null;
-      const model=fitModel(source,height);
-      model.position.x=x;model.position.z=z;model.rotation.y=rotation;
+  function addImportedModel(file,x,z,height,rotation=0) {
+    return loadModel(file).then(source => {
+      if (!source || !modelLoadActive) return null;
+      const model = fitModel(source,height);
+      model.position.x=x;
+      model.position.z=z;
+      model.rotation.y=rotation;
       scene.add(model);
+      console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
-    };
+    }).catch(error => {
+      console.warn('[ArtyWorld] GLB model could not be added:',file,error);
+      return null;
+    });
+  }
 
-    // Distinctive Thai residential and commercial landmarks.
-    addFitted('thai-stilt-house.glb',-68,35,11,Math.PI/2);
-    addFitted('thai-shophouse.glb',68,105,13,-Math.PI/2);
-    addFitted('supermarket.glb',-76,245,18,Math.PI/2);
-    addFitted('apartment.glb',76,385,26,-Math.PI/2);
-    addFitted('quaternius/building-large.glb',-78,535,34,Math.PI/2);
+  async function populateImportedModels() {
+    // Prioritize assets in the player's initial field of view. Load each group
+    // independently so one slow or unsupported GLB cannot block the entire city.
+    const nearSpawn = [
+      ['thai-stilt-house.glb',-38,34,11,Math.PI/2],
+      ['thai-shophouse.glb',38,52,13,-Math.PI/2],
+      ['pickup.glb',-8,22,2.7,Math.PI],
+      ['sedan.glb',8,72,2.25,0],
+      ['palm-tree.glb',-25,16,9,0],
+      ['coconut-palm-tree.glb',25,42,9,Math.PI/2],
+      ['pedestrian.glb',-12,34,1.8,Math.PI/2]
+    ];
+    await Promise.all(nearSpawn.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
 
-    // Roadside transport and street-life props.
-    addFitted('pickup.glb',-11,48,2.7,Math.PI);
-    addFitted('sedan.glb',11,145,2.25,0);
-    addFitted('police-car.glb',-11,300,2.5,Math.PI);
-    addFitted('motorcycle.glb',12,220,1.65,0);
-    addFitted('auto-rickshaw.glb',11,465,2.2,Math.PI/2);
-    addFitted('street-food-cart.glb',-12,92,2.1,0);
+    // Stream the next landmarks and Thai streetscape props after the spawn area.
+    const district = [
+      ['supermarket.glb',-48,142,18,Math.PI/2],
+      ['apartment.glb',48,190,26,-Math.PI/2],
+      ['quaternius/building-large.glb',-50,275,34,Math.PI/2],
+      ['motorcycle.glb',10,112,1.65,0],
+      ['police-car.glb',-9,230,2.5,Math.PI],
+      ['auto-rickshaw.glb',10,345,2.2,Math.PI/2],
+      ['street-food-cart.glb',-12,92,2.1,0]
+    ];
+    await Promise.all(district.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
 
-    // Pedestrians placed along the sidewalks; separate clones share source geometry.
-    if(assets['pedestrian.glb']){
-      for(let i=0;i<8;i++){
-        const person=fitModel(assets['pedestrian.glb'],1.8);
-        person.position.set(i%2===0?-12.1:12.1,0.02,25+i*67);
-        person.rotation.y=(i%2===0?Math.PI/2:-Math.PI/2);
-        scene.add(person);
-      }
-    }
-
-    // Palms and varied trees make the residential district feel tropical.
-    const treeFiles=['palm-tree.glb','coconut-palm-tree.glb','quaternius/tree-1.glb','quaternius/tree-3.glb'];
-    for(let i=0,z=-130;z<680;z+=58,i++){
-      const file=treeFiles[i%treeFiles.length];
-      for(const x of [-29,29]){
-        addFitted(file,x,z+(x>0?13:0),i%2===0?9:8,x>0?Math.PI/2:0);
-      }
-    }
-
-    // Real street furniture models at the larger intersections.
-    addFitted('quaternius/streetlight-double.glb',-15,30,7,0);
-    addFitted('quaternius/streetlight-double.glb',15,210,7,Math.PI);
-    addFitted('quaternius/traffic-light.glb',-12,150,5,0);
-    addFitted('quaternius/traffic-light.glb',12,410,5,Math.PI);
+    // Keep Quaternius foliage and street furniture as supporting assets.
+    const props = [
+      ['quaternius/tree-1.glb',-29,90,9,0],
+      ['quaternius/tree-3.glb',29,125,9,Math.PI/2],
+      ['quaternius/streetlight-double.glb',-15,30,7,0],
+      ['quaternius/streetlight-double.glb',15,210,7,Math.PI],
+      ['quaternius/traffic-light.glb',-12,150,5,0],
+      ['quaternius/traffic-light.glb',12,410,5,Math.PI]
+    ];
+    await Promise.all(props.map(args=>addImportedModel(...args)));
   }
   populateImportedModels();
 
