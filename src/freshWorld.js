@@ -544,6 +544,22 @@ export function createFreshWorld(host) {
   }
   const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',-912.5,-78);
   addBox(25,0.2,12,asphalt,0,-0.13,0,route3268MainLink,false);
+  // Route 3268 crosses Khlong Bang Pu on a raised, driveable bridge.
+  // Keep the canal water continuous underneath and visible on both sides of the deck.
+  const bridgeCrossZ=735,bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
+  const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
+  route3268CanalBridge.position.y=0.12;
+  addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
+  addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
+  for(const side of [-1,1]){
+    addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
+    addBox(0.24,0.2,58,railMetal,side*16.25,1.62,0,route3268CanalBridge,false);
+    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,railMetal,side*16.25,1.05,z,route3268CanalBridge,false);
+  }
+  for(const z of [-23,23]){
+    for(const x of [-11,11])addBox(2.2,3.2,3.2,concrete,x,-1.25,z,route3268CanalBridge,false);
+  }
+  for(const z of [-29,29])addBox(38,0.85,2.2,concrete,0,-0.15,z,route3268CanalBridge,false);
   // Every primary access road and residential street is now an independently editable map object.
   for(const z of [-145,-205]){
     const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
@@ -1538,11 +1554,11 @@ export function createFreshWorld(host) {
   const onAdminSpawnVehicle=async event=>{
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
-    const heading=playerYaw,spawnX=player.position.x+Math.sin(heading)*9,spawnZ=player.position.z+Math.cos(heading)*9;
+    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-960,960),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
     try{
       const vehicle=await addImportedModel(spec.file,spawnX,spawnZ,spec.height,heading,true);
       if(!vehicle){window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'โหลดโมเดลรถไม่สำเร็จ: '+spec.label}}));return;}
-      vehicle.visible=true;vehicle.userData.maxViewDistance=1800;vehicle.userData.driveable=true;vehicle.userData.vehicleLabel=spec.label;
+      vehicle.visible=true;vehicle.userData.maxViewDistance=1800;vehicle.userData.driveable=true;vehicle.userData.vehicleLabel=spec.label;vehicle.userData.vehicleType=kind;vehicle.userData.adminSpawned=true;
       if(!driveableVehicles.includes(vehicle))driveableVehicles.push(vehicle);
       window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:true,label:spec.label,x:spawnX,z:spawnZ}}));
     }catch(error){
@@ -2550,12 +2566,42 @@ export function createFreshWorld(host) {
 
   // Player avatar: capsule-like body and head, visible immediately at spawn.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,4,8),mat(0x243d58));
-  body.position.y=1.05; body.castShadow=true; player.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10),mat(0xc98f6d));
-  head.position.y=1.95; head.castShadow=true; player.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8,0,Math.PI*2,0,Math.PI*0.52),mat(0x211b19));
-  hair.position.y=2.08; player.add(hair);
+  const avatarClothMat=mat(0x315f78,.72),avatarSkinMat=mat(0xc98f6d,.78),avatarHairMat=mat(0x211b19,.9),avatarPantsMat=mat(0x293746,.82),avatarShoeMat=mat(0x20252b,.7);
+  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,8,16),avatarClothMat);
+  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;player.add(body);
+  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,24,18),avatarSkinMat);
+  head.position.y=1.95;head.castShadow=true;player.add(head);
+  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,20,14,0,Math.PI*2,0,Math.PI*0.52),avatarHairMat);
+  hair.position.y=2.08;player.add(hair);
+  const avatarArms=[],avatarLegs=[];
+  for(const side of [-1,1]){
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;player.add(arm);avatarArms.push(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);player.add(hand);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;player.add(leg);avatarLegs.push(leg);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);player.add(shoe);
+  }
+  const avatarCap=new THREE.Group();
+  const capCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.2,16),avatarClothMat);capCrown.position.y=2.28;avatarCap.add(capCrown);
+  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;player.add(avatarCap);
+  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;player.add(avatarBadge);
+  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;player.add(avatarVest);
+  const applyAvatarProfile=profile=>{
+    if(!profile)return;
+    if(Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
+    if(Number.isFinite(Number(profile.skinColor)))avatarSkinMat.color.setHex(Number(profile.skinColor));
+    if(Number.isFinite(Number(profile.hairColor)))avatarHairMat.color.setHex(Number(profile.hairColor));
+    const outfit=String(profile.outfit||'');
+    avatarCap.visible=/ตำรวจ|นักกีฬา|กู้ภัย/.test(outfit);
+    avatarBadge.visible=/ตำรวจ|กู้ภัย/.test(outfit);
+    avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
+    avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x293746);
+    avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
+  };
+  const onAvatarOutfit=e=>applyAvatarProfile({...(window.__artyProfile||{}),outfit:e.detail?.outfit||window.__artyProfile?.outfit,outfitColor:e.detail?.color??e.detail?.outfitColor??window.__artyProfile?.outfitColor});
+  const onAvatarCharacter=e=>applyAvatarProfile({...window.__artyProfile,...(e.detail||{})});
+  const onAvatarProfile=e=>applyAvatarProfile(e.detail||window.__artyProfile);
+  window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
+  applyAvatarProfile(window.__artyProfile||{});
   player.position.set(-9,-0.1,18);scene.add(player);
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
@@ -2582,7 +2628,7 @@ export function createFreshWorld(host) {
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
-  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0082;pitch=THREE.MathUtils.clamp(pitch-dy*0.0042,-0.12,0.72);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
+  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
@@ -2754,8 +2800,10 @@ export function createFreshWorld(host) {
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
       // Convert camera-relative input into world-space movement.
-      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
-      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
+      // Keep locomotion relative to the avatar's facing direction, not the orbit camera.
+      // This prevents camera rotation from unexpectedly changing the joystick's movement axis.
+      const cameraForwardX=Math.sin(playerYaw),cameraForwardZ=Math.cos(playerYaw);
+      const cameraRightX=Math.cos(playerYaw),cameraRightZ=-Math.sin(playerYaw);
       let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
       let moveZ=cameraForwardZ*forwardInput+cameraRightZ*strafeInput;
       const inputLength=Math.hypot(moveX,moveZ);
@@ -2928,7 +2976,7 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-fresh-touch',onFreshTouch);
     window.removeEventListener('game-fresh-run',onFreshRun);
     window.removeEventListener('game-fresh-action',onFreshAction);
-    window.removeEventListener('game-fresh-release',onFreshRelease);
+    window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
     window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);
     window.removeEventListener('game-graphics-change',onGraphicsChange);
