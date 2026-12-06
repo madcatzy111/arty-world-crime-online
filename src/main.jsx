@@ -50,7 +50,8 @@ function DistrictPlanMap(){
     const x=82+col*114,y=300+row*90;
     const park=(row===3&&col===0);
     const market=(row===2&&col===3);
-    const supermarket=(row===2&&col===0);\n    blocks.push(<g key={row+'-'+col}>
+    const supermarket=(row===2&&col===0);
+    blocks.push(<g key={row+'-'+col}>
       <rect x={x} y={y} width="94" height="80" rx="3" fill={park?'#477c4d':market?'#547f87':'#8e806c'} stroke="#d7c5a6" strokeWidth="2"/>
       {park?<><ellipse cx={x+44} cy={y+44} rx="31" ry="23" fill="#5c9a5b" stroke="#c6d1a2" strokeWidth="3"/><path d={`M ${x+15} ${y+44} H ${x+73}`} stroke="#d4d0a2" strokeWidth="3"/></>:market?<><rect x={x+8} y={y+10} width="72" height="48" fill="#b5a28a"/><path d={`M ${x+8} ${y+10} L ${x+80} ${y+10} L ${x+80} ${y+58} L ${x+8} ${y+58} Z`} fill="none" stroke="#e4d4bb" strokeWidth="2"/><text x={x+44} y={y+75} fill="white" textAnchor="middle" fontSize="10">ตลาด / ร้านค้า</text></>:supermarket?<><rect x={x+8} y={y+8} width="78" height="56" fill="#7e9991" stroke="#e6e0ce" strokeWidth="3"/><text x={x+47} y={y+77} fill="white" textAnchor="middle" fontSize="10">ซูเปอร์มาร์เก็ต</text></>:<g fill="#c7b69b" stroke="#62584b" strokeWidth="1">{[0,1,2,3,4,5].map(n=><rect key={n} x={x+7+(n%3)*25} y={y+8+Math.floor(n/3)*35} width="18" height="25" rx="1"/>)}</g>}
     </g>);
