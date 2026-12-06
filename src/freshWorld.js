@@ -351,7 +351,7 @@ export function createFreshWorld(host) {
     pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
   }
   // Main road poles on both verges and the diagonal Route 3268 approach.
-  for(let x=-240;x<=240;x+=64){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  for(let x=-240;x<=240;x+=64){addPowerPole(x,-104,0);addPowerPole(x,-52,Math.PI);}
   for(let z=-210;z<=1180;z+=105){const t=(z+260)/1510;const x=-115-735*t;addPowerPole(x-13,z,route3268.angle);}
   // Every industrial lane and residential soi receives a regularly spaced row.
   for(const x of [-150,-75,0,75,150]){
@@ -365,7 +365,7 @@ export function createFreshWorld(host) {
     for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,0);}
   }
   // Extend the arterial utility corridor to the full playable city width.
-  for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  for(let x=-760;x<=760;x+=80){addPowerPole(x,-104,0);addPowerPole(x,-52,Math.PI);}
   // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
   for(const x of expansionSoiX){
     for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,Math.PI/2);
@@ -402,8 +402,8 @@ export function createFreshWorld(host) {
   for(const x of expansionSoiX)for(let z=35;z<665;z+=105)addCableSpan({x:x-8,z},{x:x-8,z:z+105},3);
   // Route 1006 overhead lines continue beyond the central junction through the full arterial.
   for(let x=-760;x<760;x+=80){
-    addCableSpan({x,z:-99},{x:x+80,z:-99},4);
-    addCableSpan({x,z:-57},{x:x+80,z:-57},4);
+    addCableSpan({x,z:-104},{x:x+80,z:-104},4);
+    addCableSpan({x,z:-52},{x:x+80,z:-52},4);
   }
   // One GPU draw call for the complete overhead cable network keeps the city performant on phones.
   const utilityCableGeometry=new THREE.BufferGeometry();
@@ -585,11 +585,11 @@ export function createFreshWorld(host) {
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=mat(0xb8b9b2,0.96);
-  const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
+  const sidewalkRoadOffset=5.9,sidewalkWidth=2.4,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
   // Trim each footpath before the corner-return area. The extra clearance prevents
   // perpendicular sidewalk slabs from overlapping and keeps every slab outside asphalt.
-  const sidewalkCornerClearance=sidewalkWidth/2+0.35;
+  const sidewalkCornerClearance=sidewalkWidth/2+0.45;
   for(const x of districtRoadXs){
     for(let i=0;i<soiZs.length-1;i++){
       const start=soiZs[i]+5.8+sidewalkCornerClearance;
@@ -614,7 +614,19 @@ export function createFreshWorld(host) {
       }
     }
   }
-  // Batch hundreds of separated footpath sections into two draw calls for mobile performance.
+  // Footpaths continue along Route 1006, the industrial service roads and their verges.
+  // Each run is split around junctions so no sidewalk slab crosses a carriageway.
+  const addHorizontalFootpathRuns=(z,fromX,toX,cutPoints)=>{
+    const cuts=[fromX,...cutPoints.flatMap(x=>[x-6.9,x+6.9]),toX].sort((a,b)=>a-b);
+    for(let i=0;i<cuts.length-1;i++){const start=cuts[i],end=cuts[i+1];if(end-start>=5)horizontalWalkSegments.push({x:(start+end)/2,z,length:end-start});}
+  };
+  // Arterial footpaths sit just beyond the 34m road edge; leave a gap at Route 3268.
+  for(const side of [-1,1]){const z=-78+side*19.1;for(const [start,end] of [[-760,-250],[-155,760]])horizontalWalkSegments.push({x:(start+end)/2,z,length:end-start});}
+  const industrialCrossXs=[-150,-75,0,75,150];
+  for(const z of [-145,-205]){const diagonalX=-115-735*((z+260)/1510);for(const side of [-1,1])addHorizontalFootpathRuns(z+side*7.0,-760,760,[...industrialCrossXs,diagonalX]);}
+  // Industrial north-south lanes have matching footpaths, trimmed at cross streets.
+  for(const x of industrialCrossXs)for(const side of [-1,1]){const walkX=x+side*7.0;const cuts=[-227.5,-211.9,-198.1,-151.9,-138.1,-92.5];for(let i=0;i<cuts.length-1;i++)if(cuts[i+1]-cuts[i]>5)verticalWalkSegments.push({x:walkX,z:(cuts[i]+cuts[i+1])/2,length:cuts[i+1]-cuts[i]});}
+  // Batch separated footpath sections into a few draw calls for mobile performance.
   const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
   const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
   const sidewalkDummy=new THREE.Object3D();
@@ -636,6 +648,14 @@ export function createFreshWorld(host) {
     mesh.receiveShadow=true;
     scene.add(mesh);
   });
+  // Dedicated footpaths beside Route 3268, broken at every crossing with local streets.
+  const diagonalCrossZs=[-205,-145,-78,...soiZs,...districtRoadXs.map(x=>-260+1510*((-115-x)/735))].filter(z=>z>-235&&z<695).sort((a,b)=>a-b);
+  const diagonalBreaks=[-235,...diagonalCrossZs,695],diagonalRoadLength=Math.hypot(735,1510);
+  const diagonalWalkDummy=new THREE.Object3D();
+  const diagonalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,diagonalBreaks.length*2);
+  let diagonalWalkIndex=0;
+  for(let i=0;i<diagonalBreaks.length-1;i++){const startZ=diagonalBreaks[i]+7.2,endZ=diagonalBreaks[i+1]-7.2,runLength=(endZ-startZ)*diagonalRoadLength/1510;if(runLength<5)continue;const midZ=(startZ+endZ)/2,midX=-115-735*((midZ+260)/1510);for(const side of [-1,1]){const offset=side*14.0,angle=route3268.angle;diagonalWalkDummy.position.set(midX+Math.cos(angle)*offset,sidewalkY,midZ-Math.sin(angle)*offset);diagonalWalkDummy.rotation.set(0,angle,0);diagonalWalkDummy.scale.set(1,1,runLength);diagonalWalkDummy.updateMatrix();diagonalWalkMesh.setMatrixAt(diagonalWalkIndex++,diagonalWalkDummy.matrix);}}
+  diagonalWalkMesh.count=diagonalWalkIndex;diagonalWalkMesh.instanceMatrix.needsUpdate=true;diagonalWalkMesh.castShadow=false;diagonalWalkMesh.receiveShadow=true;scene.add(diagonalWalkMesh);
   // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
   // Reserve complete parcels for civic and commercial landmarks. These are deliberately
   // placed between the 45m street grid so large footprints do not cover roads or homes.
@@ -1035,7 +1055,7 @@ export function createFreshWorld(host) {
     // Realistic low-rise Thai big-box / convenience storefront with a paved forecourt.
     const isSeven=label==='7-ELEVEN',isBigC=label==='BIG C';
     const wallHeight=isSeven?6.5:8.2,roofY=wallHeight+0.25,front=z+d/2;
-    addBox(w+3,0.24,d+6,concrete,x,-0.02,z,scene,false);
+    addBox(w+1,0.24,d+4,concrete,x,-0.02,z,scene,false);
     addBox(w,wallHeight,d,mat(0xe8e6dd,0.94),x,wallHeight/2,z,scene,true);
     addBox(w+1.2,0.72,d+1.2,mat(0x515c61,0.82),x,roofY,z,scene,false);
     // Continuous glazed shopfront split into display windows and a central automatic entrance.
@@ -1122,8 +1142,8 @@ export function createFreshWorld(host) {
     for(let i=0;i<count;i++)makeMotorcycle(x-count*spacing/2+(i+0.5)*spacing,z,0,(i%3===0)?0x234f75:0x292d31);
   }
   // Keep the 7-Eleven entrance apron clear; place motorcycles in a side bay instead of across the doors.
-  makeParkingBay(231,269,5,3.2);
-  makeParkingBay(382.5,382,7,3.5);
+  makeParkingBay(247.5,269,5,3.2);
+  makeParkingBay(382.5,384,7,3.5);
   makeParkingBay(-382.5,582,7,3.5);
   // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
   addBox(34,0.2,54,concrete,562.5,-0.02,245,scene,false);
@@ -1297,9 +1317,9 @@ export function createFreshWorld(host) {
   }
   for(let z=-130;z<700;z+=42){makeLamp(-16,z);makeLamp(16,z+20);}
   // Citywide street lighting: arterial frontage, every outer soi and neighbourhood cross street.
-  for(let x=-720;x<=720;x+=96){makeLamp(x,-101);makeLamp(x,-55);}
-  for(const x of expansionSoiX)for(let z=30;z<=660;z+=126){makeLamp(x-6,z);}
-  for(const z of soiZs)for(let x=-700;x<=700;x+=150){makeLamp(x,z-7);}
+  for(let x=-720;x<=720;x+=96){makeLamp(x,-108);makeLamp(x,-48);}
+  for(const x of expansionSoiX)for(let z=30;z<=660;z+=126){makeLamp(x-9.5,z);}
+  for(const z of soiZs)for(let x=-700;x<=700;x+=150){makeLamp(x,z-9.5);}
   // Small urban details: planted median islands and pedestrian refuge points at selected junctions.
   const medianGrass=mat(0x668d48,1);
   for(const x of [-540,-360,-180,180,360,540]){
