@@ -70,8 +70,13 @@ jobs:
           }
           download_cc0 "simple_nature_pack/Tree1.glb" "tree-1.glb" 26000
           download_cc0 "simple_nature_pack/Tree3.glb" "tree-3.glb" 16000
+          download_cc0 "simple_nature_pack/Bush1.glb" "bush-1.glb" 10000
+          download_cc0 "simple_nature_pack/Bush2.glb" "bush-2.glb" 10000
           download_cc0 "street_pack/Streetlight_Double.glb" "streetlight-double.glb" 130000
+          download_cc0 "street_pack/Streetlight_Single.glb" "streetlight-single.glb" 30000
           download_cc0 "street_pack/TrafficLight.glb" "traffic-light.glb" 26000
+          download_cc0 "buildings_pack_2/House1.glb" "house-1.glb" 30000
+          download_cc0 "buildings_pack_2/House2.glb" "house-2.glb" 30000
           download_cc0 "buildings_pack_2/Building2_Large.glb" "building-large.glb" 600000
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
@@ -134,6 +139,11 @@ jobs:
           test -s dist/assets/models/mint/motorcycle.glb
           test -s dist/assets/models/mint/police-car.glb
           test -s dist/assets/models/quaternius/building-large.glb
+          test -s dist/assets/models/quaternius/bush-1.glb
+          test -s dist/assets/models/quaternius/bush-2.glb
+          test -s dist/assets/models/quaternius/streetlight-single.glb
+          test -s dist/assets/models/quaternius/house-1.glb
+          test -s dist/assets/models/quaternius/house-2.glb
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
           test "$(wc -l < /tmp/mint-models.txt)" -eq 10
