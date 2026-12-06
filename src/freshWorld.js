@@ -1879,13 +1879,28 @@ export function createFreshWorld(host) {
           if(!file?.file)continue;
           try{
             if(!playerAnimationGltfCache.has(file.file)){
-              playerAnimationGltfCache.set(file.file,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file));
+              playerAnimationGltfCache.set(file.file,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file).then(gltf=>{
+                // Retargeting needs only source bone names. Keep a tiny bone-only hierarchy in memory
+                // and release the source animation GLB's render meshes/materials immediately.
+                const root=new THREE.Group();
+                gltf.scene.traverse(node=>{
+                  if(node.isBone&&(!node.parent||!node.parent.isBone))root.add(node.clone(true));
+                  if(node.isMesh){
+                    node.geometry?.dispose();
+                    for(const material of Array.isArray(node.material)?node.material:[node.material]){
+                      if(material?.map)material.map.dispose();if(material?.normalMap)material.normalMap.dispose();
+                      material?.dispose?.();
+                    }
+                  }
+                });
+                return {root,animations:gltf.animations||[]};
+              }));
             }
             const gltf=await playerAnimationGltfCache.get(file.file);
             for(const sourceClip of (gltf.animations||[])){
               const label=sourceClip.name||file.name||'motion';
               const key='library_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
-              const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
+              const clip=retargetPlayerClip(sourceClip,gltf.root,avatar,key);
               if(!clip)continue;
               actions[key]=mixer.clipAction(clip);
               libraryEntries.push({name:label,key,duration:sourceClip.duration});
