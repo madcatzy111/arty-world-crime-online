@@ -134,6 +134,15 @@ function Game() {
   useEffect(() => {
     const host = mountRef.current;
     if (!host) return;
+    const debug3d = new URLSearchParams(window.location.search).get('debug3d') === '1';
+    let debugPanel = null;
+    if (debug3d) {
+      debugPanel = document.createElement('pre');
+      debugPanel.className = 'game-runtime-error';
+      debugPanel.style.cssText = 'position:absolute;z-index:30;inset:auto 8px 8px 8px;max-height:38vh;overflow:auto;margin:0;padding:10px;background:rgba(4,12,20,.94);color:#d8f6ff;border:1px solid #6bdcff;border-radius:10px;font:11px/1.45 monospace;white-space:pre-wrap;pointer-events:auto;user-select:text';
+      debugPanel.textContent = 'กำลังตรวจระบบ 3D...';
+      host.appendChild(debugPanel);
+    }
     const scene = new THREE.Scene();
     // Clearer tropical distance haze keeps the expanded town readable on phones.
     scene.background = new THREE.Color(0x071126);
@@ -161,6 +170,13 @@ function Game() {
     renderer.toneMappingExposure = 1.16;
     renderer.setClearColor(0x071126, 1);
     host.appendChild(renderer.domElement);
+    // A camera-visible, unlit test marker isolates camera/rendering from world materials.
+    let debugMarker = null;
+    if (debug3d) {
+      debugMarker = new THREE.Mesh(new THREE.BoxGeometry(1.8,1.8,1.8), new THREE.MeshBasicMaterial({color:0xff00cc,wireframe:false}));
+      debugMarker.position.set(2.5,2.1,8);
+      scene.add(debugMarker);
+    }
 
     scene.add(new THREE.HemisphereLight(0x304f8a, 0x17111f, 0.42));
     scene.add(new THREE.AmbientLight(0x8797c8, 0.18));
@@ -1706,6 +1722,22 @@ function Game() {
         });
       }
 renderer.render(scene,camera);
+      if (debugPanel && frame % 30 === 0) {
+        const gl = renderer.getContext();
+        const rect = renderer.domElement.getBoundingClientRect();
+        debugPanel.textContent = [
+          'ARTY WORLD 3D DIAGNOSTICS',
+          'WebGL: ' + (gl ? gl.getParameter(gl.VERSION) : 'NO CONTEXT'),
+          'Context lost: ' + (gl ? gl.isContextLost() : 'unknown'),
+          'Canvas CSS: ' + Math.round(rect.width) + ' x ' + Math.round(rect.height),
+          'Canvas buffer: ' + renderer.domElement.width + ' x ' + renderer.domElement.height,
+          'Frames: ' + frame + ' | draw calls: ' + renderer.info.render.calls + ' | triangles: ' + renderer.info.render.triangles,
+          'Scene objects: ' + scene.children.length + ' | camera: ' + camera.position.toArray().map(v=>v.toFixed(1)).join(','),
+          'Player: ' + player.position.toArray().map(v=>v.toFixed(1)).join(',') + ' | pixel ratio: ' + renderer.getPixelRatio().toFixed(2),
+          'Device: ' + navigator.userAgent,
+          'MAGENTA CUBE: should be visible near the player if camera + WebGL render are working.'
+        ].join('\\n');
+      }
     };
     animate();
     return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
