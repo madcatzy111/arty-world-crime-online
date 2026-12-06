@@ -126,6 +126,50 @@ jobs:
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
+      - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/tevy/people"
+          mkdir -p "$root"
+          download_tevy() {
+            slug="$1"; lod="$2"; minimum="$3"
+            file="$root/$slug-$lod.glb"
+            curl -fL --retry 4 --retry-delay 2 "https://tevy.dev/models/$slug/v1/$lod.glb" -o "$file"
+            test "$(stat -c%s "$file")" -ge "$minimum"
+            test "$(od -An -tx1 -N4 "$file" | tr -d ' \n')" = "676c5446"
+            echo "Verified Tevy $slug $lod: $(stat -c%s "$file") bytes"
+          }
+          # Full-detail player outfits and reduced LODs for the pedestrian crowd.
+          for slug in casual-walker hiker road-worker dog-walker cyclist pit-crew; do
+            download_tevy "$slug" lod0 900000
+            download_tevy "$slug" lod1 220000
+          done
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          root=Path("source/public/assets/models/tevy/people")
+          for path in sorted(root.glob("*.glb")):
+              data=path.read_bytes()
+              if data[:4] != b"glTF":
+                  raise SystemExit(f"Invalid GLB header: {path}")
+              length, kind=struct.unpack_from("<I4s",data,12)
+              if kind != b"JSON":
+                  raise SystemExit(f"Missing GLB JSON chunk: {path}")
+              doc=json.loads(data[20:20+length].decode("utf-8").rstrip("\x00 "))
+              if not doc.get("skins") or not doc.get("animations"):
+                  raise SystemExit(f"Character must be rigged and animated: {path}")
+              print(f"{path.name}: {len(doc['skins'])} skin(s), {len(doc['animations'])} animation(s)")
+          PY
+          cat > "$root/ASSET-SOURCES.txt" <<'EOF'
+          Tevy CC0 humanoid characters
+          https://tevy.dev/models/casual-walker
+          https://tevy.dev/models/hiker
+          https://tevy.dev/models/road-worker
+          https://tevy.dev/models/dog-walker
+          https://tevy.dev/models/cyclist
+          https://tevy.dev/models/pit-crew
+          Each model page declares CC0 1.0. Pinned v1 GLB files are used.
+          EOF
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -155,6 +199,11 @@ jobs:
           test "$(find dist/assets/animations/cc0 -type f -name '*.glb' | wc -l)" -ge 20
           test -s dist/assets/animations/CC0-LICENSE.txt
           test -s dist/assets/models/mint/pedestrian.glb
+          for slug in casual-walker hiker road-worker dog-walker cyclist pit-crew; do
+            test -s "dist/assets/models/tevy/people/$slug-lod0.glb"
+            test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
+          done
+          test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
           test -s dist/assets/models/mint/supermarket.glb
@@ -179,6 +228,8 @@ jobs:
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
           test "$(wc -l < /tmp/mint-models.txt)" -eq 10
+          echo "Bundled Tevy humanoid character count:"
+          find dist/assets/models/tevy/people -type f -name '*.glb' | wc -l
           echo "Bundled model count:"
           find dist/assets/models -type f -name '*.glb' | wc -l
           echo "Bundled model size:"
