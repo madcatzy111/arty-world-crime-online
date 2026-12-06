@@ -596,8 +596,8 @@ export function createFreshWorld(host) {
     {x:202.5,z:245,rx:19,rz:23},                 // 7-Eleven
     {x:382.5,z:345,rx:27,rz:34},                 // Big C
     {x:-382.5,z:545,rx:27,rz:34},                // Lotus's
-    {x:247.5,z:145,rx:15,rz:19},{x:292.5,z:145,rx:15,rz:19},
-    {x:247.5,z:445,rx:15,rz:19},{x:292.5,z:445,rx:15,rz:19},
+    {x:247.5,z:145,rx:15,rz:35},{x:292.5,z:145,rx:15,rz:35},
+    {x:247.5,z:445,rx:15,rz:35},{x:292.5,z:445,rx:15,rz:35},
     {x:562.5,z:245,rx:25,rz:29},                 // fresh market
     {x:-562.5,z:345,rx:23,rz:25},                // police station
     {x:-607.5,z:145,rx:24,rz:28},                // playground
@@ -960,7 +960,7 @@ export function createFreshWorld(host) {
     plane.position.set(x,y,z);scene.add(plane);return plane;
   }
   function makeRetailAnchor(x,z,w,d,label,brandColor,subtitle,accent){
-    addBox(w+10,0.22,d+12,concrete,x,-0.02,z,scene,false);
+    addBox(w+1.5,0.22,d+4,concrete,x,-0.02,z,scene,false);
     addBox(w,7.2,d,mat(0xe7e4d9,0.92),x,3.6,z,scene,true);
     addBox(w+1,0.65,d+1,mat(0x5e6668,0.82),x,7.35,z,scene,false);
     addBox(w,1.0,0.42,mat(brandColor,0.42),x,6.55,z+d/2+0.23,scene,false);
@@ -1029,7 +1029,7 @@ export function createFreshWorld(host) {
   addBox(31,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
   for(const x of [551,562.5,574])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
   for(let row=0;row<2;row++)for(let i=0;i<4;i++){
-    const sx=548+i*9,sz=232+row*26;
+    const sx=549+i*8.5,sz=232+row*26;
     addBox(7.5,1.8,7.5,mat([0x9b7045,0x8c9e63,0xb65e50,0xd1ae64][i],0.82),sx,0.95,sz,scene,false);
     addBox(8,0.2,8,mat([0xc94e43,0x4e9a67,0xe1c45b,0x4d7fa1][i],0.55),sx,2.1,sz,scene,false);
     addBox(8.2,0.2,8.2,mat(0xddd1b7,0.88),sx,4.25,sz,scene,false);
@@ -1045,7 +1045,7 @@ export function createFreshWorld(host) {
   makeMotorcycle(-549,329,Math.PI,0x1f4f86);
   // Children's playground: fenced soft ground, colourful slides, swings and climbing frame.
   addBox(34,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
-  for(const x of [-623,-592])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
+  for(const x of [-622,-593])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
   for(const z of [122,168])addBox(30,0.12,0.12,mat(0xe4e1d5),-607.5,1.1,z,scene,false);
   addBox(1.2,3.5,0.7,mat(0xe45c46),-617,1.75,143,scene,false);
   addBox(4.5,0.25,0.7,mat(0xe8c34f),-615,3.35,143,scene,false);
@@ -1055,13 +1055,13 @@ export function createFreshWorld(host) {
   for(const x of [-620,-613]){const swing=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12),mat(0xc2c5c5));swing.position.set(x,2.25,158);scene.add(swing);}
   // Community sports ground with football pitch, basketball court and a proper swimming pool.
   addBox(34,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
-  addBox(24,0.12,42,mat(0x397c4b,0.92),-613.5,0.08,540,scene,false);
-  for(const z of [519,561])addBox(30,0.04,0.18,white,-618,0.17,z,scene,false);
+  addBox(24,0.12,42,mat(0x397c4b,0.92),-612.5,0.08,540,scene,false);
+  for(const z of [519,561])addBox(24,0.04,0.18,white,-612.5,0.17,z,scene,false);
   addBox(14,0.14,26,mat(0x4c83a2,0.82),-601,0.08,560,scene,false);
   for(const x of [-608,-594])addBox(0.16,0.18,26,white,x,0.2,560,scene,false);
-  addBox(15,0.5,24,mat(0xd7dedb,0.78),-607.5,0.18,585,scene,false);
-  addBox(12,0.35,20,mat(0x2996c0,0.36,{metalness:0.12}),-607.5,0.48,585,scene,false);
-  for(const x of [-616,-599])for(const z of [573,597])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
+  addBox(15,0.5,18,mat(0xd7dedb,0.78),-607.5,0.18,568,scene,false);
+  addBox(12,0.35,14,mat(0x2996c0,0.36,{metalness:0.12}),-607.5,0.48,568,scene,false);
+  for(const x of [-616,-599])for(const z of [560,576])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
   makeCitySign(-607.5,7.1,578,30,1.8,'สนามกีฬาและสระว่ายน้ำ','#236b45','#ffffff','COMMUNITY SPORTS');
   // Taxi and songthaew waiting area: covered passenger shelter, marked bays and local vehicles.
   addBox(34,0.18,52,concrete,652.5,-0.03,345,scene,false);
@@ -1084,7 +1084,7 @@ export function createFreshWorld(host) {
   // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
   makeSidecarVendor(529,278,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
   makeSidecarVendor(548,278,'ผลไม้สด','#4d8d4e',Math.PI/2);
-  makeSidecarVendor(581,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
+  makeSidecarVendor(578,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
   makeSidecarVendor(202.5,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
   // Extra orderly motorbike bays at busy shopfronts and the transit stop.
   makeParkingBay(247.5,172,4,3.2);
