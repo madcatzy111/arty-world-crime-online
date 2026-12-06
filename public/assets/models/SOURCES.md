@@ -1,43 +1,40 @@
 # External model sources and licensing
 
-This project may use third-party models only when their licence permits redistribution in a public game repository and deployment to the game's CDN.
+Third-party models are bundled only when their published licence permits redistribution in the public game repository and deployment with the game.
 
-## Approved / candidate sources
+## Realistic CC0 city set — active runtime assets
 
-| Asset | Source | Licence | Integration status |
-|---|---|---|---|
-| Thai stilt house | https://mint.gg/free-3d-models/thai-stilt-house | CC0 1.0 Universal | Automated download in GitHub Actions; included in web build when workflow succeeds |
-| Police car | https://mint.gg/free-3d-models/black-and-white-police-car | CC0 1.0 Universal | Automated download in GitHub Actions; runtime slot wired |
-| Pedestrian character | https://mint.gg/free-3d-models/walking-pedestrian-man | CC0 1.0 Universal | Automated download in GitHub Actions; runtime clip detection with procedural fallback |
-| Sedan | https://mint.gg/free-3d-models/black-sedan-car | CC0 1.0 Universal | Automated download in GitHub Actions; runtime traffic replacement wired |\n| Pickup | https://mint.gg/free-3d-models/blue-pickup-truck | CC0 1.0 Universal | Automated download in GitHub Actions; runtime traffic replacement wired |\n| Motorcycle | https://mint.gg/free-3d-models/adventure-touring-motorcycle | CC0 1.0 Universal | Automated download in GitHub Actions; player vehicle replacement wired |\n| Storefront row | https://mint.gg/free-3d-models/downtown-storefront-row | CC0 1.0 Universal | Automated download in GitHub Actions; Kheha commercial strip runtime slot wired |\n| Supermarket / apartment / palm tree | https://mint.gg/free-3d-models | CC0 1.0 Universal | Automated download in GitHub Actions; city dressing runtime slots wired |
+Mint's model listings state that the models below are CC0 1.0 Universal. Their GLB downloads include embedded textures, so the game loads them from its own deployment rather than requesting models from a third-party host while playing.
 
-## Thai stilt house
+| In-game role | Local GLB | Source page | Licence | Runtime use |
+|---|---|---|---|---|
+| Player and pedestrians | `mint/pedestrian.glb` | https://mint.gg/free-3d-models/walking-pedestrian-man | CC0 1.0 Universal | Player hero model and pedestrian crowd |
+| Sedan traffic | `mint/sedan.glb` | https://mint.gg/free-3d-models/black-sedan-car | CC0 1.0 Universal | Parked city traffic |
+| Commercial frontage | `mint/storefront-row.glb` | https://mint.gg/free-3d-models/downtown-storefront-row | CC0 1.0 Universal | Kheha Bang Phli shop rows |
+| Supermarket | `mint/supermarket.glb` | https://mint.gg/free-3d-models/supermarket-building | CC0 1.0 Universal | Commercial district landmark |
+| Apartment tower | `mint/apartment.glb` | https://mint.gg/free-3d-models/apartment-tower-block | CC0 1.0 Universal | City skyline |
+| Thai stilt house | `mint/thai-stilt-house.glb` | https://mint.gg/free-3d-models/thai-stilt-house | CC0 1.0 Universal | Residential edge of the Kheha-inspired district |
+| Palm tree | `mint/palm-tree.glb` | https://mint.gg/free-3d-models/palm-tree | CC0 1.0 Universal | Tropical roadside greenery |
 
-The Mint model page describes a 2.9 MB binary glTF 2.0 model with embedded textures, 19,598 triangles, and CC0 1.0 licensing. The game runtime slot is:
+The build workflow downloads these seven exact GLB files into `public/assets/models/mint/`, checks the GLB binary header and a minimum file size, and verifies they are present in the built web artifact.
 
-- File: `public/assets/models/thai-stilt-house.glb`
-- Expected source dimensions: approximately 1.41 × 1.92 × 1.44 m
-- Runtime target height: 8.2 m
-- Runtime placement: three-house village extension near the Kheha-inspired district
+## Kenney models — supplementary traffic and background assets
 
-The runtime does not hotlink the Mint download server. The GitHub Actions build downloads the verified GLB into the build workspace before Vite packages the game, so the deployed game serves the asset from its own origin.
+- Source repository: https://github.com/Touhid-HZ/shooter-asset-library
+- Model catalog: https://touhid-hz.github.io/shooter-asset-library/
+- The curated Kenney city, road, nature, mini-character, blocky-character and car models remain available as supplementary/background assets.
+- Source repository licence and included pack information: https://github.com/Touhid-HZ/shooter-asset-library/blob/main/LICENSE
 
-## Important
+## Quaternius environment assets
 
-- A source listing is not the same as an imported game asset.
-- Do not download models from commercial games or redistribute assets unless the licence explicitly allows it.
-- Keep the original creator/source and licence details when importing any new asset.
-- Review scale, forward direction, origin, materials, texture sizes and animation clips before release.
-- CC0 assets can be modified and redistributed; attribution is optional, but this project keeps source records for traceability.
+- Source repository: https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb
+- The workflow bundles selected tree, streetlight, traffic-signal and building GLBs from the source showcase.
+- Per-model licence register: https://github.com/trebeljahr/quaternius-showcase/blob/main/LICENSES.md
 
-## Modern commercial shophouse
+## Asset handling rules
 
-- Source page: https://factory.railisland.com/model/proc-building-commercial-modern/
-- Licence: CC0
-- Source dimensions: 8.6 × 9.6 × 11.0 m
-- Geometry: 1,690 triangles, 8 materials
-- Runtime filename: `public/assets/models/thai-shophouse.glb`
-- Runtime target height: 11 m
-- Placement: three-unit commercial strip in the Kheha-inspired extension
-
-The current automated build uses Mint's CC0 Downtown Storefront Row as the bundled commercial strip asset under this runtime filename. The procedural buildings remain as fallbacks.
+- Keep source pages, download locations and licence details in `assets/asset-register.csv`.
+- Preserve embedded PBR maps for the realistic Mint assets. Do not apply the flat category tint used by older neutral assets.
+- Keep procedural fallbacks for optional models and test the final models in the deployed scene.
+- Review scale, orientation, material appearance, texture resolution, topology, animation clips and mobile load cost before materially expanding the asset set.
+- These are environment/game assets, not a standalone stock-model download pack.
