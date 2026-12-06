@@ -801,7 +801,7 @@ export function createFreshWorld(host) {
   // Reserve the chosen central blocks for paired, higher-detail imported Thai homes.
   const detailedInfillLots=new Set(['-90:45','-90:145','-30:245','30:345','90:445','90:545','-30:645']);
   // Leave imported GLB landmark parcels clear so no duplicate procedural buildings overlap them.
-  const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245']);
+  const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245','-90:345','30:245','90:345','-90:545','30:645','90:645','-30:545','30:445','-30:345','-90:645']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)&&!detailedInfillLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
     // Secondary house lots stay on the same parcel centreline and are spaced down-block
@@ -1417,6 +1417,17 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',-90,95,8.2,Math.PI/2],
       ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2],
+      // Replace more box-built parcels with bundled PBR GLB architecture.
+      ['mint/apartment.glb',-90,345,28,0],
+      ['mint/thai-stilt-house.glb',30,245,8.2,0],
+      ['mint/storefront-row.glb',90,345,8.8,Math.PI],
+      ['mint/thai-stilt-house.glb',-90,545,8.2,Math.PI],
+      ['mint/apartment.glb',30,645,18,0],
+      ['mint/storefront-row.glb',90,645,8.8,0],
+      ['mint/thai-stilt-house.glb',-30,545,8.2,0],
+      ['mint/apartment.glb',30,445,18,Math.PI],
+      ['mint/storefront-row.glb',-30,345,8.8,Math.PI],
+      ['mint/thai-stilt-house.glb',-90,645,8.2,0],
       // Two distinct CC0 house models fill reserved residential parcels for less repetition.
       ['quaternius/house-1.glb',-90,245,7.8,Math.PI],
       ['quaternius/house-2.glb',90,245,7.8,0],
