@@ -1973,7 +1973,7 @@ renderer.render(scene,camera);
     </button>
     <div className="mobile-controls">
       <div className="direction-pad">
-        <div className="walking-controls free-control-stick"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick} onLostPointerCapture={stopStick}><div className="stick-knob">✥</div></div><small>{driving?'STEER 360° / DRIVE':'MOVE + TURN 360°'}</small></div></div>
+        <div className="walking-controls free-control-stick"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick} onLostPointerCapture={stopStick}><div className="stick-knob">✥</div></div><small>{driving?'STEER + DRIVE':'GTA MOVE • CAMERA RELATIVE'}</small></div></div>
       </div>
       <div className="action-zone">
         {!driving&&<div className="combat-actions">
@@ -1984,7 +1984,7 @@ renderer.render(scene,camera);
         {driving?<button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button>:<><button className="action-btn jump" onClick={()=>{tapAction('jump');setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}
       </div>
     </div>
-    <footer className="bottom-hud"><span>เดินเท้าอัตโนมัติ • ซ้าย/ขวาเปลี่ยนทิศทางได้ไม่เกิน 90° ต่อด้าน • ลากด้านขวาหมุนกล้อง</span><span>{driving?'ขับขี่: คันเร่งแยกจากพวงมาลัย • รถ/มอเตอร์ไซค์หมุนได้อิสระ 360° • E ลงจากรถ':'E ขึ้นรถ • กดลง/ถอยเพื่อเดินย้อนกลับ • กดซ้าย/ขวาเพื่อเปลี่ยนทิศทาง'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
+    <footer className="bottom-hud"><span>เดินแบบ GTA • W/A/S/D หรือจอยสติ๊กซ้ายเคลื่อนที่ตามมุมกล้อง • ลากด้านขวาหมุนกล้อง</span><span>{driving?'ขับขี่: ซ้าย/ขวาเลี้ยว • คันเร่งและเบรกแยกกัน • E ลงจากรถ':'เดินเท้า: เดินหน้า/ถอย/เฉียงได้ • ตัวละครหันตามทิศทางที่เคลื่อนที่ • E ขึ้นรถ'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
       <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button>
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>

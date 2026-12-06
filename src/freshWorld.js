@@ -963,7 +963,7 @@ export function createFreshWorld(host) {
   const southRoadXs=[-540,-360,-180,0,180,360,540];
   const southRoadZs=[850,980,1110,1240,1370];
   const southRoadLength=520;
-  const southSidewalkMat=mat(0xb8b9b2,0.96);
+  const southSidewalkMat=concrete;
   for(const x of southRoadXs){
     const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
     addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
@@ -1082,7 +1082,7 @@ export function createFreshWorld(host) {
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
-  const sidewalkMat=mat(0xb8b9b2,0.96);
+  const sidewalkMat=concrete;
   // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
@@ -1155,6 +1155,22 @@ export function createFreshWorld(host) {
     });
     mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);scene.add(root);
   }
+  // Industrial access streets also receive continuous poured-concrete sidewalks.
+  // Keep each path outside the asphalt edge and split by street so Admin Building can edit it.
+  const industrialSidewalkMat=sidewalkMat;
+  for(const z of [-145,-205]){
+    for(const side of [-1,1]){
+      const path=makeEditableMapGroup('ฟุตบาทปูนถนนเขตอุตสาหกรรม','industrial-sidewalk-'+z+'-'+side,0,z+side*7.15);
+      addBox(1488,0.14,2.25,industrialSidewalkMat,0,0.015,0,path,false);
+    }
+  }
+  for(const x of [-150,-75,0,75,150]){
+    for(const side of [-1,1]){
+      const path=makeEditableMapGroup('ฟุตบาทปูนถนนบริการโรงงาน','factory-sidewalk-'+x+'-'+side,x+side*7.15,-160);
+      addBox(128,0.14,2.25,industrialSidewalkMat,0,0.015,0,path,false);
+    }
+  }
+
   // Raised rubber speed tables are individually selectable so admins can reposition/remove them.
   const speedBumpMat=mat(0xd9d4c5,.78),speedBumpDark=mat(0x33383b,.8);
   const addEditableSpeedBump=(x,z,vertical=false)=>{
@@ -1447,8 +1463,7 @@ export function createFreshWorld(host) {
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
       player.position.y=-0.1;
       activeVehicle=null;vehicleSpeed=0;
-      // Rebase the limited on-foot turning arc to the vehicle's exit heading.
-      footHeadingOrigin=playerYaw;
+      // Keep the third-person camera aligned with the direction the player exits.
       yaw=playerYaw;
       player.visible=true;
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
@@ -1459,7 +1474,7 @@ export function createFreshWorld(host) {
       const d=vehicle.position.distanceTo(player.position);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   function attachNpcController(model,file,x,z,index){
@@ -2309,7 +2324,7 @@ export function createFreshWorld(host) {
   hair.position.y=2.08; player.add(hair);
   player.position.set(-9,-0.1,18);scene.add(player);
 
-  let yaw=0, playerYaw=0, footHeadingOrigin=0, pitch=0.16, speed=0, frame=0;
+  let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
   const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;};
@@ -2469,18 +2484,16 @@ export function createFreshWorld(host) {
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
-    // Independent steering + forward locomotion: left/right rotate the heading;
-    // forward/back move along that heading. The same mapping drives mobile joystick input.
-    // CC0-style free locomotion: one analog stick controls both heading and forward/reverse travel.
-    // A/D or left/right stick rotate continuously; W/S or stick vertical moves along the facing direction.
+    // GTA-style third-person locomotion: WASD / the left stick moves relative to the
+    // camera heading. The avatar turns smoothly toward its travel direction instead of
+    // using the old limited-turn/auto-walk controller. Camera orbit stays independent.
     const forwardInput=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
-    const turn=THREE.MathUtils.clamp((keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0)-touchMove.x,-1,1);
-    // On foot, steering itself is the walk command: hold left/right to turn and walk,
-    // release the steering control to stop. W/S remains available for deliberate movement.
-    const forward=activeVehicle?forwardInput:(turn!==0?1:forwardInput);
+    const strafeInput=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
+    const turn=strafeInput;
+    const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
-    const moveSpeed=isCrouching?1.9:isCovering?1.5:6.4;
-    const turnRate=4.1;
+    const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
+    const moveSpeed=isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if(activeVehicle){
@@ -2492,6 +2505,7 @@ export function createFreshWorld(host) {
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
+      // Right input produces a right-hand yaw; steering remains independent of throttle.
       const steering=turn*3.05*(0.72+0.28*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
@@ -2500,18 +2514,27 @@ export function createFreshWorld(host) {
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
-      playerYaw=activeVehicle.rotation.y;yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
+      playerYaw=activeVehicle.rotation.y;
+      yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Limit on-foot steering to a 90-degree arc on either side; vehicles retain free 360-degree yaw.
-      yaw=THREE.MathUtils.clamp(yaw+turn*turnRate*dt,footHeadingOrigin-Math.PI/2,footHeadingOrigin+Math.PI/2);
-      playerYaw=THREE.MathUtils.damp(playerYaw,yaw,turn?12:5,dt);
-      direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
+      // Convert camera-relative input into world-space movement.
+      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
+      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
+      let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
+      let moveZ=cameraForwardZ*forwardInput+cameraRightZ*strafeInput;
+      const inputLength=Math.hypot(moveX,moveZ);
+      if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
+      if(inputLength>0.001){
+        const targetHeading=Math.atan2(moveX,moveZ);
+        const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
+        playerYaw+=headingDelta*(1-Math.exp(-13.5*dt));
+      }
+      direction.set(moveX,0,moveZ);
       const targetVelocity=direction.multiplyScalar(moveSpeed);
-      const response=forward!==0?18:24;
-      playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
-      if(forward===0)playerVelocity.set(0,0,0);
+      playerVelocity.lerp(targetVelocity,1-Math.exp(-(inputLength>0.001?17:22)*dt));
+      if(inputLength<=0.001)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
       const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
       if(hitBuilding)playerVelocity.multiplyScalar(.12);
