@@ -1016,17 +1016,16 @@ export function createFreshWorld(host) {
   const sidewalkMat=mat(0xb8b9b2,0.96);
   // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
   for(const z of [-97.2,-58.8]){
-    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,scene,false);
-    addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),scene,false);
+    const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
+    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,path,false);
+    addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),path,false);
   }
   // Route 3268 gets continuous side paths parallel to the diagonal carriageway.
   for(const side of [-1,1]){
-    const path=new THREE.Group();
     const nx=diagonalNormalX*side,nz=diagonalNormalZ*side;
-    path.position.set((-850-115)/2+nx*14.2,0.015,(1250-260)/2+nz*14.2);
-    path.rotation.y=route3268.angle;
+    const path=makeEditableMapGroup('ฟุตบาทถนน 3268','sidewalk-3268-'+side,(-850-115)/2+nx*14.2,(1250-260)/2+nz*14.2,route3268.angle);
+    path.position.y=0.015;
     addBox(2.2,0.12,route3268.length-8,sidewalkMat,0,0,0,path,false);
-    scene.add(path);
   }
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
@@ -1073,6 +1072,10 @@ export function createFreshWorld(host) {
     sidewalkDummy.updateMatrix();
     horizontalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
   });
+  verticalWalkMesh.name='ฟุตบาทซอยแนวตั้ง • แก้ไขได้ทั้งแนว';
+  verticalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวตั้ง',editorKey:'map:sidewalk-grid-vertical',editorNoOverlap:true};
+  horizontalWalkMesh.name='ฟุตบาทซอยแนวนอน • แก้ไขได้ทั้งแนว';
+  horizontalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวนอน',editorKey:'map:sidewalk-grid-horizontal',editorNoOverlap:true};
   [verticalWalkMesh,horizontalWalkMesh].forEach(mesh=>{
     mesh.instanceMatrix.needsUpdate=true;
     mesh.castShadow=false;
