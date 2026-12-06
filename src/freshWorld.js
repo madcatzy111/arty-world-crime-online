@@ -39,7 +39,7 @@ export function createFreshWorld(host) {
   applyGraphicsProfile('high');
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.08;
   // The city has contact shadows on imported models; skip expensive full-scene dynamic shadow maps.
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -1188,6 +1188,12 @@ export function createFreshWorld(host) {
     object.traverse(node=>{
       if(!node.isMesh)return;
       const sourceMaterials=Array.isArray(node.material)?node.material:[node.material];
+      for(const source of sourceMaterials){
+        if(!source)continue;
+        for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap']){
+          const texture=source[key];if(texture?.isTexture)texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:8);
+        }
+      }
       const styled=sourceMaterials.map(source=>{
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
