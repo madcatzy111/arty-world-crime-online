@@ -617,15 +617,17 @@ export function createFreshWorld(host) {
   // Footpaths continue along Route 1006, the industrial service roads and their verges.
   // Each run is split around junctions so no sidewalk slab crosses a carriageway.
   const addHorizontalFootpathRuns=(z,fromX,toX,cutPoints)=>{
-    const cuts=[fromX,...cutPoints.flatMap(x=>[x-6.9,x+6.9]),toX].sort((a,b)=>a-b);
-    for(let i=0;i<cuts.length-1;i++){const start=cuts[i],end=cuts[i+1];if(end-start>=5)horizontalWalkSegments.push({x:(start+end)/2,z,length:end-start});}
+    const blocked=cutPoints.map(x=>[Math.max(fromX,x-6.9),Math.min(toX,x+6.9)]).sort((a,b)=>a[0]-b[0]);
+    let cursor=fromX;
+    for(const [start,end] of blocked){if(start-cursor>=5)horizontalWalkSegments.push({x:(cursor+start)/2,z,length:start-cursor});cursor=Math.max(cursor,end);}
+    if(toX-cursor>=5)horizontalWalkSegments.push({x:(cursor+toX)/2,z,length:toX-cursor});
   };
   // Arterial footpaths sit just beyond the 34m road edge; leave a gap at Route 3268.
   for(const side of [-1,1]){const z=-78+side*19.1;for(const [start,end] of [[-760,-250],[-155,760]])horizontalWalkSegments.push({x:(start+end)/2,z,length:end-start});}
   const industrialCrossXs=[-150,-75,0,75,150];
   for(const z of [-145,-205]){const diagonalX=-115-735*((z+260)/1510);for(const side of [-1,1])addHorizontalFootpathRuns(z+side*7.0,-760,760,[...industrialCrossXs,diagonalX]);}
   // Industrial north-south lanes have matching footpaths, trimmed at cross streets.
-  for(const x of industrialCrossXs)for(const side of [-1,1]){const walkX=x+side*7.0;const cuts=[-227.5,-211.9,-198.1,-151.9,-138.1,-92.5];for(let i=0;i<cuts.length-1;i++)if(cuts[i+1]-cuts[i]>5)verticalWalkSegments.push({x:walkX,z:(cuts[i]+cuts[i+1])/2,length:cuts[i+1]-cuts[i]});}
+  for(const x of industrialCrossXs)for(const side of [-1,1]){const walkX=x+side*7.0;for(const [start,end] of [[-227.5,-211.9],[-198.1,-151.9],[-138.1,-92.5]])if(end-start>5)verticalWalkSegments.push({x:walkX,z:(start+end)/2,length:end-start});}
   // Batch separated footpath sections into a few draw calls for mobile performance.
   const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
   const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
