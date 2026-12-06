@@ -641,7 +641,8 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
-  const buildingViewDistance=mobile?245:420;
+  const buildingDetailDistance=mobile?150:240;
+  const buildingProxyDistance=mobile?520:760;
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
     const isShop=kind==='shop';
@@ -695,9 +696,14 @@ export function createFreshWorld(host) {
       }
     }
     group.position.set(x,0,z);
-    group.userData.maxViewDistance=buildingViewDistance;
-    distanceManagedBuildings.push(group);
-    scene.add(group);
+    // Far buildings keep a one-mesh textured silhouette; detailed facade parts stream in near the player.
+    const proxy=new THREE.Mesh(getBoxGeometry(width,height,depth),facade);
+    proxy.position.set(x,height/2,z);proxy.castShadow=false;proxy.receiveShadow=false;
+    const spawnDistanceSq=(x+9)*(x+9)+(z-18)*(z-18);
+    group.visible=spawnDistanceSq<=buildingDetailDistance*buildingDetailDistance;
+    proxy.visible=!group.visible&&spawnDistanceSq<=buildingProxyDistance*buildingProxyDistance;
+    distanceManagedBuildings.push({detail:group,proxy,x,z,detailDistance:buildingDetailDistance,proxyDistance:buildingProxyDistance});
+    scene.add(group);scene.add(proxy);
     return group;
   }
 
@@ -1179,9 +1185,9 @@ export function createFreshWorld(host) {
       model.position.z=z;
       model.rotation.y=rotation;
       const path=file.toLowerCase();
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? 240 :
-        path.includes('palm') || path.includes('/nature/') ? 255 :
-        path.includes('/vehicles/') || path.includes('sedan') ? 260 : (mobile ? 260 : 360);
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
+        path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
+        path.includes('/vehicles/') || path.includes('sedan') ? (mobile?170:230) : (mobile ? 210 : 300);
       distanceManagedModels.push(model);
       scene.add(model);
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
@@ -1951,12 +1957,14 @@ export function createFreshWorld(host) {
       frame=0;
       const limits=new Map();
       for(const building of distanceManagedBuildings) {
-        const limit=building.userData.maxViewDistance||buildingViewDistance;
-        let limitSq=limits.get(limit);
-        if(!limitSq){limitSq=limit*limit;limits.set(limit,limitSq);}
-        const dx=building.position.x-player.position.x;
-        const dz=building.position.z-player.position.z;
-        building.visible=(dx*dx+dz*dz)<=limitSq;
+        const dx=building.x-player.position.x,dz=building.z-player.position.z,distSq=dx*dx+dz*dz;
+        let detailSq=limits.get(building.detailDistance);
+        if(!detailSq){detailSq=building.detailDistance*building.detailDistance;limits.set(building.detailDistance,detailSq);}
+        let proxySq=limits.get(building.proxyDistance);
+        if(!proxySq){proxySq=building.proxyDistance*building.proxyDistance;limits.set(building.proxyDistance,proxySq);}
+        const showDetail=distSq<=detailSq;
+        building.detail.visible=showDetail;
+        building.proxy.visible=!showDetail&&distSq<=proxySq;
       }
       for(const model of distanceManagedModels) {
         const limit=model.userData.maxViewDistance||300;
