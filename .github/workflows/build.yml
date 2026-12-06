@@ -78,6 +78,28 @@ jobs:
           download_cc0 "buildings_pack_2/House1.glb" "house-1.glb" 30000
           download_cc0 "buildings_pack_2/House2.glb" "house-2.glb" 30000
           download_cc0 "buildings_pack_2/Building2_Large.glb" "building-large.glb" 600000
+      - name: Download verified CC0 humanoid animation library
+        run: |
+          set -euo pipefail
+          root="source/public/assets/animations"
+          mkdir -p "$root/cc0"
+          archive="/tmp/kinemiq-animations.zip"
+          curl -fL --retry 4 --retry-delay 2 "https://huggingface.co/datasets/Kinemiq/free-game-animations/resolve/main/KinemIQ_Free_Animations_CC0_GLB.zip" -o "$archive"
+          echo "64ca5ab4a92c9da079c5e88ca509391b0a58a24ccf2a1307b16e2f0fc6b23ffc  $archive" | sha256sum -c -
+          unzip -q "$archive" -d "$root/cc0"
+          curl -fL "https://raw.githubusercontent.com/Kinemiq/free-game-animations/main/LICENSE" -o "$root/CC0-LICENSE.txt"
+          curl -fL "https://raw.githubusercontent.com/Kinemiq/free-game-animations/main/README.md" -o "$root/ASSET-README.md"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          root=Path("source/public/assets/animations")
+          files=sorted(p for p in (root/"cc0").rglob("*.glb") if "__MACOSX" not in str(p))
+          if len(files)<20:
+              raise SystemExit(f"Expected at least 20 CC0 GLB animation assets, found {len(files)}")
+          manifest={"license":"CC0-1.0","source":"KinemIQ / Quaternius Universal Animation Library","files":[{"name":p.stem,"file":p.relative_to(root/"cc0").as_posix()} for p in files]}
+          (root/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\\n")
+          print(f"Verified {len(files)} CC0 humanoid GLB assets")
+          PY
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
           set -euo pipefail
@@ -128,6 +150,9 @@ jobs:
           test -s dist/assets/models/kenney/characters/k-blocky-characters-character-a.glb
           test -s dist/assets/models/kenney/characters/k-mini-characters-character-male-a.glb
           test -s dist/assets/models/kenney/vehicles/k-car-sedan.glb
+          test -s dist/assets/animations/manifest.json
+          test "$(find dist/assets/animations/cc0 -type f -name '*.glb' | wc -l)" -ge 20
+          test -s dist/assets/animations/CC0-LICENSE.txt
           test -s dist/assets/models/mint/pedestrian.glb
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
