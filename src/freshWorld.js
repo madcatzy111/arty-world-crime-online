@@ -399,9 +399,24 @@ export function createFreshWorld(host) {
   }
 
   async function populateImportedModels() {
-    // All visual assets below are bundled from verified CC0 Kenney/Quaternius packs.
-    // Prioritize the spawn district, then stream the rest of the Thai town.
-    // Realistic storefronts face the main road; the higher towers and Thai homes form the backdrop.
+    // Prioritize the player hero: replace the temporary capsule before loading the city props.
+    const heroFile='mint/pedestrian.glb';
+    const fallbackFile='kenney/characters/k-blocky-characters-character-a.glb';
+    const preferredHero=await loadModel(heroFile);
+    if (!modelLoadActive) return;
+    const playerSource=preferredHero || await loadModel(fallbackFile);
+    if (playerSource && modelLoadActive) {
+      const avatar=fitModel(playerSource,1.9);
+      styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
+      body.visible=false;
+      head.visible=false;
+      hair.visible=false;
+      player.add(avatar);
+      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'realistic textured pedestrian':'colored Kenney fallback');
+    }
+    if (!modelLoadActive) return;
+
+    // City props stream in after the player is visible.
     const buildings = [
       ['mint/storefront-row.glb',-25,8,8.8,Math.PI/2],
       ['mint/storefront-row.glb',25,8,8.8,-Math.PI/2],
@@ -459,21 +474,7 @@ export function createFreshWorld(host) {
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
-    // Use a realistic pedestrian with embedded PBR textures for the player.
-    // Keep the old model as a tinted fallback if the CC0 source cannot be fetched in the build.
-    const heroFile='mint/pedestrian.glb';
-    const fallbackFile='kenney/characters/k-blocky-characters-character-a.glb';
-    const preferredHero=await loadModel(heroFile);
-    const playerSource=preferredHero || await loadModel(fallbackFile);
-    if (playerSource && modelLoadActive) {
-      const avatar=fitModel(playerSource,1.9);
-      styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
-      body.visible=false;
-      head.visible=false;
-      hair.visible=false;
-      player.add(avatar);
-      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'realistic textured pedestrian':'colored Kenney fallback');
-    }
+    // Player avatar is already visible; the environment continues streaming around it.
   }
   populateImportedModels();
 
