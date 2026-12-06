@@ -382,7 +382,11 @@ export function createFreshWorld(host) {
   }
   // Leave imported GLB landmark parcels clear so no duplicate procedural buildings overlap them.
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245']);
-  for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z))makeBuilding(x,z,kind,index);
+  for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)){
+    makeBuilding(x,z,kind,index);
+    // Compact rental homes / shop-houses fill each block as a planned row, set back from roads.
+    if(index%5!==1)makeBuilding(x+(x<0?15:-15),z+15,'house',buildingIndex++);
+  }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
   function makeTree(x,z,scale=1) {
