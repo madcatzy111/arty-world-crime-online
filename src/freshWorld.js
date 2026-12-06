@@ -14,16 +14,18 @@ export function createFreshWorld(host) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
-  const mobilePerformanceTier = mobile && ((navigator.deviceMemory || 4) <= 3 || (navigator.hardwareConcurrency || 4) <= 4);
+  const mobilePerformanceTier = mobile;
   const renderer = new THREE.WebGLRenderer({
     antialias: !mobilePerformanceTier,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
+    precision: mobile ? 'mediump' : 'highp',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? (mobilePerformanceTier ? 0.86 : 1.0) : 1.75));
+  // Cap mobile render resolution before allocating the large open-world scene.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.68 : 1.35));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -66,9 +68,9 @@ export function createFreshWorld(host) {
   sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
-  for(let i=0;i<22;i++){
+  for(let i=0;i<(mobile?10:22);i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<6;p++){
+    for(let p=0;p<(mobile?3:6);p++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(8+((i+p)%3)*2,12,8),cloudMat);
       puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
     }
@@ -106,12 +108,12 @@ export function createFreshWorld(host) {
   const grass = mat(0xffffff, 1);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
-  for(let i=0;i<38000;i++){
+  for(let i=0;i<(mobile?8500:38000);i++){
     const shade=Math.floor(Math.random()*48);
     grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
     grassCtx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*4);
   }
-  for(let i=0;i<1800;i++){
+  for(let i=0;i<(mobile?420:1800);i++){
     const x=Math.random()*512,y=Math.random()*512;
     grassCtx.strokeStyle=['rgba(154,174,86,.42)','rgba(38,83,34,.45)','rgba(190,177,105,.24)'][i%3];
     grassCtx.lineWidth=1+Math.random()*1.3;
@@ -135,7 +137,7 @@ export function createFreshWorld(host) {
   const asphaltCtx = asphaltTextureCanvas.getContext('2d');
   asphaltCtx.fillStyle = '#343a3d';
   asphaltCtx.fillRect(0,0,1024,1024);
-  for(let i=0;i<62000;i++){
+  for(let i=0;i<(mobile?16000:62000);i++){
     const n=90+Math.floor(Math.random()*90);
     asphaltCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*0.16)+')';
     const x=Math.random()*1024,y=Math.random()*1024,s=0.5+Math.random()*2.2;
@@ -178,7 +180,7 @@ export function createFreshWorld(host) {
   concreteCanvas.width=concreteCanvas.height=512;
   const concreteCtx=concreteCanvas.getContext('2d');
   concreteCtx.fillStyle='#aaa9a2';concreteCtx.fillRect(0,0,512,512);
-  for(let i=0;i<16000;i++){
+  for(let i=0;i<(mobile?4500:16000);i++){
     const shade=100+Math.floor(Math.random()*75);
     concreteCtx.fillStyle='rgba('+shade+','+shade+','+shade+','+(Math.random()*0.12)+')';
     const x=Math.random()*512,y=Math.random()*512,s=0.5+Math.random()*2;
@@ -206,7 +208,7 @@ export function createFreshWorld(host) {
     ];
     const colors=palettes[key];
     ctx.fillStyle=colors[0];ctx.fillRect(0,0,512,1024);
-    for(let i=0;i<9000;i++){
+    for(let i=0;i<(mobile?2200:9000);i++){
       const v=Math.random()>0.5?255:25;
       ctx.fillStyle='rgba('+v+','+v+','+v+',0.035)';
       ctx.fillRect(Math.random()*512,Math.random()*1024,1+Math.random()*3,1+Math.random()*8);
@@ -326,7 +328,7 @@ export function createFreshWorld(host) {
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
     mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
   }
-  for(const patch of [[-110,40,145,180,mobile?850:2200],[110,120,145,220,mobile?850:2200],[-105,420,150,250,mobile?700:1800],[105,510,150,260,mobile?700:1800]])addGrassPatch(...patch);
+  for(const patch of [[-110,40,145,180,mobile?260:2200],[110,120,145,220,mobile?260:2200],[-105,420,150,250,mobile?220:1800],[105,510,150,260,mobile?220:1800]])addGrassPatch(...patch);
 
   // Khaha Bang Phli reference layout: Route 1006 runs east-west above the housing estate.
   // Route 3268 enters diagonally from the south-west and joins 1006 near the industrial edge.
@@ -654,42 +656,39 @@ export function createFreshWorld(host) {
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
+  // Reuse tree geometry and materials across the whole city; this cuts GPU allocations and shader variants.
+  const treeBarkMat=mat(0x62422e,0.96),treeBranchMat=mat(0x674830,0.94),treeTopMat=mat(0x407e43,0.95);
+  const treeLeafMaterials=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b].map(c=>mat(c,0.94));
+  const treeTrunkGeometry=new THREE.CylinderGeometry(0.22,0.38,5.1,mobile?8:14);
+  const treeBranchGeometry=new THREE.CylinderGeometry(0.07,0.15,2.1,mobile?6:9);
+  const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?8:18,mobile?6:13);
+  const treeTopGeometry=new THREE.SphereGeometry(1,mobile?9:20,mobile?7:14);
   function makeTree(x,z,scale=1) {
     const tree=new THREE.Group();
     const foliageShadow=new THREE.Mesh(foliageShadowGeometry,foliageShadowMaterial);
     foliageShadow.rotation.x=-Math.PI/2;foliageShadow.position.y=-.018;foliageShadow.scale.set(4.6*scale,3.9*scale,1);tree.add(foliageShadow);
-    const bark=mat(0x62422e,0.96);
-    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22*scale,0.38*scale,5.1*scale,14),bark);
-    trunk.position.y=2.55*scale;
-    trunk.castShadow=true;
-    tree.add(trunk);
-    const branchMat=mat(0x674830,0.94);
-    for(let i=0;i<4;i++){
+    const trunk=new THREE.Mesh(treeTrunkGeometry,treeBarkMat);
+    trunk.scale.set(scale,scale,scale);trunk.position.y=2.55*scale;trunk.castShadow=!mobile;tree.add(trunk);
+    for(let i=0;i<(mobile?2:4);i++){
       const angle=i*Math.PI/2+0.25;
-      const branch=new THREE.Mesh(new THREE.CylinderGeometry(0.07*scale,0.15*scale,2.1*scale,9),branchMat);
+      const branch=new THREE.Mesh(treeBranchGeometry,treeBranchMat);
+      branch.scale.set(scale,scale,scale);
       branch.position.set(Math.cos(angle)*0.78*scale,4.35*scale,Math.sin(angle)*0.78*scale);
-      branch.rotation.z=-Math.cos(angle)*0.48;
-      branch.rotation.x=Math.sin(angle)*0.48;
-      tree.add(branch);
+      branch.rotation.z=-Math.cos(angle)*0.48;branch.rotation.x=Math.sin(angle)*0.48;tree.add(branch);
     }
-    const leafColors=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b];
-    for(let i=0;i<10;i++){
-      const angle=i*Math.PI*2/10;
+    for(let i=0;i<(mobile?5:10);i++){
+      const angle=i*Math.PI*2/(mobile?5:10);
       const radius=(0.9+(i%3)*0.42)*scale;
-      const leaf=new THREE.Mesh(new THREE.SphereGeometry((1.5+(i%2)*0.24)*scale,18,13),mat(leafColors[i%leafColors.length],0.94));
-      leaf.scale.set(1.18,0.76,0.96);
+      const leafRadius=(1.5+(i%2)*0.24)*scale;
+      const leaf=new THREE.Mesh(treeLeafGeometry,treeLeafMaterials[i%treeLeafMaterials.length]);
+      leaf.scale.set(leafRadius*1.18,leafRadius*0.76,leafRadius*0.96);
       leaf.position.set(Math.cos(angle)*radius,5.5*scale+(i%3)*0.32*scale,Math.sin(angle)*radius);
-      leaf.castShadow=true;
-      tree.add(leaf);
+      leaf.castShadow=!mobile;tree.add(leaf);
     }
-    const top=new THREE.Mesh(new THREE.SphereGeometry(1.55*scale,20,14),mat(0x407e43,0.95));
-    top.scale.set(1.18,0.86,1.1);
-    top.position.y=6.3*scale;
-    top.castShadow=true;
-    tree.add(top);
-    tree.position.set(x,0,z);
-    scene.add(tree);
-    return tree;
+    const top=new THREE.Mesh(treeTopGeometry,treeTopMat);
+    top.scale.set(1.55*1.18*scale,1.55*0.86*scale,1.55*1.1*scale);
+    top.position.y=6.3*scale;top.castShadow=!mobile;tree.add(top);
+    tree.position.set(x,0,z);scene.add(tree);return tree;
   }
 
   // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
