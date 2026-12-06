@@ -777,3 +777,12 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .builder-catalog button{border-color:#7796a744;background:linear-gradient(145deg,#192c39,#101c27)}
 .builder-catalog button.selected{border-color:#58d8ff;background:linear-gradient(145deg,#17465d,#142a3a);box-shadow:0 0 0 1px #58d8ff55,0 0 15px #27b9e544}
 .builder-warning{border-left:3px solid #e6b75d;background:#5a431b33;color:#ead6a9}
+
+
+/* Source-style numeric transform inspector */
+.builder-numeric-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;margin-top:7px}
+.builder-numeric-grid label{display:flex;flex-direction:column;gap:4px;min-width:0;color:#9ec9d9;font-size:8px;font-weight:900;letter-spacing:.7px}
+.builder-numeric-grid label:nth-child(4){grid-column:span 2}
+.builder-numeric-grid input{width:100%;min-width:0;height:34px;padding:5px 7px;border:1px solid #6db7d477;border-radius:7px;background:#071923;color:#f4fbff;font:700 12px ui-monospace,monospace;outline:none;touch-action:auto}
+.builder-numeric-grid input:focus{border-color:#7de6ff;box-shadow:0 0 0 2px #55cfff33}
+@media(max-width:420px){.builder-numeric-grid{gap:5px}.builder-numeric-grid input{height:32px;font-size:11px}.builder-numeric-grid label{font-size:7px}}
