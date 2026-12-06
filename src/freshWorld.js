@@ -907,9 +907,22 @@ export function createFreshWorld(host) {
   }
   // Dense outer-city infill: add continuous residential and mixed-use blocks between every
   // second pair of sois, while reserving imported landmarks, retail anchors and public facilities.
+  const outerPbrLots=[
+    ['mint/thai-stilt-house.glb',-652.5,245,8.2,0],['quaternius/house-1.glb',-562.5,445,7.8,Math.PI],
+    ['mint/apartment.glb',-472.5,645,18,0],['mint/storefront-row.glb',-382.5,45,8.8,Math.PI],
+    ['mint/thai-stilt-house.glb',-292.5,245,8.2,0],['mint/storefront-row.glb',-652.5,545,8.8,Math.PI],
+    ['mint/apartment.glb',-562.5,45,18,0],['quaternius/house-2.glb',-472.5,345,7.8,Math.PI],
+    ['mint/thai-stilt-house.glb',-382.5,645,8.2,0],['mint/apartment.glb',-292.5,445,18,Math.PI],
+    ['mint/thai-stilt-house.glb',292.5,145,8.2,Math.PI],['mint/storefront-row.glb',382.5,245,8.8,0],
+    ['quaternius/house-1.glb',472.5,545,7.8,Math.PI],['mint/apartment.glb',562.5,645,18,0],
+    ['mint/thai-stilt-house.glb',652.5,345,8.2,Math.PI],['mint/apartment.glb',292.5,445,18,0],
+    ['mint/thai-stilt-house.glb',382.5,645,8.2,Math.PI],['quaternius/house-2.glb',472.5,145,7.8,0],
+    ['mint/storefront-row.glb',562.5,245,8.8,Math.PI],['quaternius/house-1.glb',652.5,545,7.8,0]
+  ];
   const outerReservedSites=[
     [-705.8,35,30],[-599.2,135,30],[-435.8,235,30],[-329.2,335,30],[-165.8,435,30],
     [165.8,535,30],[329.2,635,30],[435.8,35,30],[599.2,135,30],[705.8,235,30],
+    ...outerPbrLots.map(([,x,z])=>[x,z,28]),
     [202.5,245,42],[382.5,345,45],[-382.5,545,45],[247.5,145,28],[292.5,145,28],
     [247.5,445,28],[292.5,445,28],[562.5,245,38],[-562.5,345,38],[-607.5,145,38],
     [472.5,45,25],[517.5,45,25],[562.5,45,25],[652.5,245,12],[607.5,245,28],
@@ -1641,6 +1654,7 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',435.8,35,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
       ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
+      ...outerPbrLots,
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
