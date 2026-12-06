@@ -1486,10 +1486,11 @@ export function createFreshWorld(host) {
     const vehicles = [
       ['mint/sedan.glb',-145,-84,4.45,Math.PI/2,true],
       ['mint/sedan.glb',95,-72,4.45,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',-13,18,4.1,Math.PI/2,true],
-      ['kenney/vehicles/k-car-police.glb',145,-84,4.35,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-suv.glb',-90,395,4.5,Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',90,595,4.35,-Math.PI/2,true],
+      // Use textured PBR hero vehicles instead of the former low-poly traffic stand-ins.
+      ['mint/sedan.glb',-13,18,4.45,Math.PI/2,true],
+      ['mint/police-car.glb',145,-84,4.45,-Math.PI/2,true],
+      ['mint/sedan.glb',-90,395,4.45,Math.PI/2,true],
+      ['mint/pickup.glb',90,595,5.1,-Math.PI/2,true],
       ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
       ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
@@ -1602,7 +1603,7 @@ export function createFreshWorld(host) {
     g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
   }
 
-  // 7-Eleven, Big C and Lotus's are recognisable low-poly storefront models with branded fascia.
+  // 7-Eleven, Big C and Lotus's use detailed imported PBR storefront models with branded fascia.
   makeModelRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
   makeModelRetailAnchor(382.5,345,30,58,'BIG C',0xe6b92f,'SUPERCENTER','supermarket');
   makeModelRetailAnchor(-382.5,545,30,58,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
