@@ -92,10 +92,10 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
       <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
-      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
-      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-400)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
+      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
       <path d={'M'+mapX(route3268X(-78))+' '+mapY(-78)+'L'+mapX(route3268X(-78)+34)+' '+mapY(-78)} stroke="#343b40" strokeWidth="9" fill="none"/>
       <text x={mapX(route3268X(520))+18} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลัก</text>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#258ca0" strokeWidth="18" fill="none"/>
@@ -105,9 +105,9 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(735)+'H1000'} stroke="#a8dce1" strokeWidth="2" fill="none"/>
       <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู</text>
       {/* Draw Route 3268 after the canal so the map clearly shows the road crossing over it. */}
-      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#d7bd68" strokeWidth="29" fill="none"/>
-      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#303a40" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-680)+' '+mapY(1250)+'L'+mapX(-520)+' '+mapY(-260)} stroke="#e8dfc2" strokeWidth="1.5" strokeDasharray="18 14" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d7bd68" strokeWidth="29" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#303a40" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e8dfc2" strokeWidth="1.5" strokeDasharray="18 14" fill="none"/>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#414b50" strokeWidth="24" fill="none"/>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
