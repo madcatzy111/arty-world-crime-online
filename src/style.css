@@ -422,3 +422,22 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .satellite-map-shell .map-legend{display:flex;justify-content:space-between;gap:8px;font-size:10px;color:#d6e1e8}
 .map-disclaimer{line-height:1.45}
 @media(max-width:650px){.satellite-map-view{height:min(48vh,380px);min-height:210px}.satellite-map-controls button{font-size:10px;padding:5px 8px}.satellite-map-shell .map-legend{font-size:9px}}
+
+/* Kheha planned-city map panel and distinct walking strafe controls */
+.walking-controls{display:flex;align-items:center;gap:8px;position:relative}
+.walk-turn-buttons{display:flex;align-items:center;gap:7px;position:relative;padding-bottom:15px}
+.walk-turn-buttons .dir-btn{position:static;width:clamp(42px,5.4vw,58px);height:clamp(42px,5.4vw,58px);border-radius:50%;border:1px solid #d7f2ffbb;background:linear-gradient(145deg,#17394dcc,#071a2cdd);color:#fff;font-size:22px;box-shadow:0 4px 15px #0008;touch-action:none}
+.walk-turn-buttons small{position:absolute;bottom:0;left:50%;transform:translateX(-50%);font-size:8px;letter-spacing:1px;white-space:nowrap;text-shadow:0 2px 4px #000}
+.district-plan{padding:10px;border-radius:16px;background:linear-gradient(145deg,#142631,#0b1720);border:1px solid #83c9d844}
+.district-plan-header{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.district-plan-header b{font-size:14px}.district-plan-header small{font-size:10px;color:#a8c6d0}
+.district-plan-canvas{display:flex;flex-direction:column;gap:5px;padding:8px;border-radius:10px;background:#536b59}
+.district-zone{padding:12px 6px;text-align:center;border:1px solid #d9c4a177;border-radius:6px;background:repeating-linear-gradient(135deg,#8b795c,#8b795c 12px,#76694f 12px,#76694f 24px);font-size:10px;font-weight:800}
+.district-road{padding:7px 4px;text-align:center;background:#30383e;border-top:2px solid #e6d15c;border-bottom:2px solid #e6d15c;color:#fff;font-size:10px;font-weight:800}
+.district-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.district-grid .parcel{min-height:42px;display:grid;place-items:center;text-align:center;padding:4px;border-radius:4px;background:linear-gradient(145deg,#c9b69a,#907b63);border:1px solid #e4d6bd;color:#1e2928;font-size:9px;font-weight:700}
+.district-grid .parcel.commercial{background:linear-gradient(145deg,#4b8c9e,#276070);color:#fff;border-color:#9ce5f2}
+.district-grid .parcel.green{background:linear-gradient(145deg,#72a85d,#3f7446);color:#fff;border-color:#b7d69b}
+.district-canal{padding:8px;text-align:center;background:linear-gradient(90deg,#216b80,#56a6b2,#216b80);border:2px solid #9bd7d9;color:#e9ffff;border-radius:5px;font-size:10px;font-weight:800}
+.district-plan-legend{display:flex;flex-wrap:wrap;gap:8px;margin-top:9px;font-size:9px;color:#c4d8df}
+@media(max-height:520px){.walking-controls{gap:4px}.walk-turn-buttons{gap:4px}.walk-turn-buttons .dir-btn{width:38px;height:38px;font-size:18px}.district-plan{padding:6px}.district-grid .parcel{min-height:30px;font-size:8px}}
