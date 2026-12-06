@@ -1725,17 +1725,43 @@ renderer.render(scene,camera);
       if (debugPanel && frame % 30 === 0) {
         const gl = renderer.getContext();
         const rect = renderer.domElement.getBoundingClientRect();
+        camera.updateMatrixWorld(true);
+        const viewProjection = new THREE.Matrix4().multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+        const frustum = new THREE.Frustum().setFromProjectionMatrix(viewProjection);
+        let meshCount=0, visibleMeshCount=0, inFrustumCount=0, hiddenMeshCount=0, instancedCount=0, lineCount=0;
+        const worldBounds=new THREE.Box3();
+        scene.traverse(object=>{
+          if(object.isMesh || object.isInstancedMesh){
+            meshCount++;
+            if(object.isInstancedMesh)instancedCount++;
+            let parentVisible=true, parent=object;
+            while(parent){if(parent.visible===false){parentVisible=false;break;}parent=parent.parent;}
+            const materialVisible=Array.isArray(object.material)?object.material.some(m=>m&&m.visible!==false):!!object.material&&object.material.visible!==false;
+            if(object.visible&&parentVisible&&materialVisible){
+              visibleMeshCount++;
+              if(object.geometry){
+                if(!object.geometry.boundingSphere)object.geometry.computeBoundingSphere();
+                if(frustum.intersectsObject(object))inFrustumCount++;
+                object.updateWorldMatrix(true,false);
+                const bounds=new THREE.Box3().setFromObject(object);
+                if(!bounds.isEmpty())worldBounds.union(bounds);
+              }
+            } else hiddenMeshCount++;
+          } else if(object.isLine||object.isLineSegments) lineCount++;
+        });
+        const boundsText=worldBounds.isEmpty()?'none':worldBounds.min.toArray().map(v=>v.toFixed(0)).join(',')+' → '+worldBounds.max.toArray().map(v=>v.toFixed(0)).join(',');
         debugPanel.textContent = [
-          'ARTY WORLD 3D DIAGNOSTICS',
-          'WebGL: ' + (gl ? gl.getParameter(gl.VERSION) : 'NO CONTEXT'),
-          'Context lost: ' + (gl ? gl.isContextLost() : 'unknown'),
-          'Canvas CSS: ' + Math.round(rect.width) + ' x ' + Math.round(rect.height),
-          'Canvas buffer: ' + renderer.domElement.width + ' x ' + renderer.domElement.height,
-          'Frames: ' + frame + ' | draw calls: ' + renderer.info.render.calls + ' | triangles: ' + renderer.info.render.triangles,
-          'Scene objects: ' + scene.children.length + ' | camera: ' + camera.position.toArray().map(v=>v.toFixed(1)).join(','),
-          'Player: ' + player.position.toArray().map(v=>v.toFixed(1)).join(',') + ' | pixel ratio: ' + renderer.getPixelRatio().toFixed(2),
-          'Device: ' + navigator.userAgent,
-          'MAGENTA CUBE: should be visible near the player if camera + WebGL render are working.'
+          'ARTY WORLD 3D DIAGNOSTICS • expanded',
+          'WebGL: ' + (gl ? gl.getParameter(gl.VERSION) : 'NO CONTEXT') + ' | lost: ' + (gl ? gl.isContextLost() : 'unknown'),
+          'Canvas CSS: ' + Math.round(rect.width) + ' x ' + Math.round(rect.height) + ' | buffer: ' + renderer.domElement.width + ' x ' + renderer.domElement.height,
+          'Frames: ' + frame + ' | calls: ' + renderer.info.render.calls + ' | triangles: ' + renderer.info.render.triangles,
+          'Scene children: ' + scene.children.length + ' | meshes: ' + meshCount + ' | visible: ' + visibleMeshCount + ' | hidden: ' + hiddenMeshCount,
+          'Visible meshes in camera frustum: ' + inFrustumCount + ' | instanced meshes: ' + instancedCount + ' | lines: ' + lineCount,
+          'Camera pos: ' + camera.position.toArray().map(v=>v.toFixed(1)).join(',') + ' | rot: ' + camera.rotation.toArray().slice(0,3).map(v=>v.toFixed(2)).join(','),
+          'Player pos: ' + player.position.toArray().map(v=>v.toFixed(1)).join(',') + ' | pixel ratio: ' + renderer.getPixelRatio().toFixed(2),
+          'Visible world bounds: ' + boundsText,
+          'Ground: ' + (ground.visible?'visible':'hidden') + ' | ground material: ' + ground.material.type + ' | fog: ' + scene.fog.density,
+          'Device: ' + navigator.userAgent
         ].join('\\n');
       }
     };
