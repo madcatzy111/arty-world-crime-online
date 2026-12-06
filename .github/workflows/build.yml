@@ -21,6 +21,8 @@ jobs:
     steps:
       - name: Checkout repository for persistent CC0 character asset
         uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - name: Download source archive
         run: |
           mkdir source
