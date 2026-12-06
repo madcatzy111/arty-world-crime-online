@@ -581,3 +581,40 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .status-divider{display:none}
   .quick-menu button{padding:4px 5px}
 }
+
+
+/* GTA-inspired clean HUD: no translucent top strip, identity or clock widgets. */
+.top-hud{position:absolute;inset:0 0 auto;z-index:8;min-height:0;height:0;padding:0!important;background:transparent!important;border:0!important;box-shadow:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;pointer-events:none}
+.top-hud .hud-right{position:absolute;top:max(12px,env(safe-area-inset-top));right:max(14px,env(safe-area-inset-right));display:flex;align-items:center;gap:14px;pointer-events:auto}
+.weapon-display{display:flex;align-items:center;gap:7px;color:#f4f3e8;text-shadow:0 2px 4px #000;font-size:9px;font-weight:900;letter-spacing:1px}
+.weapon-display svg{width:46px;height:30px;filter:drop-shadow(0 2px 3px #000)}
+.cash-readout{color:#8fe27b;font-size:clamp(15px,2vw,21px);font-weight:1000;letter-spacing:.5px;text-shadow:0 2px 4px #000,0 0 8px #000;font-variant-numeric:tabular-nums}
+.top-hud .menu-btn{width:34px;height:34px;border:1px solid #ffffff65;border-radius:50%;background:#101713b8;color:#fff;box-shadow:0 2px 8px #0008}
+.player-card,.hud-location,.world-clock-pill,.status{display:none!important}
+.mission{top:max(62px,calc(env(safe-area-inset-top) + 54px));left:14px;right:auto;min-width:0;max-width:min(48vw,300px);padding:7px 10px;background:rgba(8,12,10,.52);backdrop-filter:none;-webkit-backdrop-filter:none}
+.minimap{overflow:hidden;padding-bottom:0}
+.map-health{position:absolute;z-index:4;left:3px;right:3px;bottom:3px;height:5px;background:#341b1b;border:1px solid #111;box-shadow:0 1px 3px #000}
+.map-health span{display:block;width:100%;height:100%;background:linear-gradient(90deg,#b92e2e,#e04b3e);box-shadow:0 0 5px #d43a31}
+.action-zone{gap:9px}
+.action-btn{display:grid;place-items:center;position:relative;width:clamp(48px,6vw,66px);height:clamp(48px,6vw,66px);padding:7px;border:2px solid rgba(240,241,229,.82);border-radius:50%!important;background:radial-gradient(circle at 35% 28%,rgba(92,103,89,.92),rgba(15,20,18,.88) 72%);color:#fff;box-shadow:0 3px 9px #000a,inset 0 0 0 2px #1118;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;touch-action:none}
+.action-btn svg{display:block;width:75%;height:75%;fill:currentColor;filter:drop-shadow(0 1px 2px #000)}
+.action-btn small{display:none!important}
+.action-btn.run{border-color:#b7d68c;background:radial-gradient(circle at 35% 28%,#526d3b,#142018 75%)}
+.action-btn.jump{border-color:#e9e5cb}
+.action-btn.interact{border-color:#c6d3bb}
+.action-btn:active{transform:scale(.93);filter:brightness(1.25)}
+@media(max-width:760px){
+ .top-hud .hud-right{top:max(9px,env(safe-area-inset-top));right:max(9px,env(safe-area-inset-right));gap:9px}
+ .weapon-display{gap:4px;font-size:7px}.weapon-display svg{width:35px;height:24px}
+ .cash-readout{font-size:16px}
+ .top-hud .menu-btn{width:30px;height:30px}
+ .mission{top:52px;left:8px;right:auto;max-width:48vw}
+ .minimap{left:9px;bottom:91px;width:92px;height:92px}
+ .mobile-controls{bottom:42px}
+ .action-zone{gap:7px;transform:scale(.9);transform-origin:bottom right}
+ .action-btn{width:52px;height:52px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .minimap{left:12px;bottom:73px;width:96px;height:96px}
+ .action-btn{width:48px;height:48px}
+}
