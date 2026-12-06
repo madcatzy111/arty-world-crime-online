@@ -558,7 +558,7 @@ export function createFreshWorld(host) {
 
   const parkMat=mat(0x719a50,1);
   addBox(38,0.12,48,parkMat,-89,-0.13,345,scene,false);
-  for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
+  // Park trees are created after shared tree LOD resources and makeTree() are initialized.
   const courtMat=mat(0x577d9b,0.85);
   addBox(17,0.08,25,courtMat,-89,-0.03,345,scene,false);
   for(const z of [333,357])addBox(17,0.04,0.16,white,-89,0.02,z,scene,false);
@@ -697,6 +697,8 @@ export function createFreshWorld(host) {
     top.position.y=6.3*scale;top.castShadow=!mobile;tree.add(top);
     tree.position.set(x,0,z);scene.add(tree);return tree;
   }
+
+  for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
 
   // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
   for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
