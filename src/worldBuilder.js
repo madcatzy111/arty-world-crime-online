@@ -221,8 +221,12 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   for(const id of saved?.removedItems||[])removedBuildIds.add(Number(id));
   const savedWorldItems=new Map((saved?.items||[]).filter(item=>item.source==='world'&&item.editorKey).map(item=>[item.editorKey,item]));
   const registerExisting=object=>{
-    if(!object?.userData?.editorSelectable||object.userData.editorProxy||!object.userData.editorKey||existingByKey.has(object.userData.editorKey))return;
-    const key=object.userData.editorKey,proxy=object.userData.editorProxy;
+    if(!object?.userData?.editorSelectable||object.userData.editorProxy)return;
+    // Some map systems mark a group editable before assigning a persistent key.
+    // Give those groups a deterministic fallback so they can still be selected and transformed.
+    const key=object.userData.editorKey||(object.userData.editorKey='runtime:'+String(object.name||object.userData.editorLabel||'map-object')+':'+Number(object.position?.x||0).toFixed(1)+':'+Number(object.position?.z||0).toFixed(1));
+    if(existingByKey.has(key))return;
+    const proxy=object.userData.editorProxy;
     if(removedKeys.has(key)){scene.remove(object);if(proxy)scene.remove(proxy);return;}
     object.userData.builderObject=true;object.userData.type='world-building';object.userData.editorSource='world';object.userData.buildId=nextId++;
     if(proxy){proxy.userData.editorRoot=object;proxy.userData.builderPick=true;}
