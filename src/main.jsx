@@ -234,8 +234,23 @@ function Game() {
     if (!host) return;
     // The legacy world is retained only as a reversible fallback. The default game
     // now boots the clean, deterministic procedural world with no remote GLB dependency.
-    const useLegacyWorld = new URLSearchParams(window.location.search).get('legacyworld') === '1';
-    if (!useLegacyWorld) return createFreshWorld(host);
+    let useLegacyWorld = new URLSearchParams(window.location.search).get('legacyworld') === '1';
+    if (!useLegacyWorld) {
+      try {
+        return createFreshWorld(host);
+      } catch (error) {
+        console.error('[ArtyWorld] Fresh world startup failed; switching to legacy renderer:', error);
+        // Remove partial startup nodes before the independent fallback world is created.
+        host.querySelectorAll('canvas,button,.game-runtime-error').forEach(node => node.remove());
+        const notice = document.createElement('div');
+        notice.className = 'game-runtime-error';
+        notice.textContent = 'ระบบฉากใหม่เริ่มต้นไม่สำเร็จ กำลังเปิดระบบสำรอง • ' + String(error?.message || error).slice(0, 180);
+        notice.style.cssText = 'position:absolute;z-index:9999;top:8px;left:8px;right:8px;padding:9px 12px;border-radius:10px;background:rgba(12,18,25,.9);color:#fff;font:12px/1.4 system-ui,sans-serif;pointer-events:none';
+        host.appendChild(notice);
+        window.setTimeout(() => notice.remove(), 9000);
+        useLegacyWorld = true;
+      }
+    }
     const debug3d = new URLSearchParams(window.location.search).get('debug3d') === '1';
     let debugPanel = null;
     if (debug3d) {

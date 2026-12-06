@@ -917,6 +917,17 @@ export function createFreshWorld(host) {
     modelCache.set(file, promise);
     return promise;
   }
+  // Shared soft contact shadow anchors imported GLB assets to the terrain.
+  const contactShadowCanvas=document.createElement('canvas');
+  contactShadowCanvas.width=contactShadowCanvas.height=128;
+  const contactShadowCtx=contactShadowCanvas.getContext('2d');
+  const contactGradient=contactShadowCtx.createRadialGradient(64,64,5,64,64,62);
+  contactGradient.addColorStop(0,'rgba(0,0,0,0.42)');
+  contactGradient.addColorStop(0.42,'rgba(0,0,0,0.22)');
+  contactGradient.addColorStop(1,'rgba(0,0,0,0)');
+  contactShadowCtx.fillStyle=contactGradient;contactShadowCtx.fillRect(0,0,128,128);
+  const contactShadowTexture=new THREE.CanvasTexture(contactShadowCanvas);
+  const contactShadowMaterial=new THREE.MeshBasicMaterial({map:contactShadowTexture,transparent:true,opacity:mobile?0.30:0.48,depthWrite:false,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2});
   function fitModel(source, targetHeight, fitLongest = false) {
     const object = cloneSkinnedModel(source);
     object.updateMatrixWorld(true);
@@ -926,13 +937,23 @@ export function createFreshWorld(host) {
     object.scale.setScalar(targetHeight / modelHeight);
     object.updateMatrixWorld(true);
     const fitted = new THREE.Box3().setFromObject(object);
-    object.position.y -= fitted.min.y;
+    const center = fitted.getCenter(new THREE.Vector3());
+    // Normalize the root pivot to the bottom-centre of the real model bounds.
+    object.position.set(-center.x, -fitted.min.y, -center.z);
     object.traverse(node => {
       if (node.isMesh) {
-        node.castShadow = !mobile;
+        node.castShadow = renderer.shadowMap.enabled;
         node.receiveShadow = true;
       }
     });
+    const shadowWidth=THREE.MathUtils.clamp(size.x*0.92,1.4,18);
+    const shadowDepth=THREE.MathUtils.clamp(size.z*0.92,1.4,18);
+    const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(shadowWidth,shadowDepth),contactShadowMaterial);
+    contactShadow.rotation.x=-Math.PI/2;
+    contactShadow.position.y=0.012;
+    contactShadow.renderOrder=1;
+    contactShadow.userData.contactShadow=true;
+    object.add(contactShadow);
     return object;
   }
   const distanceManagedModels=[];
@@ -1028,6 +1049,14 @@ export function createFreshWorld(host) {
           material.color.setHex(color);
           if(path.includes('/characters/') && node.geometry?.getAttribute('color')) material.vertexColors=false;
           if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
+        } else {
+          // Keep supplied PBR maps, but avoid mirror-like plastic on outdoor assets.
+          if('roughness' in material) {
+            if(/glass|window|windshield/.test(label)) material.roughness=Math.min(material.roughness??0.34,0.34);
+            else if(/metal|chrome|rim/.test(label)) material.roughness=Math.max(material.roughness??0.48,0.28);
+            else material.roughness=Math.max(material.roughness??0.72,0.52);
+          }
+          if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
         }
         material.needsUpdate=true;
         return material;
@@ -1838,6 +1867,7 @@ export function createFreshWorld(host) {
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
     scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
     waterTexture.dispose();
+    contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
     rainGeometry.dispose();rainMaterial.dispose();
