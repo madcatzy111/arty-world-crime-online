@@ -39,9 +39,9 @@ const CATALOG = {
   dealer:{label:'โชว์รูมขายรถ',w:34,d:26,h:9,kind:'service'},
   freshmarket:{label:'ตลาดสด',w:32,d:28,h:8,kind:'market'},
   foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
-  school:{label:'โรงเรียน',w:42,d:34,h:13,kind:'service'},
+  school:{label:'โรงเรียน',w:24,d:30,h:13,kind:'service'},
   carwash:{label:'ศูนย์ล้างรถ',w:28,d:22,h:8,kind:'service'},
-  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:48,d:38,h:1,kind:'green'}
+  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'}
 };
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
@@ -210,7 +210,22 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const onRegister=e=>registerExisting(e.detail?.object);
   window.addEventListener('game-builder-register',onRegister);
   if(saved){for(const item of (saved.items||[]).slice(0,700)){if(item.source==='world'&&item.editorKey)continue;else if(item.type&&CATALOG[item.type])add(item);}}
-  else save();
+  const starterCityAssets=[
+    {id:8101,type:'clothing',x:472.5,z:45,source:'seed'},
+    {id:8102,type:'barber',x:517.5,z:45,source:'seed'},
+    {id:8103,type:'gunshop',x:562.5,z:45,source:'seed'},
+    {id:8104,type:'foodcart',x:652.5,z:245,source:'seed'},
+    {id:8105,type:'freshmarket',x:607.5,z:245,source:'seed'},
+    {id:8106,type:'autoshop',x:472.5,z:345,source:'seed'},
+    {id:8107,type:'spraybooth',x:517.5,z:345,source:'seed'},
+    {id:8108,type:'dealer',x:562.5,z:345,source:'seed'},
+    {id:8109,type:'carwash',x:607.5,z:445,source:'seed'},
+    {id:8110,type:'school',x:-517.5,z:545,source:'seed'},
+    {id:8111,type:'sportsfield',x:150,z:645,source:'seed'}
+  ];
+  const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>item.id));
+  for(const item of starterCityAssets)if(!savedSeedIds.has(item.id))add(item);
+  save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
   const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;drag=null;}};
