@@ -367,10 +367,15 @@ export function createFreshWorld(host) {
   }
   // Extend the arterial utility corridor to the full playable city width.
   for(let x=-680;x<=760;x+=80){addPowerPole(x,-99,Math.PI/2,[0,1]);addPowerPole(x,-57,Math.PI/2,[0,-1]);}
+  // Shared coordinates for expanded residential sois; initialized before cables and poles use them.
+  const expansionSoiX=[];
+  for(let x=-720;x<=720;x+=45)if(Math.abs(x)>140)expansionSoiX.push(x);
   // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
   for(const x of expansionSoiX){
     for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,0,[1,0]);
   }
+  // The expanded soi coordinate list is shared by utility poles, cables and road geometry.
+  // It must exist before any of those systems iterate over it.
   // Realistic sagging overhead service cables between pole spans. Each span is split into
   // short Catmull-Rom curves so the lines droop gently and never become a rigid flat grid.
   const utilityCableVertices=[];
@@ -594,9 +599,7 @@ export function createFreshWorld(host) {
     return tree;
   }
 
-  // Satellite-aligned expansion: long residential soi blocks, factory compounds and wetlands.
-  const expansionSoiX=[];
-  for(let x=-720;x<=720;x+=45)if(Math.abs(x)>140)expansionSoiX.push(x);
+  // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
   for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
