@@ -1010,8 +1010,11 @@ export function createFreshWorld(host) {
 
   for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
 
-  // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
-  for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+  // Build the expanded residential roads as separate editable street objects, not anonymous static slabs.
+  for(const x of expansionSoiX){
+    const road=makeEditableMapGroup('ถนนซอยชุมชนรอบนอก','outer-soi-'+x,x,345);
+    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+  }
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
