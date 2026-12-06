@@ -219,6 +219,8 @@ export function createFreshWorld(host) {
   concreteTexture.repeat.set(1,10);
   concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   concrete.map=concreteTexture;
+  const concreteReliefTexture=concreteTexture.clone();concreteReliefTexture.colorSpace=THREE.NoColorSpace;concreteReliefTexture.needsUpdate=true;
+  concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
   function getFacadeTexture(variant=0){
@@ -985,6 +987,8 @@ export function createFreshWorld(host) {
       }
     }
   }
+  // Replace selected southern parcels with full PBR GLB architecture rather than repeating box shells.
+  const southPbrLots=[];
   // Four grounded buildings per block turn the previously open land into a lived-in district.
   const southBlockXs=[-450,-270,-90,90,270,450];
   const southBlockZs=[915,1045,1175,1305];
@@ -998,8 +1002,9 @@ export function createFreshWorld(host) {
       const lotKinds=[kinds,lot%4===1?'shop':'house',lot%6===2?'apartment':'house',lot%8===3?'shop':'house'];
       const spots=[[-42,-28],[42,-28],[-42,28],[42,28]];
       for(let n=0;n<spots.length;n++){
-        const [ox,oz]=spots[n];
-        makeBuilding(cx+ox,cz+oz,lotKinds[n],buildingIndex++);
+        const [ox,oz]=spots[n],x=cx+ox,z=cz+oz;
+        if((row*11+col*3+n)%7===0){southPbrLots.push([x,z]);continue;}
+        makeBuilding(x,z,lotKinds[n],buildingIndex++);
       }
     }
   }
@@ -1844,6 +1849,7 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
       ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
+      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/thai-stilt-house.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
@@ -2253,6 +2259,40 @@ export function createFreshWorld(host) {
 
   // Upload all city tree geometry as instanced batches after the final tree placement.
   flushTreeInstances();
+  // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
+  const grassBladePositions=[];
+  const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
+  for(let x=-710;x<=710;x+=5.5){
+    if(bridgeClearanceXs.some(bx=>Math.abs(x-bx)<20))continue;
+    grassBladePositions.push([x,0,704+(Math.sin(x*.071)*1.8)],[x,0,766+(Math.cos(x*.063)*1.8)]);
+  }
+  for(let z=875;z<=1360;z+=18){grassBladePositions.push([-555,0,z],[555,0,z]);}
+  const grassBladeGeometry=new THREE.BufferGeometry();
+  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
+    -.075,0,0,.075,0,0,-.018,.78,.045,
+    -.075,0,0,-.018,.78,.045,-.018,.78,-.045,
+    -.075,0,0,-.018,.78,-.045,.075,0,0
+  ],3));
+  grassBladeGeometry.computeVertexNormals();
+  const grassBladeMaterial=new THREE.MeshStandardMaterial({color:0x6b9d45,roughness:1,side:THREE.DoubleSide,vertexColors:false});
+  const grassBladeMesh=new THREE.InstancedMesh(grassBladeGeometry,grassBladeMaterial,grassBladePositions.length*3);
+  const grassBladeDummy=new THREE.Object3D();
+  let grassBladeIndex=0;
+  for(let i=0;i<grassBladePositions.length;i++){
+    const [x,y,z]=grassBladePositions[i];
+    for(let blade=0;blade<3;blade++){
+      grassBladeDummy.position.set(x+(blade-1)*.1,y,z+(blade%2)*.12);
+      grassBladeDummy.rotation.set(0,(i*1.71+blade*2.1),0);
+      const scale=.65+((i*7+blade*3)%9)*.055;
+      grassBladeDummy.scale.set(scale,scale,scale);grassBladeDummy.updateMatrix();
+      grassBladeMesh.setMatrixAt(grassBladeIndex,grassBladeDummy.matrix);
+      grassBladeMesh.setColorAt(grassBladeIndex,new THREE.Color([0x4f8438,0x659b42,0x83a94e,0x3d7336][(i+blade)%4]));
+      grassBladeIndex++;
+    }
+  }
+  grassBladeMesh.count=grassBladeIndex;grassBladeMesh.instanceMatrix.needsUpdate=true;
+  if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
+  grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
 
   // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
