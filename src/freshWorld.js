@@ -461,8 +461,9 @@ export function createFreshWorld(host) {
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
-    // Compact rental homes / shop-houses fill each block as a planned row, set back from roads.
-    if(index%5!==1)makeBuilding(x+(x<0?15:-15),z+15,'house',buildingIndex++);
+    // Secondary house lots stay on the same parcel centreline and are spaced down-block
+    // far enough to keep their footprints clear of the primary home and adjacent landmark assets.
+    if(index%5!==1)makeBuilding(x,z+24,'house',buildingIndex++);
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
@@ -511,24 +512,43 @@ export function createFreshWorld(host) {
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=mat(0xb8b9b2,0.96);
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
+  const verticalWalkSegments=[],horizontalWalkSegments=[];
   for(const x of districtRoadXs){
     for(let i=0;i<soiZs.length-1;i++){
       const start=soiZs[i]+5.8,end=soiZs[i+1]-5.8;
       if(end<=start)continue;
-      for(const side of [-1,1]){
-        addBox(sidewalkWidth,sidewalkThickness,end-start,sidewalkMat,x+side*sidewalkRoadOffset,sidewalkY,(start+end)/2,scene,false);
-      }
+      for(const side of [-1,1])verticalWalkSegments.push({x:x+side*sidewalkRoadOffset,z:(start+end)/2,length:end-start});
     }
   }
   for(const z of soiZs){
     for(let i=0;i<districtRoadXs.length-1;i++){
       const start=districtRoadXs[i]+5.8,end=districtRoadXs[i+1]-5.8;
       if(end<=start)continue;
-      for(const side of [-1,1]){
-        addBox(end-start,sidewalkThickness,sidewalkWidth,sidewalkMat,(start+end)/2,sidewalkY,z+side*sidewalkRoadOffset,scene,false);
-      }
+      for(const side of [-1,1])horizontalWalkSegments.push({x:(start+end)/2,z:z+side*sidewalkRoadOffset,length:end-start});
     }
   }
+  // Batch hundreds of separated footpath sections into two draw calls for mobile performance.
+  const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
+  const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
+  const sidewalkDummy=new THREE.Object3D();
+  verticalWalkSegments.forEach((segment,i)=>{
+    sidewalkDummy.position.set(segment.x,sidewalkY,segment.z);
+    sidewalkDummy.scale.set(1,1,segment.length);
+    sidewalkDummy.updateMatrix();
+    verticalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
+  });
+  horizontalWalkSegments.forEach((segment,i)=>{
+    sidewalkDummy.position.set(segment.x,sidewalkY,segment.z);
+    sidewalkDummy.scale.set(segment.length,1,1);
+    sidewalkDummy.updateMatrix();
+    horizontalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
+  });
+  [verticalWalkMesh,horizontalWalkMesh].forEach(mesh=>{
+    mesh.instanceMatrix.needsUpdate=true;
+    mesh.castShadow=false;
+    mesh.receiveShadow=true;
+    scene.add(mesh);
+  });
   // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
   const housePlots=[];
   for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [25,72]){
