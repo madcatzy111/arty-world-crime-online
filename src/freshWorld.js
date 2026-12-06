@@ -2393,8 +2393,8 @@ export function createFreshWorld(host) {
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
-    const moveSpeed=isCrouching?2.2:isCovering?1.7:2.8+5.6*Math.abs(forward);
-    const turnRate=3.65;
+    const moveSpeed=isCrouching?1.9:isCovering?1.5:6.4;
+    const turnRate=4.1;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if(activeVehicle){
@@ -2406,7 +2406,7 @@ export function createFreshWorld(host) {
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
-      const steering=turn*2.55*(0.62+0.38*speedFactor);
+      const steering=turn*3.05*(0.72+0.28*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
