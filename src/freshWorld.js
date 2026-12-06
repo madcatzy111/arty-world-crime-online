@@ -2671,7 +2671,7 @@ export function createFreshWorld(host) {
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
-    await loadPlayerAnimationSet(avatar);
+    void loadPlayerAnimationSet(avatar);
     console.info('[ArtyWorld] Active rigged CC0 avatar:',file);
     return true;
   }
