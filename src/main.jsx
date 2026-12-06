@@ -45,6 +45,7 @@ function BuilderThumbnail({ type }) {
 function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
   const mapX=x=>(x+1000)/2000*1000;
   const mapY=z=>(z+950)/2400*1200;
+  const route3268X=z=>-980+160*((1250-z)/1510);
   const playerX=mapX(position.x),playerY=mapY(position.z);
   const playerRotation=(Number(position.yaw)||0)*180/Math.PI+180;
   const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
@@ -91,10 +92,10 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
       <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
-      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
-      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(-925)+' '+mapY(z)+'H'+mapX(-750)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
+      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
       <path d={'M'+mapX(-925)+' '+mapY(-78)+'H'+mapX(-900)} stroke="#343b40" strokeWidth="9" fill="none"/>
       <text x={mapX(-925)+12} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลักด้านนอก</text>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#258ca0" strokeWidth="18" fill="none"/>
@@ -103,6 +104,10 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(735)+'H1000'} stroke="#16849a" strokeWidth="24" fill="none"/>
       <path d={'M0 '+mapY(735)+'H1000'} stroke="#a8dce1" strokeWidth="2" fill="none"/>
       <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู • ทางเดินริมคลองและสะพานเชื่อม</text>
+      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
+      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#414b50" strokeWidth="24" fill="none"/>
+      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
+      <text x={mapX(route3268X(735))+20} y={mapY(735)-12} fill="#fff3bb" fontSize="11" fontWeight="bold">สะพานถนน 3268</text>
       <g opacity=".65">
         {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
       </g>
