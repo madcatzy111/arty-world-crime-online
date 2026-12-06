@@ -1461,6 +1461,9 @@ export function createFreshWorld(host) {
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
+  let playerAnimationManifestPromise=null;
+  const playerAnimationGltfCache=new Map();
+  let playerAnimationLoadToken=0;
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
     const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
@@ -1636,6 +1639,8 @@ export function createFreshWorld(host) {
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
+    const isTevyAsset=path.startsWith('tevy/people/');
+    const preservePbr=isMintAsset||isTevyAsset;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -1662,7 +1667,7 @@ export function createFreshWorld(host) {
         // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
-        if(!isMintAsset) {
+        if(!preservePbr) {
           let color=palette[index++ % palette.length];
           if(/window|glass|windshield/.test(label)) color=0x31566a;
           else if(/roof|tile/.test(label)) color=path.includes('/vehicles/')?0x30343a:0x56504a;
@@ -1720,7 +1725,7 @@ export function createFreshWorld(host) {
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
       model.userData.lodManaged=true;
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
         path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
       const maxViewDistance=model.userData.maxViewDistance;
@@ -1728,7 +1733,7 @@ export function createFreshWorld(host) {
       distanceManagedModels.push(model);
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
-      if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
+      if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
@@ -1843,60 +1848,85 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
   async function loadPlayerAnimationSet(avatar){
+    const token=++playerAnimationLoadToken;
     try{
-      const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
-      if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
-      const manifest=await response.json();
+      if(!playerAnimationManifestPromise){
+        playerAnimationManifestPromise=(async()=>{
+          const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
+          if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
+          return response.json();
+        })();
+      }
+      const manifest=await playerAnimationManifestPromise;
       const files=manifest.files||[];
-      playerMixer=new THREE.AnimationMixer(avatar);
-      const libraryEntries=[];
+      const mixer=new THREE.AnimationMixer(avatar);
+      const actions=Object.create(null),libraryEntries=[];
       let cursor=0;
       const workers=Array.from({length:mobile?2:3},async()=>{
         while(cursor<files.length){
           const file=files[cursor++];
           if(!file?.file)continue;
           try{
-            const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
+            if(!playerAnimationGltfCache.has(file.file)){
+              playerAnimationGltfCache.set(file.file,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file));
+            }
+            const gltf=await playerAnimationGltfCache.get(file.file);
             for(const sourceClip of (gltf.animations||[])){
               const label=sourceClip.name||file.name||'motion';
               const key='library_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
               const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
               if(!clip)continue;
-              playerActions[key]=playerMixer.clipAction(clip);
+              actions[key]=mixer.clipAction(clip);
               libraryEntries.push({name:label,key,duration:sourceClip.duration});
             }
-            gltf.scene.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
         }
       });
       await Promise.all(workers);
-      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?playerActions[entry.key]:null;};
-      playerActions.idle=findAction([/idle.*relax/i,/idle/i]);
-      playerActions.walk=findAction([/walk.*forward/i,/walk/i]);
-      playerActions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
-      playerActions.sprint=findAction([/run.*sprint/i,/sprint/i]);
-      playerActions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
-      playerActions.jumpAir=findAction([/jump.*air/i,/fall/i]);
-      playerActions.jumpLand=findAction([/jump.*land/i,/landing/i]);
-      playerActions.jump=findAction([/jump/i]);
-      playerActions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
-      playerActions.cover=findAction([/block/i,/guard/i,/defend/i]);
-      playerActions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
-      playerActions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
+      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?actions[entry.key]:null;};
+      actions.idle=findAction([/idle.*relax/i,/idle/i]);
+      actions.walk=findAction([/walk.*forward/i,/walk/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
+      actions.sprint=findAction([/run.*sprint/i,/sprint/i]);
+      actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
+      actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
+      actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
+      actions.jump=findAction([/jump/i]);
+      actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      actions.cover=findAction([/block/i,/guard/i,/defend/i]);
+      actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
+      actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      // Tevy character files carry their own native clips on the same 55-bone rig.
+      const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
+      const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
+      const nativeWalk=nativeAction(/walk/i),nativeIdle=nativeAction(/idle/i);
+      if(!actions.walk&&nativeWalk){actions.walk=mixer.clipAction(nativeWalk);libraryEntries.push({name:nativeWalk.name,key:'native_walk',duration:nativeWalk.duration});}
+      if(!actions.idle&&nativeIdle){actions.idle=mixer.clipAction(nativeIdle);libraryEntries.push({name:nativeIdle.name,key:'native_idle',duration:nativeIdle.duration});}
+      if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
+      if(!actions.run)actions.run=actions.walk;
+      if(!actions.sprint)actions.sprint=actions.run;
+      if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
+      if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      const previousMixer=playerMixer;
+      previousMixer?.stopAllAction();
+      if(previousMixer&&previousMixer!==mixer)previousMixer.uncacheRoot(avatar);
+      playerMixer=mixer;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
-      if(!playerActions.walk)playerActions.walk=findAction([/locomotion/i,/move.*forward/i,/run/i]);
-      if(!playerActions.walk&&libraryEntries.length)playerActions.walk=playerActions[libraryEntries[0].key];
-      if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
-      if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
-      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
-      if(!playerActions.jump&&!playerActions.jumpTakeoff)playerActions.jump=playerActions.jumpAir||playerActions.jumpLand;
-      if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
-      if(playerActions.idle)setPlayerAction('idle',false,0);
-      console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
+      setPlayerAction('idle',false,0.12);
+      console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
+      if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
-      console.warn('[ArtyWorld] CC0 animation set unavailable; procedural locomotion fallback active:',error);
+      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Tevy avatar clips:',error);
+      const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
+      const mixer=new THREE.AnimationMixer(avatar);
+      const walk=nativeClips.find(clip=>/walk/i.test(clip.name||'')),idle=nativeClips.find(clip=>/idle/i.test(clip.name||''));
+      if(walk)playerActions.walk=mixer.clipAction(walk);
+      if(idle)playerActions.idle=mixer.clipAction(idle);
+      playerActions.run=playerActions.walk;playerMixer=mixer;
+      if(playerActions.idle)setPlayerAction('idle',false,.12);
     }
   }
   async function populateImportedModels() {
