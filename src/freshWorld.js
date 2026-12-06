@@ -662,12 +662,12 @@ export function createFreshWorld(host) {
     scene.add(mesh);
   });
   // Dedicated footpaths beside Route 3268, broken at every crossing with local streets.
-  const diagonalCrossZs=[-205,-188,-145,-78,...soiZs,...districtRoadXs.map(x=>-260+1510*((-115-x)/735)),...industrialCrossXs.map(x=>-260+1510*((-115-x)/735))].filter(z=>z>-235&&z<695).sort((a,b)=>a-b);
-  const diagonalBreaks=[-235,...diagonalCrossZs,695],diagonalRoadLength=Math.hypot(735,1510);
+  const diagonalCrossZs=[-205,-188,-145,-78,...soiZs,...districtRoadXs.map(x=>-260+1510*((-115-x)/735)),...industrialCrossXs.map(x=>-260+1510*((-115-x)/735))].filter(z=>z>-220&&z<695).sort((a,b)=>a-b);
+  const diagonalBreaks=[-220,...diagonalCrossZs,695],diagonalRoadLength=Math.hypot(735,1510);
   const diagonalWalkDummy=new THREE.Object3D();
   const diagonalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,diagonalBreaks.length*2);
   let diagonalWalkIndex=0;
-  for(let i=0;i<diagonalBreaks.length-1;i++){const startZ=diagonalBreaks[i]+7.2,endZ=diagonalBreaks[i+1]-7.2,runLength=(endZ-startZ)*diagonalRoadLength/1510;if(runLength<5)continue;const midZ=(startZ+endZ)/2,midX=-115-735*((midZ+260)/1510);for(const side of [-1,1]){const offset=side*14.0,angle=route3268.angle;diagonalWalkDummy.position.set(midX+Math.cos(angle)*offset,sidewalkY,midZ-Math.sin(angle)*offset);diagonalWalkDummy.rotation.set(0,angle,0);diagonalWalkDummy.scale.set(1,1,runLength);diagonalWalkDummy.updateMatrix();diagonalWalkMesh.setMatrixAt(diagonalWalkIndex++,diagonalWalkDummy.matrix);}}
+  for(let i=0;i<diagonalBreaks.length-1;i++){const startZ=diagonalBreaks[i]+14,endZ=diagonalBreaks[i+1]-14,runLength=(endZ-startZ)*diagonalRoadLength/1510;if(runLength<5)continue;const midZ=(startZ+endZ)/2,midX=-115-735*((midZ+260)/1510);for(const side of [-1,1]){const offset=side*14.0,angle=route3268.angle;diagonalWalkDummy.position.set(midX+Math.cos(angle)*offset,sidewalkY,midZ-Math.sin(angle)*offset);diagonalWalkDummy.rotation.set(0,angle,0);diagonalWalkDummy.scale.set(1,1,runLength);diagonalWalkDummy.updateMatrix();diagonalWalkMesh.setMatrixAt(diagonalWalkIndex++,diagonalWalkDummy.matrix);}}
   diagonalWalkMesh.count=diagonalWalkIndex;diagonalWalkMesh.instanceMatrix.needsUpdate=true;diagonalWalkMesh.castShadow=false;diagonalWalkMesh.receiveShadow=true;scene.add(diagonalWalkMesh);
   // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
   // Reserve complete parcels for civic and commercial landmarks. These are deliberately
