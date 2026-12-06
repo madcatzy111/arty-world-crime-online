@@ -1383,7 +1383,8 @@ export function createFreshWorld(host) {
         ['jump',[/^Jump_take_off$/i,/jump/i]],
         ['punch',[/^Punch_jab_left_2$/i,/punch|jab|cross|hook/i]],
         ['cover',[/^Block_with_the_sword$/i,/block|guard/i]],
-        ['crouch',[/^Idle_crouching$/i,/crouch/i]]
+        ['crouch',[/^Idle_crouching$/i,/idle.*crouch|crouch.*idle/i]],
+        ['crouchWalk',[/^Walk_crouched$/i,/walk.*crouch|crouch.*walk/i]]
       ];
       playerMixer=new THREE.AnimationMixer(avatar);
       const loaded=await Promise.all(specs.map(async([key,patterns])=>{
@@ -1401,6 +1402,7 @@ export function createFreshWorld(host) {
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
       if(!playerActions.sprint)playerActions.sprint=playerActions.run;
       if(!playerActions.jump&&!playerActions.jumpTakeoff)playerActions.jump=playerActions.jumpAir||playerActions.jumpLand;
+      if(!playerActions.crouch)playerActions.crouch=playerMixer.clipAction(new THREE.AnimationClip('crouch',0,[]));
       if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       if(playerActions.idle)setPlayerAction('idle',false,0);
       console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
@@ -2241,7 +2243,9 @@ export function createFreshWorld(host) {
     player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-movementLean,8,dt);
     player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
     const isWalking=gaitAmount>0.03;
-    walkPhase+=dt*(sprint?10.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
+    const isCrouchWalking=isCrouching&&isWalking;
+    const isCoverWalking=isCovering&&isWalking;
+    walkPhase+=dt*(sprint?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
     punchCooldown=Math.max(0,punchCooldown-dt);
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle){
       keys.ActionPunch=false;
@@ -2251,16 +2255,18 @@ export function createFreshWorld(host) {
     if(playerMixer){
       if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if(keys.ActionCover)setPlayerAction('cover');
-        else if(keys.ActionCrouch)setPlayerAction('crouch');
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
+        else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
+        else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
         else if(isWalking)setPlayerAction(sprint?'sprint':'walk');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/3.1,0.72,1.25);
+      if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
+      if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
+      if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }else if(playerWalkBones.length){
       // Emergency fallback only if the downloaded CC0 clip set cannot be loaded on this device.
       for(const item of playerWalkBones){
