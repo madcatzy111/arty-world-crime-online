@@ -282,24 +282,7 @@ export function createFreshWorld(host) {
   for(const x of [-242,-164]){
     addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
   }
-  // Four compact signal posts at the junction corners, outside the four travel lanes.
-  const signalPoleMat=mat(0x4c5558,0.72,{metalness:0.25});
-  const signalHousingMat=mat(0x20272b,0.55,{metalness:0.18});
-  const signalRed=mat(0xff3028,0.28,{emissive:0x7a0804,emissiveIntensity:0.65});
-  const signalAmber=mat(0xffc12e,0.3,{emissive:0x694000,emissiveIntensity:0.45});
-  const signalGreen=mat(0x38d56b,0.3,{emissive:0x075a22,emissiveIntensity:0.45});
-  for(const x of [-249,-157])for(const z of [-101,-55]){
-    const post=new THREE.Group();
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,5.8,8),signalPoleMat);
-    pole.position.y=2.9;pole.castShadow=!mobile;post.add(pole);
-    const head=new THREE.Mesh(new THREE.BoxGeometry(0.78,2.05,0.62),signalHousingMat);
-    head.position.set(0,5.25,0);post.add(head);
-    for(const [y,lens] of [[5.85,signalRed],[5.25,signalAmber],[4.65,signalGreen]]){
-      const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),lens);
-      lamp.position.set(0,y,0.34);post.add(lamp);
-    }
-    post.position.set(x,0,z);scene.add(post);
-  }
+  // The four main-junction signal heads use the bundled traffic-light GLB models below.
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
   function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
     const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
@@ -336,7 +319,8 @@ export function createFreshWorld(host) {
   const utilityMetal=mat(0x485158,0.58,{metalness:0.42});
   const utilityConcrete=mat(0x858982,0.92);
   const utilityWire=mat(0x252d31,0.52,{metalness:0.62});
-  function addPowerPole(x,z,rotation=0){
+  const utilityLampMat=mat(0xffe9b5,0.42,{emissive:0xffc66b,emissiveIntensity:0.72});
+  function addPowerPole(x,z,rotation=0,lampDirection=null){
     const pole=new THREE.Group();
     const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.23,9.2,9),utilityConcrete);
     shaft.position.y=4.6;shaft.castShadow=true;pole.add(shaft);
@@ -348,27 +332,36 @@ export function createFreshWorld(host) {
     }
     const transformer=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.82,0.72),utilityMetal);
     transformer.position.set(0.38,7.1,0.34);pole.add(transformer);
+    if(lampDirection){
+      const [worldDx,worldDz]=lampDirection;
+      const dx=worldDx*Math.cos(rotation)-worldDz*Math.sin(rotation),dz=worldDx*Math.sin(rotation)+worldDz*Math.cos(rotation);
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.65,0.12,0.12),utilityMetal);
+      arm.position.set(dx*.72,7.18,dz*.72);arm.rotation.y=Math.atan2(-dz,dx);pole.add(arm);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.2,0.42),utilityLampMat);
+      head.position.set(dx*1.42,7.1,dz*1.42);head.rotation.y=Math.atan2(-dz,dx);pole.add(head);
+    }
     pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
   }
-  // Main road poles on both verges and the diagonal Route 3268 approach.
-  for(let x=-240;x<=240;x+=64){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
-  for(let z=-210;z<=1180;z+=105){const t=(z+260)/1510;const x=-115-735*t;addPowerPole(x-13,z,route3268.angle);}
-  // Every industrial lane and residential soi receives a regularly spaced row.
+  // Main arterial poles are generated once along both road verges below.
+  // Industrial north-south access roads: poles stay on the west verge, outside asphalt.
+  const industrialPoleRows=[];
   for(const x of [-150,-75,0,75,150]){
-    for(let z=-215;z<=-105;z+=42){addPowerPole(x-8,z,Math.PI/2);}
+    for(let z=-205;z<=-145;z+=30){const p={x:x-8,z};addPowerPole(p.x,p.z,0,[1,0]);industrialPoleRows.push(p);}
   }
+  // Industrial east-west access roads use a separate verge row.
+  for(const z of [-145,-205])for(let x=-700;x<=700;x+=105){const p={x,z:z-8};addPowerPole(p.x,p.z,Math.PI/2,[0,1]);industrialPoleRows.push(p);}
   for(const x of soiXs){
-    for(let z=-15;z<=700;z+=90){addPowerPole(x-8,z,Math.PI/2);}
+    for(let z=-15;z<=700;z+=90){addPowerPole(x-8,z,0,[1,0]);}
   }
   // Smaller low-voltage poles along east-west neighbourhood roads, extended across the full city grid.
   for(const z of soiZs){
-    for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,0);}
+    for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,Math.PI/2,[0,1]);}
   }
   // Extend the arterial utility corridor to the full playable city width.
-  for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  for(let x=-680;x<=760;x+=80){addPowerPole(x,-99,Math.PI/2,[0,1]);addPowerPole(x,-57,Math.PI/2,[0,-1]);}
   // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
   for(const x of expansionSoiX){
-    for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,Math.PI/2);
+    for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,0,[1,0]);
   }
   // Realistic sagging overhead service cables between pole spans. Each span is split into
   // short Catmull-Rom curves so the lines droop gently and never become a rigid flat grid.
@@ -376,7 +369,9 @@ export function createFreshWorld(host) {
   function addCableSpan(a,b,count=3){
     for(let wire=0;wire<count;wire++){
       const side=(wire-1)*0.62,baseY=8.78-wire*0.22;
-      const x1=a.x+side,z1=a.z,x2=b.x+side,z2=b.z;
+      const spanDx=b.x-a.x,spanDz=b.z-a.z,spanLength=Math.hypot(spanDx,spanDz)||1;
+      const normalX=spanDz/spanLength,normalZ=-spanDx/spanLength;
+      const x1=a.x+normalX*side,z1=a.z+normalZ*side,x2=b.x+normalX*side,z2=b.z+normalZ*side;
       const dx=x2-x1,dz=z2-z1;
       const length=Math.hypot(dx,dz)||1;
       const sag=0.82;
@@ -397,11 +392,25 @@ export function createFreshWorld(host) {
       }
     }
   }
-  // Parallel cable bundles over each east-west street and the long residential sois.
+  // Parallel cable bundles follow each east-west residential street and each north-south soi.
   for(const z of soiZs)for(let x=-700;x<700;x+=102)addCableSpan({x,z:z-8},{x:x+102,z:z-8},3);
   for(const x of expansionSoiX)for(let z=35;z<665;z+=105)addCableSpan({x:x-8,z},{x:x-8,z:z+105},3);
+  for(const x of soiXs)for(let z=-15;z<700;z+=90)addCableSpan({x:x-8,z},{x:x-8,z:z+90},3);
+  // Service-road cable runs follow their own pole rows, not a free-floating grid.
+  for(const x of [-150,-75,0,75,150])for(let z=-205;z<-145;z+=30)addCableSpan({x:x-8,z},{x:x-8,z:z+30},3);
+  for(const z of [-145,-205])for(let x=-700;x<700;x+=105)addCableSpan({x,z:z-8},{x:x+105,z:z-8},3);
+  // Route 3268 poles and cables follow the diagonal road's true perpendicular verge.
+  const diagonalPolePoints=[];
+  const diagonalLength=route3268.length;
+  const diagonalNormalX=1510/diagonalLength,diagonalNormalZ=735/diagonalLength;
+  for(let distance=0;distance<=diagonalLength;distance+=92){
+    const t=distance/diagonalLength,cx=-850+735*t,cz=1250-1510*t;
+    const point={x:cx+diagonalNormalX*15.5,z:cz+diagonalNormalZ*15.5};
+    addPowerPole(point.x,point.z,route3268.angle,[-diagonalNormalX,-diagonalNormalZ]);diagonalPolePoints.push(point);
+  }
+  for(let i=0;i<diagonalPolePoints.length-1;i++)addCableSpan(diagonalPolePoints[i],diagonalPolePoints[i+1],3);
   // Route 1006 overhead lines continue beyond the central junction through the full arterial.
-  for(let x=-760;x<760;x+=80){
+  for(let x=-680;x<760;x+=80){
     addCableSpan({x,z:-99},{x:x+80,z:-99},4);
     addCableSpan({x,z:-57},{x:x+80,z:-57},4);
   }
@@ -585,6 +594,20 @@ export function createFreshWorld(host) {
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=mat(0xb8b9b2,0.96);
+  // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
+  for(const z of [-97.2,-58.8]){
+    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,scene,false);
+    addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),scene,false);
+  }
+  // Route 3268 gets continuous side paths parallel to the diagonal carriageway.
+  for(const side of [-1,1]){
+    const path=new THREE.Group();
+    const nx=diagonalNormalX*side,nz=diagonalNormalZ*side;
+    path.position.set((-850-115)/2+nx*14.2,0.015,(1250-260)/2+nz*14.2);
+    path.rotation.y=route3268.angle;
+    addBox(2.2,0.12,route3268.length-8,sidewalkMat,0,0,0,path,false);
+    scene.add(path);
+  }
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
   // Trim each footpath before the corner-return area. The extra clearance prevents
@@ -968,12 +991,11 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const streetFurniture=[
-      ['quaternius/streetlight-double.glb',-120,-78,7,0],
-      ['quaternius/streetlight-double.glb',120,-78,7,Math.PI],
-      ['quaternius/traffic-light.glb',-120,-78,4.5,0],
-      ['quaternius/traffic-light.glb',120,-78,4.5,Math.PI],
-      ['quaternius/traffic-light.glb',-60,-5,4.5,Math.PI/2],
-      ['quaternius/traffic-light.glb',60,-5,4.5,-Math.PI/2]
+      // Traffic signals are grouped at the Route 1006 / Route 3268 junction only.
+      ['quaternius/traffic-light.glb',-249,-101,4.5,0],
+      ['quaternius/traffic-light.glb',-157,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-249,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-157,-55,4.5,-Math.PI/2]
     ];
     await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -1065,20 +1087,25 @@ export function createFreshWorld(host) {
     for(let i=0;i<2;i++)addBox(2.4,0.8,2.0,mat(0x9ba3a0,0.82),x-w*0.22+i*w*0.44,wallHeight+0.85,z-d*0.2,scene,false);
     addBox(w*0.32,0.22,5.2,mat(0x777f80,0.8),x,0.14,z-d/2-3.2,scene,false);
   }
+  function makeModelRetailAnchor(x,z,w,d,label,brandColor,subtitle,kind='shop'){
+    addBox(w+1,0.2,d+6,concrete,x,-0.02,z,scene,false);
+    const file=kind==='supermarket'?'mint/supermarket.glb':'mint/storefront-row.glb';
+    const height=kind==='supermarket'?12:7.8;
+    addImportedModel(file,x,z,height,0).then(model=>{
+      if(!model)return;
+      model.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+      const horizontalFit=Math.min(w/Math.max(size.x,0.01),d/Math.max(size.z,0.01));
+      model.scale.x*=horizontalFit;model.scale.z*=horizontalFit;model.updateMatrixWorld(true);
+      const fitted=new THREE.Box3().setFromObject(model),front=fitted.max.z+0.24;
+      const fasciaY=Math.max(3.8,fitted.max.y-1.1);
+      addBox(Math.min(w*0.9,Math.max(8,size.x*horizontalFit*.92)),0.62,0.28,mat(brandColor,0.35),x,fasciaY,front,scene,false);
+      makeCitySign(x,fasciaY,front+0.18,Math.min(w*0.78,Math.max(7,size.x*horizontalFit*.78)),0.9,label,brandColor,'#ffffff',subtitle);
+    });
+  }
   function makeShopUnit(x,z,label,color){
-    addBox(27,0.18,27,concrete,x,-0.04,z,scene,false);
-    addBox(21,6.6,20,mat(0xd9d3c5,0.94),x,3.3,z,scene,true);
-    addBox(22,0.55,21,mat(0x555e62,0.8),x,6.65,z,scene,false);
-    addBox(21,0.72,0.34,mat(color,0.48),x,5.75,z+10.15,scene,false);
-    addBox(17,3.15,0.18,darkGlass,x,2.05,z+10.12,scene,false);
-    for(const dx of [-7,-2,3,8])addBox(0.15,3.2,0.24,mat(0xe1ddd1,0.7),x+dx,2.05,z+10.28,scene,false);
-    makeCitySign(x,6.95,z+10.42,18,1.45,label,color);
-    // Individual roller shutter, glass display panels and striped awning make each unit read as a Thai shophouse.
-    addBox(5.2,2.65,0.22,mat(0x8c9695,0.78),x-5.2,1.42,z+10.32,scene,false);
-    addBox(5.6,2.7,0.16,darkGlass,x+3.6,1.55,z+10.34,scene,false);
-    addBox(20,0.28,2.0,mat(color,0.45),x,4.35,z+11.2,scene,false);
-    for(let i=0;i<5;i++)addBox(0.12,0.3,1.95,mat(0xf0eee4,0.5),x-8+i*4,4.35,z+11.26,scene,false);
-    addBox(4.4,2.7,0.18,mat(0x6d7778,0.82),x+7.2,1.55,z-10.12,scene,false);
+    // Reuse the detailed, textured CC0 storefront GLB for Thai gold, repair and laundry shops.
+    makeModelRetailAnchor(x,z,24,24,label,color,label==='ซักอบรีด 24 ชม.'?'OPEN 24 HOURS':'COMMUNITY SHOP','shop');
   }
   function makeMotorcycle(x,z,rotation=0,color=0x252a2e){
     const g=new THREE.Group(),rubber=mat(0x17191b,0.98),metal=mat(0x858e91,0.62,{metalness:0.55});
@@ -1106,9 +1133,9 @@ export function createFreshWorld(host) {
   }
 
   // 7-Eleven, Big C and Lotus's are recognisable low-poly storefront models with branded fascia.
-  makeRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(382.5,345,34,58,'BIG C',0xe6b92f,'SUPERCENTER',0x145da0);
-  makeRetailAnchor(-382.5,545,34,58,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
+  makeModelRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(382.5,345,30,58,'BIG C',0xe6b92f,'SUPERCENTER','supermarket');
+  makeModelRetailAnchor(-382.5,545,30,58,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
 
   // Neighbourhood gold shops, phone repair and 24-hour laundromats.
   makeShopUnit(247.5,145,'ร้านทอง',0xb88a2e);
@@ -1122,22 +1149,22 @@ export function createFreshWorld(host) {
     for(let i=0;i<count;i++)makeMotorcycle(x-count*spacing/2+(i+0.5)*spacing,z,0,(i%3===0)?0x234f75:0x292d31);
   }
   // Keep the 7-Eleven entrance apron clear; place motorcycles in a side bay instead of across the doors.
-  makeParkingBay(231,269,5,3.2);
+  makeParkingBay(202.5,215,5,3.2);
   makeParkingBay(382.5,382,7,3.5);
   makeParkingBay(-382.5,582,7,3.5);
   // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
-  addBox(34,0.2,54,concrete,562.5,-0.02,245,scene,false);
-  addBox(31,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
-  for(const x of [551,562.5,574])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
-  for(let row=0;row<2;row++)for(let i=0;i<4;i++){
-    const sx=549+i*8.5,sz=232+row*26;
+  addBox(30,0.2,54,concrete,562.5,-0.02,245,scene,false);
+  addBox(30,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
+  for(const x of [552.5,562.5,572.5])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
+  for(let row=0;row<2;row++)for(let i=0;i<3;i++){
+    const sx=552.5+i*10,sz=232+row*26;
     addBox(7.5,1.8,7.5,mat([0x9b7045,0x8c9e63,0xb65e50,0xd1ae64][i],0.82),sx,0.95,sz,scene,false);
     addBox(8,0.2,8,mat([0xc94e43,0x4e9a67,0xe1c45b,0x4d7fa1][i],0.55),sx,2.1,sz,scene,false);
     addBox(8.2,0.2,8.2,mat(0xddd1b7,0.88),sx,4.25,sz,scene,false);
   }
   makeCitySign(562.5,6.5,272,30,2.2,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
   // Police station with a forecourt, blue fascia and a parked patrol motorcycle.
-  addBox(34,0.2,44,concrete,-562.5,-0.03,345,scene,false);
+  addBox(30,0.2,44,concrete,-562.5,-0.03,345,scene,false);
   addBox(30,8,28,mat(0xe1e3df,0.9),-562.5,4,345,scene,true);
   addBox(31,0.8,29,mat(0x315f83,0.6),-562.5,7.8,345,scene,false);
   addBox(28,0.7,0.35,mat(0x244e75),-562.5,6.8,359.2,scene,false);
@@ -1145,7 +1172,7 @@ export function createFreshWorld(host) {
   addBox(8,3.2,0.2,darkGlass,-562.5,2.1,359.35,scene,false);
   makeMotorcycle(-549,329,Math.PI,0x1f4f86);
   // Children's playground: fenced soft ground, colourful slides, swings and climbing frame.
-  addBox(34,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
+  addBox(30,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
   for(const x of [-622,-593])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
   for(const z of [122,168])addBox(30,0.12,0.12,mat(0xe4e1d5),-607.5,1.1,z,scene,false);
   addBox(1.2,3.5,0.7,mat(0xe45c46),-617,1.75,143,scene,false);
@@ -1155,7 +1182,7 @@ export function createFreshWorld(host) {
   addBox(7,0.12,0.12,mat(0x48545a),-616.5,3.15,158,scene,false);
   for(const x of [-620,-613]){const swing=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12),mat(0xc2c5c5));swing.position.set(x,2.25,158);scene.add(swing);}
   // Community sports ground with football pitch, basketball court and a proper swimming pool.
-  addBox(34,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
+  addBox(30,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
   addBox(24,0.12,42,mat(0x397c4b,0.92),-612.5,0.08,540,scene,false);
   for(const z of [519,561])addBox(24,0.04,0.18,white,-612.5,0.17,z,scene,false);
   addBox(14,0.14,26,mat(0x4c83a2,0.82),-601,0.08,560,scene,false);
@@ -1165,9 +1192,9 @@ export function createFreshWorld(host) {
   for(const x of [-616,-599])for(const z of [560,576])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
   makeCitySign(-607.5,7.1,578,30,1.8,'สนามกีฬาและสระว่ายน้ำ','#236b45','#ffffff','COMMUNITY SPORTS');
   // Taxi and songthaew waiting area: covered passenger shelter, marked bays and local vehicles.
-  addBox(34,0.18,52,concrete,652.5,-0.03,345,scene,false);
+  addBox(30,0.18,52,concrete,652.5,-0.03,345,scene,false);
   addBox(30,0.35,11,mat(0x4d626a,0.82),652.5,4.1,332,scene,false);
-  for(const x of [640,665])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
+  for(const x of [642,663])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
   for(let i=0;i<4;i++)addBox(0.14,0.04,13,roadMark,638+i*9,0.08,361,scene,false);
   makeCitySign(652.5,5.1,338,29,2.1,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
   // Local songthaew pickup and taxi queue parked inside the terminal lay-by.
@@ -1183,9 +1210,9 @@ export function createFreshWorld(host) {
   const terminalTaxi=makeCar(640,352,0xe3bd38);terminalTaxi.rotation.y=Math.PI/2;
   makeSongthaew(661,352);
   // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
-  makeSidecarVendor(529,278,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
-  makeSidecarVendor(548,278,'ผลไม้สด','#4d8d4e',Math.PI/2);
-  makeSidecarVendor(578,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
+  makeSidecarVendor(607.5,258,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
+  makeSidecarVendor(607.5,268,'ผลไม้สด','#4d8d4e',Math.PI/2);
+  makeSidecarVendor(547.5,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
   makeSidecarVendor(202.5,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
   // Extra orderly motorbike bays at busy shopfronts and the transit stop.
   makeParkingBay(247.5,172,4,3.2);
@@ -1193,14 +1220,14 @@ export function createFreshWorld(host) {
   makeParkingBay(652.5,380,6,3.2);
 
   // Additional 24-hour convenience stores and regional retail anchors spread through the housing estate.
-  makeRetailAnchor(-202.5,245,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(562.5,545,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(-562.5,645,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(382.5,145,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(-382.5,245,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
-  makeRetailAnchor(562.5,645,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
-  makeRetailAnchor(202.5,545,32,48,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
-  makeRetailAnchor(-382.5,145,32,48,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
+  makeModelRetailAnchor(-202.5,245,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(562.5,545,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(-562.5,645,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(382.5,145,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(-382.5,245,30,48,'BIG C',0xe6b92f,'MINI / MARKET','supermarket');
+  makeModelRetailAnchor(562.5,645,30,48,'BIG C',0xe6b92f,'MINI / MARKET','supermarket');
+  makeModelRetailAnchor(202.5,545,30,48,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
+  makeModelRetailAnchor(-382.5,145,30,48,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
 
   // Repeated neighbourhood gold, phone-repair and 24-hour laundry shop-houses.
   for(const [x,z,label,color] of [
@@ -1212,7 +1239,7 @@ export function createFreshWorld(host) {
 
   // Covered fresh markets at three additional neighbourhood centres.
   function makeNeighbourhoodMarket(x,z){
-    addBox(34,0.2,42,concrete,x,-0.02,z,scene,false);
+    addBox(29,0.2,42,concrete,x,-0.02,z,scene,false);
     addBox(31,0.42,38,mat(0x59656a,0.82),x,5.4,z,scene,false);
     for(const dx of [-14,0,14])addBox(0.32,5.2,0.32,mat(0x626c70,0.75),x+dx,2.6,z,scene,false);
     const produce=[0x9b7045,0x8c9e63,0xb65e50,0xd1ae64];
@@ -1270,36 +1297,24 @@ export function createFreshWorld(host) {
 
   // Sidecar food carts along paved lay-bys beside local footpaths, not on the asphalt lanes.
   for(const [x,z,label,color] of [
-    [-218,278,'ลูกชิ้นทอด','#b44d32'],[-188,278,'ผลไม้สด','#4d8d4e'],
-    [-158,278,'เครื่องดื่ม','#4d718e'],[412,278,'อาหารตามสั่ง','#b87537'],
-    [442,578,'ลูกชิ้นทอด','#b44d32'],[472,578,'ผลไม้สด','#4d8d4e'],
-    [-548,478,'กาแฟ • เครื่องดื่ม','#4d718e'],[-578,478,'ของทอด','#b87537'],
-    [532,178,'อาหารตามสั่ง','#b87537'],[562,178,'ผลไม้สด','#4d8d4e'],
-    [172,578,'ลูกชิ้นทอด','#b44d32'],[202,578,'เครื่องดื่ม','#4d718e']
+    [-202.5,278,'ลูกชิ้นทอด','#b44d32'],[-202.5,268,'ผลไม้สด','#4d8d4e'],
+    [-157.5,278,'เครื่องดื่ม','#4d718e'],[427.5,278,'อาหารตามสั่ง','#b87537'],
+    [457.5,578,'ลูกชิ้นทอด','#b44d32'],[457.5,568,'ผลไม้สด','#4d8d4e'],
+    [-562.5,478,'กาแฟ • เครื่องดื่ม','#4d718e'],[-562.5,468,'ของทอด','#b87537'],
+    [547.5,178,'อาหารตามสั่ง','#b87537'],[547.5,168,'ผลไม้สด','#4d8d4e'],
+    [202.5,578,'ลูกชิ้นทอด','#b44d32'],[202.5,568,'เครื่องดื่ม','#4d8d4e']
   ])makeSidecarVendor(x,z,label,color,Math.PI/2);
 
   // Marked motorcycle parking clusters beside the added shops, markets and transit bays.
   // Distributed motorcycle bays are offset to the sides of shopfronts and terminal shelters.
   // This leaves automatic doors, vendor lay-bys and pedestrian approaches unobstructed.
   for(const [x,z,count] of [
-    [-172.5,269,6],[592.5,569,6],[-532.5,669,6],[412.5,169,6],
-    [-347.5,278,6],[232.5,578,6],[427.5,286,5],[502.5,572,5],
-    [-620,378,5],[690,278,5]
+    [-157.5,269,6],[607.5,569,6],[-517.5,669,6],[427.5,169,6],
+    [-337.5,278,6],[247.5,578,6],[427.5,215,5],[517.5,572,5],
+    [-607.5,378,5],[697.5,278,5]
   ])makeParkingBay(x,z,count,3.1);
 
-  function makeLamp(x,z) {
-    const poleMat=mat(0x48545a,0.55,{metalness:0.5});
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.17,7,8),poleMat);
-    pole.position.set(x,3.5,z); scene.add(pole);
-    addBox(2.2,0.16,0.24,poleMat,x+(x<0?0.85:-0.85),6.9,z,scene);
-    const bulb=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.18,0.42),mat(0xffe6a0,0.3,{emissive:0xffd36b,emissiveIntensity:0.35}));
-    bulb.position.set(x+(x<0?1.7:-1.7),6.78,z);scene.add(bulb);
-  }
-  for(let z=-130;z<700;z+=42){makeLamp(-16,z);makeLamp(16,z+20);}
-  // Citywide street lighting: arterial frontage, every outer soi and neighbourhood cross street.
-  for(let x=-720;x<=720;x+=96){makeLamp(x,-101);makeLamp(x,-55);}
-  for(const x of expansionSoiX)for(let z=30;z<=660;z+=126){makeLamp(x-6,z);}
-  for(const z of soiZs)for(let x=-700;x<=700;x+=150){makeLamp(x,z-7);}
+  // Roadside LED lamps are integrated into the correctly aligned utility poles above.
   // Small urban details: planted median islands and pedestrian refuge points at selected junctions.
   const medianGrass=mat(0x668d48,1);
   for(const x of [-540,-360,-180,180,360,540]){
@@ -1307,27 +1322,7 @@ export function createFreshWorld(host) {
       for(const dz of [-6,0,6])makeTree(x,-78+dz,0.22);
   }
 
-  // Traffic signals and bus-stop details bring the junctions to life.
-  function makeTrafficSignal(x,z,side=1){
-    const poleMat=mat(0x4b555b,0.48,{metalness:0.62});
-    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,6.4,10),poleMat);
-    pole.position.set(x,3.2,z);scene.add(pole);
-    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.2,8),poleMat);
-    arm.rotation.z=Math.PI/2;arm.position.set(x+side*0.92,5.9,z);scene.add(arm);
-    const box=new THREE.Mesh(new THREE.BoxGeometry(0.56,1.5,0.48),mat(0x242b30,0.5,{metalness:0.28}));
-    box.position.set(x+side*1.55,5.0,z);scene.add(box);
-    [0.43,0,-0.43].forEach((y,i)=>{
-      const color=[0xe44337,0xf2b93f,0x31a86a][i];
-      const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,10),new THREE.MeshStandardMaterial({
-        color,emissive:color,emissiveIntensity:i===0?0.42:0.06,roughness:0.35
-      }));
-      bulb.position.set(x+side*1.55,5.0+y, z+0.25);scene.add(bulb);
-    });
-  }
-  for(const z of [18,148,408,538]){
-    makeTrafficSignal(-13.2,z,1);
-    makeTrafficSignal(13.2,z+7,-1);
-  }
+  // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
     const g=new THREE.Group(),wood=mat(0x8b6647,0.82),metal=mat(0x343d42,0.55,{metalness:0.55});
     addBox(2.2,0.14,0.55,wood,0,0.72,0,g,false);

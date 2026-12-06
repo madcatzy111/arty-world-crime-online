@@ -528,20 +528,33 @@ function Game() {
     const buildingBlockers = [];
     // Keep every building footprint outside the full road corridors, including
     // the arterial, project roads and narrow residential lanes.
-    const roadCorridors=[
-      {axis:0,width:22},{axis:-600,width:12},{axis:-420,width:12},{axis:-240,width:12},
-      {axis:240,width:12},{axis:420,width:12},{axis:600,width:12},
-      {axis:-510,width:8},{axis:-330,width:8},{axis:-150,width:8},
-      {axis:150,width:8},{axis:330,width:8},{axis:510,width:8}
-    ];
+    // Road and canal exclusion is derived from the actual Khaha Bang Phli street grid.
+    const cityRoadXs=[];for(let axis=-720;axis<=720;axis+=45)if(Math.abs(axis)>140)cityRoadXs.push(axis);
+    cityRoadXs.push(-120,-60,0,60,120);
+    const cityRoadZs=[-5,95,195,295,395,495,595,695];
+    const industrialRoadXs=[-150,-75,0,75,150];for(let axis=-700;axis<=700;axis+=230)industrialRoadXs.push(axis);
+    const industrialRoadZs=[-145,-205,-275,-300,-420,-490,-590];
+    const pointToSegmentDistance=(px,pz,ax,az,bx,bz)=>{
+      const dx=bx-ax,dz=bz-az,lenSq=dx*dx+dz*dz||1;
+      const t=THREE.MathUtils.clamp(((px-ax)*dx+(pz-az)*dz)/lenSq,0,1);
+      return Math.hypot(px-(ax+t*dx),pz-(az+t*dz));
+    };
+    const roadFootprintBlocked=(x,z,halfW,halfD,margin=1.5)=>{
+      if(Math.abs(z+78)<halfD+19.7+margin)return true;
+      if(cityRoadXs.some(axis=>Math.abs(x-axis)<halfW+5.6+margin))return true;
+      if(cityRoadZs.some(axis=>Math.abs(z-axis)<halfD+5.6+margin))return true;
+      if(industrialRoadXs.some(axis=>Math.abs(x-axis)<halfW+5+margin))return true;
+      if(industrialRoadZs.some(axis=>Math.abs(z-axis)<halfD+5+margin))return true;
+      if(pointToSegmentDistance(x,z,-850,1250,-115,-260)<12+Math.hypot(halfW,halfD)+margin)return true;
+      if([-245,735].some(axis=>Math.abs(z-axis)<halfD+20+margin))return true;
+      const mappedCanal=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
+      for(let i=0;i<mappedCanal.length-1;i++)if(pointToSegmentDistance(x,z,...mappedCanal[i],...mappedCanal[i+1])<17+Math.hypot(halfW,halfD)+margin)return true;
+      return false;
+    };
     const isBuildingSiteClear=(x,z,w,d,margin=3)=>{
       const withinWorld=Math.abs(x)+w/2<742&&Math.abs(z)+d/2<742;
       if(!withinWorld)return false;
-      for(const road of roadCorridors){
-        if(Math.abs(x-road.axis)<w/2+road.width/2+margin)return false;
-        if(Math.abs(z-road.axis)<d/2+road.width/2+margin)return false;
-      }
-      return true;
+      return !roadFootprintBlocked(x,z,w/2,d/2,Math.max(1.5,margin-1.5));
     };
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
@@ -926,29 +939,7 @@ function Game() {
       const lamp=new THREE.Mesh(new THREE.BoxGeometry(.7,.2,.5),new THREE.MeshStandardMaterial({color:0xffe8b1,emissive:0xffc56b,emissiveIntensity:1.25}));lamp.position.set(x<0?2.1:-2.1,7.05,0);pole.add(lamp);pole.position.set(x,0,z);scene.add(pole);
     }
     const streetLightPool=[];
-    for(const x of [-28,28])for(let z=-640;z<=640;z+=164){const glow=new THREE.PointLight(0xffc987,mobileQuality?8:13,42,2);glow.position.set(x+(x<0?2.1:-2.1),6.8,z);scene.add(glow);streetLightPool.push(glow);}
-    // Extend street lighting to the full arterial grid and key neighborhood roads.
-    // Emissive lamp heads remain visible everywhere; only selected poles cast point lights for mobile performance.
-    const networkLampMat=new THREE.MeshStandardMaterial({color:0xffedc4,emissive:0xffc36b,emissiveIntensity:1.35,roughness:.38});
-    const networkLampAxes=[-600,-420,-240,0,240,420,600];
-    const addNetworkLamp=(x,z,rotation=0,castGlow=false)=>{
-      const pole=new THREE.Group();
-      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.075,.12,7.2,7),utilityMat);shaft.position.y=3.6;pole.add(shaft);
-      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.9,.12,.12),utilityMat);arm.position.set(rotation===0?.72:0,7.05,rotation===0?0:.72);arm.rotation.y=rotation;pole.add(arm);
-      const head=new THREE.Mesh(new THREE.BoxGeometry(.68,.18,.42),networkLampMat);head.position.set(rotation===0?1.45:0,6.98,rotation===0?0:1.45);head.rotation.y=rotation;pole.add(head);
-      pole.position.set(x,0,z);scene.add(pole);
-      if(castGlow){const glow=new THREE.PointLight(0xffc987,mobileQuality?5.5:8.5,34,2);glow.position.set(x+(rotation===0?1.4:0),6.75,z+(rotation===0?0:1.4));scene.add(glow);streetLightPool.push(glow);}
-    };
-    let lampIndex=0;
-    for(const axis of networkLampAxes){
-      const offset=axis===0?16:10.5;
-      for(let q=-600;q<=600;q+=240){
-        for(const side of [-1,1]){
-          addNetworkLamp(axis+side*offset,q,0,lampIndex%4===0);lampIndex++;
-          addNetworkLamp(q,axis+side*offset,Math.PI/2,lampIndex%4===0);lampIndex++;
-        }
-      }
-    }
+    // Streetlights and utility poles are placed by the road-aligned city layer; keep only selected night glows here.
     const neonPink=new THREE.MeshStandardMaterial({color:0xff6edb,emissive:0xff159f,emissiveIntensity:2.4,roughness:.28});
     const neonCyan=new THREE.MeshStandardMaterial({color:0x6cecff,emissive:0x05bce9,emissiveIntensity:2.1,roughness:.25});
     const neonGold=new THREE.MeshStandardMaterial({color:0xffd28b,emissive:0xff9b32,emissiveIntensity:1.35,roughness:.32});
@@ -956,14 +947,7 @@ function Game() {
     neonPanel(-18,5.7,35,16,.22,neonPink);neonPanel(18,5.7,35,16,.22,neonCyan);neonPanel(105,5.1,121,12,.2,neonPink);neonPanel(96,4.2,150,18,.16,neonGold);
     const neonPools=[];
     for(const [x,z,color] of [[-18,35,0xff39c8],[18,35,0x20dfff],[105,121,0xff35b8],[96,150,0xffb44d],[-285,190,0x38cfff],[145,-340,0xff3b9c]]){const light=new THREE.PointLight(color,mobileQuality?4:7,30,2);light.position.set(x,5.4,z);scene.add(light);neonPools.push(light);}
-    const trafficSignals=[];
-    for(const [x,z] of [[-18,-18],[18,18],[-240,-240],[240,240],[0,420]]){
-      box(.65,1.5,.55,mat(0x20282d),x,4.6,z,false);const lamps=[];
-      for(let i=0;i<3;i++){const color=[0xe33e35,0xe9b63e,0x36c66b][i];const material=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.08});const bulb=new THREE.Mesh(new THREE.SphereGeometry(.15,10,8),material);bulb.position.set(x,5.05-i*.42,z+.31);scene.add(bulb);lamps.push(material);}
-      trafficSignals.push(lamps);
-    }
-    const crosswalk=(x,z)=>{for(const offset of [-12,12])for(let n=-5;n<=5;n++){box(1.35,.045,.82,lanePaint,x+n*2.05,.16,z+offset,false);box(.82,.045,1.35,lanePaint,x+offset,.16,z+n*2.05,false);}};
-    [[0,0],[240,0],[-240,0],[0,240],[0,-240]].forEach(([x,z])=>crosswalk(x,z));
+    const trafficSignals=[]; // Main-road signal heads are the road-aligned GLB models in freshWorld.js.
     const busStop=(x,z,rotation=0)=>{
       const shelter=new THREE.Group(),steel=mat(0x46535b,.55,.38),roof=mat(0x315d70,.38,.28),glass=new THREE.MeshPhysicalMaterial({color:0x9cc5d0,transparent:true,opacity:.32,roughness:.2});
       const part=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);shelter.add(o);return o;};
@@ -1580,6 +1564,8 @@ function Game() {
       const rw=Math.abs(Math.cos(target.rotation.y))*w/2+Math.abs(Math.sin(target.rotation.y))*d/2;
       const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
+      const isBuilding=!['road','plaza','streetlight','fence','water','parking'].includes(target.userData.type);
+      if(isBuilding&&roadFootprintBlocked(target.position.x,target.position.z,rw,rd,0.5))return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
       if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
       for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
@@ -1592,8 +1578,13 @@ function Game() {
     const stampRoadAt=(x,z)=>{const sx=snapRoad(x),sz=snapRoad(z);const exists=[...placedBuilds.values()].some(g=>g.userData.type==='road'&&Math.abs(g.position.x-sx)<1&&Math.abs(g.position.z-sz)<1);if(exists)return false;const blocked=buildingBlockers.some(([bx,bz,bw,bd])=>Math.abs(sx-bx)<6+bw/2+1&&Math.abs(sz-bz)<6+bd/2+1)||[...placedBuilds.values()].some(g=>!['road','plaza'].includes(g.userData.type)&&Math.abs(sx-g.position.x)<6+g.userData.width*g.scale.x/2+1&&Math.abs(sz-g.position.z)<6+g.userData.depth*g.scale.z/2+1);if(blocked){setHint('วางถนนตรงนี้ไม่ได้ เพราะทับพื้นที่อาคาร');return false;}const g=makePrefab('road',false);g.userData.buildId=nextBuildId++;g.position.set(sx,0,sz);scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;};
     const saveBuilds=()=>{const data=[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,y:g.position.y,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}};
     const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].filter(g=>!['road','plaza','streetlight','fence','water','parking'].includes(g.userData.type)).map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
-    const placeSavedBuild=data=>{const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);scene.add(g);placedBuilds.set(g.userData.buildId,g);};
-    try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved))saved.slice(0,180).forEach(placeSavedBuild);}catch{}
+    const placeSavedBuild=data=>{
+      const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);
+      g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);
+      if(!canPlaceBuild(g)){console.warn('[ArtyWorld] Skipped saved building on a road, canal or occupied parcel:',data.id);return false;}
+      scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;
+    };
+    try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved)){saved.slice(0,180).forEach(placeSavedBuild);if(placedBuilds.size!==Math.min(saved.length,180))saveBuilds();}}catch{}
     updateBuilderBlockers();
     const removePreview=()=>{if(builderPreview){scene.remove(builderPreview);builderPreview=null;}};
     const setBuilderPreview=type=>{removePreview();builderPreview=makePrefab(type,true);builderPreview.position.set(snapBuilder(player.position.x+40),0,snapBuilder(player.position.z-40));builderPreview.visible=false;scene.add(builderPreview);selectedBuild=null;tintPreview(canPlaceBuild(builderPreview));};
