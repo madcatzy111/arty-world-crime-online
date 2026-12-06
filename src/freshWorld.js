@@ -539,7 +539,7 @@ export function createFreshWorld(host) {
   // Small public park/school recreation ground in the residential grid.
   const parkMat=mat(0x719a50,1);
   addBox(38,0.12,48,parkMat,-89,-0.13,345,scene,false);
-  for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
+  // Park trees are instantiated after the shared foliage-shadow resources are initialized.
   const courtMat=mat(0x577d9b,0.85);
   addBox(17,0.08,25,courtMat,-89,-0.03,345,scene,false);
   for(const z of [333,357])addBox(17,0.04,0.16,white,-89,0.02,z,scene,false);
@@ -667,6 +667,31 @@ export function createFreshWorld(host) {
     tree.position.set(x,0,z);
     scene.add(tree);
     return tree;
+  }
+
+  // Populate the small public park after makeTree and its shared shadow resources exist.
+  for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
+
+  // Add grounded, low-poly park furniture with real contact points and no road/sidewalk overlap.
+  const parkBenchWood=mat(0x805638,0.94),parkBenchMetal=mat(0x303a3d,0.72,{metalness:0.48});
+  for(const x of [-103,-75]){
+    const bench=new THREE.Group();
+    addBox(2.35,0.14,0.58,parkBenchWood,0,0.62,0,bench,false);
+    addBox(2.35,0.12,0.16,parkBenchWood,0,1.05,-0.2,bench,false);
+    addBox(2.35,0.12,0.16,parkBenchWood,0,0.86,-0.2,bench,false);
+    for(const side of [-1,1]){
+      addBox(0.12,0.58,0.12,parkBenchMetal,side*0.94,0.3,0,bench,false);
+      addBox(0.12,0.72,0.12,parkBenchMetal,side*0.94,0.83,-0.2,bench,false);
+    }
+    bench.position.set(x,0,345);scene.add(bench);
+  }
+  const parkBinBody=mat(0x496b68,0.86),parkBinLid=mat(0x303f40,0.74,{metalness:0.22});
+  for(const [x,z] of [[-104,325],[-74,325],[-104,365],[-74,365]]){
+    const bin=new THREE.Group();
+    addBox(0.72,0.95,0.68,parkBinBody,0,0.48,0,bin,false);
+    addBox(0.82,0.12,0.76,parkBinLid,0,1.02,0,bin,false);
+    addBox(0.34,0.08,0.05,parkBinLid,0,0.73,0.35,bin,false);
+    bin.position.set(x,0,z);scene.add(bin);
   }
 
   // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
