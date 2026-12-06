@@ -198,7 +198,18 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const removePreview=()=>{if(preview){scene.remove(preview);disposeObject(preview);preview=null;}};
   const tint=(object,valid)=>{object.traverse(o=>{if(o.isMesh&&o.material?.emissive){o.material.emissive.set(valid?0x123d24:0x5a1010);}});};
   const syncProxy=object=>{const proxy=object?.userData?.editorProxy;if(!proxy)return;proxy.position.set(object.position.x,object.position.y+(object.userData.editorHeight||0)*object.scale.y/2,object.position.z);proxy.rotation.y=object.rotation.y;proxy.scale.copy(object.scale);};
-  const overlaps=(object,exclude=null)=>{const a=new THREE.Box3().setFromObject(object);for(const other of placed.values()){if(other===exclude||other===object)continue;const b=new THREE.Box3().setFromObject(other);if(a.intersectsBox(b))return true;}return false;};
+  const overlaps=(object,exclude=null)=>{
+    scene.updateMatrixWorld(true);
+    const a=new THREE.Box3().setFromObject(object);
+    if(a.isEmpty())return false;
+    for(const other of placed.values()){
+      if(other===exclude||other===object||other.userData.editorNoOverlap||object.userData.editorNoOverlap)continue;
+      if(!other.visible||!other.parent)continue;
+      const b=new THREE.Box3().setFromObject(other);
+      if(!b.isEmpty()&&a.intersectsBox(b))return true;
+    }
+    return false;
+  };
   const record=o=>({id:o.userData.buildId,type:o.userData.type||'shop',x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y,scale:o.scale.x,source:o.userData.editorSource||'custom',editorKey:o.userData.editorKey||null});
   const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({version:3,items:[...placed.values()].map(record),removed:[...removedKeys],removedItems:[...removedBuildIds]}));}catch{}};
   const add=(item)=>{if(!CATALOG[item.type])return;const object=makeAsset(item.type);object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));object.userData.buildId=Number(item.id)||nextId++;object.userData.editorSource=item.source||'custom';nextId=Math.max(nextId,object.userData.buildId+1);scene.add(object);window.dispatchEvent(new CustomEvent('game-world-collider-register',{detail:{object}}));placed.set(object.userData.buildId,object);return object;};
@@ -210,8 +221,12 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   for(const id of saved?.removedItems||[])removedBuildIds.add(Number(id));
   const savedWorldItems=new Map((saved?.items||[]).filter(item=>item.source==='world'&&item.editorKey).map(item=>[item.editorKey,item]));
   const registerExisting=object=>{
-    if(!object?.userData?.editorSelectable||object.userData.editorProxy||!object.userData.editorKey||existingByKey.has(object.userData.editorKey))return;
-    const key=object.userData.editorKey,proxy=object.userData.editorProxy;
+    if(!object?.userData?.editorSelectable||object.userData.editorProxy)return;
+    // Some map systems mark a group editable before assigning a persistent key.
+    // Give those groups a deterministic fallback so they can still be selected and transformed.
+    const key=object.userData.editorKey||(object.userData.editorKey='runtime:'+String(object.name||object.userData.editorLabel||'map-object')+':'+Number(object.position?.x||0).toFixed(1)+':'+Number(object.position?.z||0).toFixed(1));
+    if(existingByKey.has(key))return;
+    const proxy=object.userData.editorProxy;
     if(removedKeys.has(key)){scene.remove(object);if(proxy)scene.remove(proxy);return;}
     object.userData.builderObject=true;object.userData.type='world-building';object.userData.editorSource='world';object.userData.buildId=nextId++;
     if(proxy){proxy.userData.editorRoot=object;proxy.userData.builderPick=true;}
@@ -236,8 +251,28 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     {id:8110,type:'school',x:-517.5,z:545,source:'seed'},
     {id:8111,type:'sportsfield',x:150,z:645,source:'seed'}
   ];
+  // Populate the reserved inner-city blocks with every major Admin Building category.
+  // The two columns sit between the residential road grid and the outer shop-house blocks.
+  const cityFillAssets=[
+    {id:8201,type:'seven',x:202.5,z:45},{id:8202,type:'house',x:202.5,z:75},
+    {id:8203,type:'bigc',x:202.5,z:145},{id:8204,type:'townhouse',x:202.5,z:175},
+    {id:8205,type:'lotus',x:202.5,z:245},{id:8206,type:'shop',x:202.5,z:275},
+    {id:8207,type:'freshmarket',x:202.5,z:345},{id:8208,type:'goldshop',x:202.5,z:375},
+    {id:8209,type:'apartment',x:202.5,z:445},{id:8210,type:'phone',x:202.5,z:475},
+    {id:8211,type:'hospital',x:202.5,z:545},{id:8212,type:'laundry',x:202.5,z:575},
+    {id:8213,type:'school',x:202.5,z:645},{id:8214,type:'restaurant',x:202.5,z:675},
+    {id:8215,type:'tower',x:-202.5,z:45},{id:8216,type:'clothing',x:-202.5,z:75},
+    {id:8217,type:'factory',x:-202.5,z:145},{id:8218,type:'barber',x:-202.5,z:175},
+    {id:8219,type:'warehouse',x:-202.5,z:245},{id:8220,type:'gunshop',x:-202.5,z:275},
+    {id:8221,type:'gasstation',x:-202.5,z:345},{id:8222,type:'autoshop',x:-202.5,z:375},
+    {id:8223,type:'police',x:-202.5,z:445},{id:8224,type:'spraybooth',x:-202.5,z:475},
+    {id:8225,type:'dealer',x:-202.5,z:545},{id:8226,type:'carwash',x:-202.5,z:575},
+    {id:8227,type:'sportsfield',x:-202.5,z:645},{id:8228,type:'foodcart',x:-202.5,z:675},
+    {id:8229,type:'park',x:157.5,z:245},{id:8230,type:'playground',x:157.5,z:445},
+    {id:8231,type:'sport',x:-157.5,z:245},{id:8232,type:'pool',x:-157.5,z:545}
+  ];
   const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>item.id));
-  for(const item of starterCityAssets)if(!savedSeedIds.has(item.id)&&!removedBuildIds.has(item.id))add(item);
+  for(const item of [...starterCityAssets,...cityFillAssets])if(!savedSeedIds.has(item.id)&&!removedBuildIds.has(item.id))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
@@ -263,13 +298,13 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const move=e=>{
     if(!active||!drag||drag.id!==e.pointerId)return;
     if(drag.mode==='pan'){const scale=cameraHeight/renderer.domElement.clientHeight;panX=drag.originX-(e.clientX-drag.startX)*scale;panZ=drag.originZ+(e.clientY-drag.startY)*scale;return;}
-    const point=getPoint(e);if(point&&selected){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);syncProxy(selected);selectionBox.box.setFromObject(selected);}
+    const point=getPoint(e);if(point&&selected){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);syncProxy(selected);selectionBox.box.setFromObject(selected);tint(selected,!overlaps(selected,selected));}
   };
-  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.mode==='move'&&selected){if(overlaps(selected,selected)){selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;syncProxy(selected);}selectionBox.box.setFromObject(selected);save();}drag=null;};
+  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.mode==='move'&&selected){if(overlaps(selected,selected)){selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);save();}drag=null;};
   const wheel=e=>{if(active&&topDown){e.preventDefault();cameraHeight=THREE.MathUtils.clamp(cameraHeight+Math.sign(e.deltaY)*8,32,320);}};
   const exportMap=()=>{const data={format:'arty-world-map',version:3,items:[...placed.values()].map(record),removed:[...removedKeys]};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='arty-world-map.json';a.click();URL.revokeObjectURL(url);};
   const importMap=e=>{const items=e.detail?.items||e.detail?.buildings;if(!Array.isArray(items))return;for(const [id,o] of [...placed]){if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);placed.delete(id);}}for(const item of items.slice(0,700)){if(item.source==='world'&&item.editorKey){const object=existingByKey.get(item.editorKey);if(object){object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));syncProxy(object);}}else if(CATALOG[item.type])add(item);}selected=null;save();};
-  const clear=()=>{for(const [id,o] of [...placed]){if(o.userData.editorProxy)scene.remove(o.userData.editorProxy);scene.remove(o);if(o.userData.editorSource==='custom')disposeObject(o);if(o.userData.editorKey){removedKeys.add(o.userData.editorKey);existingByKey.delete(o.userData.editorKey);}placed.delete(id);}selected=null;save();selectionBox.visible=false;};
+  const clear=()=>{for(const [id,o] of [...placed]){if(o.userData.editorSource!=='custom')continue;scene.remove(o);disposeObject(o);placed.delete(id);}selected=null;save();selectionBox.visible=false;};
   const onContext=e=>{if(active)e.preventDefault();};
   const resetView=()=>{cameraHeight=115;panX=0;panZ=0;};
   const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];

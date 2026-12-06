@@ -284,6 +284,11 @@ export function createFreshWorld(host) {
     mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   };
+  const makeEditableMapGroup=(name,key,x=0,z=0,rotation=0)=>{
+    const group=new THREE.Group();group.name=name;group.position.set(x,0,z);group.rotation.y=rotation;
+    group.userData={editorSelectable:true,editorKind:'road',editorLabel:name,editorKey:'map:'+key,editorNoOverlap:true,worldSolid:false};
+    scene.add(group);return group;
+  };
   // Partition static geometry into local world cells so the camera can frustum-cull distant districts.
   // A single city-wide merged mesh defeats culling and submits the whole map every frame.
   const staticBatchCellSize=180;
@@ -309,7 +314,7 @@ export function createFreshWorld(host) {
       if(geometry?.drawRange&&(geometry.drawRange.start!==0||geometry.drawRange.count!==Infinity))return;
       let ancestor=object.parent,blocked=false;
       while(ancestor&&ancestor!==scene){
-        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||!ancestor.visible){blocked=true;break;}
+        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||ancestor.userData?.editorSelectable||!ancestor.visible){blocked=true;break;}
         ancestor=ancestor.parent;
       }
       if(blocked)return;
@@ -353,7 +358,7 @@ export function createFreshWorld(host) {
       if(object.geometry?.morphAttributes&&Object.keys(object.geometry.morphAttributes).length)return;
       let ancestor=object.parent,blocked=false;
       while(ancestor&&ancestor!==scene){
-        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged){blocked=true;break;}
+        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged||ancestor.userData?.editorSelectable){blocked=true;break;}
         ancestor=ancestor.parent;
       }
       if(blocked)return;
@@ -489,28 +494,28 @@ export function createFreshWorld(host) {
   const roadMark=mat(0xe7e6d8,0.72),yellowLine=mat(0xe3c34d,0.72);
   // Route 1006 is the left-to-right, four-lane arterial shown in the satellite references:
   // two lanes in each direction, a double centre line and clear outer edge markings.
-  addBox(1600,0.24,34,asphalt,0,-0.12,-78,scene,false);
-  for(const z of [-94,-62])addBox(1600,0.035,0.28,roadMark,0,0.025,z,scene,false);
-  for(const z of [-78.58,-77.42])addBox(1600,0.035,0.22,yellowLine,0,0.03,z,scene,false);
+  const arterial1006=makeEditableMapGroup('ถนนสายหลัก 1006','arterial-1006');
+  addBox(1600,0.24,34,asphalt,0,-0.12,-78,arterial1006,false);
+  for(const z of [-94,-62])addBox(1600,0.035,0.28,roadMark,0,0.025,z,arterial1006,false);
+  for(const z of [-78.58,-77.42])addBox(1600,0.035,0.22,yellowLine,0,0.03,z,arterial1006,false);
   for(const z of [-86.5,-69.5]){
     for(let x=-790;x<800;x+=15){
-      if(Math.abs(x+203)>42)addBox(7.2,0.028,0.18,roadMark,x,0.025,z,scene,false);
+      if(Math.abs(x+203)>42)addBox(7.2,0.028,0.18,roadMark,x,0.025,z,arterial1006,false);
     }
   }
   // A proper zebra crossing and stop bars mark the Route 3268 / Route 1006 junction.
   // The crossing is kept inside the arterial footprint and does not cover the side streets.
   const crosswalkMat=mat(0xf0eee4,0.82);
   for(const centerX of [-203,-120,120]){
-    for(let x=centerX-26;x<=centerX+26;x+=4)addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
-    for(const x of [centerX-34,centerX+34])addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
+    for(let x=centerX-26;x<=centerX+26;x+=4)addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,arterial1006,false);
+    for(const x of [centerX-34,centerX+34])addBox(1.25,0.045,31,roadMark,x,0.04,-78,arterial1006,false);
   }
   // The four main-junction signal heads use the bundled traffic-light GLB models below.
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
   function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
     const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
-    const group=new THREE.Group();
-    group.position.set((x1+x2)/2,y,(z1+z2)/2);
-    group.rotation.y=Math.atan2(dx,dz);
+    const group=makeEditableMapGroup('ถนนเชื่อมต่อ 3268','arterial-3268',(x1+x2)/2,(z1+z2)/2,Math.atan2(dx,dz));
+    group.position.y=y;
     addBox(width,0.22,length,material,0,0,0,group,false);
     scene.add(group);
     return {group,angle:group.rotation.y,length};
@@ -525,15 +530,25 @@ export function createFreshWorld(host) {
     addBox(0.18,0.025,9,yellowLine,0,0,0,g,false);
     scene.add(g);
   }
-  // Industrial estate access roads and warehouse service lanes north of Route 1006.
-  for(const z of [-145,-205])addBox(1500,0.2,10,asphalt,0,-0.13,z,scene,false);
-  for(const x of [-150,-75,0,75,150])addBox(10,0.2,135,asphalt,x,-0.13,-160,scene,false);
+  // Every primary access road and residential street is now an independently editable map object.
+  for(const z of [-145,-205]){
+    const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
+    addBox(1500,0.2,10,asphalt,0,-0.13,0,road,false);
+  }
+  for(const x of [-150,-75,0,75,150]){
+    const road=makeEditableMapGroup('ถนนบริการโรงงาน','factory-access-'+x,x,-160);
+    addBox(10,0.2,135,asphalt,0,-0.13,0,road,false);
+  }
   // The residential street grid follows the long north-south blocks in the satellite images.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
-  for(const x of soiXs)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+  for(const x of soiXs){
+    const road=makeEditableMapGroup('ถนนซอยแนวตั้ง','soi-vertical-'+x,x,345);
+    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+  }
   for(const z of soiZs){
-    addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-    for(let x=-745;x<750;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
+    const road=makeEditableMapGroup('ถนนซอยแนวนอน','soi-horizontal-'+z,0,z);
+    addBox(1500,0.2,9,asphalt,0,-0.13,0,road,false);
+    for(let x=-745;x<750;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,0,road,false);
   }
 
   // Utility poles, cross-arms, insulators and overhead cables along the arterial,
@@ -562,7 +577,9 @@ export function createFreshWorld(host) {
       const head=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.2,0.42),utilityLampMat);
       head.position.set(dx*1.42,7.1,dz*1.42);head.rotation.y=Math.atan2(-dz,dx);pole.add(head);
     }
-    pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
+    pole.position.set(x,0,z);pole.rotation.y=rotation;
+    pole.userData={editorSelectable:true,editorKind:'streetlight',editorLabel:'เสาไฟฟ้าและสายสื่อสาร',editorKey:'map:utility-pole:'+x+':'+z,editorNoOverlap:true,worldSolid:true};
+    scene.add(pole);
   }
   // Main arterial poles are generated once along both road verges below.
   // Industrial north-south access roads: poles stay on the west verge, outside asphalt.
@@ -1001,17 +1018,16 @@ export function createFreshWorld(host) {
   const sidewalkMat=mat(0xb8b9b2,0.96);
   // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
   for(const z of [-97.2,-58.8]){
-    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,scene,false);
-    addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),scene,false);
+    const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
+    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,path,false);
+    addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),path,false);
   }
   // Route 3268 gets continuous side paths parallel to the diagonal carriageway.
   for(const side of [-1,1]){
-    const path=new THREE.Group();
     const nx=diagonalNormalX*side,nz=diagonalNormalZ*side;
-    path.position.set((-850-115)/2+nx*14.2,0.015,(1250-260)/2+nz*14.2);
-    path.rotation.y=route3268.angle;
+    const path=makeEditableMapGroup('ฟุตบาทถนน 3268','sidewalk-3268-'+side,(-850-115)/2+nx*14.2,(1250-260)/2+nz*14.2,route3268.angle);
+    path.position.y=0.015;
     addBox(2.2,0.12,route3268.length-8,sidewalkMat,0,0,0,path,false);
-    scene.add(path);
   }
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
@@ -1058,6 +1074,10 @@ export function createFreshWorld(host) {
     sidewalkDummy.updateMatrix();
     horizontalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
   });
+  verticalWalkMesh.name='ฟุตบาทซอยแนวตั้ง • แก้ไขได้ทั้งแนว';
+  verticalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวตั้ง',editorKey:'map:sidewalk-grid-vertical',editorNoOverlap:true};
+  horizontalWalkMesh.name='ฟุตบาทซอยแนวนอน • แก้ไขได้ทั้งแนว';
+  horizontalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวนอน',editorKey:'map:sidewalk-grid-horizontal',editorNoOverlap:true};
   [verticalWalkMesh,horizontalWalkMesh].forEach(mesh=>{
     mesh.instanceMatrix.needsUpdate=true;
     mesh.castShadow=false;
@@ -1455,13 +1475,16 @@ export function createFreshWorld(host) {
       model.rotation.y=rotation;
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
-      if(isEditableBuilding){
-        model.userData.walkIn=/storefront-row|supermarket/.test(path);
+      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
+      if(isEditableBuilding||isEditableStreetProp){
+        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
-        model.userData.worldSolid=true;registerWorldSolid(model);
-        const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
-        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
+        model.userData.worldSolid=isEditableBuilding||/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path);
+        if(model.userData.worldSolid)registerWorldSolid(model);
+        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
+        model.userData.editorNoOverlap=!isEditableBuilding;
         const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
@@ -1484,7 +1507,7 @@ export function createFreshWorld(host) {
     });
   }
 
-  let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle',playerWalkBones=[];
+  let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0;
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
@@ -1524,6 +1547,12 @@ export function createFreshWorld(host) {
     if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
     activePlayerAction=action;activePlayerActionName=name;
   }
+  const onGamePlayAnimation=e=>{
+    const key=String(e.detail?.key||'');
+    if(!key||!playerActions[key])return;
+    setPlayerAction(key,e.detail?.once!==false,0.18);
+  };
+  window.addEventListener('game-play-animation',onGamePlayAnimation);
   async function loadPlayerAnimationSet(avatar){
     try{
       const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
@@ -1545,7 +1574,7 @@ export function createFreshWorld(host) {
               const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
               if(!clip)continue;
               playerActions[key]=playerMixer.clipAction(clip);
-              libraryEntries.push({name:label,key});
+              libraryEntries.push({name:label,key,duration:sourceClip.duration});
             }
             gltf.scene.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
@@ -1565,8 +1594,10 @@ export function createFreshWorld(host) {
       playerActions.cover=findAction([/block/i,/guard/i,/defend/i]);
       playerActions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       playerActions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
-      window.__artyAnimationLibrary=libraryEntries.map(item=>item.name);
-      if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
+      window.__artyAnimationLibrary=libraryEntries;
+      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
+      if(!playerActions.walk)playerActions.walk=findAction([/locomotion/i,/move.*forward/i,/run/i]);
+      if(!playerActions.walk&&libraryEntries.length)playerActions.walk=playerActions[libraryEntries[0].key];
       if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
       if(!playerActions.sprint)playerActions.sprint=playerActions.run;
@@ -1588,8 +1619,7 @@ export function createFreshWorld(host) {
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
-      // Ignore any legacy walk clip embedded in the old hero model; use the new CC0 action set.
-      avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/i.test(node.name)?0:Math.PI});});
+      // Use the verified external CC0 animation pack exclusively for the player avatar.
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
@@ -2358,24 +2388,25 @@ export function createFreshWorld(host) {
     }
     // Independent steering + forward locomotion: left/right rotate the heading;
     // forward/back move along that heading. The same mapping drives mobile joystick input.
+    // CC0-style free locomotion: one analog stick controls both heading and forward/reverse travel.
+    // A/D or left/right stick rotate continuously; W/S or stick vertical moves along the facing direction.
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
-    const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
-    const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
-    const turnRate=2.85;
+    const moveSpeed=isCrouching?1.9:isCovering?1.5:6.4;
+    const turnRate=4.1;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if(activeVehicle){
       const braking=!!keys.Space;
-      const maxForward=sprint?24:18;
+      const maxForward=21;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
       const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
-      const steering=turn*1.75*(0.22+speedFactor)*(vehicleSpeed<0?-1:1);
+      const steering=turn*3.05*(0.72+0.28*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
@@ -2391,7 +2422,7 @@ export function createFreshWorld(host) {
       direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       const targetVelocity=direction.multiplyScalar(moveSpeed);
-      const response=forward!==0?(sprint?11:15):8.5;
+      const response=forward!==0?18:9.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
       player.position.addScaledVector(playerVelocity,dt);
@@ -2420,14 +2451,14 @@ export function createFreshWorld(host) {
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
-    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,sprint?8.5:4.8):0;
+    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
     player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-movementLean,8,dt);
-    player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
+    player.rotation.x=THREE.MathUtils.damp(player.rotation.x,0,7,dt);
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
     const isCoverWalking=isCovering&&isWalking;
-    walkPhase+=dt*(sprint?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
+    walkPhase+=dt*(speed>5.5?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
     punchCooldown=Math.max(0,punchCooldown-dt);
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle){
       keys.ActionPunch=false;
@@ -2440,7 +2471,7 @@ export function createFreshWorld(host) {
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
         else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
-        else if(isWalking)setPlayerAction(sprint?'sprint':'walk');
+        else if(isWalking)setPlayerAction(speed>5.5?'run':'walk');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
@@ -2449,14 +2480,6 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
-    }else if(playerWalkBones.length){
-      // Emergency fallback only if the downloaded CC0 clip set cannot be loaded on this device.
-      for(const item of playerWalkBones){
-        const name=(item.bone.name||'').toLowerCase();
-        const arm=/arm|forearm/i.test(name),leg=/leg|thigh|calf|shin|foot/i.test(name);
-        const swing=Math.sin(walkPhase+(item.phase||0)),amount=arm?0.22:leg?0.38:0.08;
-        item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x+(arm?-swing:swing)*amount*gaitAmount,12,dt);
-      }
     }
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(player.children.length&&isGrounded)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
@@ -2544,6 +2567,7 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-fresh-run',onFreshRun);
     window.removeEventListener('game-fresh-action',onFreshAction);
     window.removeEventListener('game-fresh-release',onFreshRelease);
+    window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);
     window.removeEventListener('game-graphics-change',onGraphicsChange);
     renderer.domElement.removeEventListener('pointerdown',onPointerDown);
