@@ -107,7 +107,22 @@ export function createFreshWorld(host) {
   }
   let worldElapsed=0,rainActive=false,lightningFlash=0;
 
-  const mat = (color, roughness = 0.88, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
+  const materialCache=new Map();
+  const materialKeyValue=value=>{
+    if(value&&typeof value==='object'){
+      if(value.uuid)return 'uuid:'+value.uuid;
+      if(value.isColor&&typeof value.getHex==='function')return 'color:'+value.getHex();
+      if(Array.isArray(value))return value.map(materialKeyValue);
+      return Object.keys(value).sort().map(key=>[key,materialKeyValue(value[key])]);
+    }
+    return value;
+  };
+  const mat=(color,roughness=0.88,extra={})=>{
+    const key=JSON.stringify([materialKeyValue(color),roughness,materialKeyValue(extra)]);
+    let material=materialCache.get(key);
+    if(!material){material=new THREE.MeshStandardMaterial({color,roughness,...extra});materialCache.set(key,material);}
+    return material;
+  };
   const asphalt = mat(0x30383d, 0.98);
   const concrete = mat(0xb8b9b2, 0.96);
   const grass = mat(0xffffff, 1);
@@ -249,14 +264,41 @@ export function createFreshWorld(host) {
     if(!geometry){geometry=new THREE.BoxGeometry(w,h,d);boxGeometryCache.set(key,geometry);}
     return geometry;
   };
-  const addBox = (w,h,d,material,x,y,z, parent=scene, cast=true) => {
-    const mesh = new THREE.Mesh(getBoxGeometry(w,h,d), material);
-    mesh.position.set(x,y,z);
-    mesh.castShadow = cast;
-    mesh.receiveShadow = true;
-    parent.add(mesh);
+  const boxBatches=new Map();
+  const boxMatrixDummy=new THREE.Object3D();
+  let boxBatchesFlushed=false;
+  const addBox = (w,h,d,material,x,y,z,parent=scene,cast=true) => {
+    const geometry=getBoxGeometry(w,h,d);
+    if(!boxBatchesFlushed&&!Array.isArray(material)){
+      const key=parent.uuid+'|'+geometry.uuid+'|'+material.uuid+'|'+(cast?1:0);
+      let batch=boxBatches.get(key);
+      if(!batch){batch={parent,geometry,material,cast,matrices:[]};boxBatches.set(key,batch);}
+      boxMatrixDummy.position.set(x,y,z);boxMatrixDummy.rotation.set(0,0,0);boxMatrixDummy.scale.set(1,1,1);boxMatrixDummy.updateMatrix();
+      batch.matrices.push(boxMatrixDummy.matrix.clone());
+      return null;
+    }
+    const mesh=new THREE.Mesh(geometry,material);
+    mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   };
+  function flushBoxBatches(){
+    if(boxBatchesFlushed)return;
+    boxBatchesFlushed=true;
+    for(const batch of boxBatches.values()){
+      if(batch.matrices.length===1){
+        const mesh=new THREE.Mesh(batch.geometry,batch.material);
+        batch.matrices[0].decompose(mesh.position,mesh.quaternion,mesh.scale);
+        mesh.castShadow=batch.cast;mesh.receiveShadow=true;batch.parent.add(mesh);
+        continue;
+      }
+      const mesh=new THREE.InstancedMesh(batch.geometry,batch.material,batch.matrices.length);
+      mesh.name='Batched static city boxes';mesh.count=batch.matrices.length;
+      mesh.castShadow=batch.cast;mesh.receiveShadow=true;
+      for(let i=0;i<batch.matrices.length;i++)mesh.setMatrixAt(i,batch.matrices[i]);
+      mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();batch.parent.add(mesh);
+    }
+    boxBatches.clear();
+  }
 
   // Continuous terrain: a broad green ground plane beneath the whole playable district.
   // Its top surface is at y=-0.04; roads and segmented sidewalks sit slightly above it.
@@ -1691,7 +1733,7 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('pointerup',onPointerUp);
   renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
-  const clock=new THREE.Clock();
+  // Flush static box batches after the full city, landmarks, vehicles and furniture are created.\n  flushBoxBatches();\n\n  const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
   const rainPositions=new Float32Array(rainCount*2*3);
   for(let i=0;i<rainCount;i++){
