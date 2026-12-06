@@ -177,6 +177,7 @@ function Game() {
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
   const joystickRef = useRef(null);
+  const [stickVisual,setStickVisual]=useState({x:0,y:0});
   const builderModeRef = useRef(false);
   useEffect(()=>{builderModeRef.current=panel==='builder';if(panel==='builder'){setBuilderTopDown(true);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:true}}));}window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:panel==='builder'}}));},[panel]);
 
@@ -1912,10 +1913,10 @@ renderer.render(scene,camera);
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',jump:'Space'})[key]||key,false);};
   const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
   const releaseRun=e=>{e.preventDefault();e.stopPropagation();setSpeed(false);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:false}}));};
-  const readAnalogStick=(clientX,clientY,element)=>{const r=element.getBoundingClientRect();const dx=clientX-(r.left+r.width/2),dy=clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy);const radius=Math.max(1,Math.min(r.width,r.height)*.38);const deadZone=radius*.14;const strength=len<=deadZone?0:Math.min(1,(len-deadZone)/(radius-deadZone));const amount=len>0?strength/len:0;touch.current.x=Math.max(-1,Math.min(1,dx*amount));touch.current.y=driving?0:Math.max(-1,Math.min(1,dy*amount));emitFreshTouch();};
+  const readAnalogStick=(clientX,clientY,element)=>{const r=element.getBoundingClientRect();const dx=clientX-(r.left+r.width/2),dy=clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy);const radius=Math.max(1,Math.min(r.width,r.height)*.38);const deadZone=radius*.14;const strength=len<=deadZone?0:Math.min(1,(len-deadZone)/(radius-deadZone));const amount=len>0?strength/len:0;touch.current.x=Math.max(-1,Math.min(1,dx*amount));touch.current.y=driving?0:Math.max(-1,Math.min(1,dy*amount));setStickVisual({x:dx*amount*0.72,y:dy*amount*0.72});emitFreshTouch();};
   const startStick=e=>{e.preventDefault();e.stopPropagation();joystickRef.current=e.currentTarget;e.currentTarget.setPointerCapture?.(e.pointerId);readAnalogStick(e.clientX,e.clientY,e.currentTarget);};
   const moveStick=e=>{if(!joystickRef.current)return;e.preventDefault();readAnalogStick(e.clientX,e.clientY,joystickRef.current);};
-  const stopStick=()=>{touch.current={x:0,y:0,active:false};joystickRef.current=null;emitFreshTouch();};
+  const stopStick=()=>{touch.current={x:0,y:0,active:false};setStickVisual({x:0,y:0});joystickRef.current=null;emitFreshTouch();};
   // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
   useEffect(()=>{
     const releaseAll=()=>{
@@ -1977,7 +1978,7 @@ renderer.render(scene,camera);
     </div>
     <div className="mobile-controls">
       <div className="direction-pad">
-        <div className="walking-controls free-control-stick"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick} onLostPointerCapture={stopStick}><div className="stick-knob">✥</div></div><small>{driving?'STEER • LEFT / RIGHT':'MOVE • CAMERA RELATIVE'}</small></div></div>
+        <div className="walking-controls free-control-stick"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick} onLostPointerCapture={stopStick}><div className="stick-knob" style={{transform:`translate(${stickVisual.x}px,${stickVisual.y}px)`}}>✥</div></div><small>{driving?'STEER • LEFT / RIGHT':'MOVE • CAMERA RELATIVE'}</small></div></div>
       </div>
       <div className="action-zone">
         {!driving&&<div className="combat-actions">
