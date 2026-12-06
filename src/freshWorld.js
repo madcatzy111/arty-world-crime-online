@@ -1521,6 +1521,7 @@ export function createFreshWorld(host) {
   let activeVehicle=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0;
   const onToggleVehicle=()=>{
+    autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
       player.position.copy(exited.position);
@@ -1556,6 +1557,10 @@ export function createFreshWorld(host) {
     kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
+    const adminProfile=window.__artyProfile||{};
+    if(!(adminProfile.role==='admin'||adminProfile.isAdmin===true)){
+      window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'เฉพาะแอดมินเท่านั้นที่เสกรถได้'}}));return;
+    }
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
     const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-960,960),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
@@ -1762,6 +1767,7 @@ export function createFreshWorld(host) {
   }
   function startPlayerRagdoll(impulseX=0,impulseZ=0){
     if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
+    autoWalkActive=false;
     ragdollActive=true;ragdollTimer=1.05;ragdollRecover=0;
     playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
     ragdollRootVelocity.set(impulseZ*.055,-impulseX*.055);
@@ -2063,28 +2069,28 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const people = [
-      ['mint/pedestrian.glb',-128,-48,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',128,-28,1.9,-Math.PI/2],
-      ['mint/pedestrian.glb',-54,45,1.9,0],
-      ['mint/pedestrian.glb',54,145,1.9,Math.PI],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-54,245,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',54,445,1.85,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-b.glb',-114,545,1.85,0],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',114,645,1.85,Math.PI],
-      ['mint/pedestrian.glb',-126,165,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',126,265,1.9,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-66,365,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',66,465,1.85,-Math.PI/2],
-      ['mint/pedestrian.glb',-126,565,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',126,665,1.9,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-b.glb',-66,85,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2],
-      ['mint/pedestrian.glb',-492,915,1.9,0],
-      ['mint/pedestrian.glb',-312,1045,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',-132,1175,1.9,Math.PI],
-      ['mint/pedestrian.glb',228,915,1.9,-Math.PI/2],
-      ['mint/pedestrian.glb',408,1175,1.9,0],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',408,1280,1.85,Math.PI]
+      ['tevy/people/casual-walker-lod1.glb',-128,-48,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',128,-28,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-54,45,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',54,145,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',-54,245,1.82,Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',54,445,1.82,-Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',-114,545,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',114,645,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-126,165,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',126,265,1.82,-Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',-66,365,1.82,Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',66,465,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-126,565,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,665,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-66,85,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',66,585,1.82,-Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',-492,915,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',-312,1045,1.82,Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-132,1175,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',228,915,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',408,1175,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -2708,11 +2714,14 @@ export function createFreshWorld(host) {
   // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
   const touchMove={x:0,y:0};
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
-  const onFreshTouch=e=>{const d=e.detail||{};touchMove.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touchMove.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
+  let autoWalkActive=false;
   const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
-  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;touchMove.x=0;touchMove.y=0;};
+  const onAutoWalk=()=>{if(activeVehicle)return;autoWalkActive=true;};
+  const onStopWalk=()=>{autoWalkActive=false;playerVelocity.set(0,0,0);speed=0;if(!activeVehicle&&!ragdollActive)setPlayerAction('idle',false,.12);};
+  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;autoWalkActive=false;playerVelocity.set(0,0,0);speed=0;};
   window.addEventListener('game-fresh-input',onFreshInput);
-  window.addEventListener('game-fresh-touch',onFreshTouch);
+  window.addEventListener('game-auto-walk',onAutoWalk);
+  window.addEventListener('game-stop-walk',onStopWalk);
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
   window.addEventListener('game-fresh-release',onFreshRelease);
@@ -2843,10 +2852,10 @@ export function createFreshWorld(host) {
     // camera heading. The avatar turns smoothly toward its travel direction instead of
     // using the old limited-turn/auto-walk controller. Camera orbit stays independent.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
-    // On foot the left stick is fully analog; in vehicles it becomes a steering-only stick,
-    // while dedicated accelerator/brake buttons control speed.
-    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):THREE.MathUtils.clamp(keyboardForward-touchMove.y,-1,1);
-    const strafeInput=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
+    // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
+    // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
+    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
+    const strafeInput=activeVehicle?THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1):0;
     const turn=activeVehicle?strafeInput:strafeInput;
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
@@ -2892,15 +2901,15 @@ export function createFreshWorld(host) {
       // Convert camera-relative input into world-space movement.
       // Keep locomotion relative to the avatar's facing direction, not the orbit camera.
       // This prevents camera rotation from unexpectedly changing the joystick's movement axis.
-      const cameraForwardX=Math.sin(playerYaw),cameraForwardZ=Math.cos(playerYaw);
-      const cameraRightX=Math.cos(playerYaw),cameraRightZ=-Math.sin(playerYaw);
+      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
+      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
       let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
       let moveZ=cameraForwardZ*forwardInput+cameraRightZ*strafeInput;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       if(inputLength>0.001){
-        const targetHeading=Math.atan2(moveX,moveZ);
+        const targetHeading=autoWalkActive?yaw:Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
         playerYaw+=headingDelta*(1-Math.exp(-10.5*dt));
       }
@@ -3063,7 +3072,8 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
     window.removeEventListener('game-fresh-input',onFreshInput);
-    window.removeEventListener('game-fresh-touch',onFreshTouch);
+    window.removeEventListener('game-auto-walk',onAutoWalk);
+    window.removeEventListener('game-stop-walk',onStopWalk);
     window.removeEventListener('game-fresh-run',onFreshRun);
     window.removeEventListener('game-fresh-action',onFreshAction);
     window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
