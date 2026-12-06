@@ -7,26 +7,28 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
  */
 export function createFreshWorld(host) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x8fc7e8);
-  scene.fog = new THREE.Fog(0x8fc7e8, 180, 760);
+  scene.background = new THREE.Color(0x83b5cd);
+  scene.fog = new THREE.Fog(0x83b5cd, 230, 920);
 
   const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 1200);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.15 : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.8));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.12;
-  renderer.shadowMap.enabled = !mobile;
+  renderer.toneMappingExposure = 1.0;
+  renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xe5f5ff, 0x53614b, 2.0));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.55));
-  const sun = new THREE.DirectionalLight(0xfff1d2, 2.3);
+  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.45));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.32));
+  const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
-  sun.castShadow = !mobile;
-  sun.shadow.mapSize.set(1024, 1024);
+  sun.castShadow = true;
+  sun.shadow.mapSize.set(mobile ? 512 : 1536, mobile ? 512 : 1536);
+  sun.shadow.bias = -0.00018;
+  sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
   sun.shadow.camera.right = 140;
   sun.shadow.camera.top = 180;
@@ -34,15 +36,100 @@ export function createFreshWorld(host) {
   scene.add(sun);
 
   const mat = (color, roughness = 0.88, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
-  const asphalt = mat(0x30383d);
-  const concrete = mat(0xb8b9b2);
+  const asphalt = mat(0x30383d, 0.98);
+  const concrete = mat(0xb8b9b2, 0.96);
   const grass = mat(0x66834b, 1);
   const white = mat(0xf4f0dc, 0.7);
   const yellow = mat(0xf3c84e, 0.65);
-  const glass = mat(0x7db5c9, 0.28, { metalness: 0.25 });
-  const darkGlass = mat(0x294a5b, 0.22, { metalness: 0.35 });
+  const glass = mat(0x7db5c9, 0.2, { metalness: 0.28 });
+  const darkGlass = mat(0x203e50, 0.18, { metalness: 0.38 });
   const buildingMats = [0xd7c8ad,0xc7d3d1,0xd6d0c3,0xc6b9a4,0xabbfc0,0xe0d6c5].map(c => mat(c));
   const roofMats = [0x626c70,0x7d5143,0x4e6470].map(c => mat(c));
+  const asphaltTextureCanvas = document.createElement('canvas');
+  asphaltTextureCanvas.width = asphaltTextureCanvas.height = 1024;
+  const asphaltCtx = asphaltTextureCanvas.getContext('2d');
+  asphaltCtx.fillStyle = '#343a3d';
+  asphaltCtx.fillRect(0,0,1024,1024);
+  for(let i=0;i<62000;i++){
+    const n=90+Math.floor(Math.random()*90);
+    asphaltCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*0.16)+')';
+    const x=Math.random()*1024,y=Math.random()*1024,s=0.5+Math.random()*2.2;
+    asphaltCtx.fillRect(x,y,s,s);
+  }
+  for(let i=0;i<26;i++){
+    const x=Math.random()*1024,y=Math.random()*1024;
+    asphaltCtx.strokeStyle='rgba(18,22,24,0.22)';
+    asphaltCtx.lineWidth=1+Math.random()*2;
+    asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);
+    asphaltCtx.lineTo(x+(Math.random()-0.5)*90,y+Math.random()*38);
+    asphaltCtx.stroke();
+  }
+  const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
+  asphaltTexture.colorSpace=THREE.SRGBColorSpace;
+  asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
+  asphaltTexture.repeat.set(3,34);
+  asphaltTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  asphalt.map=asphaltTexture;
+  asphalt.color.setHex(0xffffff);
+  const concreteCanvas=document.createElement('canvas');
+  concreteCanvas.width=concreteCanvas.height=512;
+  const concreteCtx=concreteCanvas.getContext('2d');
+  concreteCtx.fillStyle='#aaa9a2';concreteCtx.fillRect(0,0,512,512);
+  for(let i=0;i<16000;i++){
+    const shade=100+Math.floor(Math.random()*75);
+    concreteCtx.fillStyle='rgba('+shade+','+shade+','+shade+','+(Math.random()*0.12)+')';
+    const x=Math.random()*512,y=Math.random()*512,s=0.5+Math.random()*2;
+    concreteCtx.fillRect(x,y,s,s);
+  }
+  concreteCtx.strokeStyle='rgba(53,57,56,0.24)';concreteCtx.lineWidth=2;
+  for(let x=0;x<=512;x+=128){concreteCtx.beginPath();concreteCtx.moveTo(x,0);concreteCtx.lineTo(x,512);concreteCtx.stroke();}
+  for(let y=0;y<=512;y+=128){concreteCtx.beginPath();concreteCtx.moveTo(0,y);concreteCtx.lineTo(512,y);concreteCtx.stroke();}
+  const concreteTexture=new THREE.CanvasTexture(concreteCanvas);
+  concreteTexture.colorSpace=THREE.SRGBColorSpace;
+  concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
+  concreteTexture.repeat.set(2,80);
+  concreteTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  concrete.map=concreteTexture;
+  concrete.color.setHex(0xffffff);
+  const facadeTextureCache=new Map();
+  function getFacadeTexture(variant=0){
+    const key=variant%6;
+    if(facadeTextureCache.has(key))return facadeTextureCache.get(key);
+    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=1024;
+    const ctx=canvas.getContext('2d');
+    const palettes=[
+      ['#aeb6b5','#d7d1c6'],['#9baeb7','#d2d8d6'],['#bcae9b','#e4d7c4'],
+      ['#8d999c','#c5ccca'],['#b7b8b0','#e0ded5'],['#a58f80','#d2bba6']
+    ];
+    const colors=palettes[key];
+    ctx.fillStyle=colors[0];ctx.fillRect(0,0,512,1024);
+    for(let i=0;i<9000;i++){
+      const v=Math.random()>0.5?255:25;
+      ctx.fillStyle='rgba('+v+','+v+','+v+',0.035)';
+      ctx.fillRect(Math.random()*512,Math.random()*1024,1+Math.random()*3,1+Math.random()*8);
+    }
+    const floors=8,cols=4,marginX=34,marginY=28,cellW=108,cellH=116;
+    for(let f=0;f<floors;f++){
+      const y=marginY+f*cellH;
+      ctx.fillStyle=colors[1];ctx.fillRect(0,y+cellH-10,512,10);
+      for(let c=0;c<cols;c++){
+        const x=marginX+c*cellW;
+        const grad=ctx.createLinearGradient(x,y,x+75,y+82);
+        grad.addColorStop(0,'#17313e');grad.addColorStop(0.48,'#53717d');grad.addColorStop(1,'#192f3b');
+        ctx.fillStyle=grad;ctx.fillRect(x,y+12,74,78);
+        ctx.fillStyle='rgba(220,240,246,0.33)';ctx.fillRect(x+9,y+18,7,62);
+        ctx.fillStyle='rgba(255,255,255,0.17)';ctx.fillRect(x+42,y+18,3,62);
+        ctx.strokeStyle='#d1d0c7';ctx.lineWidth=5;ctx.strokeRect(x-3,y+9,80,84);
+        ctx.fillStyle='rgba(28,39,44,0.42)';ctx.fillRect(x,y+82,74,9);
+      }
+    }
+    ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    facadeTextureCache.set(key,texture);
+    return texture;
+  }
 
   const addBox = (w,h,d,material,x,y,z, parent=scene, cast=true) => {
     const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
@@ -65,68 +152,97 @@ export function createFreshWorld(host) {
   terrain.userData.groundCollider = true;
   scene.add(terrain);
 
-  // A subtle second grass verge gives the road edge a natural transition.
+  // Textured curb, wide pedestrian pavement and lane-level street furniture.
   addBox(1200,0.08,1500,grass,0,-0.42,260,scene,false);
-
-  // Continuous Thai suburban road and verges.
   addBox(22,0.24,900,asphalt,0,-0.14,260,scene,false);
   addBox(5,0.32,900,concrete,-13.5,-0.1,260,scene,false);
   addBox(5,0.32,900,concrete,13.5,-0.1,260,scene,false);
   addBox(34,0.18,900,grass,0,-0.34,260,scene,false);
-  for (let z=-170; z<710; z+=13) {
-    addBox(0.22,0.035,6,white,0,0.005,z,scene,false);
+  const curbMat=mat(0x777b78,0.88);
+  const seamMat=mat(0x777974,0.98);
+  for(const x of [-11.05,11.05])addBox(0.32,0.42,900,curbMat,x,-0.015,260,scene,false);
+  for(let z=-170;z<710;z+=12){
+    addBox(5,0.025,0.08,seamMat,-13.5,0.085,z,scene,false);
+    addBox(5,0.025,0.08,seamMat,13.5,0.085,z,scene,false);
   }
-  for (const x of [-10.2,10.2]) addBox(0.18,0.04,900,yellow,x,0.02,260,scene,false);
-  // Side streets and painted crossings create visible depth cues.
-  for (const z of [20,150,280,410,540]) {
+  for(let z=-170;z<710;z+=13)addBox(0.22,0.035,6,white,0,0.005,z,scene,false);
+  for(const x of [-10.2,10.2])addBox(0.18,0.04,900,yellow,x,0.02,260,scene,false);
+  for(const x of [-3.55,3.55])for(let z=-170;z<710;z+=26)addBox(0.12,0.025,5,white,x,0.008,z,scene,false);
+  // Side streets, zebra crossings and tactile pavement at each junction.
+  for(const z of [20,150,280,410,540]){
     addBox(100,0.2,12,asphalt,0,-0.12,z,scene,false);
-    for (let i=-4;i<=4;i++) addBox(1.1,0.045,5,white,i*1.8,0.015,z-7,scene,false);
+    for(let i=-4;i<=4;i++)addBox(1.1,0.045,5,white,i*1.8,0.015,z-7,scene,false);
+    for(const x of [-13.5,13.5]){
+      addBox(3.8,0.035,1.2,mat(0xd0b34f,0.92),x,0.12,z-9,scene,false);
+    }
   }
 
   function makeBuilding(x,z,kind,index) {
-    const group = new THREE.Group();
-    const isShop = kind === 'shop';
-    const floors = kind === 'tower' ? 8 + index%4 : kind === 'apartment' ? 4 + index%3 : isShop ? 1 : 2 + index%2;
-    const width = kind === 'tower' ? 18 : kind === 'apartment' ? 14 : 12 + (index%3)*2;
-    const depth = kind === 'tower' ? 18 : 14;
-    const height = floors * (kind === 'tower' ? 3.2 : 3.05);
-    const body = addBox(width,height,depth,buildingMats[index%buildingMats.length],0,height/2,0,group);
-    addBox(width+0.7,0.7,depth+0.7,roofMats[index%roofMats.length],0,height+0.35,0,group);
-    // Recessed-looking window bands on front and side.
-    const floorCount = isShop ? 1 : floors;
-    for (let f=0; f<floorCount; f++) {
-      const y = isShop ? 2.15 : 1.9 + f*3.05;
-      const windows = kind === 'tower' ? 4 : 3;
-      for (let n=0;n<windows;n++) {
-        const wx = -width/2 + (n+1)*width/(windows+1);
-        addBox(kind==='tower'?2.4:2.2,1.35,0.12, f%2 ? darkGlass : glass,wx,y,depth/2+0.075,group,false);
-        addBox(0.12,1.35,0.1,white,wx,y,depth/2+0.14,group,false);
-      }
-      if (kind !== 'tower') {
-        for (let n=0;n<2;n++) {
-          const wz=-depth/2+(n+1)*depth/3;
-          addBox(0.12,1.25,2.0,glass,width/2+0.08,y,wz,group,false);
+    const group=new THREE.Group();
+    const isShop=kind==='shop';
+    const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
+    const width=kind==='tower'?22:kind==='apartment'?18:16+(index%2)*2;
+    const depth=kind==='tower'?20:16;
+    const floorHeight=3.15;
+    const height=floors*floorHeight;
+    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
+    addBox(width,height,depth,facade,0,height/2,0,group,true);
+    addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
+    addBox(width+0.3,0.38,0.38,buildingMats[index%buildingMats.length],0,0.24,depth/2+0.16,group,false);
+    // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
+    const columns=kind==='tower'?5:4;
+    for(let f=0;f<floors;f++){
+      const y=1.75+f*floorHeight;
+      for(let c=0;c<columns;c++){
+        const wx=-width/2+(c+0.5)*width/columns;
+        if(kind!=='shop'&&f>0&&c%2===0){
+          addBox(width/columns*0.72,0.12,0.72,darkGlass,wx,y-0.93,depth/2+0.28,group,false);
+          addBox(width/columns*0.72,0.72,0.08,mat(0x87969a,0.52,{metalness:0.38}),wx,y-0.53,depth/2+0.58,group,false);
+        }
+        if((f+c+index)%3===0){
+          addBox(0.72,0.48,0.52,mat(0xd5d6cf,0.72),wx+width/columns*0.25,y-0.72,depth/2+0.35,group,false);
+          addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
         }
       }
     }
-    if (isShop) {
-      addBox(width*0.72,0.9,0.18,mat(index%2?0x286c87:0xb64f3d),0,3.45,depth/2+0.12,group,false);
-      addBox(width*0.48,1.9,0.18,darkGlass,0,1.0,depth/2+0.14,group,false);
+    // Rooftop water tank and service structures make the skyline less repetitive.
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
+    tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
+    addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    if(isShop){
+      const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=180;
+      const ctx=signCanvas.getContext('2d');
+      const signColors=['#12647b','#a94335','#285b43','#8d5a28'];
+      ctx.fillStyle=signColors[index%signColors.length];ctx.fillRect(0,0,768,180);
+      ctx.fillStyle='#fff7e8';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',384,88);
+      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+      const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
+      sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
+      addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
+      addBox(width*0.64,2.25,0.16,darkGlass,0,1.18,depth/2+0.18,group,false);
+      addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
+    }else{
+      for(let f=0;f<Math.min(floors,5);f++){
+        const y=1.5+f*floorHeight;
+        addBox(0.14,1.9,0.18,mat(0xe1ded5),-width/2+0.3,y,depth/2+0.18,group,false);
+        addBox(0.14,1.9,0.18,mat(0xe1ded5),width/2-0.3,y,depth/2+0.18,group,false);
+      }
     }
     group.position.set(x,0,z);
     scene.add(group);
     return group;
   }
 
-  // Residential and commercial blocks on both sides of the Kheha-style main road.
-  let buildingIndex = 0;
-  if (false) for (let block=0; block<12; block++) {
-    const z = -105 + block*62;
-    makeBuilding(-29-(block%2)*3,z,block%4===0?'apartment':block%3===0?'shop':'house',buildingIndex++);
-    makeBuilding(29+(block%3)*2,z+15,block%5===0?'tower':block%2===0?'shop':'apartment',buildingIndex++);
-    if (block%2===0) {
-      makeBuilding(-53,z+27,'shop',buildingIndex++);
-      makeBuilding(53,z-18,'house',buildingIndex++);
+  // A denser Kheha commercial district: shops, apartments and taller skyline blocks.
+  let buildingIndex=0;
+  for(let block=0;block<9;block++){
+    const z=-112+block*91;
+    makeBuilding(-64,z,block%3===0?'apartment':block%3===1?'shop':'house',buildingIndex++);
+    makeBuilding(64,z+34,block%4===0?'tower':block%2===0?'shop':'apartment',buildingIndex++);
+    if(block%3===1){
+      makeBuilding(-86,z+42,'shop',buildingIndex++);
+      makeBuilding(86,z-18,'shop',buildingIndex++);
     }
   }
 
@@ -196,8 +312,8 @@ export function createFreshWorld(host) {
       if(!node.isMesh)return;
       const sourceMaterials=Array.isArray(node.material)?node.material:[node.material];
       const styled=sourceMaterials.map(source=>{
-        if(!source)return source;
-        const material=source.clone();
+        const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
+        if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source.name||'')).toLowerCase();
         // Tint the base color even when a GLB includes a white/neutral texture.
         // The original map remains attached, so detailed source textures are preserved.
@@ -301,6 +417,8 @@ export function createFreshWorld(host) {
     const playerSource = await loadModel('kenney/characters/k-blocky-characters-character-a.glb');
     if (playerSource && modelLoadActive) {
       const avatar = fitModel(playerSource,1.9);
+      // The player used to skip this step, leaving the imported GLB in its white default state.
+      styleImportedModel(avatar,'kenney/characters/k-blocky-characters-character-a.glb');
       body.visible=false;head.visible=false;hair.visible=false;
       player.add(avatar);
     }
@@ -316,6 +434,42 @@ export function createFreshWorld(host) {
     bulb.position.set(x+(x<0?1.7:-1.7),6.78,z);scene.add(bulb);
   }
   for(let z=-130;z<700;z+=42){makeLamp(-16,z);makeLamp(16,z+20);}
+
+  // Traffic signals and bus-stop details bring the junctions to life.
+  function makeTrafficSignal(x,z,side=1){
+    const poleMat=mat(0x4b555b,0.48,{metalness:0.62});
+    const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,6.4,10),poleMat);
+    pole.position.set(x,3.2,z);scene.add(pole);
+    const arm=new THREE.Mesh(new THREE.CylinderGeometry(0.07,0.09,2.2,8),poleMat);
+    arm.rotation.z=Math.PI/2;arm.position.set(x+side*0.92,5.9,z);scene.add(arm);
+    const box=new THREE.Mesh(new THREE.BoxGeometry(0.56,1.5,0.48),mat(0x242b30,0.5,{metalness:0.28}));
+    box.position.set(x+side*1.55,5.0,z);scene.add(box);
+    [0.43,0,-0.43].forEach((y,i)=>{
+      const color=[0xe44337,0xf2b93f,0x31a86a][i];
+      const bulb=new THREE.Mesh(new THREE.SphereGeometry(0.15,12,10),new THREE.MeshStandardMaterial({
+        color,emissive:color,emissiveIntensity:i===0?0.42:0.06,roughness:0.35
+      }));
+      bulb.position.set(x+side*1.55,5.0+y, z+0.25);scene.add(bulb);
+    });
+  }
+  for(const z of [18,148,408,538]){
+    makeTrafficSignal(-13.2,z,1);
+    makeTrafficSignal(13.2,z+7,-1);
+  }
+  function makeStreetBench(x,z,rotation=0){
+    const g=new THREE.Group(),wood=mat(0x8b6647,0.82),metal=mat(0x343d42,0.55,{metalness:0.55});
+    addBox(2.2,0.14,0.55,wood,0,0.72,0,g,false);
+    for(let i=0;i<3;i++)addBox(2.2,0.12,0.55,wood,0,1.05+i*0.13,0,g,false);
+    for(const sx of [-0.78,0.78]){
+      addBox(0.12,0.76,0.12,metal,sx,0.38,0,g,false);
+      addBox(0.12,0.85,0.12,metal,sx,0.8,-0.2,g,false);
+    }
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);
+  }
+  for(const z of [42,126,216,300,390,474,564,654]){
+    makeStreetBench(-18.2,z,Math.PI/2);
+    makeStreetBench(18.2,z+24,-Math.PI/2);
+  }
 
   // Parked vehicles establish scale and a recognisable street scene.
   function makeCar(x,z,color) {
