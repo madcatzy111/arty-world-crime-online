@@ -637,6 +637,9 @@ export function createFreshWorld(host) {
   addBox(34,0.12,26,concrete,88,-0.1,245,scene,false);
   addBox(32,0.1,34,concrete,-88,-0.1,545,scene,false);
 
+  // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
+  const distanceManagedBuildings=[];
+  const buildingViewDistance=mobile?245:420;
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
     const isShop=kind==='shop';
@@ -690,6 +693,8 @@ export function createFreshWorld(host) {
       }
     }
     group.position.set(x,0,z);
+    group.userData.maxViewDistance=buildingViewDistance;
+    distanceManagedBuildings.push(group);
     scene.add(group);
     return group;
   }
@@ -1174,7 +1179,7 @@ export function createFreshWorld(host) {
       const path=file.toLowerCase();
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? 240 :
         path.includes('palm') || path.includes('/nature/') ? 255 :
-        path.includes('/vehicles/') || path.includes('sedan') ? 310 : 560;
+        path.includes('/vehicles/') || path.includes('sedan') ? 260 : (mobile ? 260 : 360);
       distanceManagedModels.push(model);
       scene.add(model);
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
@@ -1940,6 +1945,14 @@ export function createFreshWorld(host) {
     if(frame>=0.35) {
       frame=0;
       const limits=new Map();
+      for(const building of distanceManagedBuildings) {
+        const limit=building.userData.maxViewDistance||buildingViewDistance;
+        let limitSq=limits.get(limit);
+        if(!limitSq){limitSq=limit*limit;limits.set(limit,limitSq);}
+        const dx=building.position.x-player.position.x;
+        const dz=building.position.z-player.position.z;
+        building.visible=(dx*dx+dz*dz)<=limitSq;
+      }
       for(const model of distanceManagedModels) {
         const limit=model.userData.maxViewDistance||300;
         let limitSq=limits.get(limit);
