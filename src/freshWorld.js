@@ -778,7 +778,7 @@ export function createFreshWorld(host) {
       if(root.userData.walkIn)root.traverse(node=>{if(node.isMesh&&node.userData.worldCollisionWall)addCollider(node);});
       else addCollider(root);
     }
-    collisionRefreshTimer=0.35;
+    collisionRefreshTimer=1.0;
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
