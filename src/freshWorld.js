@@ -14,7 +14,6 @@ export function createFreshWorld(host) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
-  const mobilePerformanceTier = mobile;
   const renderer = new THREE.WebGLRenderer({
     antialias: false,
     alpha: false,
@@ -107,14 +106,14 @@ export function createFreshWorld(host) {
   const concrete = mat(0xb8b9b2, 0.96);
   const grass = mat(0xffffff, 1);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=mobile?256:512;
-  const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
+  const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,grassCanvas.width,grassCanvas.height);
   for(let i=0;i<(mobile?9000:22000);i++){
     const shade=Math.floor(Math.random()*48);
     grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
-    grassCtx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*4);
+    grassCtx.fillRect(Math.random()*grassCanvas.width,Math.random()*grassCanvas.height,1+Math.random()*3,1+Math.random()*4);
   }
   for(let i=0;i<(mobile?250:900);i++){
-    const x=Math.random()*512,y=Math.random()*512;
+    const x=Math.random()*grassCanvas.width,y=Math.random()*grassCanvas.height;
     grassCtx.strokeStyle=['rgba(154,174,86,.42)','rgba(38,83,34,.45)','rgba(190,177,105,.24)'][i%3];
     grassCtx.lineWidth=1+Math.random()*1.3;
     grassCtx.beginPath();grassCtx.moveTo(x,y);grassCtx.lineTo(x+(Math.random()-.5)*3,y-2-Math.random()*7);grassCtx.stroke();
@@ -136,15 +135,15 @@ export function createFreshWorld(host) {
   asphaltTextureCanvas.width = asphaltTextureCanvas.height = mobile ? 512 : 768;
   const asphaltCtx = asphaltTextureCanvas.getContext('2d');
   asphaltCtx.fillStyle = '#343a3d';
-  asphaltCtx.fillRect(0,0,1024,1024);
+  asphaltCtx.fillRect(0,0,asphaltTextureCanvas.width,asphaltTextureCanvas.height);
   for(let i=0;i<(mobile?12000:30000);i++){
     const n=90+Math.floor(Math.random()*90);
     asphaltCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*0.16)+')';
-    const x=Math.random()*1024,y=Math.random()*1024,s=0.5+Math.random()*2.2;
+    const x=Math.random()*asphaltTextureCanvas.width,y=Math.random()*asphaltTextureCanvas.height,s=0.5+Math.random()*2.2;
     asphaltCtx.fillRect(x,y,s,s);
   }
   for(let i=0;i<(mobile?18:30);i++){
-    const x=Math.random()*1024,y=Math.random()*1024;
+    const x=Math.random()*asphaltTextureCanvas.width,y=Math.random()*asphaltTextureCanvas.height;
     asphaltCtx.strokeStyle='rgba(18,22,24,0.2)';
     asphaltCtx.lineWidth=1+Math.random()*2;
     asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);
@@ -152,7 +151,7 @@ export function createFreshWorld(host) {
     asphaltCtx.stroke();
   }
   for(let i=0;i<(mobile?45:85);i++){
-    const x=Math.random()*1024,y=Math.random()*1024,r=3+Math.random()*16;
+    const x=Math.random()*asphaltTextureCanvas.width,y=Math.random()*asphaltTextureCanvas.height,r=3+Math.random()*16;
     const stain=asphaltCtx.createRadialGradient(x,y,0,x,y,r);
     stain.addColorStop(0,'rgba(13,18,20,0.22)');
     stain.addColorStop(0.62,'rgba(18,22,23,0.11)');
@@ -676,7 +675,7 @@ export function createFreshWorld(host) {
     }
     const leafColors=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b];
     for(let i=0,leafCount=mobile?6:10;i<leafCount;i++){
-      const angle=i*Math.PI*2/10;
+      const angle=i*Math.PI*2/leafCount;
       const radius=(0.9+(i%3)*0.42)*scale;
       const leaf=new THREE.Mesh(new THREE.SphereGeometry((1.5+(i%2)*0.24)*scale,mobile?10:16,mobile?8:12),mat(leafColors[i%leafColors.length],0.94));
       leaf.scale.set(1.18,0.76,0.96);
