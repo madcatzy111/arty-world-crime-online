@@ -2450,7 +2450,7 @@ export function createFreshWorld(host) {
   const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;
   if(observer)observer.observe(host);else window.addEventListener('resize',resize);
 
-  let raf=0;
+  let raf=0,mapUpdateElapsed=0;
   let contextLost=false;
   let runtimePanel=null;
   let lastRenderStats={calls:0,triangles:0,geometries:0,textures:0};
@@ -2545,7 +2545,7 @@ export function createFreshWorld(host) {
     const moveSpeed=isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
-    if(ragdollActive&&!activeVehicle){
+    if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
       const braking=!!(keys.Space||keys.KeyS||keys.ArrowDown);
@@ -2594,14 +2594,14 @@ export function createFreshWorld(host) {
       playerVelocity.lerp(targetVelocity,1-Math.exp(-(inputLength>0.001?17:22)*dt));
       if(inputLength<=0.001)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
-      const impactSpeed=playerVelocity.length();
+      const impactX=playerVelocity.x,impactZ=playerVelocity.z,impactSpeed=playerVelocity.length();
       const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
-      if(hitBuilding){playerVelocity.multiplyScalar(.12);if(impactSpeed>6.4)startPlayerRagdoll(-playerVelocity.x,-playerVelocity.z);}
+      if(hitBuilding){playerVelocity.multiplyScalar(.12);if(impactSpeed>6.4)startPlayerRagdoll(-impactX,-impactZ);}
       speed=Math.hypot(playerVelocity.x,playerVelocity.z);
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
-    if(!activeVehicle&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
+    if(!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
       keys.Space=false;isGrounded=false;jumpVelocity=7.25;jumpAnimationElapsed=0;
       setPlayerAction(playerActions.jumpTakeoff?'jumpTakeoff':'jump',true,0.08);
     }
@@ -2616,10 +2616,13 @@ export function createFreshWorld(host) {
       }
     }
     // Ground-following safety: preserve a natural foot contact point on every frame.
+    const ragdollPoseActive=updatePlayerRagdoll(dt);
     player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
+    mapUpdateElapsed+=dt;
+    if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
     const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
     if(ragdollPoseActive){
@@ -2634,7 +2637,7 @@ export function createFreshWorld(host) {
     const isCoverWalking=isCovering&&isWalking;
     walkPhase+=dt*(speed>5.5?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
     punchCooldown=Math.max(0,punchCooldown-dt);
-    if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle){
+    if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
       setPlayerAction('punch',true,0.07);
       punchCooldown=Math.max(0.58,playerActions.punch?.getClip().duration||0.72);
@@ -2655,9 +2658,8 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }
-    const ragdollPoseActive=updatePlayerRagdoll(dt);
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(player.children.length&&isGrounded)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
