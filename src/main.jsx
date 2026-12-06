@@ -1932,25 +1932,46 @@ renderer.render(scene,camera);
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
-      <div className="player-card"><div className="avatar">KC</div><div className="player-info"><b>KHAHA BANHPHIL CITY</b><small>OPEN WORLD • THAI CITY DISTRICT • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
-      <div className="server-pill"><i/> KHEHA BANG PHLI • SAMUT PRAKAN</div>
-      <div className="world-clock-pill">☀️ <b id="world-clock">12:00</b></div>
-      <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
-      <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
+      <div className="player-card">
+        <div className="avatar">AW</div>
+        <div className="player-info">
+          <b>ARTY WORLD</b>
+          <small>KEHA BANG PHLI • LEVEL {String(profile.level).padStart(2,'0')}</small>
+          <div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div>
+        </div>
+      </div>
+      <div className="hud-location"><i/> <span>สมุทรปราการ</span><b>•</b><span>ประเทศไทย</span></div>
+      <div className="hud-right">
+        <div className="world-clock-pill"><span>LOCAL TIME</span><b id="world-clock">12:00</b></div>
+        <button className="wallet-pill" onClick={()=>setPanel('wallet')}><small>CASH</small><b>฿ {profile.cash.toLocaleString('th-TH')}</b></button>
+        <button className="menu-btn" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
+      </div>
     </header>
-    <div className="mission"><small>MISSION • FREE ROAM</small><b>KHEHA BANG PHLI • SAMUT PRAKAN</b><span>{hint}</span></div>
-    <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
-    <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>OPEN MAP</small></button>
+    <div className="mission">
+      <div className="mission-kicker"><i/> {activeMission?'ACTIVE OBJECTIVE':'FREE ROAM'}</div>
+      <b>{activeMission||'สำรวจเมืองเคหะบางพลี'}</b>
+      <span>{hint}</span>
+    </div>
+    <div className="status">
+      <div className="status-level"><small>RANK</small><b>{String(profile.level).padStart(2,'0')}</b></div>
+      <div className="status-xp"><div><small>EXPERIENCE</small><strong>{profile.xp.toLocaleString('th-TH')} XP</strong></div><i><em style={{width:(profile.xp%500)/5+'%'}}/></i></div>
+      <div className="status-divider"/>
+      <div className="status-health"><small>HEALTH</small><b><i/> 100%</b></div>
+      <div className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>
+    </div>
+    <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
+      <div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>KEHA DISTRICT</small>
+    </button>
     <div className="mobile-controls">
       <div className="direction-pad">
-        {driving?<div className="vehicle-steering"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>STEER</small></div>:<div className="walking-controls"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-knob">✥</div></div><small>MOVE</small></div><div className="walk-turn-buttons"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>LEFT / RIGHT</small></div></div>}
+        {driving?<div className="vehicle-steering"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>STEER</small></div>:<div className="walking-controls"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-knob">✥</div></div><small>MOVE</small></div><div className="walk-turn-buttons"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>TURN</small></div></div>}
       </div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{input.current.jump=true;setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>RUN</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>RIDE</small></button></>}</div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{input.current.jump=true;setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>SPRINT</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}</div>
     </div>
-    <footer className="bottom-hud"><span>จอยสติ๊ก: เดินและหมุนตัวละคร</span><span>ขับรถ: ซ้าย / ขวา / คันเร่ง / เบรก • E: ขึ้น-ลงรถ</span><span>ARTY WORLD • CITY UPDATE</span></footer>
+    <footer className="bottom-hud"><span>WASD / จอยสติ๊ก • หมุนกล้องด้วยการลาก</span><span>{driving?'ขับขี่ • E ลงจากรถ':'E ขึ้นรถ • SHIFT วิ่ง'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
-      <button onClick={()=>setPanel('missions')}>📋 ภารกิจ</button><button onClick={()=>setPanel('jobs')}>💼 อาชีพ</button><button onClick={()=>setPanel('wallet')}>💰 เงิน</button><button onClick={()=>setPanel('home')}>🏠 บ้าน</button><button onClick={()=>setPanel('wardrobe')}>👕 แต่งตัว</button><button onClick={()=>setPanel('graphics')}>🎮 กราฟิก</button><button onClick={()=>setPanel('online')}>🌐 ออนไลน์</button>
-      <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>🌦️ {rainMode?'หยุดฝน':'ฝนตก'}</button>
+      <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button>
+      <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>
     </nav>
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'SIMCITY • ADMIN BUILD MODE',time:'ควบคุมเวลาแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
