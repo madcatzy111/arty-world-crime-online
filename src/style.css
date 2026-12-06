@@ -867,3 +867,16 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .builder-panel.builder-topdown .builder-content{max-height:calc(58dvh - 20px)!important}
   .builder-panel.builder-topdown .builder-catalog{grid-template-columns:repeat(3,minmax(0,1fr))!important;max-height:21dvh!important}
 }
+
+/* 2.0.0: button-based auto-walk and camera-only look controls. */
+.walk-auto-controls{display:flex;flex-direction:column;gap:9px;align-items:center;justify-content:center;width:100%;height:100%;touch-action:manipulation}
+.walk-auto-controls button{width:clamp(90px,12vw,128px);height:clamp(48px,7vh,62px);border:1px solid #b7f2d5;border-radius:14px;background:linear-gradient(145deg,#167e63,#0b3d3c);color:#fff;font-size:20px;font-weight:1000;box-shadow:0 5px 15px #0008,inset 0 1px #ffffff35;touch-action:manipulation}
+.walk-auto-controls button small{display:block;font-size:10px;letter-spacing:.3px}
+.walk-auto-controls button.walk-active{background:linear-gradient(145deg,#1c9c70,#14604c);box-shadow:0 0 16px #47e6a866}
+.walk-auto-controls button.walk-stop{background:linear-gradient(145deg,#a7383c,#5b1e29);border-color:#ffb2b2}
+.admin-spawn-shortcut{flex:0 0 36px;width:36px;height:36px;border:1px solid #f5d28b;border-radius:10px;background:linear-gradient(145deg,#9a6327,#553216);color:#fff;font-size:19px;box-shadow:0 4px 12px #0008}
+.vehicle-steering{position:absolute;inset:0;display:flex;align-items:center;justify-content:space-between;padding:0 4px}
+.vehicle-steering .dir-btn{position:relative;top:auto!important;left:auto!important;right:auto!important;width:clamp(46px,6vw,64px);height:clamp(46px,6vw,64px);border-radius:50%;border:1px solid #b8e8ff;background:linear-gradient(145deg,#174d70,#0b263d);color:white;font-size:22px;touch-action:none}
+.vehicle-steering>small{bottom:-4px}
+.direction-pad .stick-zone,.direction-pad .stick-base{display:none!important}
+@media(max-width:650px){.walk-auto-controls button{width:88px;height:46px}.admin-spawn-shortcut{width:32px;height:32px;flex-basis:32px;font-size:17px}}
