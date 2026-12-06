@@ -249,7 +249,7 @@ export function createFreshWorld(host) {
   // Double centre line on the diagonal highway, split into short road-marking segments.
   for(let z=-230;z<700;z+=22){
     const t=(z+245)/965;
-    const x=-102+103*t;
+    const x=-102-103*t;
     const g=new THREE.Group();
     g.position.set(x,0.018,z);
     g.rotation.y=route3268.angle;
