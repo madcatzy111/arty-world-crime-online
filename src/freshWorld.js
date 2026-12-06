@@ -1507,7 +1507,7 @@ export function createFreshWorld(host) {
     });
   }
 
-  let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle',playerWalkBones=[];
+  let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0;
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
@@ -1547,6 +1547,12 @@ export function createFreshWorld(host) {
     if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
     activePlayerAction=action;activePlayerActionName=name;
   }
+  const onGamePlayAnimation=e=>{
+    const key=String(e.detail?.key||'');
+    if(!key||!playerActions[key])return;
+    setPlayerAction(key,e.detail?.once!==false,0.18);
+  };
+  window.addEventListener('game-play-animation',onGamePlayAnimation);
   async function loadPlayerAnimationSet(avatar){
     try{
       const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
@@ -1568,7 +1574,7 @@ export function createFreshWorld(host) {
               const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
               if(!clip)continue;
               playerActions[key]=playerMixer.clipAction(clip);
-              libraryEntries.push({name:label,key});
+              libraryEntries.push({name:label,key,duration:sourceClip.duration});
             }
             gltf.scene.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
@@ -1588,8 +1594,10 @@ export function createFreshWorld(host) {
       playerActions.cover=findAction([/block/i,/guard/i,/defend/i]);
       playerActions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       playerActions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
-      window.__artyAnimationLibrary=libraryEntries.map(item=>item.name);
-      if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
+      window.__artyAnimationLibrary=libraryEntries;
+      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
+      if(!playerActions.walk)playerActions.walk=findAction([/locomotion/i,/move.*forward/i,/run/i]);
+      if(!playerActions.walk&&libraryEntries.length)playerActions.walk=playerActions[libraryEntries[0].key];
       if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
       if(!playerActions.sprint)playerActions.sprint=playerActions.run;
@@ -1611,8 +1619,7 @@ export function createFreshWorld(host) {
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
-      // Ignore any legacy walk clip embedded in the old hero model; use the new CC0 action set.
-      avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/i.test(node.name)?0:Math.PI});});
+      // Use the verified external CC0 animation pack exclusively for the player avatar.
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
@@ -2444,10 +2451,10 @@ export function createFreshWorld(host) {
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
-    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,sprint?8.5:4.8):0;
+    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
     player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-movementLean,8,dt);
-    player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
+    player.rotation.x=THREE.MathUtils.damp(player.rotation.x,0,7,dt);
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
     const isCoverWalking=isCovering&&isWalking;
@@ -2473,14 +2480,6 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
-    }else if(playerWalkBones.length){
-      // Emergency fallback only if the downloaded CC0 clip set cannot be loaded on this device.
-      for(const item of playerWalkBones){
-        const name=(item.bone.name||'').toLowerCase();
-        const arm=/arm|forearm/i.test(name),leg=/leg|thigh|calf|shin|foot/i.test(name);
-        const swing=Math.sin(walkPhase+(item.phase||0)),amount=arm?0.22:leg?0.38:0.08;
-        item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x+(arm?-swing:swing)*amount*gaitAmount,12,dt);
-      }
     }
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(player.children.length&&isGrounded)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
@@ -2568,6 +2567,7 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-fresh-run',onFreshRun);
     window.removeEventListener('game-fresh-action',onFreshAction);
     window.removeEventListener('game-fresh-release',onFreshRelease);
+    window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);
     window.removeEventListener('game-graphics-change',onGraphicsChange);
     renderer.domElement.removeEventListener('pointerdown',onPointerDown);
