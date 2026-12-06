@@ -1739,6 +1739,45 @@ export function createFreshWorld(host) {
     makeStreetBench(18.2,z+24,-Math.PI/2);
   }
 
+  // Thai neighbourhood street furniture: covered waste bins, planting tubs and readable local wayfinding.
+  const binBodyMat=mat(0x27734f,0.82),binLidMat=mat(0x1c2928,0.68),binRimMat=mat(0xadb8b5,0.48,{metalness:0.42});
+  function makeStreetBin(x,z,rotation=0,bodyMaterial=binBodyMat){
+    const g=new THREE.Group();
+    addBox(0.58,0.76,0.58,bodyMaterial,0,0.48,0,g,false);
+    addBox(0.66,0.09,0.66,binLidMat,0,0.91,0,g,false);
+    addBox(0.34,0.08,0.035,binRimMat,0,0.96,0.31,g,false);
+    addBox(0.28,0.035,0.04,mat(0xe5e9e6,0.72),0,0.72,0.305,g,false);
+    for(const sx of [-0.2,0.2])for(const sz of [-0.2,0.2])addBox(0.08,0.12,0.08,binRimMat,sx,0.06,sz,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  const recyclingBinMat=mat(0x286c9a,0.82);
+  const wayfindingCanvas=document.createElement('canvas');wayfindingCanvas.width=512;wayfindingCanvas.height=256;
+  const wayfindingCtx=wayfindingCanvas.getContext('2d');
+  wayfindingCtx.fillStyle='#173d58';wayfindingCtx.fillRect(0,0,512,256);
+  wayfindingCtx.strokeStyle='#f5d56c';wayfindingCtx.lineWidth=12;wayfindingCtx.strokeRect(9,9,494,238);
+  wayfindingCtx.fillStyle='#fff';wayfindingCtx.font='bold 54px sans-serif';wayfindingCtx.textAlign='center';
+  wayfindingCtx.fillText('ป้ายชุมชน',256,100);
+  wayfindingCtx.font='bold 36px sans-serif';wayfindingCtx.fillText('ชุมชนเคหะบางพลี',256,165);
+  wayfindingCtx.font='28px sans-serif';wayfindingCtx.fillText('รถสองแถว • ตลาด • สถานี',256,215);
+  const wayfindingTexture=new THREE.CanvasTexture(wayfindingCanvas);
+  wayfindingTexture.colorSpace=THREE.SRGBColorSpace;
+  const wayfindingMaterial=new THREE.MeshStandardMaterial({map:wayfindingTexture,roughness:0.78});
+  function makeCommunitySign(x,z,rotation=0){
+    const g=new THREE.Group(),postMat=mat(0x59666b,0.62,{metalness:0.38});
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.085,2.25,8),postMat);
+    post.position.y=1.12;g.add(post);
+    addBox(1.7,0.86,0.12,wayfindingMaterial,0,2.02,0,g,false);
+    addBox(1.78,0.08,0.16,binRimMat,0,2.48,0,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  for(const z of [42,126,216,300,390,474,564,654]){
+    makeStreetBin(-21.2,z+3,0,z%2?recyclingBinMat:binBodyMat);
+    makeStreetBin(21.2,z+27,Math.PI/2,z%2?binBodyMat:recyclingBinMat);
+  }
+  for(const [x,z,rot] of [[-23,78,Math.PI/2],[23,246,-Math.PI/2],[-23,438,Math.PI/2],[23,606,-Math.PI/2]]){
+    makeCommunitySign(x,z,rot);
+  }
+
   // Parked vehicles establish scale and a recognisable street scene.
   function makeCar(x,z,color) {
     const g=new THREE.Group();g.userData.dynamic=true;
