@@ -5,6 +5,4 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
-  // Temporary diagnostic build: retain original lexical names and source maps to trace startup TDZ errors.
-  build: { minify: false, sourcemap: true }
 });
