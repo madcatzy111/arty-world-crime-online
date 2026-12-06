@@ -1583,7 +1583,7 @@ export function createFreshWorld(host) {
       const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
       const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature){
-        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket/.test(path);
+        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket|thai-stilt-house/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
         model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path)&&!isEditableNature);
         if(model.userData.worldSolid)registerWorldSolid(model);
