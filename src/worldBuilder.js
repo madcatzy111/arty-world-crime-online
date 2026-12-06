@@ -200,6 +200,21 @@ function makeAsset(type,ghost=false){
           for(const dx of [-1.08,1.08])box(group,.09,1.8,.12,trim,x+dx,3.5,frontZ+.12);
           box(group,2.25,.1,.15,trim,x,4.34,frontZ+.12);
         }
+        // Furnished Thai home interior: raised sleeping platform, mattress, kitchen counter and timber storage.
+        const timber=mat(0x80583d,.88),linen=mat(0xd7d0bd,.98),cabinet=mat(0x9b7656,.82),ceramic=mat(0x9baeb0,.42);
+        box(group,3.2,.42,2.2,timber,-2.65,.48,-1.8);
+        box(group,3.05,.18,2.05,linen,-2.65,.78,-1.8);
+        for(const x of [-3.7,-1.6])for(const z of [-2.5,-1.1])box(group,.12,.46,.12,timber,x,.22,z);
+        box(group,1.45,.62,.68,cabinet,3.65,.42,-2.9);
+        box(group,1.5,.1,.72,ceramic,3.65,.78,-2.9);
+        box(group,2.1,.9,.55,timber,3.5,.55,1.45);
+        box(group,2.2,.08,.6,linen,3.5,1.04,1.45);
+        // Low central table and a warm pendant lamp make the interior legible through the doorway.
+        box(group,1.45,.18,.9,timber,.25,.62,.1);
+        const pendantMat=new THREE.MeshStandardMaterial({color:0xffd58c,roughness:.32,emissive:0xffc56e,emissiveIntensity:.6});
+        const pendant=new THREE.Mesh(new THREE.CylinderGeometry(.06,.34,.24,12),pendantMat);
+        pendant.position.set(0,5.45,-1.1);group.add(pendant);
+        for(const z of [-3.2,2.7])box(group,def.w*.7,.08,.12,timber,0,.16,z);
       }else if(type==='townhouse'){
         box(group,def.w+1,.18,def.d+1,mat(0x58646a,.78),0,h+.28,0);
         for(const x of [-def.w*.32,def.w*.32]){box(group,.16,1.5,.18,trim,x,h*.55,frontZ+.15);box(group,2.1,.12,.18,trim,x,h*.55+.75,frontZ+.15);}
@@ -228,9 +243,40 @@ function makeAsset(type,ghost=false){
         for(let slat=0;slat<3;slat++)box(group,2.6,.06,1.7,facadeSteel,x,h+.25+slat*.18,-def.d*.2);
       }
       box(group,def.w*.8,.18,2.4,mat(0x7d8582,.9),0,.12,frontZ+1.0);
+      // Warehouse interior: steel pallet racks, crates and a marked forklift aisle.
+      const rackSteel=mat(0x46545a,.48,{metalness:.62}),crateMat=mat(0x99734c,.94),aisle=mat(0xb8b6a9,.95);
+      box(group,def.w*.62,.025,2.8,aisle,0,.245,-def.d*.12);
+      for(const x of [-def.w*.34,def.w*.34]){
+        for(const z of [-def.d*.28,def.d*.05,def.d*.34]){
+          for(const y of [.3,2.1,3.9]){
+            box(group,.12,y+.35,.12,rackSteel,x,y/2,z);
+            box(group,2.8,.12,.12,rackSteel,x*.84,y,z);
+            for(let crate=0;crate<2;crate++)box(group,1.05,.78,.95,crateMat,x*.84+(crate?-.7:.7),y+.48,z);
+          }
+        }
+      }
     }
     if(type==='hospital'||type==='police'){box(group,def.w*.35,1.1,.2,neon,0,h-.9,frontZ+.1);}
     if(type==='apartment'||type==='tower'){
+      // Ground-floor lobby and stair core are visible from the open entrance.
+      const lobbyFloor=mat(0xb9b4a8,.92),lobbyWall=mat(0xd1c9b8,.88),stairMat=mat(0x777e80,.84),doorMat=mat(0x76543c,.82);
+      box(group,def.w*.78,.12,def.d*.76,lobbyFloor,0,.28,-.1);
+      box(group,.16,2.8,def.d*.42,lobbyWall,-def.w*.23,1.55,-def.d*.08);
+      box(group,def.w*.18,2.8,.16,lobbyWall,def.w*.12,1.55,-def.d*.22);
+      box(group,def.w*.24,2.15,.12,doorMat,-def.w*.12,1.3,-def.d*.36);
+      // Two short stair flights with visible treads and a landing; the opening remains clear.
+      for(let step=0;step<7;step++){
+        const tread=box(group,3.4,.18,.62,stairMat,def.w*.22,step*.34+.35,-def.d*.24+step*.52);
+        tread.rotation.x=-.035;
+      }
+      box(group,3.6,.18,2.0,stairMat,def.w*.22,2.72,def.d*.18);
+      // Mailboxes, reception counter, elevator doors and ceiling lights.
+      box(group,1.65,1.25,.22,doorMat,-def.w*.31,.92,def.d*.18);
+      for(let slot=0;slot<5;slot++)box(group,.27,.16,.06,trim,-def.w*.31-.55+(slot%3)*.54,.55+Math.floor(slot/3)*.38,def.d*.055);
+      box(group,2.8,1.0,.7,lobbyWall,def.w*.25,.72,def.d*.28);
+      box(group,2.35,.1,.78,trim,def.w*.25,1.27,def.d*.28);
+      const lobbyLight=new THREE.MeshStandardMaterial({color:0xffe7ad,roughness:.25,emissive:0xffd27d,emissiveIntensity:.55});
+      for(const x of [-def.w*.22,def.w*.22])box(group,.45,.08,.45,lobbyLight,x,h-.28,-def.d*.25);
       const floors=Math.floor(h/4);
       for(let floor=0;floor<floors;floor++){
         const y=floor*4+2;
