@@ -30,6 +30,34 @@ export function createFreshWorld(host) {
   renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
+  const ambienceButton=document.createElement('button');
+  ambienceButton.type='button';ambienceButton.textContent='🔇 เสียงเมือง: ปิด';
+  ambienceButton.setAttribute('aria-label','เปิดหรือปิดเสียงบรรยากาศเมือง');
+  ambienceButton.style.cssText='position:absolute;z-index:40;top:12px;right:12px;padding:9px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(9,18,28,.78);color:#fff;font:600 12px/1.2 system-ui,sans-serif;backdrop-filter:blur(8px);cursor:pointer;touch-action:manipulation';
+  if(getComputedStyle(host).position==='static')host.style.position='relative';
+  host.appendChild(ambienceButton);
+  let ambienceEnabled=false,audioContext=null,ambienceMaster=null,cityNoiseGain=null,rainNoiseGain=null;
+  const makeNoiseSource=(ctx)=>{const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*0.35;const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;return source;};
+  const setupAmbience=()=>{
+    const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return false;
+    audioContext=new AudioContextClass();ambienceMaster=audioContext.createGain();ambienceMaster.gain.value=0;ambienceMaster.connect(audioContext.destination);
+    const cityFilter=audioContext.createBiquadFilter();cityFilter.type='lowpass';cityFilter.frequency.value=420;
+    cityNoiseGain=audioContext.createGain();cityNoiseGain.gain.value=0.22;
+    const cityNoise=makeNoiseSource(audioContext);cityNoise.connect(cityFilter);cityFilter.connect(cityNoiseGain);cityNoiseGain.connect(ambienceMaster);cityNoise.start();
+    const rainFilter=audioContext.createBiquadFilter();rainFilter.type='lowpass';rainFilter.frequency.value=1900;
+    rainNoiseGain=audioContext.createGain();rainNoiseGain.gain.value=0;
+    const rainNoise=makeNoiseSource(audioContext);rainNoise.connect(rainFilter);rainFilter.connect(rainNoiseGain);rainNoiseGain.connect(ambienceMaster);rainNoise.start();
+    const distantEngine=audioContext.createOscillator(),engineGain=audioContext.createGain();distantEngine.type='sawtooth';distantEngine.frequency.value=48;engineGain.gain.value=0.012;distantEngine.connect(engineGain);engineGain.connect(ambienceMaster);distantEngine.start();
+    return true;
+  };
+  const onAmbienceClick=async()=>{
+    if(!audioContext&&!setupAmbience()){ambienceButton.textContent='เสียงไม่รองรับ';return;}
+    ambienceEnabled=!ambienceEnabled;
+    if(audioContext.state==='suspended')await audioContext.resume();
+    ambienceMaster.gain.setTargetAtTime(ambienceEnabled?0.72:0,audioContext.currentTime,0.25);
+    ambienceButton.textContent=ambienceEnabled?'🔊 เสียงเมือง: เปิด':'🔇 เสียงเมือง: ปิด';
+  };
+  ambienceButton.addEventListener('click',onAmbienceClick);
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,20),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
@@ -61,6 +89,16 @@ export function createFreshWorld(host) {
   sun.shadow.camera.top = 180;
   sun.shadow.camera.bottom = -180;
   scene.add(sun);
+  const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
+  const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
+  const skyDomeMaterial=skyDome.material;
+  const cityLightFixtures=[];
+  const cityLightPositions=[[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[-650,180],[-280,390],[160,590],[620,680]];
+  for(let i=0;i<(mobile?5:cityLightPositions.length);i++){
+    const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
+    glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
+  }
+  let worldElapsed=0,rainActive=false,lightningFlash=0;
 
   const mat = (color, roughness = 0.88, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
   const asphalt = mat(0x30383d, 0.98);
@@ -1555,6 +1593,18 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
   const clock=new THREE.Clock();
+  const rainCount=mobile?520:1450;
+  const rainPositions=new Float32Array(rainCount*2*3);
+  for(let i=0;i<rainCount;i++){
+    const k=i*6,x=(Math.random()-.5)*72,z=(Math.random()-.5)*72,y=2+Math.random()*30;
+    rainPositions[k]=x;rainPositions[k+1]=y;rainPositions[k+2]=z;
+    rainPositions[k+3]=x-.12;rainPositions[k+4]=y-.85;rainPositions[k+5]=z-.08;
+  }
+  const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
+  const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
+  const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
+  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;if(rainNoiseGain&&audioContext)rainNoiseGain.gain.setTargetAtTime(rainActive?.34:0,audioContext.currentTime,.6);};
+  window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
     camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
@@ -1591,6 +1641,34 @@ export function createFreshWorld(host) {
     try{
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const dt=Math.min(clock.getDelta(),0.04);
+    worldElapsed+=dt;
+    const adminTime=window.__artyAdminClock;
+    const gameHours=adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours)||12,0,23.99):(8+worldElapsed/60)%24;
+    const sunAngle=(gameHours-6)/12*Math.PI;
+    const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
+    const night=1-daylight;
+    const twilight=Math.max(0,1-Math.min(Math.abs(gameHours-6),Math.abs(gameHours-18))/2.4);
+    const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
+    scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
+    scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
+    sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
+    sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
+    sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
+    sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.2+daylight*.34;
+    utilityLampMat.emissiveIntensity=.12+night*2.25;
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive?.72:1.35);
+    cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive?.9:.82;
+    if(rainActive){
+      rainLines.position.set(player.position.x,0,player.position.z);
+      const attr=rainGeometry.attributes.position;const a=attr.array;
+      for(let i=0;i<rainCount;i++){
+        const k=i*6;a[k+1]-=dt*25;a[k]-=dt*2.4;a[k+4]=a[k+1]-.85;a[k+3]=a[k]-.12;
+        if(a[k+1]<.4){a[k]= (Math.random()-.5)*72;a[k+1]=20+Math.random()*16;a[k+2]=(Math.random()-.5)*72;a[k+3]=a[k]-.12;a[k+4]=a[k+1]-.85;a[k+5]=a[k+2]-.08;}
+      }
+      attr.needsUpdate=true;
+    }
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
     for(const cloud of cloudGroups){cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>565)cloud.position.x=-565;}
     for(const traffic of ambientTraffic){
@@ -1749,6 +1827,10 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-fresh-touch',onFreshTouch);
     window.removeEventListener('game-fresh-run',onFreshRun);
     window.removeEventListener('game-fresh-release',onFreshRelease);
+    window.removeEventListener('game-weather-change',onWeatherChange);
+    ambienceButton.removeEventListener('click',onAmbienceClick);
+    if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}
+    if(ambienceButton.parentNode)ambienceButton.parentNode.removeChild(ambienceButton);
     renderer.domElement.removeEventListener('pointerdown',onPointerDown);
     renderer.domElement.removeEventListener('pointermove',onPointerMove);
     renderer.domElement.removeEventListener('pointerup',onPointerUp);
@@ -1758,6 +1840,7 @@ export function createFreshWorld(host) {
     waterTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
+    rainGeometry.dispose();rainMaterial.dispose();
     renderer.dispose();
     if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);
   };
