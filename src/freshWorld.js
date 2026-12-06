@@ -22,7 +22,7 @@ export function createFreshWorld(host) {
     depth: true,
     preserveDrawingBuffer: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.82 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.68 : 1.5));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -79,7 +79,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -111,7 +111,7 @@ export function createFreshWorld(host) {
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
-  asphaltTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
   asphalt.map=asphaltTexture;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
@@ -131,7 +131,7 @@ export function createFreshWorld(host) {
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
   concreteTexture.repeat.set(1,10);
-  concreteTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
   concrete.map=concreteTexture;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
@@ -169,7 +169,7 @@ export function createFreshWorld(host) {
     ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
     facadeTextureCache.set(key,texture);
     return texture;
   }
@@ -444,7 +444,7 @@ export function createFreshWorld(host) {
   waterTexture.colorSpace=THREE.SRGBColorSpace;
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
-  waterTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
   const canalMat=mat(0xffffff,0.22,{metalness:0.12});
   canalMat.map=waterTexture;
   for(const z of [-245,735]){
@@ -1464,13 +1464,32 @@ export function createFreshWorld(host) {
   if(observer)observer.observe(host);else window.addEventListener('resize',resize);
 
   let raf=0;
+  let contextLost=false;
+  let runtimePanel=null;
+  const showRuntimePanel=message=>{
+    if(!runtimePanel){runtimePanel=document.createElement('div');runtimePanel.style.cssText='position:absolute;z-index:9999;inset:12px 12px auto 12px;padding:14px;border:1px solid #ffb45c;border-radius:12px;background:rgba(12,18,25,.96);color:#fff;font:14px/1.55 sans-serif;white-space:pre-wrap;pointer-events:auto';host.appendChild(runtimePanel);}
+    runtimePanel.textContent=message;
+  };
+  const onContextLost=event=>{
+    event.preventDefault();contextLost=true;cancelAnimationFrame(raf);
+    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม');
+  };
+  const onContextRestored=()=>{
+    try{contextLost=false;renderer.resetState();resize();if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;raf=requestAnimationFrame(animate);}
+    catch(error){showRuntimePanel('กู้คืนกราฟิกไม่สำเร็จ: '+String(error?.message||error));}
+  };
+  renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
+  renderer.domElement.addEventListener('webglcontextrestored',onContextRestored,false);
   const direction=new THREE.Vector3();
   const playerVelocity=new THREE.Vector3();
   let walkPhase=0;
   const cameraOffset=new THREE.Vector3();
   const lookAt=new THREE.Vector3();
   const animate=()=>{
+    if(contextLost)return;
     raf=requestAnimationFrame(animate);
+    try{
+    if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const dt=Math.min(clock.getDelta(),0.04);
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
     for(const traffic of ambientTraffic){
@@ -1593,11 +1612,18 @@ export function createFreshWorld(host) {
       }
     }
     renderer.render(scene,camera);
+    }catch(error){
+      cancelAnimationFrame(raf);
+      showRuntimePanel('เกมหยุดระหว่างประมวลผลฉาก 3D: '+String(error?.message||error)+'\nกรุณาถ่ายภาพหน้าจอนี้ส่งกลับมาเพื่อตรวจสอบ');
+    }
   };
   animate();
 
   return ()=>{
     cancelAnimationFrame(raf);
+    renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
+    renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
+    if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);
     modelLoadActive = false;
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
