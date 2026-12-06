@@ -461,8 +461,9 @@ export function createFreshWorld(host) {
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
-    // Compact rental homes / shop-houses fill each block as a planned row, set back from roads.
-    if(index%5!==1)makeBuilding(x+(x<0?15:-15),z+15,'house',buildingIndex++);
+    // Secondary house lots stay on the same parcel centreline and are spaced down-block
+    // far enough to keep their footprints clear of the primary home and adjacent landmark assets.
+    if(index%5!==1)makeBuilding(x,z+24,'house',buildingIndex++);
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
