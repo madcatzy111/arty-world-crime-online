@@ -908,3 +908,20 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .walk-toggle-btn,.walk-stop-btn{height:54px;width:62px}
   .admin-spawn-fab{top:207px}
 }
+
+
+/* Final viewport fit: fixed header, scrollable builder body and touch-friendly inspector. */
+.builder-panel{display:flex!important;flex-direction:column!important;max-height:84dvh!important;overflow:hidden!important}
+.builder-panel>header{flex:0 0 auto!important;min-height:48px}
+.builder-panel .builder-content{flex:1 1 auto!important;min-height:0!important;max-height:calc(84dvh - 76px)!important;overflow-y:auto!important;overflow-x:hidden!important;overscroll-behavior:contain;touch-action:pan-y}
+.builder-panel.builder-topdown{display:flex!important;flex-direction:column!important;max-height:84dvh!important}
+.builder-panel.builder-topdown .builder-content{flex:1 1 auto!important;min-height:0!important;max-height:calc(84dvh - 76px)!important;overflow-y:auto!important;overflow-x:hidden!important}
+@media(max-width:760px){
+ .builder-panel,.builder-panel.builder-topdown{max-height:82dvh!important;width:min(410px,54vw)!important}
+ .builder-panel .builder-content,.builder-panel.builder-topdown .builder-content{max-height:calc(82dvh - 76px)!important}
+}
+@media(max-width:520px){
+ .builder-panel,.builder-panel.builder-topdown{left:5px!important;right:5px!important;width:auto!important;top:auto!important;bottom:max(5px,env(safe-area-inset-bottom))!important;transform:none!important;max-height:70dvh!important}
+ .builder-panel .builder-content,.builder-panel.builder-topdown .builder-content{max-height:calc(70dvh - 76px)!important}
+ .builder-panel .builder-catalog,.builder-panel.builder-topdown .builder-catalog{max-height:29dvh!important}
+}
