@@ -11,7 +11,7 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
   pages: write
   id-token: write
 
@@ -101,42 +101,6 @@ jobs:
           print(f"Verified {len(files)} CC0 humanoid GLB assets")
           print("Animation clips: "+", ".join(p.stem for p in files))
           PY
-      - name: Download high-poly rigged EMA player character (CC0)
-        run: |
-          set -euo pipefail
-          root="source/public/assets/models/hero"
-          mkdir -p "$root"
-          if [ -s "$root/ema.glb" ]; then
-            echo "Using the already versioned EMA character asset"
-          else
-            curl -fL --retry 4 --retry-delay 2 "https://theunseenvulga.itch.io/3d-character-riggedema/download/eyJpZCI6NTA2ODU5NywiZXhwaXJlcyI6MTc5NjU5ODgyMn0%3D.IMHYg4opgS9kjeN7ZQGef920ZAs%3D" -o "$root/ema.glb"
-          fi
-          cat > "$root/ASSET-CREDITS.txt" <<'EOF'
-          Character: EMA by THEUNSEENVULGA
-          Source: https://theunseenvulga.itch.io/3d-character-riggedema
-          Format: GLB, rigged humanoid, approximately 76,000 triangles
-          License: CC0 (creator page states free for personal and commercial use)
-          Modifications: integrated into Arty World Crime Online, normalized to 1.82m, wardrobe material tinting and CC0 animation retargeting
-          EOF
-          size="$(stat -c%s "$root/ema.glb")"
-          test "$size" -ge 7000000
-          magic="$(od -An -tx1 -N4 "$root/ema.glb" | tr -d ' \\n')"
-          test "$magic" = "676c5446"
-          python3 - <<'PY'
-          import json, struct
-          from pathlib import Path
-          p=Path("source/public/assets/models/hero/ema.glb")
-          data=p.read_bytes()
-          length,kind=struct.unpack_from("<II",data,12)
-          if kind != 0x4E4F534A: raise SystemExit("EMA GLB JSON chunk missing")
-          doc=json.loads(data[20:20+length].decode("utf-8"))
-          skins=doc.get("skins",[])
-          joints=sum(len(s.get("joints",[])) for s in skins)
-          if not skins or joints < 15:
-              raise SystemExit(f"EMA model must contain a humanoid rig; skins={len(skins)}, joints={joints}")
-          print(f"Verified EMA high-poly rig: {p.stat().st_size} bytes, {len(skins)} skins, {joints} joints")
-          print("Mesh materials:", ", ".join(m.get("name","unnamed") for m in doc.get("materials",[])))
-          PY
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
           set -euo pipefail
@@ -151,6 +115,7 @@ jobs:
             test "$magic" = "676c5446"
             echo "$name.glb: $size bytes, valid GLB header"
           }
+          download_mint "pedestrian" "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed" 900000
           download_mint "sedan" "https://cdn.mint.gg/owned-artifacts/781544459e0c069e93fd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6" 1100000
           download_mint "storefront-row" "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f" 1300000
           download_mint "supermarket" "https://cdn.mint.gg/owned-artifacts/0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9" 1000000
@@ -165,35 +130,6 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
-      - name: Persist EMA player asset in repository for future builds
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: actions/github-script@v7
-        with:
-          script: |
-            const fs = require('fs');
-            const owner = context.repo.owner;
-            const repo = context.repo.repo;
-            const files = [
-              ['public/assets/models/hero/ema.glb', 'source/public/assets/models/hero/ema.glb'],
-              ['public/assets/models/hero/ASSET-CREDITS.txt', 'source/public/assets/models/hero/ASSET-CREDITS.txt']
-            ];
-            for (const [path, localPath] of files) {
-              const content = fs.readFileSync(localPath).toString('base64');
-              try {
-                await github.rest.repos.getContent({ owner, repo, path, ref: 'main' });
-                console.log(path + ' already exists in main; keeping the pinned copy');
-                continue;
-              } catch (error) {
-                if (error.status !== 404) throw error;
-              }
-              await github.rest.repos.createOrUpdateFileContents({
-                owner, repo, path,
-                message: 'Add CC0 rigged EMA player character [skip ci]',
-                content,
-                branch: 'main'
-              });
-              console.log('Persisted ' + path + ' for repeatable future builds');
-            }
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
