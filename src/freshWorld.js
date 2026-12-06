@@ -17,9 +17,9 @@ export function createFreshWorld(host) {
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
-  const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
+  const mobilePerformanceTier = mobile && (deviceMemoryGB <= 2 || cpuThreads <= 2);
   const renderer = new THREE.WebGLRenderer({
-    antialias: false,
+    antialias: !mobile,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     precision: mobile ? 'mediump' : 'highp',
@@ -28,21 +28,31 @@ export function createFreshWorld(host) {
     preserveDrawingBuffer: false
   });
   // Low-end Android devices use a deliberately small backing buffer to prevent GPU context resets.
-  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.48 : 0.62) : Math.min(window.devicePixelRatio || 1, 0.85);
+  const initialGraphicsMode=window.__artyGraphicsMode||(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}})();
+  const initialPixelRatio = mobile
+    ? (mobilePerformanceTier ? (initialGraphicsMode==='low'?0.62:0.76) : (initialGraphicsMode==='high'?1.0:initialGraphicsMode==='balanced'?0.88:0.74))
+    : Math.min(window.devicePixelRatio||1,initialGraphicsMode==='high'?1.6:initialGraphicsMode==='balanced'?1.3:1.0);
   renderer.setPixelRatio(initialPixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.08;
   // The city has contact shadows on imported models; skip expensive full-scene dynamic shadow maps.
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const applyGraphicsMode=mode=>{
+    const tier=['low','balanced','high'].includes(mode)?mode:'high';
+    const ratio=mobile
+      ? (mobilePerformanceTier?(tier==='low'?.62:.76):(tier==='high'?1.0:tier==='balanced'?.88:.74))
+      : Math.min(window.devicePixelRatio||1,tier==='high'?1.6:tier==='balanced'?1.3:1.0);
+    renderer.setPixelRatio(ratio);
+    renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
+    renderer.domElement.dataset.graphicsTier=tier;
+  };
+  const onGraphicsChange=e=>applyGraphicsMode(e.detail?.mode||'high');
+  window.addEventListener('game-graphics-change',onGraphicsChange);
+  applyGraphicsMode(initialGraphicsMode);
   host.appendChild(renderer.domElement);
-  const ambienceButton=document.createElement('button');
-  ambienceButton.type='button';ambienceButton.textContent='🔇 เสียงเมือง: ปิด';
-  ambienceButton.setAttribute('aria-label','เปิดหรือปิดเสียงบรรยากาศเมือง');
-  ambienceButton.style.cssText='position:absolute;z-index:40;top:12px;right:12px;padding:9px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(9,18,28,.78);color:#fff;font:600 12px/1.2 system-ui,sans-serif;backdrop-filter:blur(8px);cursor:pointer;touch-action:manipulation';
   if(getComputedStyle(host).position==='static')host.style.position='relative';
-  host.appendChild(ambienceButton);
   let ambienceEnabled=false,audioContext=null,ambienceMaster=null,cityNoiseGain=null,rainNoiseGain=null;
   const makeNoiseSource=(ctx)=>{const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*0.35;const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;return source;};
   const setupAmbience=()=>{
@@ -57,14 +67,14 @@ export function createFreshWorld(host) {
     const distantEngine=audioContext.createOscillator(),engineGain=audioContext.createGain();distantEngine.type='sawtooth';distantEngine.frequency.value=48;engineGain.gain.value=0.012;distantEngine.connect(engineGain);engineGain.connect(ambienceMaster);distantEngine.start();
     return true;
   };
-  const onAmbienceClick=async()=>{
-    if(!audioContext&&!setupAmbience()){ambienceButton.textContent='เสียงไม่รองรับ';return;}
-    ambienceEnabled=!ambienceEnabled;
-    if(audioContext.state==='suspended')await audioContext.resume();
-    ambienceMaster.gain.setTargetAtTime(ambienceEnabled?0.72:0,audioContext.currentTime,0.25);
-    ambienceButton.textContent=ambienceEnabled?'🔊 เสียงเมือง: เปิด':'🔇 เสียงเมือง: ปิด';
+  // City ambience starts automatically on the first gameplay gesture; there is no sound toggle UI.
+  const startCityAmbience=async()=>{
+    if(ambienceEnabled)return;
+    if(!audioContext&&!setupAmbience())return;
+    try{if(audioContext.state==='suspended')await audioContext.resume();ambienceEnabled=true;ambienceMaster.gain.setTargetAtTime(0.48,audioContext.currentTime,0.7);}catch{}
   };
-  ambienceButton.addEventListener('click',onAmbienceClick);
+  const onFirstGameplayGesture=()=>{startCityAmbience();};
+  host.addEventListener('pointerdown',onFirstGameplayGesture,{once:true,passive:true});
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,20),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
@@ -2135,6 +2145,8 @@ export function createFreshWorld(host) {
     renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
     if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);
     modelLoadActive = false;
+    window.removeEventListener('game-graphics-change',onGraphicsChange);
+    host.removeEventListener('pointerdown',onFirstGameplayGesture);
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
