@@ -158,7 +158,7 @@ function Game() {
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
   useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
-  useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
+  useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.__artyGraphicsMode=graphicsMode;window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
@@ -1931,19 +1931,13 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
-    <header className="top-hud">
-      <div className="player-card">
-        <div className="avatar">AW</div>
-        <div className="player-info">
-          <b>ARTY WORLD</b>
-          <small>KEHA BANG PHLI • LEVEL {String(profile.level).padStart(2,'0')}</small>
-          <div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div>
-        </div>
-      </div>
-      <div className="hud-location"><i/> <span>สมุทรปราการ</span><b>•</b><span>ประเทศไทย</span></div>
+    <header className="top-hud" aria-label="ข้อมูลเกม">
       <div className="hud-right">
-        <div className="world-clock-pill"><span>LOCAL TIME</span><b id="world-clock">12:00</b></div>
-        <button className="wallet-pill" onClick={()=>setPanel('wallet')}><small>CASH</small><b>฿ {profile.cash.toLocaleString('th-TH')}</b></button>
+        <div className="weapon-display" aria-label="ช่องแสดงอาวุธ">
+          <svg viewBox="0 0 64 40" role="img" aria-hidden="true"><path d="M7 13h24l7 4h13v7H36l-5 5H20v-5h-7l-2-4H7z" fill="currentColor"/><path d="M38 24h8l-2 10h-7zM16 17h11v3H16z" fill="#171c1a"/><path d="M48 17h7v4h-7z" fill="#c8d3c1"/></svg>
+          <span>UNARMED</span>
+        </div>
+        <div className="cash-readout" aria-label="เงินสด">฿ {profile.cash.toLocaleString('th-TH')}</div>
         <button className="menu-btn" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
       </div>
     </header>
@@ -1952,21 +1946,14 @@ renderer.render(scene,camera);
       <b>{activeMission||'สำรวจเมืองเคหะบางพลี'}</b>
       <span>{hint}</span>
     </div>
-    <div className="status">
-      <div className="status-level"><small>RANK</small><b>{String(profile.level).padStart(2,'0')}</b></div>
-      <div className="status-xp"><div><small>EXPERIENCE</small><strong>{profile.xp.toLocaleString('th-TH')} XP</strong></div><i><em style={{width:(profile.xp%500)/5+'%'}}/></i></div>
-      <div className="status-divider"/>
-      <div className="status-health"><small>HEALTH</small><b><i/> 100%</b></div>
-      <div className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>
-    </div>
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
-      <div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>KEHA DISTRICT</small>
+      <div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>KEHA DISTRICT</small><div className="map-health" aria-label="พลังชีวิต 100 เปอร์เซ็นต์"><span/></div>
     </button>
     <div className="mobile-controls">
       <div className="direction-pad">
         {driving?<div className="vehicle-steering"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>STEER</small></div>:<div className="walking-controls"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-knob">✥</div></div><small>MOVE</small></div><div className="walk-turn-buttons"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>TURN</small></div></div>}
       </div>
-      <div className="action-zone">{driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{input.current.jump=true;setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn run" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}>»<small>SPRINT</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}</div>
+      <div className="action-zone">{driving?<><button className="action-btn brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 43 39H5Z" fill="currentColor"/><path d="M24 17v11m0 5v1" stroke="#202820" strokeWidth="3" strokeLinecap="round"/></svg><small>BRAKE</small></button><button className="action-btn throttle" aria-label="เร่งเครื่อง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}><svg viewBox="0 0 48 48" aria-hidden="true"><path d="M24 5 43 39H5Z" fill="currentColor"/><path d="M24 30V17m-6 6 6-6 6 6" fill="none" stroke="#202820" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round"/></svg><small>GAS</small></button><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}><svg viewBox="0 0 64 48" aria-hidden="true"><path d="m8 29 4-12q2-5 8-5h23q6 0 9 6l5 11v9H8z" fill="currentColor"/><path d="m18 17-3 10h35l-5-10z" fill="#17201c"/><circle cx="19" cy="38" r="6" fill="#151918" stroke="#c9d3c7" strokeWidth="2"/><circle cx="47" cy="38" r="6" fill="#151918" stroke="#c9d3c7" strokeWidth="2"/></svg><small>EXIT</small></button></>:<><button className="action-btn jump" aria-label="กระโดด" onPointerDown={e=>pressMove('jump',e)} onPointerUp={e=>releaseMove('jump',e)} onPointerCancel={e=>releaseMove('jump',e)}><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="25" cy="8" r="4" fill="currentColor"/><path d="m22 15-7 8 8 5 5-8 7 5 5-4-10-8zM20 28l-8 10m15-8 8 9M17 17l-7-4" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg><small>JUMP</small></button><button className="action-btn run" aria-label="วิ่ง" onPointerDown={pressRun} onPointerUp={releaseRun} onPointerCancel={releaseRun}><svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="29" cy="7" r="4" fill="currentColor"/><path d="m24 14-8 8 8 5 6-7 8 4 4-5-12-7zM23 27l-9 12m16-10 5 10M16 22l-7-2" fill="none" stroke="currentColor" strokeWidth="4" strokeLinecap="round" strokeLinejoin="round"/></svg><small>RUN</small></button><button className="action-btn interact" aria-label="ขึ้นรถ" onClick={toggleVehicle}><svg viewBox="0 0 64 48" aria-hidden="true"><path d="m8 29 4-12q2-5 8-5h23q6 0 9 6l5 11v9H8z" fill="currentColor"/><path d="m18 17-3 10h35l-5-10z" fill="#17201c"/><circle cx="19" cy="38" r="6" fill="#151918" stroke="#c9d3c7" strokeWidth="2"/><circle cx="47" cy="38" r="6" fill="#151918" stroke="#c9d3c7" strokeWidth="2"/></svg><small>RIDE</small></button></>}</div>
     </div>
     <footer className="bottom-hud"><span>WASD / จอยสติ๊ก • หมุนกล้องด้วยการลาก</span><span>{driving?'ขับขี่ • E ลงจากรถ':'E ขึ้นรถ • SHIFT วิ่ง'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
