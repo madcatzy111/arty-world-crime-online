@@ -937,7 +937,7 @@ export function createFreshWorld(host) {
       ['kenney/vehicles/k-car-suv.glb',-90,395,4.5,Math.PI/2,true],
       ['kenney/vehicles/k-car-delivery.glb',90,595,4.35,-Math.PI/2,true],
       ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
-      ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2],
+      ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
       ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
@@ -1325,7 +1325,7 @@ export function createFreshWorld(host) {
       playerWalkAction.paused=!isWalking;
       playerWalkAction.timeScale=(sprint?1.12:0.92)*THREE.MathUtils.clamp(speed/2.6,0.45,1.45);
     }
-    if(playerWalkBones.length){
+    if(!playerMixer&&playerWalkBones.length){
       for(const item of playerWalkBones){
         const name=(item.bone.name||'').toLowerCase();
         const arm=/arm|forearm/i.test(name);
