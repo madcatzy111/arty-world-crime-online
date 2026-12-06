@@ -1162,6 +1162,22 @@ function Game() {
     const modelLoader=new GLTFLoader();
     const modelAsset=path=>`${import.meta.env.BASE_URL}${String(path).split('/').filter(Boolean).join('/')}`;
     const modelMixers=[];
+    // Track every bundled GLB request so failures are visible in diagnostics.
+    const assetLoadStats={requested:0,loaded:0,failed:0,active:0,errors:[]};
+    const assetLoadLabel=path=>String(path).split('/').pop()||String(path);
+    const loadTrackedModel=(path,onLoaded)=>{
+      assetLoadStats.requested++;assetLoadStats.active++;
+      modelLoader.load(path,gltf=>{
+        assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.loaded++;
+        try{onLoaded(gltf);}catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);}
+      },event=>{
+        if(event.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};
+      },error=>{
+        assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.failed++;
+        assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'load failed'));
+        console.warn('GLB load failed:',path,error);
+      });
+    };
     const playerAnimation={actions:{},active:null};
     const switchPlayerAnimation=name=>{const next=playerAnimation.actions[name]||playerAnimation.actions.idle;if(!next||next===playerAnimation.active)return;next.reset().fadeIn(.22).play();playerAnimation.active?.fadeOut(.22);playerAnimation.active=next;};
     const assetLodMeshes=[];
@@ -1218,13 +1234,8 @@ function Game() {
       });
       return model;
     };
-    const loadOptionalModel=async(path,onLoaded)=>{
-      try{
-        const response=await fetch(path,{method:'HEAD'});
-        if(!response.ok)return;
-        modelLoader.load(path,gltf=>onLoaded(gltf),undefined,error=>console.warn('Optional model load failed:',path,error));
-      }catch(error){console.warn('Optional model unavailable:',path,error);}
-    };
+    // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
+    const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
     // Player hero GLB intentionally disabled until the city-first phase is complete.
     const replaceTrafficModels=(kind,gltf,length)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
@@ -1240,7 +1251,7 @@ function Game() {
     const cc0AssetBase=modelAsset('assets/models/quaternius/');
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
       const url=cc0AssetBase+relativePath;
-      modelLoader.load(url,gltf=>{
+      loadTrackedModel(url,gltf=>{
         const template=prepareModel(gltf.scene,{height});
         placements.forEach(({x,z,rotation=0,scale=1})=>{
           const instance=cloneSkinnedModel(template);
@@ -1248,7 +1259,7 @@ function Game() {
           instance.traverse(node=>{if(node.isMesh){node.castShadow=shadow&&!mobileQuality;node.receiveShadow=!mobileQuality;}});
           scene.add(instance);
         });
-      },undefined,error=>console.warn('CC0 environment model unavailable:',relativePath,error));
+      });
     };
     // Nature Kit: varied tropical greenery for park edges and residential medians.
     loadCC0Prop('tree-1.glb',{height:8.2,placements:[
@@ -1767,6 +1778,8 @@ renderer.render(scene,camera);
           'Player pos: ' + player.position.toArray().map(v=>v.toFixed(1)).join(',') + ' | pixel ratio: ' + renderer.getPixelRatio().toFixed(2),
           'Visible world bounds: ' + boundsText,
           'Ground: ' + (ground.visible?'visible':'hidden') + ' | ground material: ' + ground.material.type + ' | fog: ' + scene.fog.density,
+          'GLB assets: ' + assetLoadStats.loaded + '/' + assetLoadStats.requested + ' loaded | ' + assetLoadStats.active + ' loading | ' + assetLoadStats.failed + ' failed',
+          'Asset errors: ' + (assetLoadStats.errors.slice(-3).join(' ; ') || 'none'),
           'Device: ' + navigator.userAgent
         ].join('\\n');
       }
