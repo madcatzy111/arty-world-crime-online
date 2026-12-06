@@ -54,7 +54,7 @@ function Game() {
   const [notice, setNotice] = useState('');
   const [rainMode, setRainMode] = useState(false);
   const [builderType,setBuilderType]=useState('shop');
-  const [builderTopDown,setBuilderTopDown]=useState(true);
+  const [builderTopDown,setBuilderTopDown]=useState(false);
   const [builderCategory,setBuilderCategory]=useState('all');
   const [adminClock,setAdminClock]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-world-admin-clock')||'{"enabled":false,"hours":12}');}catch{return {enabled:false,hours:12};}});
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
@@ -1479,6 +1479,9 @@ function Game() {
     window.addEventListener('game-builder-mode',onBuilderMode);window.addEventListener('game-builder-view',onBuilderView);window.addEventListener('game-builder-reset-view',onBuilderResetView);window.addEventListener('game-builder-select',onBuilderSelect);window.addEventListener('game-builder-transform',onBuilderTransform);window.addEventListener('game-builder-clear',onBuilderClear);window.addEventListener('game-builder-export',onBuilderExport);window.addEventListener('game-builder-import',onBuilderImport);
 
     const cameraTarget=new THREE.Vector3();
+    // Start the TPS camera at a valid gameplay pose before the first WebGL frame.
+    // This avoids rendering several frames from the origin while the camera eases into place.
+    let cameraInitialized=false;
     let yaw=0, pitch=0.22, frame=0, previous=performance.now(), animation=0;
     const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
@@ -1681,7 +1684,9 @@ function Game() {
       const cameraYaw=yaw;
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
-      camera.position.lerp(desired,1-Math.pow(.001,dt)); camera.lookAt(builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget);
+      const lookTarget=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget;
+      if(!cameraInitialized){camera.position.copy(desired);camera.lookAt(lookTarget);cameraInitialized=true;}
+      else{camera.position.lerp(desired,1-Math.pow(.001,dt));camera.lookAt(lookTarget);}
       // Live vehicle dashboard and world-position minimap.
       const speedNode=document.getElementById('live-speed');
       if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(activeVehicle==='bike'?bikeVelocity:carVelocity)*3.6)):'0';
