@@ -1,0 +1,135 @@
+import * as THREE from 'three';
+import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
+
+const CATALOG = {
+  road:{label:'ถนนเมือง',w:18,d:8,h:.18,kind:'road'},
+  plaza:{label:'ลานคอนกรีต',w:18,d:18,h:.2,kind:'road'},
+  parking:{label:'ลานจอดรถ',w:20,d:18,h:.2,kind:'road'},
+  fence:{label:'รั้วชุมชน',w:12,d:1,h:1.8,kind:'road'},
+  water:{label:'บ่อน้ำ',w:24,d:18,h:.2,kind:'water'},
+  bridge:{label:'สะพานข้ามคลอง',w:18,d:34,h:1,kind:'bridge'},
+  house:{label:'บ้านไทย',w:12,d:10,h:7,kind:'home'},
+  townhouse:{label:'ตึกแถวไทย',w:9,d:13,h:12,kind:'shop'},
+  shop:{label:'ร้านค้าชุมชน',w:10,d:9,h:8,kind:'shop'},
+  seven:{label:'ร้านสะดวกซื้อ 24 ชม.',w:22,d:16,h:7,kind:'market'},
+  bigc:{label:'ไฮเปอร์มาร์เก็ต',w:42,d:30,h:12,kind:'market'},
+  lotus:{label:'ซูเปอร์มาร์เก็ต',w:34,d:26,h:10,kind:'market'},
+  goldshop:{label:'ร้านทอง',w:10,d:9,h:7,kind:'shop'},
+  phone:{label:'ร้านซ่อมมือถือ',w:9,d:8,h:7,kind:'shop'},
+  laundry:{label:'ร้านซักอบรีด 24 ชม.',w:12,d:9,h:7,kind:'shop'},
+  restaurant:{label:'ร้านอาหาร',w:14,d:12,h:7,kind:'shop'},
+  apartment:{label:'อพาร์ตเมนต์',w:18,d:14,h:22,kind:'tower'},
+  tower:{label:'อาคารสำนักงาน',w:24,d:20,h:42,kind:'tower'},
+  factory:{label:'โรงงาน',w:38,d:30,h:12,kind:'factory'},
+  warehouse:{label:'คลังสินค้า',w:30,d:24,h:9,kind:'factory'},
+  gasstation:{label:'ปั๊มน้ำมัน',w:26,d:22,h:7,kind:'service'},
+  hospital:{label:'โรงพยาบาล',w:30,d:24,h:13,kind:'service'},
+  police:{label:'สถานีตำรวจ',w:22,d:18,h:9,kind:'service'},
+  park:{label:'สวนสาธารณะ',w:22,d:20,h:.3,kind:'green'},
+  playground:{label:'สนามเด็กเล่น',w:18,d:15,h:.3,kind:'green'},
+  sport:{label:'สนามกีฬา',w:38,d:26,h:.4,kind:'green'},
+  pool:{label:'สระว่ายน้ำ',w:22,d:12,h:1,kind:'water'},
+  canal:{label:'คลอง/แหล่งน้ำ',w:40,d:16,h:.2,kind:'water'},
+  streetlight:{label:'เสาไฟถนน',w:1,d:1,h:8,kind:'light'}
+};
+
+const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
+const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
+const box=(group,w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new RoundedBoxGeometry(Math.max(.04,w),Math.max(.04,h),Math.max(.04,d),2,.06),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;};
+
+function makeAsset(type,ghost=false){
+  const def=CATALOG[type]||CATALOG.shop,group=new THREE.Group();
+  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d};
+  const fade=ghost?.48:1;
+  const wall=mat(ghost?0x9bd7ed:COLORS.wall,.82),roof=mat(ghost?0x6fb5d0:COLORS.roof,.9),glass=mat(ghost?0xb5f2ff:COLORS.glass,.24,.15),trim=mat(ghost?0xcaf6ff:COLORS.trim,.6),dark=mat(0x26343a),neon=new THREE.MeshStandardMaterial({color:ghost?0xc9f5ff:COLORS.neon,emissive:ghost?0x55bde0:0xd51b83,emissiveIntensity:ghost?.5:1.4,roughness:.35});
+  [wall,roof,glass,trim,dark,neon].forEach(m=>{if(ghost){m.transparent=true;m.opacity=fade;m.depthWrite=false;}});
+  if(type==='road'||type==='bridge'){
+    box(group,def.w,.22,def.d,dark,0,.11,0);
+    if(type==='road'){for(let x=-def.w/2+2;x<def.w/2-1;x+=5)box(group,2,.025,.16,trim,x,.24,0);}
+    else{box(group,def.w,.35,1.1,trim,0,.32,-def.d/2+1);box(group,def.w,.35,1.1,trim,0,.32,def.d/2-1);for(const x of [-def.w/2+1,def.w/2-1])box(group,.28,1,def.d,trim,x,.7,0);}
+  } else if(type==='canal'||type==='pool'){
+    box(group,def.w,.25,def.d,mat(COLORS.water,.2,.15),0,.1,0);
+    for(let x=-def.w/2;x<=def.w/2;x+=4)box(group,.08,.04,.18,glass,x,.25,0);
+  } else if(type==='park'||type==='playground'||type==='sport'){
+    box(group,def.w,.25,def.d,mat(type==='sport'?0x477c65:COLORS.green),0,.12,0);
+    if(type==='sport'){box(group,def.w*.7,.04,def.d*.55,trim,0,.27,0);for(const x of [-def.w*.34,def.w*.34])box(group,.12,.08,def.d*.55,trim,x,.3,0);}
+    else for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){box(group,.35,2,.35,mat(0x76533a),x,1,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1,8,6),mat(0x4b9657));crown.position.set(x,3,z);group.add(crown);}
+    if(type==='playground'){box(group,5,.3,.5,mat(0xe8b64f),0,1.5,0);for(const x of [-2,2])box(group,.16,3,.16,trim,x,1.6,0);}
+  } else if(type==='streetlight'){
+    box(group,.24,def.h,.24,dark,0,def.h/2,0);box(group,2,.16,.2,trim,.85,def.h-.2,0);box(group,.75,.18,.5,mat(0xffe3a1,.3),1.4,def.h-.28,0);
+  } else if(type==='gasstation'){
+    box(group,def.w,.25,def.d,mat(0x777e79),0,.12,0);box(group,def.w*.85,.45,def.d*.8,trim,0,4,0);box(group,def.w*.9,.5,def.d*.82,neon,0,4.5,0);
+    for(const x of [-7,0,7]){box(group,.35,2,.35,trim,x,1,0);box(group,1.2,1.8,.9,wall,x,1,2);}
+  } else {
+    const h=def.h;
+    const frontZ=def.d/2+.06;
+    // Shop shells use separate walls and an open central entrance, with visible interior fixtures.
+    if(['shop','market','service'].includes(def.kind)){
+      box(group,def.w,.22,def.d,mat(0xb7b2a7),0,.11,0);
+      box(group,def.w,h,.55,wall,0,h/2,-def.d/2+.25);
+      box(group,.55,h,def.d,wall,-def.w/2+.275,h/2,0);
+      box(group,.55,h,def.d,wall,def.w/2-.275,h/2,0);
+      box(group,def.w+0.5,.45,def.d+.5,roof,0,h+.2,0);
+      box(group,def.w*.48,1.15,.65,mat(0x8a6346),0,1.2,def.d*.16);
+      for(let x=-def.w*.32;x<=def.w*.32;x+=def.w*.32)box(group,.22,2.5,.35,trim,x,2.3,-def.d*.22);
+      // Wide glazed frontage with a central walk-in opening.
+      box(group,def.w*.38,2.7,.18,glass,-def.w*.29,2.5,frontZ);
+      box(group,def.w*.38,2.7,.18,glass,def.w*.29,2.5,frontZ);
+      box(group,def.w*.2,.18,.18,trim,0,3.85,frontZ);
+      // Leave the central doorway open so the player can enter the shop shell.
+      box(group,def.w*.96,.55,.45,neon,0,h-.75,frontZ+.12);
+      const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=96;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle=type==='seven'?'#168b4b':type==='bigc'?'#1558a6':type==='lotus'?'#a52a79':'#203744';signCtx.fillRect(0,0,512,96);signCtx.fillStyle='#ffffff';signCtx.font='bold 54px sans-serif';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(type==='seven'?'24 HOURS':type==='bigc'?'HYPERMARKET':type==='lotus'?'SUPERMARKET':type==='goldshop'?'GOLD':type==='laundry'?'24H LAUNDRY':type==='phone'?'PHONE SERVICE':type==='restaurant'?'THAI FOOD':def.label.toUpperCase(),256,48);const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(def.w*.78,.36),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));sign.position.set(0,h-.72,frontZ+.37);group.add(sign);
+      if(type==='seven'){box(group,def.w*.9,.18,.18,mat(0x159b59),0,h-1.05,frontZ+.16);box(group,def.w*.9,.18,.18,mat(0xd9483e),0,h-1.28,frontZ+.16);}
+      if(type==='goldshop'){box(group,def.w*.5,.22,.12,mat(0xd6a92d,.25,.7),0,2.3,frontZ+.2);}
+      if(type==='phone'||type==='laundry'||type==='restaurant'){for(let x=-2;x<=2;x+=2)box(group,.8,.8,.3,trim,x,1.3,frontZ+.2);}
+    } else {
+      const floors=Math.max(2,Math.floor(h/3.5));
+      for(let floor=0;floor<floors;floor++)for(let x=-def.w/2+2;x<def.w/2-1;x+=4)for(const side of [-1,1]){
+        box(group,1.8,1.35,.12,glass,x,floor*3.2+2,side*(def.d/2+.08));
+      }
+      if(type==='house'||type==='townhouse'){const roofMesh=new THREE.Mesh(new THREE.ConeGeometry(def.w*.72,3,4),roof);roofMesh.position.set(0,h+1.5,0);roofMesh.rotation.y=Math.PI/4;group.add(roofMesh);}
+    }
+    if(type==='factory'||type==='warehouse'){for(const x of [-def.w*.28,0,def.w*.28])box(group,2.5,4,.3,dark,x,2,frontZ);}
+    if(type==='hospital'||type==='police'){box(group,def.w*.35,1.1,.2,neon,0,h-.9,frontZ+.1);}
+    if(type==='apartment'||type==='tower'){for(let floor=0;floor<Math.floor(h/4);floor++)box(group,def.w*.92,.12,.18,neon,0,floor*4+2,frontZ+.12);}
+  }
+  group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;}});
+  return group;
+}
+
+export function createWorldBuilder({scene,camera,renderer,host,player}){
+  const storageKey='arty-world-builder-v2';
+  const placed=new Map();let nextId=1,active=false,topDown=false,preview=null,selected=null,drag=null;
+  let cameraHeight=115,panX=0,panZ=0,pinch=0;
+  const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
+  const grid=new THREE.GridHelper(3000,150,0x55c9e7,0x365b70);grid.position.y=.025;grid.visible=false;scene.add(grid);
+  const selectionBox=new THREE.Box3Helper(new THREE.Box3(),new THREE.Color(0x66e7ff));selectionBox.visible=false;scene.add(selectionBox);
+  const snap=v=>Math.round(v/2)*2;
+  const getPoint=e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*2-1;pointer.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(pointer,camera);return raycaster.ray.intersectPlane(ground,hit)?hit.clone():null;};
+  const disposeObject=object=>{object.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});};
+  const removePreview=()=>{if(preview){scene.remove(preview);disposeObject(preview);preview=null;}};
+  const tint=(object,valid)=>{object.traverse(o=>{if(o.isMesh&&o.material?.emissive){o.material.emissive.set(valid?0x123d24:0x5a1010);}});};
+  const overlaps=(object,exclude=null)=>{const a=new THREE.Box3().setFromObject(object);for(const other of placed.values()){if(other===exclude)continue;const b=new THREE.Box3().setFromObject(other);if(a.intersectsBox(b))return true;}return false;};
+  const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({version:2,items:[...placed.values()].map(o=>({id:o.userData.buildId,type:o.userData.type,x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y,scale:o.scale.x}))}));}catch{}};
+  const add=(item)=>{if(!CATALOG[item.type])return;const object=makeAsset(item.type);object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));object.userData.buildId=Number(item.id)||nextId++;nextId=Math.max(nextId,object.userData.buildId+1);scene.add(object);placed.set(object.userData.buildId,object);return object;};
+  try{const saved=JSON.parse(localStorage.getItem(storageKey)||'{}');if(Array.isArray(saved.items))saved.items.slice(0,500).forEach(add);}catch{}
+  const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
+  const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;drag=null;}};
+  const setView=e=>{topDown=!!e.detail?.topDown;};
+  const transform=e=>{if(!active)return;const object=selected||preview;if(!object)return;const action=e.detail?.action;const before={rotation:object.rotation.y,scale:object.scale.x,y:object.position.y};if(action==='rotate')object.rotation.y+=Math.PI/12;if(action==='rotate90')object.rotation.y+=Math.PI/2;if(action==='scale')object.scale.setScalar(THREE.MathUtils.clamp(object.scale.x+(Number(e.detail.delta)||.1),.5,3));if(action==='raise')object.position.y=Math.min(60,object.position.y+1);if(action==='lower')object.position.y=Math.max(0,object.position.y-1);if(action==='delete'&&selected){scene.remove(selected);disposeObject(selected);placed.delete(selected.userData.buildId);selected=null;selectionBox.visible=false;save();return;}if(action==='save')save();if(selected&&overlaps(selected,selected)){object.rotation.y=before.rotation;object.scale.setScalar(before.scale);object.position.y=before.y;}if(selected)save();};
+  const down=e=>{if(!active||e.button===2)return;const point=getPoint(e);if(!point)return;e.preventDefault();e.stopImmediatePropagation();renderer.domElement.setPointerCapture?.(e.pointerId);const objects=[...placed.values()];const hitObject=raycaster.intersectObjects(objects,true).find(h=>h.object.parent?.userData?.builderObject||h.object.parent?.parent?.userData?.builderObject);if(hitObject){let root=hitObject.object;while(root.parent&&!root.userData.builderObject)root=root.parent;selected=root;drag={id:e.pointerId,offset:{x:root.position.x-point.x,z:root.position.z-point.z},origin:{x:root.position.x,z:root.position.z}};selectionBox.visible=true;return;}if(preview){preview.position.set(snap(point.x),0,snap(point.z));if(overlaps(preview)){tint(preview,false);return;}const item={id:nextId++,type:preview.userData.type,x:preview.position.x,y:preview.position.y,z:preview.position.z,rotation:preview.rotation.y,scale:preview.scale.x};const object=add(item);selected=object;removePreview();selectionBox.visible=true;save();}};
+  const move=e=>{if(!active)return;if(drag&&drag.id===e.pointerId){const point=getPoint(e);if(point){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);selectionBox.box.setFromObject(selected);}}else if(preview){const point=getPoint(e);if(point){preview.position.x=snap(point.x);preview.position.z=snap(point.z);tint(preview,!overlaps(preview));}}};
+  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if(overlaps(selected)){selected.position.set(drag.origin.x,selected.position.y,drag.origin.z);}drag=null;selectionBox.box.setFromObject(selected);save();};
+  const wheel=e=>{if(active&&topDown){e.preventDefault();cameraHeight=THREE.MathUtils.clamp(cameraHeight+Math.sign(e.deltaY)*8,38,260);}};
+  const exportMap=()=>{const data={format:'arty-world-map',version:2,items:[...placed.values()].map(o=>({id:o.userData.buildId,type:o.userData.type,x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y,scale:o.scale.x}))};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='arty-world-map.json';a.click();URL.revokeObjectURL(url);};
+  const importMap=e=>{const items=e.detail?.items||e.detail?.buildings;if(!Array.isArray(items))return;placed.forEach(o=>{scene.remove(o);disposeObject(o);});placed.clear();nextId=1;items.slice(0,500).forEach(add);selected=null;save();};
+  const clear=()=>{placed.forEach(o=>{scene.remove(o);disposeObject(o);});placed.clear();selected=null;save();selectionBox.visible=false;};
+  const onContext=e=>{if(active)e.preventDefault();};
+  const resetView=()=>{cameraHeight=115;panX=0;panZ=0;};
+  const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
+  listeners.forEach(([name,fn])=>window.addEventListener(name,fn));
+  renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);renderer.domElement.addEventListener('wheel',wheel,{passive:false});renderer.domElement.addEventListener('contextmenu',onContext);
+  const update=()=>{if(!active)return;if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}if(selected&&selectionBox.visible)selectionBox.box.setFromObject(selected);};
+  const dispose=()=>{listeners.forEach(([name,fn])=>window.removeEventListener(name,fn));renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);renderer.domElement.removeEventListener('wheel',wheel);renderer.domElement.removeEventListener('contextmenu',onContext);grid.geometry.dispose();grid.material.dispose();scene.remove(grid,selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();[...placed.values()].forEach(o=>{scene.remove(o);disposeObject(o);});removePreview();};
+  return {update,dispose,get active(){return active;},get count(){return placed.size;},catalog:CATALOG};
+}

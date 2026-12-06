@@ -647,3 +647,61 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .mission{max-width:39vw}
   .minimap{width:76px;height:76px;right:7px}
 }
+
+
+/* 2.0 React HUD refresh — original premium open-world interface */
+.top-hud{
+  display:flex;align-items:center;gap:clamp(7px,1.2vw,16px);
+  padding:calc(10px + env(safe-area-inset-top)) max(18px,env(safe-area-inset-right)) 0 max(18px,env(safe-area-inset-left));
+  pointer-events:none;
+}
+.top-hud>*{pointer-events:auto}
+.player-card,.world-clock-pill,.wallet-pill,.menu-btn{
+  border:1px solid rgba(191,226,231,.32);
+  background:linear-gradient(145deg,rgba(10,24,34,.9),rgba(13,34,43,.72));
+  box-shadow:0 8px 24px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.09);
+  backdrop-filter:blur(14px) saturate(1.2);-webkit-backdrop-filter:blur(14px) saturate(1.2);
+}
+.player-card{border-radius:13px;padding:6px 13px 6px 7px}
+.avatar{border-radius:10px;border:1px solid #9be7f0;background:linear-gradient(145deg,#207a91,#152b46);box-shadow:0 0 16px #38cce344}
+.player-info b{font-size:11px;letter-spacing:1.35px}
+.player-info small{font-size:8px;letter-spacing:.8px;color:#a8d7df}
+.hud-location{padding:8px 12px;border:1px solid #ffffff22;border-radius:999px;background:#081923a8;color:#e7f4f4;backdrop-filter:blur(10px)}
+.hud-right{gap:7px}
+.world-clock-pill{border-left:1px solid #8dd9df;border-radius:10px;padding:6px 10px}
+.world-clock-pill span{color:#9acbd2;font-size:7px;letter-spacing:1.4px}
+.world-clock-pill b{font-size:14px;color:#fff}
+.wallet-pill{border-radius:10px;padding:7px 11px;color:#fff1c2;border-color:#d8bb725e}
+.wallet-pill small{color:#d9c78c}
+.wallet-pill b{font-size:12px}
+.menu-btn{border-radius:10px;width:38px;height:38px;color:#e9fbff}
+.mission{border:1px solid #a3d7dd55;border-left:3px solid #68e4df;border-radius:12px;background:linear-gradient(120deg,#071923df,#0a2029a8);box-shadow:0 8px 26px #0005;backdrop-filter:blur(12px)}
+.mission-kicker{color:#80e7df}
+.mission-kicker i{background:#80e7df;box-shadow:0 0 10px #80e7df}
+.minimap{border:1px solid #c5e7df;border-radius:14px;box-shadow:0 8px 28px #0009,inset 0 0 0 2px #ffffff24}
+.status{border:1px solid #b5d7d44d;border-radius:12px;background:linear-gradient(145deg,#071923e8,#10242bd9);backdrop-filter:blur(12px)}
+.quick-menu{border:1px solid #b5d7d433;border-radius:12px;padding:5px 8px;background:rgba(7,19,25,.86);box-shadow:0 8px 24px #0007}
+.quick-menu button{border-radius:7px;padding:6px 9px;transition:background .15s ease,color .15s ease}
+.quick-menu button:hover,.quick-menu button:focus-visible{background:#1d5260;color:#fff;outline:1px solid #70d9df}
+.quick-menu button b{border-radius:5px;border-color:#6abac2;color:#a7edf0}
+.game-panel{border:1px solid #79d4df88;border-radius:18px;background:linear-gradient(145deg,rgba(8,24,36,.97),rgba(12,19,32,.97));box-shadow:0 24px 80px #000c,inset 0 1px #ffffff1c}
+.game-panel>header{border-color:#ffffff22}
+.game-panel>header h2{letter-spacing:.2px}
+.game-panel>header>button{border-radius:9px}
+.panel-grid>button{border:1px solid #82cbd344;border-radius:12px;background:linear-gradient(145deg,#1a3848,#102532);transition:transform .15s,border-color .15s}
+.panel-grid>button:active{transform:scale(.97)}
+.panel-grid>button.selected{border-color:#8ce8d2;background:linear-gradient(145deg,#205b55,#183c48)}
+.builder-panel{border-radius:16px!important;border-color:#e4c77b!important;background:linear-gradient(180deg,rgba(9,28,40,.97),rgba(6,16,25,.98))!important}
+.builder-panel .builder-catalog button{border-radius:10px}
+.builder-panel .builder-catalog button.selected{border-color:#8de9d7!important;box-shadow:0 0 0 1px #8de9d755,0 5px 18px #0008}
+.builder-panel .builder-tools button{border-radius:8px}
+@media(max-width:760px){
+  .top-hud{padding:calc(7px + env(safe-area-inset-top)) 8px 0;gap:4px}
+  .player-card{border-radius:9px}
+  .avatar{border-radius:7px}
+  .world-clock-pill,.wallet-pill{border-radius:8px}
+  .menu-btn{border-radius:8px}
+  .mission{border-radius:9px}
+  .minimap{border-radius:10px}
+  .quick-menu{border-radius:10px}
+}
