@@ -214,7 +214,6 @@ export function createFreshWorld(host) {
   }
   addTerrainWaterHole([...creekLeft,...creekRight.reverse()]);
   addTerrainWaterHole([[745,1082],[835,1082],[835,1158],[745,1158]]);
-  addTerrainWaterHole([[885,1168],[995,1168],[995,1252],[885,1252]]);
   const terrainGeometry=new THREE.ShapeGeometry(terrainShape,2);
   const terrainPositions=terrainGeometry.attributes.position;
   const terrainUvs=terrainGeometry.attributes.uv;
@@ -588,9 +587,8 @@ export function createFreshWorld(host) {
     scene.add(channel);
   }
   const marshMat=mat(0x58794a,1);
-  addBox(300,0.08,430,marshMat,850,-0.06,990,scene,false);
+  // Preserve the open marsh grass around the creek; never place a solid ground slab above its water.
   addBox(90,0.24,76,canalMat,790,-0.44,1120,scene,false);
-  addBox(110,0.24,84,canalMat,940,-0.44,1210,scene,false);
   for(let i=0;i<10;i++)makeTree(735+(i%5)*48,815+Math.floor(i/5)*150,0.55);
   // Sparse tree rows mark main residential lanes while keeping the compact street grid readable.
   for(const x of expansionSoiX){if(Math.abs(x)%180===0)for(let z=80;z<680;z+=300)makeTree(x+9,z,0.5);}
