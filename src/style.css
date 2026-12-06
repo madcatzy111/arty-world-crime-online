@@ -445,3 +445,94 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .district-plan-svg{display:block;width:100%;height:auto;max-height:70vh;border-radius:9px;border:1px solid #91a9a0;background:#60775a}
 .district-plan-svg text{font-family:system-ui,"Noto Sans Thai",sans-serif;paint-order:stroke;stroke:#17211c;stroke-width:2px;stroke-linejoin:round}
 .district-plan-svg rect,.district-plan-svg path{vector-effect:non-scaling-stroke}
+
+
+/* Version 2.0 — clean online HUD, square left minimap, right weapon selector */
+.top-hud{
+  min-height:52px;padding:calc(7px + env(safe-area-inset-top)) max(12px,env(safe-area-inset-right)) 7px max(12px,env(safe-area-inset-left));
+  gap:10px;background:linear-gradient(180deg,rgba(5,10,16,.78),rgba(5,10,16,.12));border:0;
+}
+.top-hud .brand{display:flex;align-items:center;gap:8px;min-width:0}
+.top-hud .brand-mark{width:31px;height:31px;border-radius:4px;font-size:17px}
+.top-hud .brand b{font-size:12px;letter-spacing:1.3px}
+.top-hud .brand small{font-size:8px;letter-spacing:1px;color:#d6e2e9}
+.top-hud .world-clock-pill,.top-hud .wallet-pill,.top-hud .menu-btn{border-radius:3px}
+.top-hud .world-clock-pill{margin-left:auto}
+.player-card,.server-pill,.mission,.bottom-hud{display:none!important}
+.minimap{
+  position:absolute!important;z-index:5;top:66px!important;left:max(12px,env(safe-area-inset-left))!important;right:auto!important;
+  width:clamp(108px,14vw,158px)!important;height:clamp(108px,14vw,158px)!important;aspect-ratio:1/1;
+  padding:0!important;border:2px solid rgba(245,249,250,.92)!important;border-radius:3px!important;
+  background:#14232a!important;box-shadow:0 5px 20px #000b,0 0 0 1px #0a1218;
+  overflow:hidden;display:block;
+}
+.minimap .map-grid{
+  position:absolute;inset:0;opacity:1;
+  background:
+    linear-gradient(90deg,transparent 0 18%,#b4b6a7 18% 21%,transparent 21% 43%,#b4b6a7 43% 46%,transparent 46% 70%,#b4b6a7 70% 73%,transparent 73%),
+    linear-gradient(0deg,transparent 0 16%,#b4b6a7 16% 19%,transparent 19% 40%,#b4b6a7 40% 43%,transparent 43% 68%,#b4b6a7 68% 71%,transparent 71%),
+    repeating-linear-gradient(135deg,#355c48 0 9px,#41664f 9px 18px);
+}
+.minimap .map-grid:before,.minimap .map-grid:after{
+  content:"";position:absolute;background:#4d5150;border:1px solid #e6d9a2;
+}
+.minimap .map-grid:before{left:-8%;top:46%;width:116%;height:13%;transform:rotate(-12deg)}
+.minimap .map-grid:after{left:54%;top:-10%;width:10%;height:120%;transform:rotate(8deg)}
+.minimap .map-player{
+  position:absolute;z-index:3;left:50%;top:50%;transform:translate(-50%,-50%);
+  color:#fff;font-size:19px;text-shadow:0 1px 5px #006cff,0 0 8px #006cff;
+}
+.minimap>b{position:absolute;z-index:4;top:4px;right:6px;font-size:9px;color:#fff;text-shadow:0 1px 3px #000}
+.minimap>small{position:absolute;z-index:4;bottom:4px;left:5px;font-size:7px;letter-spacing:1px;color:#fff;text-shadow:0 1px 3px #000}
+.status{
+  position:absolute!important;z-index:4;top:184px!important;left:max(12px,env(safe-area-inset-left))!important;right:auto!important;
+  display:flex;gap:6px;padding:6px 8px!important;border-radius:3px!important;
+  font-size:9px!important;background:rgba(5,12,18,.78)!important;border:1px solid #ffffff35!important;
+}
+.status .bar{width:50px;height:5px}
+.speed-readout{margin-left:5px;display:flex;align-items:baseline;gap:3px}
+.speed-readout b{font-size:14px!important}
+.weapon-hud{
+  position:absolute;z-index:5;top:66px;right:max(12px,env(safe-area-inset-right));width:clamp(112px,15vw,166px);
+  padding:7px;border:1px solid #ffffff65;border-radius:4px;
+  background:linear-gradient(145deg,rgba(8,15,22,.88),rgba(26,35,43,.78));
+  box-shadow:0 5px 22px #0009;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);
+  color:#fff;pointer-events:auto;
+}
+.weapon-current{display:flex;align-items:center;gap:7px;padding:3px 4px 7px;border-bottom:1px solid #ffffff2b}
+.weapon-current>span{width:28px;text-align:center;font-size:22px;color:#f4d27b}
+.weapon-current>div{display:flex;flex-direction:column;min-width:0}
+.weapon-current b{font-size:10px;letter-spacing:.5px;white-space:nowrap}
+.weapon-current small{font-size:7px;color:#aabac2;letter-spacing:.45px}
+.weapon-slots{display:flex;flex-direction:column;gap:3px;padding-top:6px}
+.weapon-slots button{
+  min-height:27px;display:grid;grid-template-columns:15px 20px 1fr;align-items:center;gap:5px;
+  padding:3px 5px;border:1px solid transparent;border-radius:3px;background:#ffffff0b;color:#e9f0f3;text-align:left;
+}
+.weapon-slots button small{font-size:8px;color:#a9b9c1}
+.weapon-slots button span{font-size:13px;text-align:center}
+.weapon-slots button b{font-size:8px;font-weight:800;white-space:nowrap}
+.weapon-slots button.selected{background:linear-gradient(90deg,#9b7738aa,#d2b66b33);border-color:#e7cc7d;color:#fff}
+.weapon-cycle{display:flex;justify-content:flex-end;gap:5px;padding-top:5px}
+.weapon-cycle button{width:25px;height:21px;border:1px solid #ffffff45;border-radius:3px;background:#ffffff12;color:#fff;font-weight:900}
+.game-view canvas{image-rendering:auto;filter:saturate(1.08) contrast(1.035)}
+@media(max-height:520px){
+  .top-hud{min-height:40px;padding-top:5px;padding-bottom:4px}
+  .minimap{top:49px!important;width:96px!important;height:96px!important}
+  .status{top:150px!important;font-size:8px!important}
+  .weapon-hud{top:49px;width:108px;padding:5px}
+  .weapon-current{padding-bottom:4px}
+  .weapon-current>span{font-size:17px}
+  .weapon-slots button{min-height:22px;padding:2px 4px}
+  .weapon-slots button b{font-size:7px}
+  .weapon-cycle{padding-top:3px}
+}
+@media(max-width:650px){
+  .top-hud .brand b{font-size:10px}
+  .top-hud .brand small{font-size:7px}
+  .top-hud .world-clock-pill{display:none}
+  .weapon-hud{right:max(8px,env(safe-area-inset-right));width:108px}
+  .weapon-current b{font-size:9px}
+  .weapon-slots button{grid-template-columns:12px 16px 1fr;gap:3px}
+  .weapon-slots button b{font-size:7px}
+}
