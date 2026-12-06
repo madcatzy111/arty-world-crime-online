@@ -1637,7 +1637,7 @@ export function createFreshWorld(host) {
 
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
-    const isMintAsset=path.startsWith('mint/');
+    const isMintAsset=path.startsWith('mint/')||path.includes('hero/ema.glb');
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -1903,13 +1903,14 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
-    const heroFile='mint/pedestrian.glb';
+    const heroFile='hero/ema.glb';
     const playerSource=await loadModel(heroFile);
     if (!modelLoadActive) return;
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
       // Use one consistent, rigged CC0 Mint hero mesh for the player; do not mix in Kenney low-poly parts.
       styleImportedModel(avatar,heroFile);
+      avatar.userData.avatarSource='THEUNSEENVULGA EMA • CC0 • 76K tris';
       activePlayerAvatar=avatar;
       player.userData.avatarModel=avatar;
       applyImportedAvatarProfile(avatar,window.__artyProfile||{});
@@ -1917,7 +1918,7 @@ export function createFreshWorld(host) {
       player.add(avatar);
       preparePlayerRagdoll(avatar);
       loadPlayerAnimationSet(avatar);
-      console.info('[ArtyWorld] Unified rigged player avatar ready: Mint pedestrian GLB (1.82m)');
+      console.info('[ArtyWorld] Unified rigged player avatar ready: EMA GLB (1.82m, high-poly CC0)');
     } else {
       console.warn('[ArtyWorld] Mint pedestrian avatar unavailable; keeping one grouped startup silhouette instead of mixing low-poly assets.');
     }
