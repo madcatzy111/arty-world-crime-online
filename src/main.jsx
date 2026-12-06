@@ -45,6 +45,7 @@ function BuilderThumbnail({ type }) {
 function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
   const mapX=x=>(x+1000)/2000*1000;
   const mapY=z=>(z+950)/2400*1200;
+  const route3268X=z=>-980+160*((1250-z)/1510);
   const playerX=mapX(position.x),playerY=mapY(position.z);
   const playerRotation=(Number(position.yaw)||0)*180/Math.PI+180;
   const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
@@ -91,10 +92,10 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
       <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
-      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
-      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(-925)+' '+mapY(z)+'H'+mapX(-750)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
+      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
       <path d={'M'+mapX(-925)+' '+mapY(-78)+'H'+mapX(-900)} stroke="#343b40" strokeWidth="9" fill="none"/>
       <text x={mapX(-925)+12} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลักด้านนอก</text>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#258ca0" strokeWidth="18" fill="none"/>
@@ -103,6 +104,10 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(735)+'H1000'} stroke="#16849a" strokeWidth="24" fill="none"/>
       <path d={'M0 '+mapY(735)+'H1000'} stroke="#a8dce1" strokeWidth="2" fill="none"/>
       <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู • ทางเดินริมคลองและสะพานเชื่อม</text>
+      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
+      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#414b50" strokeWidth="24" fill="none"/>
+      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
+      <text x={mapX(route3268X(735))+20} y={mapY(735)-12} fill="#fff3bb" fontSize="11" fontWeight="bold">สะพานถนน 3268</text>
       <g opacity=".65">
         {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
       </g>
@@ -162,11 +167,11 @@ function Game() {
   useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.__artyGraphicsMode=graphicsMode;window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
-  useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
+  useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} window.__artyProfile=profile; window.dispatchEvent(new CustomEvent('game-profile-change',{detail:profile})); }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
   const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
-  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
+  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
   const chooseCharacterColor=(kind,color)=>{changeProfile({[kind]:color});window.dispatchEvent(new CustomEvent('game-change-character',{detail:{[kind]:color}}));setNotice('บันทึกการปรับแต่งตัวละครแล้ว');};
   const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
   useEffect(()=>{const arrived=()=>{setActiveMission('');setProfile(p=>({...p,cash:p.cash+750,xp:p.xp+100,completed:p.completed+1}));setNotice('ถึงจุดหมายแล้ว! ภารกิจสำเร็จ รับ ฿750 และ 100 XP');};window.addEventListener('game-mission-arrived',arrived);return()=>window.removeEventListener('game-mission-arrived',arrived);},[]);
@@ -1903,7 +1908,7 @@ renderer.render(scene,camera);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);setHint(active?'กำลังขับรถ • ใช้ปุ่มซ้ายขวาเพื่อเลี้ยว':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
   const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
-  const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะ...');};
+  const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
   useEffect(()=>{const onSpawn=e=>setNotice(e.detail?.ok?'เสกรถ '+e.detail.label+' สำเร็จแล้ว':(e.detail?.message||'เสกรถไม่สำเร็จ'));const onInteraction=e=>{if(e.detail?.message)setHint(e.detail.message);};window.addEventListener('game-vehicle-spawned',onSpawn);window.addEventListener('game-vehicle-interaction',onInteraction);return()=>{window.removeEventListener('game-vehicle-spawned',onSpawn);window.removeEventListener('game-vehicle-interaction',onInteraction);};},[]);
   // Pointer capture keeps each mobile control active during multi-touch gestures.
   const emitFreshInput=(key,down)=>window.dispatchEvent(new CustomEvent('game-fresh-input',{detail:{key,down}}));
@@ -1994,7 +1999,7 @@ renderer.render(scene,camera);
     </div>
     <footer className="bottom-hud"><span>ลากนิ้วด้านขวาเพื่อหมุนกล้องตามมือ • ลูกศร CAMERA บอกทิศที่กำลังหมุน</span><span>{driving?'รถ: จอยซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':'เดิน: จอยซ้ายเดินรอบทิศตามกล้อง • ปล่อยจอยแล้วหยุด • E ขึ้นรถ'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
-      <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button>
+      <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button>{isGameAdmin&&<button onClick={()=>setPanel('admin-vehicles')}><b>🚘</b> เสกรถ</button>}
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>
     </nav>
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
