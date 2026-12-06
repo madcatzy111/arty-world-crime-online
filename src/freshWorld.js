@@ -958,6 +958,68 @@ export function createFreshWorld(host) {
       makeBuilding(x,z+23,pattern%2?'house':'shop',buildingIndex++);
     }
   }
+  // Southern Bang Pu extension: a connected mixed-use neighbourhood beyond the canal.
+  // Streets are laid out first; every building footprint is set well inside its block.
+  const southRoadXs=[-540,-360,-180,0,180,360,540];
+  const southRoadZs=[850,980,1110,1240,1370];
+  const southRoadLength=520;
+  const southSidewalkMat=mat(0xb8b9b2,0.96);
+  for(const x of southRoadXs){
+    const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
+    addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
+    for(const side of [-1,1]){
+      const walk=makeEditableMapGroup('ฟุตบาทชุมชนฝั่งใต้คลอง','south-walk-v-'+x+'-'+side,x+side*7.35,1110);
+      addBox(2.35,0.14,southRoadLength-4,southSidewalkMat,0,0.02,0,walk,false);
+    }
+  }
+  for(const z of southRoadZs){
+    const road=makeEditableMapGroup('ถนนแนวนอนชุมชนฝั่งใต้คลอง','south-grid-horizontal-'+z,0,z);
+    addBox(1080,0.22,9,asphalt,0,-0.13,0,road,false);
+    for(const side of [-1,1]){
+      const walk=makeEditableMapGroup('ฟุตบาทชุมชนฝั่งใต้คลอง','south-walk-h-'+z+'-'+side,0,z+side*7.35);
+      addBox(1076,0.14,2.35,southSidewalkMat,0,0.02,0,walk,false);
+    }
+    for(let x=-520;x<=520;x+=180){
+      for(let stripe=-3;stripe<=3;stripe++){
+        addBox(1.35,0.035,9,roadMark,x+stripe*2,0.025,z,scene,false);
+      }
+    }
+  }
+  // Four grounded buildings per block turn the previously open land into a lived-in district.
+  const southBlockXs=[-450,-270,-90,90,270,450];
+  const southBlockZs=[915,1045,1175,1305];
+  for(let row=0;row<southBlockZs.length;row++){
+    for(let col=0;col<southBlockXs.length;col++){
+      const cx=southBlockXs[col],cz=southBlockZs[row];
+      const lot=(row*7+col*3)%12;
+      const kinds=lot===0?'shop':lot===5?'apartment':lot===9?'tower':'house';
+      const lotKinds=[kinds,lot%4===1?'shop':'house',lot%6===2?'apartment':'house',lot%8===3?'shop':'house'];
+      const spots=[[-42,-28],[42,-28],[-42,28],[42,28]];
+      for(let n=0;n<spots.length;n++){
+        const [ox,oz]=spots[n];
+        makeBuilding(cx+ox,cz+oz,lotKinds[n],buildingIndex++);
+      }
+    }
+  }
+  // Roadside streetlights follow the new grid at regular intervals, clear of the footpaths.
+  const southLampMat=mat(0xffdf9b,0.38,{emissive:0xffb85d,emissiveIntensity:1.05});
+  const southLampMetal=mat(0x465158,0.56,{metalness:0.48});
+  for(const x of southRoadXs){
+    for(let z=890;z<=1330;z+=110){
+      const pole=new THREE.Group();
+      pole.name='เสาไฟถนนชุมชนฝั่งใต้คลอง';
+      pole.position.set(x+9.4,0,z);
+      pole.userData={editorSelectable:true,editorKind:'streetlight',editorLabel:'เสาไฟถนนชุมชน',editorKey:'south-streetlight:'+x+':'+z,editorNoOverlap:true,worldSolid:false};
+      const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.09,.14,6.8,10),southLampMetal);
+      shaft.position.y=3.4;shaft.castShadow=!mobile;pole.add(shaft);
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.35,.1,.1),southLampMetal);
+      arm.position.set(.56,6.55,0);pole.add(arm);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(.62,.16,.34),southLampMat);
+      head.position.set(1.12,6.45,0);pole.add(head);
+      scene.add(pole);
+    }
+  }
+
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
   // Reuse shared geometry and batch all city trees into a handful of instanced draw calls.
@@ -2412,7 +2474,7 @@ export function createFreshWorld(host) {
     // CC0-style free locomotion: one analog stick controls both heading and forward/reverse travel.
     // A/D or left/right stick rotate continuously; W/S or stick vertical moves along the facing direction.
     const forwardInput=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
-    const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
+    const turn=THREE.MathUtils.clamp((keys.KeyA||keys.ArrowLeft?1:0)-(keys.KeyD||keys.ArrowRight?1:0)-touchMove.x,-1,1);
     // On foot, steering itself is the walk command: hold left/right to turn and walk,
     // release the steering control to stop. W/S remains available for deliberate movement.
     const forward=activeVehicle?forwardInput:(turn!==0?1:forwardInput);
@@ -2449,7 +2511,7 @@ export function createFreshWorld(host) {
       const targetVelocity=direction.multiplyScalar(moveSpeed);
       const response=forward!==0?18:24;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
-      if(forward===0)playerVelocity.multiplyScalar(Math.exp(-16*dt));
+      if(forward===0)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
       const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
       if(hitBuilding)playerVelocity.multiplyScalar(.12);
