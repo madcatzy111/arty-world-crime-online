@@ -1000,11 +1000,13 @@ export function createFreshWorld(host) {
     {x:202.5,z:645,rx:24,rz:28},
     {x:652.5,z:245,rx:24,rz:29},{x:-652.5,z:545,rx:24,rz:29}
   ];
-  const housePlots=[];
+  const housePlots=[],premiumHousePlots=[];
   for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,82]){
     const z=block+offset,px=x+side*14.2;
     if(amenityParcels.some(p=>Math.abs(px-p.x)<p.rx&&Math.abs(z-p.z)<p.rz))continue;
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
+    const plotIndex=housePlots.length+premiumHousePlots.length;
+    if(plotIndex%32===0){premiumHousePlots.push({x:px,z,side,shop,variant:plotIndex%4});continue;}
     housePlots.push({x:px,z,side,shop});
   }
   const houseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(14,5.4,20),mat(0xd2c2a6,0.96),housePlots.length);
@@ -1313,26 +1315,52 @@ export function createFreshWorld(host) {
     });
   }
 
-  let playerMixer=null,playerWalkAction=null,playerWalkBones=[];
+  let playerMixer=null,playerWalkAction=null,playerWalkBones=[],playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='',playerOneShot=false;
+  const playPlayerAction=(name,oneShot=false)=>{
+    if(!playerMixer)return;
+    const fallback=name==='cover'?'crouch':name==='run'?'walk':'idle';
+    const next=playerActions[name]||playerActions[fallback]||playerWalkAction;
+    if(!next)return;
+    if(next===activePlayerAction&&activePlayerActionName===name)return;
+    activePlayerAction?.fadeOut(.12);
+    next.reset().fadeIn(.14);
+    next.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
+    next.clampWhenFinished=oneShot;
+    next.play();
+    activePlayerAction=next;activePlayerActionName=name;playerOneShot=oneShot;
+  };
   async function populateImportedModels() {
-    // Prioritize the player hero: replace the temporary capsule before loading the city props.
-    const heroFile='mint/pedestrian.glb';
-    const fallbackFile='kenney/characters/k-blocky-characters-character-a.glb';
+    const heroFile='animated-player.glb';
+    const fallbackFile='mint/pedestrian.glb';
     const preferredHero=await loadModel(heroFile);
     if (!modelLoadActive) return;
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
       const heroClips=modelAnimations.get(preferredHero?heroFile:fallbackFile)||[];
-      const walkClip=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
-      if(walkClip){playerMixer=new THREE.AnimationMixer(avatar);playerWalkAction=playerMixer.clipAction(walkClip);playerWalkAction.play();playerWalkAction.paused=true;}
-      avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/i.test(node.name)?0:Math.PI});});
+      const findClip=patterns=>heroClips.find(clip=>patterns.some(pattern=>pattern.test(clip.name)));
+      const clipSet={
+        idle:findClip([/idle/i,/stand/i]),
+        walk:findClip([/walk/i,/walking/i,/locomotion/i]),
+        run:findClip([/run/i,/sprint/i,/jog/i]),
+        jump:findClip([/jump/i,/leap/i]),
+        punch:findClip([/punch/i,/attack/i,/melee/i]),
+        crouch:findClip([/crouch/i,/sneak/i,/duck/i]),
+        cover:findClip([/cover/i,/aim/i,/lean/i])||findClip([/crouch.*idle/i,/idle.*crouch/i])
+      };
+      if(heroClips.length){
+        playerMixer=new THREE.AnimationMixer(avatar);
+        for(const [name,clip] of Object.entries(clipSet))if(clip)playerActions[name]=playerMixer.clipAction(clip);
+        playerWalkAction=playerActions.walk||null;
+        playPlayerAction('idle');
+      }
+      avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\\.l\\b|_l\\b/i.test(node.name)?0:Math.PI});});
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
       hair.visible=false;
       player.add(avatar);
-      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (1.82m)':'Kenney fallback (1.82m)');
+      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Quaternius CC0 animated hero (1.82m)':'Mint pedestrian fallback (1.82m)','clips:',heroClips.map(clip=>clip.name));
     }
     if (!modelLoadActive) return;
 
@@ -1361,6 +1389,15 @@ export function createFreshWorld(host) {
       ['quaternius/house-1.glb',-90,245,7.8,Math.PI],
       ['quaternius/house-2.glb',90,245,7.8,0]
     ];
+    for(const plot of premiumHousePlots){
+      let file='quaternius/house-1.glb',height=11.5;
+      if(plot.shop){file='mint/storefront-row.glb';height=13;}
+      else if(plot.variant===0){file='mint/thai-stilt-house.glb';height=11;}
+      else if(plot.variant===1){file='quaternius/house-2.glb';height=11.5;}
+      else if(plot.variant===2){file='mint/apartment.glb';height=15;}
+      const rotation=plot.side>0?Math.PI/2:-Math.PI/2;
+      buildings.push([file,plot.x,plot.z,height,rotation,true]);
+    }
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
