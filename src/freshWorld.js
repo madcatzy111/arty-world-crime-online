@@ -372,15 +372,29 @@ export function createFreshWorld(host) {
   }
   // Realistic sagging overhead service cables between pole spans. Each span is split into
   // short Catmull-Rom curves so the lines droop gently and never become a rigid flat grid.
+  const utilityCableVertices=[];
   function addCableSpan(a,b,count=3){
     for(let wire=0;wire<count;wire++){
-      const side=(wire-1)*0.62;
-      const start=new THREE.Vector3(a.x+side,8.78-wire*0.22,a.z);
-      const end=new THREE.Vector3(b.x+side,8.78-wire*0.22,b.z);
-      const mid=new THREE.Vector3((start.x+end.x)/2,7.95-wire*0.22,(start.z+end.z)/2);
-      const curve=new THREE.CatmullRomCurve3([start,mid,end]);
-      const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,8,wire===0?0.045:0.028,5,false),utilityWire);
-      cable.castShadow=false;cable.receiveShadow=false;scene.add(cable);
+      const side=(wire-1)*0.62,baseY=8.78-wire*0.22;
+      const x1=a.x+side,z1=a.z,x2=b.x+side,z2=b.z;
+      const dx=x2-x1,dz=z2-z1;
+      const length=Math.hypot(dx,dz)||1;
+      const sag=0.82;
+      const points=[];
+      for(let segment=0;segment<=6;segment++){
+        const t=segment/6;
+        points.push(new THREE.Vector3(
+          x1+dx*t,
+          baseY-sag*4*t*(1-t),
+          z1+dz*t
+        ));
+      }
+      for(let segment=0;segment<6;segment++){
+        utilityCableVertices.push(
+          points[segment].x,points[segment].y,points[segment].z,
+          points[segment+1].x,points[segment+1].y,points[segment+1].z
+        );
+      }
     }
   }
   // Parallel cable bundles over each east-west street and the long residential sois.
@@ -391,6 +405,12 @@ export function createFreshWorld(host) {
     addCableSpan({x,z:-99},{x:x+80,z:-99},4);
     addCableSpan({x,z:-57},{x:x+80,z:-57},4);
   }
+  // One GPU draw call for the complete overhead cable network keeps the city performant on phones.
+  const utilityCableGeometry=new THREE.BufferGeometry();
+  utilityCableGeometry.setAttribute('position',new THREE.Float32BufferAttribute(utilityCableVertices,3));
+  const utilityCableMesh=new THREE.LineSegments(utilityCableGeometry,new THREE.LineBasicMaterial({color:0x252d31}));
+  utilityCableMesh.frustumCulled=false;
+  scene.add(utilityCableMesh);
   // Real recessed canals with moving surface texture and visible concrete embankments.
   const waterCanvas=document.createElement('canvas');waterCanvas.width=512;waterCanvas.height=256;
   const waterCtx=waterCanvas.getContext('2d');
