@@ -241,8 +241,16 @@ export function createFreshWorld(host) {
     return texture;
   }
 
+  // Reuse box geometries for repeated road markings, curbs, furniture and building details.
+  const boxGeometryCache=new Map();
+  const getBoxGeometry=(w,h,d)=>{
+    const key=w+'|'+h+'|'+d;
+    let geometry=boxGeometryCache.get(key);
+    if(!geometry){geometry=new THREE.BoxGeometry(w,h,d);boxGeometryCache.set(key,geometry);}
+    return geometry;
+  };
   const addBox = (w,h,d,material,x,y,z, parent=scene, cast=true) => {
-    const mesh = new THREE.Mesh(new THREE.BoxGeometry(w,h,d), material);
+    const mesh = new THREE.Mesh(getBoxGeometry(w,h,d), material);
     mesh.position.set(x,y,z);
     mesh.castShadow = cast;
     mesh.receiveShadow = true;
@@ -1689,13 +1697,16 @@ export function createFreshWorld(host) {
   let raf=0;
   let contextLost=false;
   let runtimePanel=null;
+  let lastRenderStats={calls:0,triangles:0,geometries:0,textures:0};
+  let gpuLimits={maxTextureSize:'unknown',maxRenderbufferSize:'unknown'};
+  try{const gl=renderer.getContext();gpuLimits={maxTextureSize:gl.getParameter(gl.MAX_TEXTURE_SIZE),maxRenderbufferSize:gl.getParameter(gl.MAX_RENDERBUFFER_SIZE)};}catch{}
   const showRuntimePanel=message=>{
     if(!runtimePanel){runtimePanel=document.createElement('div');runtimePanel.style.cssText='position:absolute;z-index:9999;inset:12px 12px auto 12px;padding:14px;border:1px solid #ffb45c;border-radius:12px;background:rgba(12,18,25,.96);color:#fff;font:14px/1.55 sans-serif;white-space:pre-wrap;pointer-events:auto';host.appendChild(runtimePanel);}
     runtimePanel.textContent=message;
   };
   const onContextLost=event=>{
     event.preventDefault();contextLost=true;cancelAnimationFrame(raf);
-    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม');
+    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
   };
   const onContextRestored=()=>{
     try{contextLost=false;renderer.resetState();resize();if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;raf=requestAnimationFrame(animate);}
@@ -1879,9 +1890,10 @@ export function createFreshWorld(host) {
       }
     }
     renderer.render(scene,camera);
+    lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
     }catch(error){
       cancelAnimationFrame(raf);
-      showRuntimePanel('เกมหยุดระหว่างประมวลผลฉาก 3D: '+String(error?.message||error)+'\nกรุณาถ่ายภาพหน้าจอนี้ส่งกลับมาเพื่อตรวจสอบ');
+      showRuntimePanel('เกมหยุดระหว่างประมวลผลฉาก 3D: '+String(error?.message||error)+'\n'+String(error?.stack||'').slice(0,1800)+'\n\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+' | Geometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nกรุณาถ่ายภาพหน้าจอนี้ส่งกลับมาเพื่อตรวจสอบ');
     }
   };
   animate();
