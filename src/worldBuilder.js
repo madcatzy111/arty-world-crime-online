@@ -105,7 +105,7 @@ function makeAsset(type,ghost=false){
       const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=96;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle=type==='seven'?'#168b4b':type==='bigc'?'#1558a6':type==='lotus'?'#a52a79':'#203744';signCtx.fillRect(0,0,512,96);signCtx.fillStyle='#ffffff';signCtx.font='bold 54px sans-serif';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(type==='seven'?'24 HOURS':type==='bigc'?'HYPERMARKET':type==='lotus'?'SUPERMARKET':type==='goldshop'?'GOLD':type==='laundry'?'24H LAUNDRY':type==='phone'?'PHONE SERVICE':type==='restaurant'?'THAI FOOD':def.label.toUpperCase(),256,48);const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(def.w*.78,.36),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));sign.position.set(0,h-.72,frontZ+.37);group.add(sign);
       if(type==='seven'){box(group,def.w*.9,.18,.18,mat(0x159b59),0,h-1.05,frontZ+.16);box(group,def.w*.9,.18,.18,mat(0xd9483e),0,h-1.28,frontZ+.16);}
       // Detailed interior furniture is attached to the same walk-in shell, not floating props.
-      const shelfMat=mat(0x9b8062,.72),productMat=mat(0xd1a34f,.58),coolerMat=mat(0x9bc8d2,.28,.18),steel=mat(0x89979a,.4,.62);
+      const shelfMat=mat(0x9b8062,.72),coolerMat=mat(0x9bc8d2,.28,.18),steel=mat(0x89979a,.4,.62);
       if(['seven','bigc','lotus','freshmarket'].includes(type)){
         const rows=type==='seven'?2:3;
         for(let row=0;row<rows;row++){
@@ -137,6 +137,18 @@ function makeAsset(type,ghost=false){
       }
       if(type==='freshmarket'){
         for(let row=0;row<2;row++)for(let i=0;i<3;i++){const x=-def.w*.28+i*def.w*.28,z=-def.d*.2+row*def.d*.38;box(group,def.w*.2,1.15,def.d*.18,mat([0x9d6843,0x718c54,0xb34c3c][i]),x,.65,z);for(let j=0;j<4;j++){const produce=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat([0xd5a83e,0x6b9a4b,0xc54e3e][(i+j)%3]));produce.position.set(x-.6+j*.4,1.38,z);group.add(produce);}}
+      }
+      if(type==='school'){
+        for(let row=0;row<3;row++)for(let col=0;col<4;col++){const x=-def.w*.32+col*def.w*.21,z=-def.d*.25+row*def.d*.27;box(group,2.1,.16,1.0,shelfMat,x,.95,z);box(group,.12,.8,.12,steel,x-.8,.5,z);box(group,.12,.8,.12,steel,x+.8,.5,z);box(group,1.2,.12,.55,mat(0x426b91),x,1.65,z);}
+        box(group,def.w*.72,.16,1.1,shelfMat,0,1.0,def.d*.34);
+      }
+      if(type==='hospital'){
+        for(let row=0;row<2;row++)for(let col=0;col<3;col++){const x=-def.w*.3+col*def.w*.3,z=-def.d*.22+row*def.d*.42;box(group,3.2,.28,1.4,trim,x,.62,z);box(group,3.0,.12,1.25,mat(0xdce8ec),x,.84,z);box(group,.14,1.2,.14,steel,x-1.35,1.1,z);}
+        box(group,def.w*.45,1.0,1.1,shelfMat,0,.55,def.d*.34);
+      }
+      if(type==='police'){
+        for(let i=0;i<3;i++){const x=-def.w*.28+i*def.w*.28;box(group,3.2,1.0,1.2,shelfMat,x,.55,-def.d*.2);box(group,2.8,.08,1.0,glass,x,1.1,-def.d*.2);}
+        box(group,def.w*.55,1.0,1.0,trim,0,.55,def.d*.3);
       }
       if(type==='goldshop'){box(group,def.w*.5,.22,.12,mat(0xd6a92d,.25,.7),0,2.3,frontZ+.2);}
       if(type==='phone'||type==='laundry'||type==='restaurant'){for(let x=-2;x<=2;x+=2)box(group,.8,.8,.3,trim,x,1.3,frontZ+.2);}
