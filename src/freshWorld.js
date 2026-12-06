@@ -959,18 +959,49 @@ export function createFreshWorld(host) {
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
   }
+  // Give the small corner shops in residential rows real street-facing shopfronts.
+  for(const p of housePlots){
+    if(!p.shop)continue;
+    const frontX=p.x-p.side*7.18;
+    const fascia=new THREE.Mesh(new THREE.BoxGeometry(12.8,0.42,0.5),mat([0x2875a5,0xb88a2e,0x278b91,0xa34d3d][Math.abs(Math.round(p.x))%4],0.42));
+    fascia.position.set(frontX,5.15,p.z);scene.add(fascia);
+    addBox(5.8,2.4,0.16,darkGlass,frontX,2.0,p.z,scene,false);
+    addBox(0.16,2.5,0.2,mat(0xe1ddd1,0.65),frontX,2.0,p.z,scene,false);
+    addBox(13.5,0.18,2.2,mat(0x9c7951,0.62),frontX,4.55,p.z,scene,false);
+  }
   function makeRetailAnchor(x,z,w,d,label,brandColor,subtitle,accent){
-    addBox(w+1.5,0.22,d+4,concrete,x,-0.02,z,scene,false);
-    addBox(w,7.2,d,mat(0xe7e4d9,0.92),x,3.6,z,scene,true);
-    addBox(w+1,0.65,d+1,mat(0x5e6668,0.82),x,7.35,z,scene,false);
-    addBox(w,1.0,0.42,mat(brandColor,0.42),x,6.55,z+d/2+0.23,scene,false);
-    addBox(w*0.72,3.3,0.22,darkGlass,x,2.05,z+d/2+0.12,scene,false);
-    for(let i=0;i<5;i++)addBox(0.16,3.4,0.28,mat(0xd8d8ce,0.72),x-w*0.36+i*w*0.18,2.05,z+d/2+0.28,scene,false);
-    makeCitySign(x,8.65,z+d/2+0.42,w*0.82,2.25,label,brandColor,'#ffffff',subtitle);
-    if(accent)addBox(w*0.9,0.34,0.5,mat(accent,0.42),x,5.95,z+d/2+0.3,scene,false);
-    // Loading doors and a small service canopy on the rear wall.
-    addBox(w*0.24,3.8,0.2,mat(0x8c9695,0.85),x-w*0.27,2,z-d/2-0.12,scene,false);
-    addBox(w*0.28,0.35,5.5,mat(0x747d7d,0.8),x,6.4,z-d/2-2.5,scene,false);
+    // Realistic low-rise Thai big-box / convenience storefront with a paved forecourt.
+    const isSeven=label==='7-ELEVEN',isBigC=label==='BIG C';
+    const wallHeight=isSeven?6.5:8.2,roofY=wallHeight+0.25,front=z+d/2;
+    addBox(w+3,0.24,d+6,concrete,x,-0.02,z,scene,false);
+    addBox(w,wallHeight,d,mat(0xe8e6dd,0.94),x,wallHeight/2,z,scene,true);
+    addBox(w+1.2,0.72,d+1.2,mat(0x515c61,0.82),x,roofY,z,scene,false);
+    // Continuous glazed shopfront split into display windows and a central automatic entrance.
+    addBox(w*0.78,3.05,0.18,darkGlass,x,2.05,front+0.12,scene,false);
+    for(let i=0;i<7;i++)addBox(0.14,3.18,0.25,mat(0xd8ddd8,0.7),x-w*0.39+i*w*0.13,2.05,front+0.26,scene,false);
+    addBox(w*0.15,2.55,0.12,mat(0x9bc5ca,0.48),x,1.85,front+0.34,scene,false);
+    addBox(0.12,2.55,0.18,mat(0xe4e8e4,0.65),x,1.85,front+0.43,scene,false);
+    // Brand fascia and layered colour bands, aligned to the roofline rather than floating above it.
+    addBox(w+0.2,1.05,0.48,mat(brandColor,0.35),x,wallHeight-0.55,front+0.22,scene,false);
+    if(isSeven){
+      addBox(w+0.3,0.24,0.52,mat(0xe62d38,0.32),x,wallHeight-0.05,front+0.25,scene,false);
+      addBox(w+0.3,0.24,0.52,mat(0x087b45,0.32),x,wallHeight-1.1,front+0.25,scene,false);
+      addBox(w*0.52,0.32,0.35,mat(0xf4f0df,0.25),x,wallHeight-0.56,front+0.53,scene,false);
+    }else if(isBigC){
+      addBox(w+0.3,0.28,0.52,mat(0x145da0,0.32),x,wallHeight-0.05,front+0.25,scene,false);
+      addBox(w+0.3,0.28,0.52,mat(0xe6b92f,0.32),x,wallHeight-1.08,front+0.25,scene,false);
+    }else{
+      addBox(w+0.3,0.25,0.52,mat(0x48a84b,0.32),x,wallHeight-0.05,front+0.25,scene,false);
+      addBox(w+0.3,0.25,0.52,mat(0x9c267e,0.32),x,wallHeight-1.08,front+0.25,scene,false);
+    }
+    makeCitySign(x,wallHeight-0.55,front+0.58,w*0.78,0.78,label,brandColor,'#ffffff',subtitle);
+    // Side wall service doors, rear loading apron and a projecting entrance canopy.
+    addBox(w*0.25,3.5,0.2,mat(0x899493,0.82),x-w*0.28,1.8,z-d/2-0.14,scene,false);
+    addBox(w*0.36,0.32,5.8,mat(0x687578,0.78),x,wallHeight-0.35,front+2.1,scene,false);
+    for(const dx of [-w*0.42,w*0.42])addBox(0.24,wallHeight*0.75,0.24,mat(0xc5c8c1,0.78),x+dx,wallHeight*0.38,z,scene,false);
+    // Roof-mounted HVAC units and a small delivery/loading detail.
+    for(let i=0;i<2;i++)addBox(2.4,0.8,2.0,mat(0x9ba3a0,0.82),x-w*0.22+i*w*0.44,wallHeight+0.85,z-d*0.2,scene,false);
+    addBox(w*0.32,0.22,5.2,mat(0x777f80,0.8),x,0.14,z-d/2-3.2,scene,false);
   }
   function makeShopUnit(x,z,label,color){
     addBox(27,0.18,27,concrete,x,-0.04,z,scene,false);
@@ -979,7 +1010,12 @@ export function createFreshWorld(host) {
     addBox(21,0.72,0.34,mat(color,0.48),x,5.75,z+10.15,scene,false);
     addBox(17,3.15,0.18,darkGlass,x,2.05,z+10.12,scene,false);
     for(const dx of [-7,-2,3,8])addBox(0.15,3.2,0.24,mat(0xe1ddd1,0.7),x+dx,2.05,z+10.28,scene,false);
-    makeCitySign(x,7.7,z+10.42,18,1.75,label,color);
+    makeCitySign(x,6.95,z+10.42,18,1.45,label,color);
+    // Individual roller shutter, glass display panels and striped awning make each unit read as a Thai shophouse.
+    addBox(5.2,2.65,0.22,mat(0x8c9695,0.78),x-5.2,1.42,z+10.32,scene,false);
+    addBox(5.6,2.7,0.16,darkGlass,x+3.6,1.55,z+10.34,scene,false);
+    addBox(20,0.28,2.0,mat(color,0.45),x,4.35,z+11.2,scene,false);
+    for(let i=0;i<5;i++)addBox(0.12,0.3,1.95,mat(0xf0eee4,0.5),x-8+i*4,4.35,z+11.26,scene,false);
     addBox(4.4,2.7,0.18,mat(0x6d7778,0.82),x+7.2,1.55,z-10.12,scene,false);
   }
   function makeMotorcycle(x,z,rotation=0,color=0x252a2e){
