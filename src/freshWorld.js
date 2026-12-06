@@ -67,9 +67,9 @@ export function createFreshWorld(host) {
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,20),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
-  scene.add(skyDome);
+  skyDome.userData.dynamic=true;scene.add(skyDome);
   const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,24,16),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
-  sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
+  sunDisc.position.set(-360,260,-720);sunDisc.userData.dynamic=true;scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
   const cloudGeo=new THREE.SphereGeometry(9,mobile?8:12,mobile?6:8);
@@ -79,6 +79,7 @@ export function createFreshWorld(host) {
       const puff=new THREE.Mesh(cloudGeo,cloudMat);
       puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
     }
+    cloud.userData.dynamic=true;
     cloud.position.set(((i*137)%1100)-550,126+(i%5)*15,-240-((i*83)%850));
     cloud.userData.drift=1.1+(i%4)*0.22;
     scene.add(cloud);cloudGroups.push(cloud);
@@ -283,6 +284,45 @@ export function createFreshWorld(host) {
     mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   };
+  // Batch static meshes across otherwise-static groups into shared instanced draw calls.
+  // Dynamic actors, animated sky/clouds, LOD-managed buildings and imported models stay independent.
+  function batchStaticMeshes(){
+    scene.updateMatrixWorld(true);
+    const buckets=new Map(),removeAfter=[];
+    scene.traverse(object=>{
+      if(!object.isMesh||object.isInstancedMesh||object.isSkinnedMesh||object.morphTargetInfluences)return;
+      if(object.userData?.dynamic||object.userData?.lodManaged||object.userData?.groundCollider)return;
+      if(!object.visible||object.renderOrder!==0||object.onBeforeRender!==THREE.Object3D.prototype.onBeforeRender)return;
+      const material=object.material;
+      if(!material||Array.isArray(material)||(!material.isMeshStandardMaterial&&!material.isMeshBasicMaterial)||material.transparent||material.opacity<1||material.depthWrite===false)return;
+      if(object.geometry?.morphAttributes&&Object.keys(object.geometry.morphAttributes).length)return;
+      let ancestor=object.parent,blocked=false;
+      while(ancestor&&ancestor!==scene){
+        if(ancestor.userData?.dynamic||ancestor.userData?.lodManaged){blocked=true;break;}
+        ancestor=ancestor.parent;
+      }
+      if(blocked)return;
+      const key=object.geometry.uuid+'|'+material.uuid+'|'+object.renderOrder;
+      let bucket=buckets.get(key);
+      if(!bucket){bucket={geometry:object.geometry,material,renderOrder:object.renderOrder,items:[]};buckets.set(key,bucket);}
+      bucket.items.push({object,matrix:object.matrixWorld.clone()});
+    });
+    let batches=0,meshes=0;
+    for(const bucket of buckets.values()){
+      if(bucket.items.length<2)continue;
+      const batch=new THREE.InstancedMesh(bucket.geometry,bucket.material,bucket.items.length);
+      batch.name='Batched static city geometry';batch.count=bucket.items.length;
+      batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=false;batch.renderOrder=bucket.renderOrder;
+      for(let i=0;i<bucket.items.length;i++){
+        batch.setMatrixAt(i,bucket.items[i].matrix);
+        removeAfter.push(bucket.items[i].object);
+      }
+      batch.instanceMatrix.setUsage(THREE.StaticDrawUsage);batch.instanceMatrix.needsUpdate=true;
+      scene.add(batch);batches++;meshes+=bucket.items.length;
+    }
+    for(const object of removeAfter)if(object.parent)object.parent.remove(object);
+    return {batches,meshes};
+  }
   function flushBoxBatches(){
     if(boxBatchesFlushed)return;
     boxBatchesFlushed=true;
@@ -705,6 +745,7 @@ export function createFreshWorld(host) {
     const detailVisible=isWithinInitialView(x,z,buildingDetailDistance);
     group.visible=detailVisible;
     proxy.visible=!detailVisible&&isWithinInitialView(x,z,buildingProxyDistance);
+    group.userData.lodManaged=true;proxy.userData.lodManaged=true;
     distanceManagedBuildings.push({detail:group,proxy,x,z,detailDistance:buildingDetailDistance,proxyDistance:buildingProxyDistance});
     scene.add(group);scene.add(proxy);
     return group;
@@ -1188,6 +1229,7 @@ export function createFreshWorld(host) {
       model.position.z=z;
       model.rotation.y=rotation;
       const path=file.toLowerCase();
+      model.userData.lodManaged=true;
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
         path.includes('/vehicles/') || path.includes('sedan') ? (mobile?170:230) : (mobile ? 210 : 300);
@@ -1643,7 +1685,7 @@ export function createFreshWorld(host) {
 
   // Parked vehicles establish scale and a recognisable street scene.
   function makeCar(x,z,color) {
-    const g=new THREE.Group();
+    const g=new THREE.Group();g.userData.dynamic=true;
     addBox(2.5,0.85,4.8,mat(color,0.48,{metalness:0.25}),0,0.9,0,g);
     addBox(2.0,0.8,2.4,glass,0,1.65,-0.15,g);
     const headlamp=mat(0xfff1c5,0.28,{emissive:0xffe5a0,emissiveIntensity:0.35});
@@ -1708,7 +1750,7 @@ export function createFreshWorld(host) {
   makeThaiSign(40,610,'เมืองใหม่บางพลี 6','เชื่อมต่อบางเสาธง',-Math.PI/2);
 
   // Player avatar: capsule-like body and head, visible immediately at spawn.
-  const player = new THREE.Group();
+  const player = new THREE.Group();player.userData.dynamic=true;
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,4,8),mat(0x243d58));
   body.position.y=1.05; body.castShadow=true; player.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,12,10),mat(0xc98f6d));
@@ -1751,8 +1793,10 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('pointerup',onPointerUp);
   renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
-  // Flush static box batches after the full city, landmarks, vehicles and furniture are created.
+  // Flush repeated boxes first, then batch the remaining static city props across parent groups.
   flushBoxBatches();
+  const staticBatchStats=batchStaticMeshes();
+  console.info('[ArtyWorld] Static scene batches:',staticBatchStats.batches,'from',staticBatchStats.meshes,'meshes');
 
   const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
