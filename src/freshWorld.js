@@ -1347,7 +1347,7 @@ export function createFreshWorld(host) {
       ];
       playerMixer=new THREE.AnimationMixer(avatar);
       const loaded=await Promise.all(specs.map(async([key,patterns])=>{
-        const file=files.find(entry=>patterns.some(pattern=>pattern.test(entry.name))&&!/mannequin|character/i.test(entry.name));
+        const file=patterns.map(pattern=>files.find(entry=>pattern.test(entry.name)&&!/mannequin|character/i.test(entry.name))).find(Boolean);
         if(!file)return [key,null];
         const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
         const sourceClip=(gltf.animations||[]).find(clip=>patterns.some(pattern=>pattern.test(clip.name)))||(gltf.animations||[])[0];
