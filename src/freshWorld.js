@@ -2565,7 +2565,7 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if(e.code==='KeyE'||String(e.key||'').toLowerCase()==='e'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;};
   const onFreshAction=e=>{
     const {action,down=true}=e.detail||{};
@@ -2767,14 +2767,18 @@ export function createFreshWorld(host) {
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       if(inputLength>0.001){
+        // The positive X stick axis means right, negative X means left.
+        // Camera-relative heading follows that same sign convention with no inversion.
         const targetHeading=Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-13.5*dt));
+        playerYaw+=headingDelta*(1-Math.exp(-10.5*dt));
       }
       direction.set(moveX,0,moveZ);
-      const targetVelocity=direction.multiplyScalar(moveSpeed);
+      // True analog speed: stick displacement controls walking pace, not just direction.
+      // A small nudge gives a slow walk; pushing to the rim reaches full run/walk speed.
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
-      const response=inputLength>0.001?13.5:7.2;
+      const targetVelocity=direction.multiplyScalar(moveSpeed*analogMagnitude);
+      const response=inputLength>0.001?10.5:8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(inputLength<=0.001&&playerVelocity.lengthSq()<0.0025)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
