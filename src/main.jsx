@@ -137,6 +137,14 @@ function DistrictPlanMap(){
   </div>;
 }
 
+const WEAPON_OPTIONS=[
+  {id:'unarmed',label:'มือเปล่า',icon:'✊',slot:'Q'},
+  {id:'pistol',label:'Pistol',icon:'🔫',slot:'1'},
+  {id:'smg',label:'SMG',icon:'▰',slot:'2'},
+  {id:'shotgun',label:'Shotgun',icon:'━',slot:'3'},
+  {id:'rifle',label:'Assault Rifle',icon:'▰',slot:'4'}
+];
+
 function Game() {
   const mountRef = useRef(null);
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
@@ -158,6 +166,17 @@ function Game() {
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
   useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
+  const [weaponIndex,setWeaponIndex]=useState(1);
+  const selectWeapon=index=>{
+    const next=(Number(index)+WEAPON_OPTIONS.length)%WEAPON_OPTIONS.length;
+    setWeaponIndex(next);
+    window.dispatchEvent(new CustomEvent('game-weapon-select',{detail:{index:next}}));
+  };
+  useEffect(()=>{
+    const onWeapon=e=>setWeaponIndex(Math.max(0,Math.min(WEAPON_OPTIONS.length-1,Number(e.detail?.index)||0)));
+    window.addEventListener('game-weapon-selected',onWeapon);
+    return()=>window.removeEventListener('game-weapon-selected',onWeapon);
+  },[]);
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
@@ -1932,15 +1951,20 @@ renderer.render(scene,camera);
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <header className="top-hud">
-      <div className="player-card"><div className="avatar">KC</div><div className="player-info"><b>KHAHA BANHPHIL CITY</b><small>OPEN WORLD • THAI CITY DISTRICT • LV. 01</small><div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div></div></div>
-      <div className="server-pill"><i/> KHEHA BANG PHLI • SAMUT PRAKAN</div>
+      <div className="brand"><div className="brand-mark">A</div><div><b>ARTY WORLD</b><small>ONLINE • FREE ROAM</small></div></div>
       <div className="world-clock-pill">☀️ <b id="world-clock">12:00</b></div>
       <button className="wallet-pill" onClick={()=>setPanel('wallet')}>฿ {profile.cash.toLocaleString('th-TH')}</button>
       <button className="menu-btn" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </header>
-    <div className="mission"><small>MISSION • FREE ROAM</small><b>KHEHA BANG PHLI • SAMUT PRAKAN</b><span>{hint}</span></div>
-    <div className="status"><span>LV. 01</span><div className="bar"><i/></div><span>HP 100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
-    <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>OPEN MAP</small></button>
+    <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}><div className="map-grid"/><i className="map-player" id="map-player">▲</i><b>N</b><small>MAP</small></button>
+    <div className="status"><span>HP</span><div className="bar"><i/></div><span>100</span><span className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></span></div>
+    <aside className="weapon-hud" aria-label="ระบบเลือกอาวุธ">
+      <div className="weapon-current"><span>{WEAPON_OPTIONS[weaponIndex].icon}</span><div><b>{WEAPON_OPTIONS[weaponIndex].label}</b><small>WEAPON SELECT • {WEAPON_OPTIONS[weaponIndex].slot}</small></div></div>
+      <div className="weapon-slots">
+        {WEAPON_OPTIONS.slice(1).map((weapon,i)=><button key={weapon.id} className={weaponIndex===i+1?'selected':''} onClick={()=>selectWeapon(i+1)} aria-label={'เลือก '+weapon.label}><small>{weapon.slot}</small><span>{weapon.icon}</span><b>{weapon.label}</b></button>)}
+      </div>
+      <div className="weapon-cycle"><button onClick={()=>selectWeapon(weaponIndex-1)} aria-label="อาวุธก่อนหน้า">−</button><button onClick={()=>selectWeapon(weaponIndex+1)} aria-label="อาวุธถัดไป">＋</button></div>
+    </aside>
     <div className="mobile-controls">
       <div className="direction-pad">
         {driving?<div className="vehicle-steering"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>STEER</small></div>:<div className="walking-controls"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick}><div className="stick-knob">✥</div></div><small>MOVE</small></div><div className="walk-turn-buttons"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>LEFT / RIGHT</small></div></div>}
@@ -1963,7 +1987,7 @@ renderer.render(scene,camera);
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}{isGameAdmin&&<button onClick={()=>setPanel('time')}><b>🕒</b>ควบคุมเวลาแอดมิน</button>}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
       {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยัง Siam Bay General Hospital (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,630)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>ขับรถไปยังลานหน้า Grand Siam Mall แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
-      {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
+      {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ความคืบหน้า {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
       {panel==='home' && <div className="panel-grid">{[['🏠','อพาร์ตเมนต์เมืองสยามเบย์',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
       {panel==='wardrobe' && <div className="panel-content"><b>ชุดตัวละคร</b><div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70],['🧢','ชุดนักกีฬา',0x2f805e],['🦺','ชุดกู้ภัย',0xc44b32]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div><b>โทนสีผิว</b><div className="color-swatches">{[[0xc98f6d,'ธรรมชาติ'],[0x8d5b43,'แทน'],[0xe0b18d,'สว่าง'],[0x684331,'เข้ม']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('skinColor',c)}/>)}</div><b>สีผม</b><div className="color-swatches">{[[0x211b19,'ดำ'],[0x68452c,'น้ำตาล'],[0xb58a45,'ทอง'],[0x8a3545,'แดงไวน์'],[0x293d65,'น้ำเงิน']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('hairColor',c)}/>)}</div></div>}
       {panel==='builder' && <div className="panel-content builder-content">

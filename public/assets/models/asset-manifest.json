@@ -107,14 +107,14 @@
   },
   "mobileProfiles": {
     "lowEnd": {
-      "textureMax": 512,
-      "anisotropy": 2,
+      "textureMax": 768,
+      "anisotropy": 4,
       "shadows": false,
       "distanceLod": true
     },
     "standard": {
-      "textureMax": 768,
-      "anisotropy": 2,
+      "textureMax": 1024,
+      "anisotropy": 4,
       "shadows": false,
       "distanceLod": true
     },
@@ -184,5 +184,6 @@
       "visibilityCulling": "Per-model distance culling for buildings, vehicles, pedestrians and trees",
       "fallback": "Procedural character and city assets remain available if an optional GLB fails to load"
     }
-  }
+  },
+  "version": "2.0.0"
 }
