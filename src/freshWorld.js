@@ -1058,32 +1058,36 @@ export function createFreshWorld(host) {
       }
     }
   }
-  // Batch hundreds of separated footpath sections into two draw calls for mobile performance.
-  const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
-  const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
-  const sidewalkDummy=new THREE.Object3D();
-  verticalWalkSegments.forEach((segment,i)=>{
-    sidewalkDummy.position.set(segment.x,sidewalkY,segment.z);
-    sidewalkDummy.scale.set(1,1,segment.length);
-    sidewalkDummy.updateMatrix();
-    verticalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
-  });
-  horizontalWalkSegments.forEach((segment,i)=>{
-    sidewalkDummy.position.set(segment.x,sidewalkY,segment.z);
-    sidewalkDummy.scale.set(segment.length,1,1);
-    sidewalkDummy.updateMatrix();
-    horizontalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
-  });
-  verticalWalkMesh.name='ฟุตบาทซอยแนวตั้ง • แก้ไขได้ทั้งแนว';
-  verticalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวตั้ง',editorKey:'map:sidewalk-grid-vertical',editorNoOverlap:true};
-  horizontalWalkMesh.name='ฟุตบาทซอยแนวนอน • แก้ไขได้ทั้งแนว';
-  horizontalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวนอน',editorKey:'map:sidewalk-grid-horizontal',editorNoOverlap:true};
-  [verticalWalkMesh,horizontalWalkMesh].forEach(mesh=>{
-    mesh.instanceMatrix.needsUpdate=true;
-    mesh.castShadow=false;
-    mesh.receiveShadow=true;
-    scene.add(mesh);
-  });
+  // Keep sidewalks instanced for mobile performance, but split them into editable city blocks.
+  // Admin Building can now select/move/rotate an individual block of footpaths instead of
+  // dragging the entire city's sidewalk network as one object.
+  const sidewalkCellSize=180,sidewalkBuckets=new Map(),sidewalkDummy=new THREE.Object3D();
+  const collectSidewalk=(axis,segments)=>{
+    for(const segment of segments){
+      const cx=Math.floor(segment.x/sidewalkCellSize),cz=Math.floor(segment.z/sidewalkCellSize);
+      const key=axis+':'+cx+':'+cz;
+      if(!sidewalkBuckets.has(key))sidewalkBuckets.set(key,{axis,cx,cz,segments:[]});
+      sidewalkBuckets.get(key).segments.push(segment);
+    }
+  };
+  collectSidewalk('vertical',verticalWalkSegments);
+  collectSidewalk('horizontal',horizontalWalkSegments);
+  for(const bucket of sidewalkBuckets.values()){
+    const centerX=(bucket.cx+.5)*sidewalkCellSize,centerZ=(bucket.cz+.5)*sidewalkCellSize;
+    const root=new THREE.Group();
+    root.name='ฟุตบาทเมือง '+(bucket.axis==='vertical'?'แนวตั้ง':'แนวนอน')+' '+bucket.cx+','+bucket.cz;
+    root.position.set(centerX,0,centerZ);
+    root.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาท '+(bucket.axis==='vertical'?'แนวตั้ง':'แนวนอน')+' บล็อก '+bucket.cx+','+bucket.cz,editorKey:'map:sidewalk:'+bucket.axis+':'+bucket.cx+':'+bucket.cz,editorNoOverlap:true,worldSolid:false};
+    const geometry=bucket.axis==='vertical'?new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1):new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth);
+    const mesh=new THREE.InstancedMesh(geometry,sidewalkMat,bucket.segments.length);
+    mesh.name=root.name+' • slabs';
+    bucket.segments.forEach((segment,i)=>{
+      sidewalkDummy.position.set(segment.x-centerX,sidewalkY,segment.z-centerZ);
+      sidewalkDummy.scale.set(bucket.axis==='vertical'?1:segment.length,1,bucket.axis==='vertical'?segment.length:1);
+      sidewalkDummy.updateMatrix();mesh.setMatrixAt(i,sidewalkDummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);scene.add(root);
+  }
   // Raised rubber speed tables are placed across secondary streets, clear of crossings.
   const speedBumpMat=mat(0xd9d4c5,.78),speedBumpDark=mat(0x33383b,.8);
   for(const x of districtRoadXs){
