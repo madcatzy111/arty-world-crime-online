@@ -952,7 +952,8 @@ export function createFreshWorld(host) {
     const pattern=(row*3+col)%9;
     const kind=pattern===0?'shop':pattern===4?'apartment':pattern===7?'tower':'house';
     makeBuilding(x,z,kind,buildingIndex++);
-    if((row+col)%3===0&&!outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z+23-rz)<r)){
+    // Fill both sides of each outer-city parcel instead of leaving two thirds of the blocks empty.
+    if(!outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z+23-rz)<r)){
       makeBuilding(x,z+23,pattern%2?'house':'shop',buildingIndex++);
     }
   }
@@ -2407,9 +2408,10 @@ export function createFreshWorld(host) {
     // CC0-style free locomotion: one analog stick controls both heading and forward/reverse travel.
     // A/D or left/right stick rotate continuously; W/S or stick vertical moves along the facing direction.
     const forwardInput=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
-    // Walk forward automatically on foot; vehicle throttle stays manual.
-    const forward=activeVehicle?forwardInput:(forwardInput===0?1:forwardInput);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
+    // On foot, steering itself is the walk command: hold left/right to turn and walk,
+    // release the steering control to stop. W/S remains available for deliberate movement.
+    const forward=activeVehicle?forwardInput:(turn!==0?1:forwardInput);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const moveSpeed=isCrouching?1.9:isCovering?1.5:6.4;
     const turnRate=4.1;
@@ -2441,9 +2443,9 @@ export function createFreshWorld(host) {
       direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       const targetVelocity=direction.multiplyScalar(moveSpeed);
-      const response=forward!==0?18:9.5;
+      const response=forward!==0?18:24;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
-      if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
+      if(forward===0)playerVelocity.multiplyScalar(Math.exp(-16*dt));
       player.position.addScaledVector(playerVelocity,dt);
       const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
       if(hitBuilding)playerVelocity.multiplyScalar(.12);
