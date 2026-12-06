@@ -637,10 +637,7 @@ export function createFreshWorld(host) {
       ['kenney/vehicles/k-car-delivery.glb',90,595,2.5,-Math.PI/2],
       ['mint/pickup.glb',-30,195,4.2,Math.PI/2],
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2],
-      ['mint/auto-rickshaw.glb',-90,245,2.8,0],
-      ['mint/street-food-cart.glb',90,345,2.6,Math.PI],
-      ['mint/police-car.glb',30,495,4.3,Math.PI/2],
-      ['mint/coconut-palm-tree.glb',-150,295,7.5,0]
+      ['mint/police-car.glb',30,495,4.3,Math.PI/2]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
