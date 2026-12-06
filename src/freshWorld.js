@@ -1051,6 +1051,21 @@ export function createFreshWorld(host) {
     mesh.receiveShadow=true;
     scene.add(mesh);
   });
+  // Raised rubber speed tables are placed across secondary streets, clear of crossings.
+  const speedBumpMat=mat(0xd9d4c5,.78),speedBumpDark=mat(0x33383b,.8);
+  for(const x of districtRoadXs){
+    if(Math.abs(x)<150)continue;
+    for(const z of [45,245,445,645]){
+      addBox(8.2,.12,.72,speedBumpMat,x,.045,z,scene,false);
+      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.72,.015,.74,speedBumpDark,x+stripe,.112,z,scene,false);
+    }
+  }
+  for(const z of [95,295,495,695]){
+    for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5]){
+      addBox(.72,.12,8.2,speedBumpMat,x,.045,z,scene,false);
+      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.74,.015,.72,speedBumpDark,x,.112,z+stripe,scene,false);
+    }
+  }
   const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x60767a,roughness:.16,metalness:.18,clearcoat:.92,clearcoatRoughness:.08,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide});
   const roadWetGeometry=new THREE.CircleGeometry(1,20);
   const addRoadWetPatch=(x,z,rx,rz,y)=>{
@@ -1657,6 +1672,15 @@ export function createFreshWorld(host) {
       ['quaternius/traffic-light.glb',-157,-101,4.5,Math.PI],
       ['quaternius/traffic-light.glb',-249,-55,4.5,Math.PI/2],
       ['quaternius/traffic-light.glb',-157,-55,4.5,-Math.PI/2],
+      // Additional signal heads control the main residential intersections on Route 1006.
+      ['quaternius/traffic-light.glb',-128,-101,4.5,0],
+      ['quaternius/traffic-light.glb',-112,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-128,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-112,-55,4.5,-Math.PI/2],
+      ['quaternius/traffic-light.glb',112,-101,4.5,0],
+      ['quaternius/traffic-light.glb',128,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',112,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',128,-55,4.5,-Math.PI/2],
       // Pedestrian-scale lamps mark the outer greenbelt paths without narrowing sidewalks.
       ['quaternius/streetlight-single.glb',-810,210,6.4,0],
       ['quaternius/streetlight-single.glb',-810,430,6.4,0],
