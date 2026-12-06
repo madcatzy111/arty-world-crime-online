@@ -19,7 +19,7 @@ export function createFreshWorld(host) {
   const cpuThreads = navigator.hardwareConcurrency || 4;
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: false,
+    antialias: !mobile,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     precision: mobile ? 'mediump' : 'highp',
@@ -27,12 +27,20 @@ export function createFreshWorld(host) {
     depth: true,
     preserveDrawingBuffer: false
   });
-  // Low-end Android devices use a deliberately small backing buffer to prevent GPU context resets.
-  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.48 : 0.62) : Math.min(window.devicePixelRatio || 1, 0.85);
+  // Version 2.0 raises the backing resolution; static scene batching keeps the added pixels affordable.
+  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.78 : 1.02) : Math.min(window.devicePixelRatio || 1, 1.5);
   renderer.setPixelRatio(initialPixelRatio);
+  function applyGraphicsProfile(mode='auto'){
+    const requested=mode==='low'?0.72:mode==='balanced'?0.92:mode==='high'?1.18:1.02;
+    const cap=mobile?(mobilePerformanceTier?Math.min(requested,0.84):Math.min(requested,1.08)):Math.min(requested,1.6);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,cap));
+  }
+  const onGraphicsChange=e=>applyGraphicsProfile(e.detail?.mode||'auto');
+  window.addEventListener('game-graphics-change',onGraphicsChange);
+  applyGraphicsProfile('high');
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
+  renderer.toneMappingExposure = 1.08;
   // The city has contact shadows on imported models; skip expensive full-scene dynamic shadow maps.
   renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
@@ -147,7 +155,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 8);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -1168,7 +1176,7 @@ export function createFreshWorld(host) {
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
       player.position.y=-0.1;
       activeVehicle=null;vehicleSpeed=0;
-      player.visible=true;
+      player.visible=true;weaponRoot.visible=activeWeaponIndex>0;
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
@@ -1177,7 +1185,7 @@ export function createFreshWorld(host) {
       const d=vehicle.position.distanceTo(player.position);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;player.visible=false;weaponRoot.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   function attachNpcController(model,file,x,z,index){
@@ -1293,7 +1301,7 @@ export function createFreshWorld(host) {
     });
   }
 
-  let playerMixer=null,playerWalkAction=null,playerWalkBones=[];
+  let playerMixer=null,playerIdleAction=null,playerWalkAction=null,playerRunAction=null,playerCurrentAction=null,playerWalkBones=[];
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
     const heroFile='mint/pedestrian.glb';
@@ -1304,8 +1312,17 @@ export function createFreshWorld(host) {
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
       const heroClips=modelAnimations.get(preferredHero?heroFile:fallbackFile)||[];
-      const walkClip=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
-      if(walkClip){playerMixer=new THREE.AnimationMixer(avatar);playerWalkAction=playerMixer.clipAction(walkClip);playerWalkAction.play();playerWalkAction.paused=true;}
+      const idleClip=heroClips.find(v=>/idle|stand|breath/i.test(v.name));
+      const walkClip=heroClips.find(v=>/walk|walking|locomotion/i.test(v.name));
+      const runClip=heroClips.find(v=>/run|sprint|jog/i.test(v.name));
+      if(idleClip||walkClip||runClip){
+        playerMixer=new THREE.AnimationMixer(avatar);
+        if(idleClip)playerIdleAction=playerMixer.clipAction(idleClip);
+        if(walkClip)playerWalkAction=playerMixer.clipAction(walkClip);
+        if(runClip)playerRunAction=playerMixer.clipAction(runClip);
+        playerCurrentAction=playerIdleAction||playerWalkAction||playerRunAction;
+        playerCurrentAction?.play();
+      }
       avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/i.test(node.name)?0:Math.PI});});
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
@@ -1807,7 +1824,43 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const weaponDefinitions=[{id:'unarmed',label:'มือเปล่า'},{id:'pistol',label:'Pistol'},{id:'smg',label:'SMG'},{id:'shotgun',label:'Shotgun'},{id:'rifle',label:'Assault Rifle'}];
+  let activeWeaponIndex=1;
+  const weaponRoot=new THREE.Group();weaponRoot.name='Player weapon attachment';weaponRoot.userData.dynamic=true;
+  weaponRoot.position.set(0.34,1.18,0.32);player.add(weaponRoot);
+  const weaponMetal=mat(0x343b42,0.42,{metalness:0.62}),weaponPolymer=mat(0x171d22,0.78),weaponAccent=mat(0x8b9699,0.36,{metalness:0.72});
+  const weaponModels=[];
+  function addWeaponPart(group,geometry,material,x,y,z,rx=0,ry=0,rz=0){
+    const part=new THREE.Mesh(geometry,material);part.position.set(x,y,z);part.rotation.set(rx,ry,rz);part.castShadow=false;part.receiveShadow=false;group.add(part);return part;
+  }
+  function buildWeapon(id,length,stock=false){
+    const group=new THREE.Group();group.name='Player '+id;group.visible=false;
+    addWeaponPart(group,new THREE.BoxGeometry(.17,.17,length*.58),weaponMetal,0,0,length*.18);
+    addWeaponPart(group,new THREE.CylinderGeometry(.032,.04,length*.48,10),weaponMetal,0,.015,length*.62,Math.PI/2);
+    addWeaponPart(group,new THREE.BoxGeometry(.12,.23,.17),weaponPolymer,0,-.17,.02,-.18);
+    addWeaponPart(group,new THREE.BoxGeometry(.13,.18,.16),weaponPolymer,0,-.19,length*.34);
+    addWeaponPart(group,new THREE.BoxGeometry(.13,.045,.22),weaponAccent,0,.105,length*.12);
+    if(stock)addWeaponPart(group,new THREE.BoxGeometry(.15,.14,.42),weaponPolymer,0,.015,-.35);
+    if(id==='shotgun')addWeaponPart(group,new THREE.BoxGeometry(.19,.10,.32),weaponPolymer,0,-.04,.22);
+    if(id==='smg')addWeaponPart(group,new THREE.BoxGeometry(.12,.12,.24),weaponPolymer,0,-.22,.24);
+    weaponRoot.add(group);weaponModels.push(group);return group;
+  }
+  const weaponModelById={pistol:buildWeapon('pistol',.64),smg:buildWeapon('smg',.82,true),shotgun:buildWeapon('shotgun',1.02,true),rifle:buildWeapon('rifle',1.12,true)};
+  function setActiveWeapon(index){
+    activeWeaponIndex=((Number(index)||0)%weaponDefinitions.length+weaponDefinitions.length)%weaponDefinitions.length;
+    weaponRoot.visible=activeWeaponIndex>0&&!activeVehicle;
+    for(const [id,model] of Object.entries(weaponModelById))model.visible=weaponDefinitions[activeWeaponIndex]?.id===id&&weaponRoot.visible;
+    window.dispatchEvent(new CustomEvent('game-weapon-selected',{detail:{index:activeWeaponIndex,id:weaponDefinitions[activeWeaponIndex].id,label:weaponDefinitions[activeWeaponIndex].label}}));
+  }
+  const onWeaponSelect=e=>setActiveWeapon(e.detail?.index??1);
+  window.addEventListener('game-weapon-select',onWeaponSelect);
+  setActiveWeapon(1);
+  const onKeyDown=e=>{
+    if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}
+    if(/^Digit[1-4]$/.test(e.code)){setActiveWeapon(Number(e.code.slice(-1)));e.preventDefault();return;}
+    if(e.code==='KeyQ'){setActiveWeapon((activeWeaponIndex+1)%weaponDefinitions.length);e.preventDefault();return;}
+    keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  };
   const onKeyUp=e=>{keys[e.code]=false;};
   // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
   const touchMove={x:0,y:0};
@@ -1998,12 +2051,16 @@ export function createFreshWorld(host) {
     player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
     const isWalking=gaitAmount>0.03;
     walkPhase+=dt*(sprint?10.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
-    if(playerMixer&&playerWalkAction){
+    if(playerMixer){
+      const targetAction=!isWalking?(playerIdleAction||playerWalkAction||playerRunAction):(sprint?(playerRunAction||playerWalkAction):(playerWalkAction||playerRunAction));
+      if(targetAction&&targetAction!==playerCurrentAction){
+        if(playerCurrentAction)playerCurrentAction.crossFadeTo(targetAction,0.18,false);
+        targetAction.reset().play();playerCurrentAction=targetAction;
+      }
+      if(playerCurrentAction){playerCurrentAction.paused=!isWalking&&!playerIdleAction;playerCurrentAction.timeScale=isWalking?(sprint?1.18:0.96)*THREE.MathUtils.clamp(speed/3.2,0.72,1.5):1;}
       playerMixer.update(dt);
-      playerWalkAction.paused=!isWalking;
-      playerWalkAction.timeScale=(sprint?1.12:0.92)*THREE.MathUtils.clamp(speed/2.6,0.45,1.45);
     }
-    if(!playerMixer&&playerWalkBones.length){
+    if((!playerMixer||(!playerWalkAction&&!playerRunAction))&&playerWalkBones.length){
       for(const item of playerWalkBones){
         const name=(item.bone.name||'').toLowerCase();
         const arm=/arm|forearm/i.test(name);
@@ -2088,6 +2145,8 @@ export function createFreshWorld(host) {
     modelLoadActive = false;
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
+    window.removeEventListener('game-weapon-select',onWeaponSelect);
+    window.removeEventListener('game-graphics-change',onGraphicsChange);
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
     window.removeEventListener('game-fresh-input',onFreshInput);
