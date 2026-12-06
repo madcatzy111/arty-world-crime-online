@@ -1506,8 +1506,41 @@ function Game() {
     const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
     window.addEventListener('keydown',kd); window.addEventListener('keyup',ku);
-    const onContextLost=(event)=>{event.preventDefault();const panel=document.createElement('div');panel.className='game-runtime-error';panel.textContent='กราฟิกมือถือหยุดทำงาน (WebGL context lost) • ลดคุณภาพภาพแล้ว กรุณาปิดแท็บอื่นและเปิดเกมใหม่';host.appendChild(panel);};
+    // Recover the live Three.js view after the preview tab is backgrounded or restored.
+    let contextLostPanel=null;
+    const onContextLost=(event)=>{
+      event.preventDefault();
+      if(!contextLostPanel){
+        contextLostPanel=document.createElement('div');
+        contextLostPanel.className='game-runtime-error';
+        contextLostPanel.textContent='กำลังกู้คืนกราฟิก 3D...';
+        host.appendChild(contextLostPanel);
+      }
+    };
+    const onContextRestored=()=>{
+      try{
+        renderer.resetState();
+        const w=host.clientWidth||window.innerWidth||1,h=host.clientHeight||window.innerHeight||1;
+        camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+        previous=performance.now();
+        if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);
+        contextLostPanel=null;
+        renderer.render(scene,camera);
+      }catch(error){
+        if(contextLostPanel)contextLostPanel.textContent='กู้คืนกราฟิกไม่สำเร็จ กรุณาเข้าเกมใหม่';
+      }
+    };
+    const onVisibilityResume=()=>{
+      if(document.visibilityState!=='visible')return;
+      previous=performance.now();
+      const w=host.clientWidth||window.innerWidth||1,h=host.clientHeight||window.innerHeight||1;
+      camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
+      try{renderer.render(scene,camera);}catch(error){}
+    };
     renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
+    renderer.domElement.addEventListener('webglcontextrestored',onContextRestored,false);
+    document.addEventListener('visibilitychange',onVisibilityResume);
+    window.addEventListener('pageshow',onVisibilityResume);
     const onResize=()=>{const w=host.clientWidth,h=host.clientHeight;if(!w||!h)return;camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);};
     const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(onResize):null; if(ro)ro.observe(host);else window.addEventListener('resize',onResize);
 
@@ -1668,7 +1701,7 @@ function Game() {
 renderer.render(scene,camera);
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   const toggleVehicle=()=>{
