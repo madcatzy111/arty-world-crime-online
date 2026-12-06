@@ -590,10 +590,26 @@ export function createFreshWorld(host) {
     scene.add(mesh);
   });
   // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
+  // Reserve complete parcels for civic and commercial landmarks. These are deliberately
+  // placed between the 45m street grid so large footprints do not cover roads or homes.
+  const amenityParcels=[
+    {x:202.5,z:245,rx:19,rz:23},                 // 7-Eleven
+    {x:382.5,z:345,rx:27,rz:34},                 // Big C
+    {x:-382.5,z:545,rx:27,rz:34},                // Lotus's
+    {x:247.5,z:145,rx:15,rz:35},{x:292.5,z:145,rx:15,rz:35},
+    {x:247.5,z:445,rx:15,rz:35},{x:292.5,z:445,rx:15,rz:35},
+    {x:562.5,z:245,rx:25,rz:29},                 // fresh market
+    {x:-562.5,z:345,rx:23,rz:25},                // police station
+    {x:-607.5,z:145,rx:24,rz:28},                // playground
+    {x:-607.5,z:545,rx:27,rz:36},                // sports complex + pool
+    {x:652.5,z:345,rx:24,rz:29}                  // taxi / songthaew terminal
+  ];
   const housePlots=[];
   for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [25,72]){
-    const z=block+offset,shop=Math.abs(x)%180===0&&offset===25&&(block+5)%200===0;
-    housePlots.push({x:x+side*14.2,z,side,shop});
+    const z=block+offset,px=x+side*14.2;
+    if(amenityParcels.some(p=>Math.abs(px-p.x)<p.rx&&Math.abs(z-p.z)<p.rz))continue;
+    const shop=Math.abs(x)%180===0&&offset===25&&(block+5)%200===0;
+    housePlots.push({x:px,z,side,shop});
   }
   const houseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(14,5.4,20),mat(0xd2c2a6,0.96),housePlots.length);
   const houseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(15,0.8,21),mat(0x8b6250,0.9),housePlots.length);
@@ -929,6 +945,151 @@ export function createFreshWorld(host) {
     // Player avatar is already visible; the environment continues streaming around it.
   }
   populateImportedModels();
+
+  // Everyday Bang Phli landmarks and street life. All footprints sit on reserved
+  // parcels between the existing sois; no new geometry is placed on the road lanes.
+  function makeSignTexture(label,bg,fg='#ffffff',sub=''){
+    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=220;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,768,220);
+    ctx.fillStyle=fg;ctx.font='bold 78px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(label,384,94);if(sub){ctx.font='bold 30px sans-serif';ctx.fillText(sub,384,174);}
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  }
+  function makeCitySign(x,y,z,w,h,label,bg,fg='#ffffff',sub=''){
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
+    plane.position.set(x,y,z);scene.add(plane);return plane;
+  }
+  function makeRetailAnchor(x,z,w,d,label,brandColor,subtitle,accent){
+    addBox(w+1.5,0.22,d+4,concrete,x,-0.02,z,scene,false);
+    addBox(w,7.2,d,mat(0xe7e4d9,0.92),x,3.6,z,scene,true);
+    addBox(w+1,0.65,d+1,mat(0x5e6668,0.82),x,7.35,z,scene,false);
+    addBox(w,1.0,0.42,mat(brandColor,0.42),x,6.55,z+d/2+0.23,scene,false);
+    addBox(w*0.72,3.3,0.22,darkGlass,x,2.05,z+d/2+0.12,scene,false);
+    for(let i=0;i<5;i++)addBox(0.16,3.4,0.28,mat(0xd8d8ce,0.72),x-w*0.36+i*w*0.18,2.05,z+d/2+0.28,scene,false);
+    makeCitySign(x,8.65,z+d/2+0.42,w*0.82,2.25,label,brandColor,'#ffffff',subtitle);
+    if(accent)addBox(w*0.9,0.34,0.5,mat(accent,0.42),x,5.95,z+d/2+0.3,scene,false);
+    // Loading doors and a small service canopy on the rear wall.
+    addBox(w*0.24,3.8,0.2,mat(0x8c9695,0.85),x-w*0.27,2,z-d/2-0.12,scene,false);
+    addBox(w*0.28,0.35,5.5,mat(0x747d7d,0.8),x,6.4,z-d/2-2.5,scene,false);
+  }
+  function makeShopUnit(x,z,label,color){
+    addBox(27,0.18,27,concrete,x,-0.04,z,scene,false);
+    addBox(21,6.6,20,mat(0xd9d3c5,0.94),x,3.3,z,scene,true);
+    addBox(22,0.55,21,mat(0x555e62,0.8),x,6.65,z,scene,false);
+    addBox(21,0.72,0.34,mat(color,0.48),x,5.75,z+10.15,scene,false);
+    addBox(17,3.15,0.18,darkGlass,x,2.05,z+10.12,scene,false);
+    for(const dx of [-7,-2,3,8])addBox(0.15,3.2,0.24,mat(0xe1ddd1,0.7),x+dx,2.05,z+10.28,scene,false);
+    makeCitySign(x,7.7,z+10.42,18,1.75,label,color);
+    addBox(4.4,2.7,0.18,mat(0x6d7778,0.82),x+7.2,1.55,z-10.12,scene,false);
+  }
+  function makeMotorcycle(x,z,rotation=0,color=0x252a2e){
+    const g=new THREE.Group(),rubber=mat(0x17191b,0.98),metal=mat(0x858e91,0.62,{metalness:0.55});
+    for(const wz of [-1.25,1.25]){
+      const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.12,8,14),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,0.48,wz);g.add(wheel);
+    }
+    addBox(0.68,0.52,1.35,mat(color,0.48,{metalness:0.2}),0,1.05,0,g,false);
+    addBox(0.54,0.34,0.65,mat(0x252b30,0.55),0,1.46,-0.12,g,false);
+    addBox(1.0,0.08,0.12,metal,0,1.68,0.72,g,false);
+    addBox(0.5,0.12,0.55,mat(0x34383a),0,1.42,-0.82,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  function makeSidecarVendor(x,z,label,color,rotation=0){
+    const g=new THREE.Group(),cartMat=mat(color,0.55),wheelMat=mat(0x1b1d1f,0.98);
+    addBox(2.5,1.15,1.75,cartMat,0,1.15,0,g,false);
+    addBox(2.35,0.14,1.62,mat(0xddd6c5),0,1.8,0,g,false);
+    addBox(2.85,0.18,2.05,mat(0xe7d7ae),0,3.1,0,g,false);
+    for(const px of [-0.95,0.95]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.13,8,14),wheelMat);wheel.rotation.y=Math.PI/2;wheel.position.set(px,0.52,-0.3);g.add(wheel);}
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.2,0.62),new THREE.MeshBasicMaterial({map:makeSignTexture(label,'#3c5547','#fff7df'),side:THREE.DoubleSide}));
+    sign.position.set(0,2.35,0.9);g.add(sign);
+    const umbrella=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.72,8),mat(0xd7a34b,0.72));umbrella.position.y=3.55;g.add(umbrella);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+
+  // 7-Eleven, Big C and Lotus's are recognisable low-poly storefront models with branded fascia.
+  makeRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
+  makeRetailAnchor(382.5,345,34,58,'BIG C',0xe6b92f,'SUPERCENTER',0x145da0);
+  makeRetailAnchor(-382.5,545,34,58,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
+
+  // Neighbourhood gold shops, phone repair and 24-hour laundromats.
+  makeShopUnit(247.5,145,'ร้านทอง',0xb88a2e);
+  makeShopUnit(292.5,145,'ซ่อมมือถือ',0x2875a5);
+  makeShopUnit(247.5,445,'ซักอบรีด 24 ชม.',0x278b91);
+  makeShopUnit(292.5,445,'ร้านทอง',0xb88a2e);
+  // Small forecourt parking is clearly marked beside the three retail anchors.
+  function makeParkingBay(x,z,count,spacing=3.4){
+    addBox(count*spacing+3,0.08,10,mat(0x4a5154,0.9),x,-0.01,z,scene,false);
+    for(let i=0;i<=count;i++)addBox(0.12,0.035,9,roadMark,x-count*spacing/2+i*spacing,0.045,z,scene,false);
+    for(let i=0;i<count;i++)makeMotorcycle(x-count*spacing/2+(i+0.5)*spacing,z,0,(i%3===0)?0x234f75:0x292d31);
+  }
+  makeParkingBay(202.5,269,5,3.2);
+  makeParkingBay(382.5,382,7,3.5);
+  makeParkingBay(-382.5,582,7,3.5);
+  // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
+  addBox(34,0.2,54,concrete,562.5,-0.02,245,scene,false);
+  addBox(31,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
+  for(const x of [551,562.5,574])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
+  for(let row=0;row<2;row++)for(let i=0;i<4;i++){
+    const sx=549+i*8.5,sz=232+row*26;
+    addBox(7.5,1.8,7.5,mat([0x9b7045,0x8c9e63,0xb65e50,0xd1ae64][i],0.82),sx,0.95,sz,scene,false);
+    addBox(8,0.2,8,mat([0xc94e43,0x4e9a67,0xe1c45b,0x4d7fa1][i],0.55),sx,2.1,sz,scene,false);
+    addBox(8.2,0.2,8.2,mat(0xddd1b7,0.88),sx,4.25,sz,scene,false);
+  }
+  makeCitySign(562.5,6.5,272,30,2.2,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
+  // Police station with a forecourt, blue fascia and a parked patrol motorcycle.
+  addBox(34,0.2,44,concrete,-562.5,-0.03,345,scene,false);
+  addBox(30,8,28,mat(0xe1e3df,0.9),-562.5,4,345,scene,true);
+  addBox(31,0.8,29,mat(0x315f83,0.6),-562.5,7.8,345,scene,false);
+  addBox(28,0.7,0.35,mat(0x244e75),-562.5,6.8,359.2,scene,false);
+  makeCitySign(-562.5,8.6,359.55,24,2.1,'สถานีตำรวจ','#174b79','#ffffff','POLICE STATION');
+  addBox(8,3.2,0.2,darkGlass,-562.5,2.1,359.35,scene,false);
+  makeMotorcycle(-549,329,Math.PI,0x1f4f86);
+  // Children's playground: fenced soft ground, colourful slides, swings and climbing frame.
+  addBox(34,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
+  for(const x of [-622,-593])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
+  for(const z of [122,168])addBox(30,0.12,0.12,mat(0xe4e1d5),-607.5,1.1,z,scene,false);
+  addBox(1.2,3.5,0.7,mat(0xe45c46),-617,1.75,143,scene,false);
+  addBox(4.5,0.25,0.7,mat(0xe8c34f),-615,3.35,143,scene,false);
+  addBox(3.8,0.18,2.1,mat(0x3984ad),-599,0.55,146,scene,false);
+  for(const x of [-620,-613])addBox(0.14,3.2,0.14,mat(0x48545a),x,1.6,158,scene,false);
+  addBox(7,0.12,0.12,mat(0x48545a),-616.5,3.15,158,scene,false);
+  for(const x of [-620,-613]){const swing=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12),mat(0xc2c5c5));swing.position.set(x,2.25,158);scene.add(swing);}
+  // Community sports ground with football pitch, basketball court and a proper swimming pool.
+  addBox(34,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
+  addBox(24,0.12,42,mat(0x397c4b,0.92),-612.5,0.08,540,scene,false);
+  for(const z of [519,561])addBox(24,0.04,0.18,white,-612.5,0.17,z,scene,false);
+  addBox(14,0.14,26,mat(0x4c83a2,0.82),-601,0.08,560,scene,false);
+  for(const x of [-608,-594])addBox(0.16,0.18,26,white,x,0.2,560,scene,false);
+  addBox(15,0.5,18,mat(0xd7dedb,0.78),-607.5,0.18,568,scene,false);
+  addBox(12,0.35,14,mat(0x2996c0,0.36,{metalness:0.12}),-607.5,0.48,568,scene,false);
+  for(const x of [-616,-599])for(const z of [560,576])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
+  makeCitySign(-607.5,7.1,578,30,1.8,'สนามกีฬาและสระว่ายน้ำ','#236b45','#ffffff','COMMUNITY SPORTS');
+  // Taxi and songthaew waiting area: covered passenger shelter, marked bays and local vehicles.
+  addBox(34,0.18,52,concrete,652.5,-0.03,345,scene,false);
+  addBox(30,0.35,11,mat(0x4d626a,0.82),652.5,4.1,332,scene,false);
+  for(const x of [640,665])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
+  for(let i=0;i<4;i++)addBox(0.14,0.04,13,roadMark,638+i*9,0.08,361,scene,false);
+  makeCitySign(652.5,5.1,338,29,2.1,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
+  // Local songthaew pickup and taxi queue parked inside the terminal lay-by.
+  function makeSongthaew(x,z){
+    const g=new THREE.Group();
+    addBox(2.7,1.0,4.8,mat(0x2d7d91,0.5,{metalness:0.12}),0,1.0,0,g,false);
+    addBox(2.45,0.65,2.9,mat(0x343b3e,0.6),0,1.85,-0.1,g,false);
+    addBox(2.55,0.18,3.2,mat(0xe5e4dc,0.55),0,2.35,-0.1,g,false);
+    for(const side of [-1,1])for(const wz of [-0.9,0,0.9])addBox(0.12,0.8,0.12,mat(0xb8c0c0,0.6),side*1.18,1.75,wz,g,false);
+    addBox(0.9,0.15,0.9,mat(0x24282b),0,1.65,-1.65,g,false);
+    g.position.set(x,0,z);g.rotation.y=Math.PI/2;scene.add(g);return g;
+  }
+  const terminalTaxi=makeCar(640,352,0xe3bd38);terminalTaxi.rotation.y=Math.PI/2;
+  makeSongthaew(661,352);
+  // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
+  makeSidecarVendor(529,278,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
+  makeSidecarVendor(548,278,'ผลไม้สด','#4d8d4e',Math.PI/2);
+  makeSidecarVendor(578,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
+  makeSidecarVendor(202.5,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
+  // Extra orderly motorbike bays at busy shopfronts and the transit stop.
+  makeParkingBay(247.5,172,4,3.2);
+  makeParkingBay(292.5,472,4,3.2);
+  makeParkingBay(652.5,380,6,3.2);
 
   function makeLamp(x,z) {
     const poleMat=mat(0x48545a,0.55,{metalness:0.5});
