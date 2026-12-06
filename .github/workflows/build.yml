@@ -113,6 +113,13 @@ jobs:
           else
             curl -fL --retry 4 --retry-delay 2 "https://theunseenvulga.itch.io/3d-character-riggedema/download/eyJpZCI6NTA2ODU5NywiZXhwaXJlcyI6MTc5NjU5ODgyMn0%3D.IMHYg4opgS9kjeN7ZQGef920ZAs%3D" -o "$root/ema.glb"
           fi
+          cat > "$root/ASSET-CREDITS.txt" <<'EOF'
+          Character: EMA by THEUNSEENVULGA
+          Source: https://theunseenvulga.itch.io/3d-character-riggedema
+          Format: GLB, rigged humanoid, approximately 76,000 triangles
+          License: CC0 (creator page states free for personal and commercial use)
+          Modifications: integrated into Arty World Crime Online, normalized to 1.82m, wardrobe material tinting and CC0 animation retargeting
+          EOF
           size="$(stat -c%s "$root/ema.glb")"
           test "$size" -ge 7000000
           magic="$(od -An -tx1 -N4 "$root/ema.glb" | tr -d ' \\n')"
@@ -146,7 +153,6 @@ jobs:
             test "$magic" = "676c5446"
             echo "$name.glb: $size bytes, valid GLB header"
           }
-          download_mint "pedestrian" "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed" 900000
           download_mint "sedan" "https://cdn.mint.gg/owned-artifacts/781544459e0c069e93fd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6" 1100000
           download_mint "storefront-row" "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f" 1300000
           download_mint "supermarket" "https://cdn.mint.gg/owned-artifacts/0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9" 1000000
@@ -167,9 +173,10 @@ jobs:
           set -euo pipefail
           mkdir -p public/assets/models/hero
           cp source/public/assets/models/hero/ema.glb public/assets/models/hero/ema.glb
+          cp source/public/assets/models/hero/ASSET-CREDITS.txt public/assets/models/hero/ASSET-CREDITS.txt
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/assets/models/hero/ema.glb
+          git add public/assets/models/hero/ema.glb public/assets/models/hero/ASSET-CREDITS.txt
           if git diff --cached --quiet; then
             echo "EMA asset is already versioned"
           else
