@@ -2113,8 +2113,6 @@ export function createFreshWorld(host) {
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
-  populateImportedModels();
-
   // Everyday Bang Phli landmarks and street life. All footprints sit on reserved
   // parcels between the existing sois; no new geometry is placed on the road lanes.
   function makeSignTexture(label,bg,fg='#ffffff',sub=''){
@@ -2689,6 +2687,8 @@ export function createFreshWorld(host) {
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
   player.position.set(-9,-0.1,18);scene.add(player);
+  // Start streaming only after the real player group, fallback group and wardrobe state exist.
+  populateImportedModels();
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
