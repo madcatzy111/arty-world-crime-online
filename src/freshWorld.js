@@ -128,7 +128,7 @@ export function createFreshWorld(host) {
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
-  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
+  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
   asphalt.map=asphaltTexture;
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
@@ -153,7 +153,7 @@ export function createFreshWorld(host) {
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
   concreteTexture.repeat.set(1,10);
-  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
+  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
   concrete.map=concreteTexture;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
@@ -191,7 +191,7 @@ export function createFreshWorld(host) {
     ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
     facadeTextureCache.set(key,texture);
     return texture;
   }
@@ -471,7 +471,7 @@ export function createFreshWorld(host) {
   waterTexture.colorSpace=THREE.SRGBColorSpace;
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
-  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
+  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
   const canalMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
   canalMat.map=waterTexture;
   for(const z of [-245,735]){
@@ -754,8 +754,13 @@ export function createFreshWorld(host) {
   const houseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(15,0.8,21),mat(0x8b6250,0.9),housePlots.length);
   const houseWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,1.35,1.55),darkGlass,housePlots.length*2);
   const houseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,2.1,1.5),mat(0x76523b,0.88),housePlots.length);
+  const houseAcMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.82,0.62,1.18),mat(0xd2d7d4,0.72),housePlots.length);
+  const houseAcVentMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.08,0.34,0.78),mat(0x778287,0.82),housePlots.length);
+  const rooftopTankCount=Math.ceil(housePlots.length/3);
+  const houseTankMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58,0.58,0.9,12),mat(0x657b83,0.55,{metalness:0.12}),rooftopTankCount);
+  const houseTankBaseMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,1.45),mat(0x777f80,0.88),rooftopTankCount);
   const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
-  let windowIndex=0;
+  let windowIndex=0,tankIndex=0;
   housePlots.forEach((p,i)=>{
     houseDummy.position.set(p.x,2.7,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
     houseBodyMesh.setMatrixAt(i,houseDummy.matrix);houseBodyMesh.setColorAt(i,new THREE.Color(p.shop?0xd3b98d:wallPalette[i%wallPalette.length]));
@@ -763,8 +768,19 @@ export function createFreshWorld(host) {
     houseRoofMesh.setColorAt(i,new THREE.Color(p.shop?0x3f7180:roofPalette[i%roofPalette.length]));
     for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
     houseDummy.position.set(p.x-p.side*7.09,1.45,p.z);houseDummy.updateMatrix();houseDoorMesh.setMatrixAt(i,houseDummy.matrix);
+    // Outdoor compressor mounted to the side wall, with a visible front cooling grille.
+    houseDummy.position.set(p.x-p.side*7.42,4.2,p.z+5.7);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+    houseAcMesh.setMatrixAt(i,houseDummy.matrix);
+    houseDummy.position.set(p.x-p.side*7.85,4.2,p.z+5.7);houseDummy.updateMatrix();
+    houseAcVentMesh.setMatrixAt(i,houseDummy.matrix);
+    if(i%3===0){
+      houseDummy.position.set(p.x+3.7,6.24,p.z-4.2);houseDummy.scale.set(1,1,1);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();
+      houseTankBaseMesh.setMatrixAt(tankIndex,houseDummy.matrix);
+      houseDummy.position.set(p.x+3.7,6.76,p.z-4.2);houseDummy.updateMatrix();
+      houseTankMesh.setMatrixAt(tankIndex++,houseDummy.matrix);
+    }
   });
-  [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+  [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
   for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
@@ -773,8 +789,9 @@ export function createFreshWorld(host) {
   const warehouseRoadXs=[-700,-470,-240,-10,220,450,680];
   for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115){
     const blockedByServiceRoad=warehouseRoadXs.some(roadX=>Math.abs(x-roadX)<41);
+    const onRoute3268Segment=z>=-260&&z<=1250;
     const diagonalHighwayX=-115-735*((z+260)/1510);
-    const blockedByRoute3268=Math.abs(x-diagonalHighwayX)<48;
+    const blockedByRoute3268=onRoute3268Segment&&Math.abs(x-diagonalHighwayX)<48;
     if(!blockedByServiceRoad&&!blockedByRoute3268)warehousePlots.push({x,z});
   }
   const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
