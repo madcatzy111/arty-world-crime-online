@@ -540,18 +540,31 @@ export function createFreshWorld(host) {
   const sidewalkMat=mat(0xb8b9b2,0.96);
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
+  // Trim each footpath before the corner-return area. The extra clearance prevents
+  // perpendicular sidewalk slabs from overlapping and keeps every slab outside asphalt.
+  const sidewalkCornerClearance=sidewalkWidth/2+0.35;
   for(const x of districtRoadXs){
     for(let i=0;i<soiZs.length-1;i++){
-      const start=soiZs[i]+5.8,end=soiZs[i+1]-5.8;
-      if(end<=start)continue;
-      for(const side of [-1,1])verticalWalkSegments.push({x:x+side*sidewalkRoadOffset,z:(start+end)/2,length:end-start});
+      const start=soiZs[i]+5.8+sidewalkCornerClearance;
+      const end=soiZs[i+1]-5.8-sidewalkCornerClearance;
+      if(end-start<4)continue;
+      for(const side of [-1,1]){
+        const walkX=x+side*sidewalkRoadOffset;
+        if(Math.abs(walkX-x)<4.5+sidewalkWidth/2)continue;
+        verticalWalkSegments.push({x:walkX,z:(start+end)/2,length:end-start});
+      }
     }
   }
   for(const z of soiZs){
     for(let i=0;i<districtRoadXs.length-1;i++){
-      const start=districtRoadXs[i]+5.8,end=districtRoadXs[i+1]-5.8;
-      if(end<=start)continue;
-      for(const side of [-1,1])horizontalWalkSegments.push({x:(start+end)/2,z:z+side*sidewalkRoadOffset,length:end-start});
+      const start=districtRoadXs[i]+5.8+sidewalkCornerClearance;
+      const end=districtRoadXs[i+1]-5.8-sidewalkCornerClearance;
+      if(end-start<4)continue;
+      for(const side of [-1,1]){
+        const walkZ=z+side*sidewalkRoadOffset;
+        if(Math.abs(walkZ-z)<4.5+sidewalkWidth/2)continue;
+        horizontalWalkSegments.push({x:(start+end)/2,z:walkZ,length:end-start});
+      }
     }
   }
   // Batch hundreds of separated footpath sections into two draw calls for mobile performance.
