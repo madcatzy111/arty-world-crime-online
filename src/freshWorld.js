@@ -1367,6 +1367,14 @@ export function createFreshWorld(host) {
       model.position.z=z;
       model.rotation.y=rotation;
       const path=file.toLowerCase();
+      const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
+      if(isEditableBuilding){
+        const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
+        model.userData.editorKey='imported:'+file+':'+x+':'+z;
+        const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
+        model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
+      }
       model.userData.lodManaged=true;
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
