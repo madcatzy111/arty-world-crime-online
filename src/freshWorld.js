@@ -1867,6 +1867,7 @@ export function createFreshWorld(host) {
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
     scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
     waterTexture.dispose();
+    contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
     rainGeometry.dispose();rainMaterial.dispose();
