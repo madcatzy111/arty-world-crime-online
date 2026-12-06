@@ -333,7 +333,9 @@ export function createFreshWorld(host) {
     const transformer=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.82,0.72),utilityMetal);
     transformer.position.set(0.38,7.1,0.34);pole.add(transformer);
     if(lampDirection){
-      const [dx,dz]=lampDirection,arm=new THREE.Mesh(new THREE.BoxGeometry(1.65,0.12,0.12),utilityMetal);
+      const [worldDx,worldDz]=lampDirection;
+      const dx=worldDx*Math.cos(rotation)-worldDz*Math.sin(rotation),dz=worldDx*Math.sin(rotation)+worldDz*Math.cos(rotation);
+      const arm=new THREE.Mesh(new THREE.BoxGeometry(1.65,0.12,0.12),utilityMetal);
       arm.position.set(dx*.72,7.18,dz*.72);arm.rotation.y=Math.atan2(-dz,dx);pole.add(arm);
       const head=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.2,0.42),utilityLampMat);
       head.position.set(dx*1.42,7.1,dz*1.42);head.rotation.y=Math.atan2(-dz,dx);pole.add(head);
@@ -359,7 +361,7 @@ export function createFreshWorld(host) {
   for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,Math.PI/2,[0,1]);addPowerPole(x,-57,Math.PI/2,[0,-1]);}
   // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
   for(const x of expansionSoiX){
-    for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,Math.PI/2);
+    for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,0,[1,0]);
   }
   // Realistic sagging overhead service cables between pole spans. Each span is split into
   // short Catmull-Rom curves so the lines droop gently and never become a rigid flat grid.
@@ -1102,19 +1104,8 @@ export function createFreshWorld(host) {
     });
   }
   function makeShopUnit(x,z,label,color){
-    addBox(27,0.18,27,concrete,x,-0.04,z,scene,false);
-    addBox(21,6.6,20,mat(0xd9d3c5,0.94),x,3.3,z,scene,true);
-    addBox(22,0.55,21,mat(0x555e62,0.8),x,6.65,z,scene,false);
-    addBox(21,0.72,0.34,mat(color,0.48),x,5.75,z+10.15,scene,false);
-    addBox(17,3.15,0.18,darkGlass,x,2.05,z+10.12,scene,false);
-    for(const dx of [-7,-2,3,8])addBox(0.15,3.2,0.24,mat(0xe1ddd1,0.7),x+dx,2.05,z+10.28,scene,false);
-    makeCitySign(x,6.95,z+10.42,18,1.45,label,color);
-    // Individual roller shutter, glass display panels and striped awning make each unit read as a Thai shophouse.
-    addBox(5.2,2.65,0.22,mat(0x8c9695,0.78),x-5.2,1.42,z+10.32,scene,false);
-    addBox(5.6,2.7,0.16,darkGlass,x+3.6,1.55,z+10.34,scene,false);
-    addBox(20,0.28,2.0,mat(color,0.45),x,4.35,z+11.2,scene,false);
-    for(let i=0;i<5;i++)addBox(0.12,0.3,1.95,mat(0xf0eee4,0.5),x-8+i*4,4.35,z+11.26,scene,false);
-    addBox(4.4,2.7,0.18,mat(0x6d7778,0.82),x+7.2,1.55,z-10.12,scene,false);
+    // Reuse the detailed, textured CC0 storefront GLB for Thai gold, repair and laundry shops.
+    makeModelRetailAnchor(x,z,24,24,label,color,label==='ซักอบรีด 24 ชม.'?'OPEN 24 HOURS':'COMMUNITY SHOP','shop');
   }
   function makeMotorcycle(x,z,rotation=0,color=0x252a2e){
     const g=new THREE.Group(),rubber=mat(0x17191b,0.98),metal=mat(0x858e91,0.62,{metalness:0.55});
