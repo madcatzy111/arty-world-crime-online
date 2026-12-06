@@ -617,7 +617,7 @@ export function createFreshWorld(host) {
   // Footpaths continue along Route 1006, the industrial service roads and their verges.
   // Each run is split around junctions so no sidewalk slab crosses a carriageway.
   const addHorizontalFootpathRuns=(z,fromX,toX,cutPoints)=>{
-    const blocked=cutPoints.map(x=>[Math.max(fromX,x-6.9),Math.min(toX,x+6.9)]).sort((a,b)=>a[0]-b[0]);
+    const blocked=cutPoints.map(item=>{const x=Array.isArray(item)?item[0]:item,r=Array.isArray(item)?item[1]:6.9;return [Math.max(fromX,x-r),Math.min(toX,x+r)];}).sort((a,b)=>a[0]-b[0]);
     let cursor=fromX;
     for(const [start,end] of blocked){if(start-cursor>=5)horizontalWalkSegments.push({x:(cursor+start)/2,z,length:start-cursor});cursor=Math.max(cursor,end);}
     if(toX-cursor>=5)horizontalWalkSegments.push({x:(cursor+toX)/2,z,length:toX-cursor});
@@ -625,9 +625,9 @@ export function createFreshWorld(host) {
   // Arterial footpaths sit just beyond the 34m road edge; leave a gap at Route 3268.
   for(const side of [-1,1]){const z=-78+side*19.1;for(const [start,end] of [[-760,-250],[-155,760]])horizontalWalkSegments.push({x:(start+end)/2,z,length:end-start});}
   const industrialCrossXs=[-150,-75,0,75,150];
-  for(const z of [-145,-205]){const diagonalX=-115-735*((z+260)/1510);for(const side of [-1,1])addHorizontalFootpathRuns(z+side*7.0,-760,760,[...industrialCrossXs,diagonalX]);}
+  for(const z of [-145,-205]){const diagonalX=-115-735*((z+260)/1510);for(const side of [-1,1])addHorizontalFootpathRuns(z+side*7.0,-760,760,[...industrialCrossXs.map(x=>[x,6.9]),[diagonalX,22]]);}
   // Industrial north-south lanes have matching footpaths, trimmed at cross streets.
-  for(const x of industrialCrossXs)for(const side of [-1,1]){const walkX=x+side*7.0;for(const [start,end] of [[-227.5,-211.9],[-198.1,-151.9],[-138.1,-92.5]])if(end-start>5)verticalWalkSegments.push({x:walkX,z:(start+end)/2,length:end-start});}
+  for(const x of industrialCrossXs)for(const side of [-1,1]){const walkX=x+side*7.0;const safeRuns=x===-150?[[-227.5,-211.9],[-166,-151.9],[-138.1,-92.5]]:[[-227.5,-211.9],[-198.1,-151.9],[-138.1,-92.5]];for(const [start,end] of safeRuns)if(end-start>5)verticalWalkSegments.push({x:walkX,z:(start+end)/2,length:end-start});}
   // Batch separated footpath sections into a few draw calls for mobile performance.
   const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
   const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
@@ -651,7 +651,7 @@ export function createFreshWorld(host) {
     scene.add(mesh);
   });
   // Dedicated footpaths beside Route 3268, broken at every crossing with local streets.
-  const diagonalCrossZs=[-205,-145,-78,...soiZs,...districtRoadXs.map(x=>-260+1510*((-115-x)/735))].filter(z=>z>-235&&z<695).sort((a,b)=>a-b);
+  const diagonalCrossZs=[-205,-188,-145,-78,...soiZs,...districtRoadXs.map(x=>-260+1510*((-115-x)/735)),...industrialCrossXs.map(x=>-260+1510*((-115-x)/735))].filter(z=>z>-235&&z<695).sort((a,b)=>a-b);
   const diagonalBreaks=[-235,...diagonalCrossZs,695],diagonalRoadLength=Math.hypot(735,1510);
   const diagonalWalkDummy=new THREE.Object3D();
   const diagonalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,diagonalBreaks.length*2);
@@ -675,9 +675,9 @@ export function createFreshWorld(host) {
     // Additional neighbourhood commercial/civic parcels distributed across the full grid.
     {x:-202.5,z:245,rx:20,rz:24},{x:562.5,z:545,rx:20,rz:24},
     {x:-562.5,z:645,rx:20,rz:24},{x:382.5,z:145,rx:20,rz:24},
-    {x:-382.5,z:245,rx:26,rz:30},{x:562.5,z:645,rx:26,rz:30},
+    {x:-427.5,z:245,rx:26,rz:30},{x:562.5,z:645,rx:26,rz:30},
     {x:202.5,z:545,rx:26,rz:30},{x:-382.5,z:145,rx:26,rz:30},
-    {x:-247.5,z:145,rx:15,rz:35},{x:-292.5,z:145,rx:15,rz:35},
+    {x:-247.5,z:145,rx:15,rz:35},{x:-427.5,z:145,rx:15,rz:35},
     {x:-247.5,z:445,rx:15,rz:35},{x:-292.5,z:445,rx:15,rz:35},
     {x:427.5,z:245,rx:15,rz:35},{x:472.5,z:245,rx:15,rz:35},
     {x:427.5,z:545,rx:15,rz:35},{x:472.5,z:545,rx:15,rz:35},
@@ -717,9 +717,9 @@ export function createFreshWorld(host) {
   for(let x=-700;x<=700;x+=230){warehouseServiceRoadXs.push(x);addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);}
   const warehousePlots=[];
   const warehouseParcelXs=[-585,-355,-125,105,335,565];
-  for(const z of [-175,-370,-535])for(const x of warehouseParcelXs)warehousePlots.push({x,z});
-  const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
-  const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,47),mat(0x747d7c,0.88),warehousePlots.length);
+  for(const z of [-175,-370,-535])for(const x of warehouseParcelXs){if(z===-175&&x===-125)continue;warehousePlots.push({x,z});}
+  const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,40),mat(0xb7b9ae,0.94),warehousePlots.length);
+  const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,42),mat(0x747d7c,0.88),warehousePlots.length);
   const warehouseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(8,5.4,0.2),mat(0x596b73,0.72),warehousePlots.length*2);
   const warehouseSkylightMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2,0.35,34),mat(0xb4d0d0,0.36,{metalness:0.18}),warehousePlots.length*3);
   let doorIndex=0,skyIndex=0;
@@ -728,7 +728,7 @@ export function createFreshWorld(host) {
     warehouseBodyMesh.setColorAt(i,new THREE.Color([0xb9bcb2,0xc4c3b6,0xb7c4c0,0xd1c8b6][i%4]));
     houseDummy.position.set(p.x,13.45,p.z);houseDummy.updateMatrix();warehouseRoofMesh.setMatrixAt(i,houseDummy.matrix);
     warehouseRoofMesh.setColorAt(i,new THREE.Color([0x697478,0x7b817d,0x5e6f75][i%3]));
-    for(const dx of [-18,18]){houseDummy.position.set(p.x+dx,3.4,p.z+22.62);houseDummy.updateMatrix();warehouseDoorMesh.setMatrixAt(doorIndex++,houseDummy.matrix);}
+    for(const dx of [-18,18]){houseDummy.position.set(p.x+dx,3.4,p.z+20.12);houseDummy.updateMatrix();warehouseDoorMesh.setMatrixAt(doorIndex++,houseDummy.matrix);}
     for(const dx of [-22,0,22]){houseDummy.position.set(p.x+dx,14.1,p.z);houseDummy.updateMatrix();warehouseSkylightMesh.setMatrixAt(skyIndex++,houseDummy.matrix);}
   });
   [warehouseBodyMesh,warehouseRoofMesh,warehouseDoorMesh,warehouseSkylightMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
@@ -1221,14 +1221,14 @@ export function createFreshWorld(host) {
   makeRetailAnchor(562.5,545,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
   makeRetailAnchor(-562.5,645,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
   makeRetailAnchor(382.5,145,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
-  makeRetailAnchor(-382.5,245,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
+  makeRetailAnchor(-427.5,245,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
   makeRetailAnchor(562.5,645,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
   makeRetailAnchor(202.5,545,32,48,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
   makeRetailAnchor(-382.5,145,32,48,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
 
   // Repeated neighbourhood gold, phone-repair and 24-hour laundry shop-houses.
   for(const [x,z,label,color] of [
-    [-247.5,145,'ร้านทอง',0xb88a2e],[-292.5,145,'ซ่อมมือถือ',0x2875a5],
+    [-247.5,145,'ร้านทอง',0xb88a2e],[-427.5,145,'ซ่อมมือถือ',0x2875a5],
     [-247.5,445,'ซักอบรีด 24 ชม.',0x278b91],[-292.5,445,'ร้านทอง',0xb88a2e],
     [427.5,245,'ร้านทอง',0xb88a2e],[472.5,245,'ซ่อมมือถือ',0x2875a5],
     [427.5,545,'ซักอบรีด 24 ชม.',0x278b91],[472.5,545,'ร้านทอง',0xb88a2e]
