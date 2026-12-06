@@ -187,16 +187,32 @@ export function createFreshWorld(host) {
   terrainShape.lineTo(-1100,1050);
   terrainShape.closePath();
   function addTerrainWaterHole(worldPoints){
+    const localPoints=worldPoints.map(([x,z])=>[x,-z]);
+    let signedArea=0;
+    for(let i=0;i<localPoints.length;i++){
+      const a=localPoints[i],b=localPoints[(i+1)%localPoints.length];
+      signedArea+=a[0]*b[1]-b[0]*a[1];
+    }
+    if(signedArea>0)localPoints.reverse();
     const hole=new THREE.Path();
-    worldPoints.forEach(([x,z],i)=>{if(i===0)hole.moveTo(x,-z);else hole.lineTo(x,-z);});
+    localPoints.forEach(([x,y],i)=>{if(i===0)hole.moveTo(x,y);else hole.lineTo(x,y);});
     hole.closePath();
     terrainShape.holes.push(hole);
   }
   for(const z of [-245,735])addTerrainWaterHole([[-760,z-19],[760,z-19],[760,z+19],[-760,z+19]]);
-  for(let i=0;i<creekPoints.length-1;i++){
-    const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],len=Math.hypot(dx,dz),nx=-dz/len*17,nz=dx/len*17;
-    addTerrainWaterHole([[a[0]+nx,a[1]+nz],[b[0]+nx,b[1]+nz],[b[0]-nx,b[1]-nz],[a[0]-nx,a[1]-nz]]);
+  // One continuous cut-out follows the full creek centreline; joined segment holes would overlap.
+  const creekLeft=[],creekRight=[];
+  for(let i=0;i<creekPoints.length;i++){
+    const p=creekPoints[i],prev=creekPoints[Math.max(0,i-1)],next=creekPoints[Math.min(creekPoints.length-1,i+1)];
+    const d1x=p[0]-prev[0],d1z=p[1]-prev[1],d2x=next[0]-p[0],d2z=next[1]-p[1];
+    const l1=Math.hypot(d1x,d1z)||1,l2=Math.hypot(d2x,d2z)||1;
+    let nx=-(d1z/l1+d2z/l2),nz=(d1x/l1+d2x/l2);
+    const nLen=Math.hypot(nx,nz)||1;nx/=nLen;nz/=nLen;
+    const scale=i===0||i===creekPoints.length-1?17:17/Math.max(0.65,Math.abs(nx*(-d1z/l1)+nz*(d1x/l1)));
+    creekLeft.push([p[0]+nx*scale,p[1]+nz*scale]);
+    creekRight.push([p[0]-nx*scale,p[1]-nz*scale]);
   }
+  addTerrainWaterHole([...creekLeft,...creekRight.reverse()]);
   addTerrainWaterHole([[745,1082],[835,1082],[835,1158],[745,1158]]);
   addTerrainWaterHole([[885,1168],[995,1168],[995,1252],[885,1252]]);
   const terrainGeometry=new THREE.ShapeGeometry(terrainShape,2);
