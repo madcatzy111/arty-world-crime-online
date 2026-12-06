@@ -523,11 +523,11 @@ export function createFreshWorld(host) {
     scene.add(group);
     return {group,angle:group.rotation.y,length};
   }
-  // Route 3268 is now an outer arterial, offset west of the built-up plan.
-  // Short access links reconnect it to Route 1006 and the residential edge without cutting through lots.
-  const route3268=addDiagonalRoad(-980,1250,-820,-260,28,asphalt);
+  // Route 3268 is a diagonal arterial that actually crosses Khlong Bang Pu and joins Route 1006.
+  // The bridge deck overlays the canal footprint; the water remains visible beside and below it.
+  const route3268=addDiagonalRoad(-680,1250,-520,-260,28,asphalt);
   for(let z=-245;z<1240;z+=22){
-    const t=(1250-z)/1510,x=-980+160*t;
+    const t=(1250-z)/1510,x=-680+160*t;
     const g=new THREE.Group();
     g.position.set(x,0.018,z);
     g.rotation.y=route3268.angle;
@@ -536,31 +536,33 @@ export function createFreshWorld(host) {
   }
   // Short feeder roads meet the eastern shoulder and enter the urban grid at separate junctions.
   for(const z of [95,295,495,695]){
-    const routeX=-980+160*((1250-z)/1510),startX=routeX+14,endX=-750;
+    const routeX=-680+160*((1250-z)/1510),startX=routeX+14,endX=-400;
     const width=endX-startX,centerX=(startX+endX)/2;
     const link=makeEditableMapGroup('ทางเชื่อมถนน 3268 เข้าเมือง','route-3268-link-'+z,centerX,z);
     addBox(width,0.2,10,asphalt,0,-0.13,0,link,false);
     for(let x=startX+12;x<endX;x+=18)addBox(2.8,0.025,0.12,roadMark,x-centerX,0.005,0,link,false);
   }
-  const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',-912.5,-78);
-  addBox(25,0.2,12,asphalt,0,-0.13,0,route3268MainLink,false);
+  const route3268At1006=-680+160*((1250-(-78))/1510);
+  const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',route3268At1006,-78,route3268.angle);
+  addBox(34,0.2,18,asphalt,0,-0.13,0,route3268MainLink,false);
   // Route 3268 crosses Khlong Bang Pu on a raised, driveable bridge.
   // Keep the canal water continuous underneath and visible on both sides of the deck.
-  const bridgeCrossZ=735,bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
+  const bridgeCrossZ=735,bridgeCrossX=-680+160*((1250-bridgeCrossZ)/1510);
   const bridgeRailMat=mat(0x59666b,.55,{metalness:.55},false);
   const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
-  route3268CanalBridge.position.y=0.12;
-  addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
-  addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
+  route3268CanalBridge.position.y=0;
+  // Deck stays close to road grade so vehicles can drive across it without a floating step.
+  addBox(34,0.2,58,concrete,0,-0.12,0,route3268CanalBridge,false);
+  addBox(31,0.05,56,asphalt,0,0.005,0,route3268CanalBridge,false);
   for(const side of [-1,1]){
-    addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
-    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
-    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,bridgeRailMat,side*16.25,1.05,z,route3268CanalBridge,false);
+    addBox(0.42,0.95,58,concrete,side*16.6,0.53,0,route3268CanalBridge,false);
+    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.05,0,route3268CanalBridge,false);
+    for(let z=-25;z<=25;z+=5)addBox(0.2,0.85,0.22,bridgeRailMat,side*16.25,0.55,z,route3268CanalBridge,false);
   }
   for(const z of [-23,23]){
-    for(const x of [-11,11])addBox(2.2,3.2,3.2,concrete,x,-1.25,z,route3268CanalBridge,false);
+    for(const x of [-11,11])addBox(2.2,3.0,3.2,concrete,x,-1.55,z,route3268CanalBridge,false);
   }
-  for(const z of [-29,29])addBox(38,0.85,2.2,concrete,0,-0.15,z,route3268CanalBridge,false);
+  for(const z of [-29,29])addBox(38,0.55,2.2,concrete,0,-0.22,z,route3268CanalBridge,false);
   // Every primary access road and residential street is now an independently editable map object.
   for(const z of [-145,-205]){
     const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
@@ -724,7 +726,7 @@ export function createFreshWorld(host) {
   // Khlong Bang Pu south of Kheha Bang Phli: pedestrian canal walks, safety rails and pink guide lighting.
   // Walkway segments stop at each bridge approach so no path geometry overlaps bridge decks.
   const canalWalkMat=mat(0x777f7d,0.92),canalRailMat=mat(0x46545a,0.62,{metalness:0.48});
-  const canalBridgeXs=[-720,-540,-360,-180,0,180,360,540,720];
+  const canalBridgeXs=[-720,-625,-540,-360,-180,0,180,360,540,720];
   for(let i=0;i<canalBridgeXs.length-1;i++){
     const start=canalBridgeXs[i]+10,end=canalBridgeXs[i+1]-10,mid=(start+end)/2,length=end-start;
     for(const side of [-1,1]){
@@ -1902,21 +1904,23 @@ export function createFreshWorld(host) {
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
     const heroFile='mint/pedestrian.glb';
-    const fallbackFile='kenney/characters/k-blocky-characters-character-a.glb';
-    const preferredHero=await loadModel(heroFile);
+    const playerSource=await loadModel(heroFile);
     if (!modelLoadActive) return;
-    const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
-      // Use the verified external CC0 animation pack exclusively for the player avatar.
-      styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
-      body.visible=false;
-      head.visible=false;
-      hair.visible=false;
+      // Use one consistent, rigged CC0 Mint hero mesh for the player; do not mix in Kenney low-poly parts.
+      styleImportedModel(avatar,heroFile);
+      activePlayerAvatar=avatar;
+      player.userData.avatarModel=avatar;
+      applyImportedAvatarProfile(avatar,window.__artyProfile||{});
+      primitiveAvatar.visible=false;
       player.add(avatar);
-      preparePlayerRagdoll(avatar);
-      loadPlayerAnimationSet(avatar);
-      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (1.82m)':'Kenney fallback (1.82m)');
+      let avatarBoneCount=0;avatar.traverse(node=>{if(node.isBone)avatarBoneCount++;});
+      if(avatarBoneCount>=6){preparePlayerRagdoll(avatar);loadPlayerAnimationSet(avatar);}
+      else {playerMixer=null;playerActions=Object.create(null);console.info('[ArtyWorld] Mint pedestrian is a static high-detail mesh; using procedural body gait without low-poly limb overlays.');}
+      console.info('[ArtyWorld] Unified realistic CC0 player avatar ready: Mint pedestrian GLB (1.82m)');
+    } else {
+      console.warn('[ArtyWorld] Mint pedestrian avatar unavailable; keeping one grouped startup silhouette instead of mixing low-poly assets.');
     }
     if (!modelLoadActive) return;
 
@@ -2565,29 +2569,57 @@ export function createFreshWorld(host) {
   makeThaiSign(-40,490,'เมืองใหม่บางพลี 2','เขตชุมชนและสถานศึกษา',Math.PI/2);
   makeThaiSign(40,610,'เมืองใหม่บางพลี 6','เชื่อมต่อบางเสาธง',-Math.PI/2);
 
-  // Player avatar: capsule-like body and head, visible immediately at spawn.
+  // Temporary startup silhouette. It is a single grouped fallback and is hidden completely
+  // as soon as the bundled rigged Mint pedestrian GLB is ready (no mixed low-poly limbs).
   const player = new THREE.Group();player.userData.dynamic=true;
+  const primitiveAvatar=new THREE.Group();player.add(primitiveAvatar);
   const avatarClothMat=mat(0x315f78,.72),avatarSkinMat=mat(0xc98f6d,.78),avatarHairMat=mat(0x211b19,.9),avatarPantsMat=mat(0x293746,.82),avatarShoeMat=mat(0x20252b,.7);
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,8,16),avatarClothMat);
-  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;player.add(body);
+  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;primitiveAvatar.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,24,18),avatarSkinMat);
-  head.position.y=1.95;head.castShadow=true;player.add(head);
+  head.position.y=1.95;head.castShadow=true;primitiveAvatar.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,20,14,0,Math.PI*2,0,Math.PI*0.52),avatarHairMat);
-  hair.position.y=2.08;player.add(hair);
+  hair.position.y=2.08;primitiveAvatar.add(hair);
   const avatarArms=[],avatarLegs=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;player.add(arm);avatarArms.push(arm);
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);player.add(hand);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;player.add(leg);avatarLegs.push(leg);
-    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);player.add(shoe);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;primitiveAvatar.add(arm);avatarArms.push(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);primitiveAvatar.add(hand);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;primitiveAvatar.add(leg);avatarLegs.push(leg);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);primitiveAvatar.add(shoe);
   }
   const avatarCap=new THREE.Group();
   const capCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.2,16),avatarClothMat);capCrown.position.y=2.28;avatarCap.add(capCrown);
-  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;player.add(avatarCap);
-  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;player.add(avatarBadge);
-  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;player.add(avatarVest);
+  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;primitiveAvatar.add(avatarCap);
+  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;primitiveAvatar.add(avatarBadge);
+  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;primitiveAvatar.add(avatarVest);
+  let activePlayerAvatar=null;
+  const applyImportedAvatarProfile=(avatar,profile)=>{
+    if(!avatar||!profile)return;
+    const outfit=String(profile.outfit||'');
+    const customColor=Number(profile.outfitColor);
+    const uniformColor=/ตำรวจ/.test(outfit)?0x233a5a:/นักกีฬา/.test(outfit)?0x286347:/กู้ภัย/.test(outfit)?0xe18a22:/ช่าง/.test(outfit)?0xd2a52e:(Number.isFinite(customColor)?customColor:0x39434d);
+    const clothColor=new THREE.Color(uniformColor);
+    const skinColor=new THREE.Color(Number.isFinite(Number(profile.skinColor))?Number(profile.skinColor):0xc98f6d);
+    const hairColor=new THREE.Color(Number.isFinite(Number(profile.hairColor))?Number(profile.hairColor):0x211b19);
+    avatar.traverse(node=>{
+      if(!node.isMesh||node.userData.contactShadow)return;
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      materials.forEach(material=>{
+        if(!material?.color)return;
+        if(!material.userData.artyBaseColor)material.userData.artyBaseColor=material.color.clone();
+        const base=material.userData.artyBaseColor;
+        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
+        if(/skin|face|hand|body_skin/.test(label))material.color.copy(skinColor);
+        else if(/hair|brow|beard/.test(label))material.color.copy(hairColor);
+        else if(/cloth|shirt|jacket|coat|pants|trouser|uniform|fabric|sleeve|vest|dress|jean|suit|hoodie|top/.test(label))material.color.copy(base).lerp(clothColor,.72);
+        else if(!/eye|glass|lens|metal|chrome|shoe|boot|sole|teeth/.test(label))material.color.copy(base).lerp(clothColor,.28);
+        material.needsUpdate=true;
+      });
+    });
+  };
   const applyAvatarProfile=profile=>{
     if(!profile)return;
+    applyImportedAvatarProfile(activePlayerAvatar,profile);
     if(Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
     if(Number.isFinite(Number(profile.skinColor)))avatarSkinMat.color.setHex(Number(profile.skinColor));
     if(Number.isFinite(Number(profile.hairColor)))avatarHairMat.color.setHex(Number(profile.hairColor));
@@ -2750,14 +2782,14 @@ export function createFreshWorld(host) {
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
-    // GTA-style third-person locomotion: WASD / the left stick moves relative to the
-    // camera heading. The avatar turns smoothly toward its travel direction instead of
-    // using the old limited-turn/auto-walk controller. Camera orbit stays independent.
+    // Third-person auto-walk: W / the dedicated WALK button moves forward along the
+    // camera heading. The camera is rotated only by dragging the view; on-foot steering
+    // buttons and the old analog stick no longer control locomotion.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
-    // On foot the left stick is fully analog; in vehicles it becomes a steering-only stick,
-    // while dedicated accelerator/brake buttons control speed.
-    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):THREE.MathUtils.clamp(keyboardForward-touchMove.y,-1,1);
-    const strafeInput=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
+    // The on-foot analog stick is retired. Walk is a steady forward command until STOP;
+    // left/right keys are reserved for vehicle steering only.
+    const forwardInput=THREE.MathUtils.clamp(keyboardForward,-1,1);
+    const strafeInput=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1);
     const turn=activeVehicle?strafeInput:strafeInput;
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
@@ -2803,15 +2835,15 @@ export function createFreshWorld(host) {
       // Convert camera-relative input into world-space movement.
       // Keep locomotion relative to the avatar's facing direction, not the orbit camera.
       // This prevents camera rotation from unexpectedly changing the joystick's movement axis.
-      const cameraForwardX=Math.sin(playerYaw),cameraForwardZ=Math.cos(playerYaw);
-      const cameraRightX=Math.cos(playerYaw),cameraRightZ=-Math.sin(playerYaw);
-      let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
-      let moveZ=cameraForwardZ*forwardInput+cameraRightZ*strafeInput;
+      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
+      const walkHeading=forwardInput<0?yaw+Math.PI:yaw;
+      let moveX=cameraForwardX*forwardInput;
+      let moveZ=cameraForwardZ*forwardInput;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       if(inputLength>0.001){
-        const targetHeading=Math.atan2(moveX,moveZ);
+        const targetHeading=walkHeading;
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
         playerYaw+=headingDelta*(1-Math.exp(-10.5*dt));
       }
@@ -2886,7 +2918,12 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }
-    // Small, weighted footfall bounce; jump height is owned by the jump controller above.
+    // Small, weighted footfall bounce; the static high-detail hero mesh gets a subtle whole-body gait.
+    if(activePlayerAvatar&&!playerMixer){
+      activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,isWalking?Math.abs(Math.sin(walkPhase*2))*.025:0,9,dt);
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,isWalking?Math.sin(walkPhase)*.025:0,8,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,isWalking?Math.sin(walkPhase*2)*.012:0,8,dt);
+    }
     if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
