@@ -1089,7 +1089,7 @@ export function createFreshWorld(host) {
   // Extra orderly motorbike bays at busy shopfronts and the transit stop.
   makeParkingBay(247.5,172,4,3.2);
   makeParkingBay(292.5,472,4,3.2);
-  makeParkingBay(652.5,371,6,3.2);
+  makeParkingBay(652.5,380,6,3.2);
 
   function makeLamp(x,z) {
     const poleMat=mat(0x48545a,0.55,{metalness:0.5});
