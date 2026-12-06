@@ -1443,6 +1443,8 @@ export function createFreshWorld(host) {
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       if(isEditableBuilding){
+        model.userData.walkIn=/storefront-row|supermarket/.test(path);
+        if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
         model.userData.worldSolid=true;registerWorldSolid(model);
         const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
         model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
