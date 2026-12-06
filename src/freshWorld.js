@@ -1010,8 +1010,11 @@ export function createFreshWorld(host) {
 
   for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
 
-  // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
-  for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+  // Build the expanded residential roads as separate editable street objects, not anonymous static slabs.
+  for(const x of expansionSoiX){
+    const road=makeEditableMapGroup('ถนนซอยชุมชนรอบนอก','outer-soi-'+x,x,345);
+    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+  }
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
@@ -1058,46 +1061,56 @@ export function createFreshWorld(host) {
       }
     }
   }
-  // Batch hundreds of separated footpath sections into two draw calls for mobile performance.
-  const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
-  const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
-  const sidewalkDummy=new THREE.Object3D();
-  verticalWalkSegments.forEach((segment,i)=>{
-    sidewalkDummy.position.set(segment.x,sidewalkY,segment.z);
-    sidewalkDummy.scale.set(1,1,segment.length);
-    sidewalkDummy.updateMatrix();
-    verticalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
-  });
-  horizontalWalkSegments.forEach((segment,i)=>{
-    sidewalkDummy.position.set(segment.x,sidewalkY,segment.z);
-    sidewalkDummy.scale.set(segment.length,1,1);
-    sidewalkDummy.updateMatrix();
-    horizontalWalkMesh.setMatrixAt(i,sidewalkDummy.matrix);
-  });
-  verticalWalkMesh.name='ฟุตบาทซอยแนวตั้ง • แก้ไขได้ทั้งแนว';
-  verticalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวตั้ง',editorKey:'map:sidewalk-grid-vertical',editorNoOverlap:true};
-  horizontalWalkMesh.name='ฟุตบาทซอยแนวนอน • แก้ไขได้ทั้งแนว';
-  horizontalWalkMesh.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาทซอยแนวนอน',editorKey:'map:sidewalk-grid-horizontal',editorNoOverlap:true};
-  [verticalWalkMesh,horizontalWalkMesh].forEach(mesh=>{
-    mesh.instanceMatrix.needsUpdate=true;
-    mesh.castShadow=false;
-    mesh.receiveShadow=true;
-    scene.add(mesh);
-  });
-  // Raised rubber speed tables are placed across secondary streets, clear of crossings.
+  // Keep sidewalks instanced for mobile performance, but split them into editable city blocks.
+  // Admin Building can now select/move/rotate an individual block of footpaths instead of
+  // dragging the entire city's sidewalk network as one object.
+  const sidewalkCellSize=180,sidewalkBuckets=new Map(),sidewalkDummy=new THREE.Object3D();
+  const collectSidewalk=(axis,segments)=>{
+    for(const segment of segments){
+      const cx=Math.floor(segment.x/sidewalkCellSize),cz=Math.floor(segment.z/sidewalkCellSize);
+      const key=axis+':'+cx+':'+cz;
+      if(!sidewalkBuckets.has(key))sidewalkBuckets.set(key,{axis,cx,cz,segments:[]});
+      sidewalkBuckets.get(key).segments.push(segment);
+    }
+  };
+  collectSidewalk('vertical',verticalWalkSegments);
+  collectSidewalk('horizontal',horizontalWalkSegments);
+  for(const bucket of sidewalkBuckets.values()){
+    const centerX=(bucket.cx+.5)*sidewalkCellSize,centerZ=(bucket.cz+.5)*sidewalkCellSize;
+    const root=new THREE.Group();
+    root.name='ฟุตบาทเมือง '+(bucket.axis==='vertical'?'แนวตั้ง':'แนวนอน')+' '+bucket.cx+','+bucket.cz;
+    root.position.set(centerX,0,centerZ);
+    root.userData={editorSelectable:true,editorKind:'road',editorLabel:'ฟุตบาท '+(bucket.axis==='vertical'?'แนวตั้ง':'แนวนอน')+' บล็อก '+bucket.cx+','+bucket.cz,editorKey:'map:sidewalk:'+bucket.axis+':'+bucket.cx+':'+bucket.cz,editorNoOverlap:true,worldSolid:false};
+    const geometry=bucket.axis==='vertical'?new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1):new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth);
+    const mesh=new THREE.InstancedMesh(geometry,sidewalkMat,bucket.segments.length);
+    mesh.name=root.name+' • slabs';
+    bucket.segments.forEach((segment,i)=>{
+      sidewalkDummy.position.set(segment.x-centerX,sidewalkY,segment.z-centerZ);
+      sidewalkDummy.scale.set(bucket.axis==='vertical'?1:segment.length,1,bucket.axis==='vertical'?segment.length:1);
+      sidewalkDummy.updateMatrix();mesh.setMatrixAt(i,sidewalkDummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;root.add(mesh);scene.add(root);
+  }
+  // Raised rubber speed tables are individually selectable so admins can reposition/remove them.
   const speedBumpMat=mat(0xd9d4c5,.78),speedBumpDark=mat(0x33383b,.8);
+  const addEditableSpeedBump=(x,z,vertical=false)=>{
+    const key='speed-bump:'+Math.round(x*10)+':'+Math.round(z*10);
+    const group=makeEditableMapGroup('เนินชะลอความเร็ว',key,x,0);
+    group.position.z=z;
+    if(vertical){
+      addBox(.72,.12,8.2,speedBumpMat,0,.045,0,group,false);
+      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.74,.015,.72,speedBumpDark,0,.112,stripe,group,false);
+    }else{
+      addBox(8.2,.12,.72,speedBumpMat,0,.045,0,group,false);
+      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.72,.015,.74,speedBumpDark,stripe,.112,0,group,false);
+    }
+  };
   for(const x of districtRoadXs){
     if(Math.abs(x)<150)continue;
-    for(const z of [45,245,445,645]){
-      addBox(8.2,.12,.72,speedBumpMat,x,.045,z,scene,false);
-      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.72,.015,.74,speedBumpDark,x+stripe,.112,z,scene,false);
-    }
+    for(const z of [45,245,445,645])addEditableSpeedBump(x,z,false);
   }
   for(const z of [95,295,495,695]){
-    for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5]){
-      addBox(.72,.12,8.2,speedBumpMat,x,.045,z,scene,false);
-      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.74,.015,.72,speedBumpDark,x,.112,z+stripe,scene,false);
-    }
+    for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5])addEditableSpeedBump(x,z,true);
   }
   const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x60767a,roughness:.16,metalness:.18,clearcoat:.92,clearcoatRoughness:.08,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide});
   const roadWetGeometry=new THREE.CircleGeometry(1,20);

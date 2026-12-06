@@ -254,22 +254,22 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   // Populate the reserved inner-city blocks with every major Admin Building category.
   // The two columns sit between the residential road grid and the outer shop-house blocks.
   const cityFillAssets=[
-    {id:8201,type:'seven',x:202.5,z:45},{id:8202,type:'house',x:202.5,z:75},
-    {id:8203,type:'bigc',x:202.5,z:145},{id:8204,type:'townhouse',x:202.5,z:175},
-    {id:8205,type:'lotus',x:202.5,z:245},{id:8206,type:'shop',x:202.5,z:275},
-    {id:8207,type:'freshmarket',x:202.5,z:345},{id:8208,type:'goldshop',x:202.5,z:375},
-    {id:8209,type:'apartment',x:202.5,z:445},{id:8210,type:'phone',x:202.5,z:475},
-    {id:8211,type:'hospital',x:202.5,z:545},{id:8212,type:'laundry',x:202.5,z:575},
-    {id:8213,type:'school',x:202.5,z:645},{id:8214,type:'restaurant',x:202.5,z:675},
-    {id:8215,type:'tower',x:-202.5,z:45},{id:8216,type:'clothing',x:-202.5,z:75},
-    {id:8217,type:'factory',x:-202.5,z:145},{id:8218,type:'barber',x:-202.5,z:175},
-    {id:8219,type:'warehouse',x:-202.5,z:245},{id:8220,type:'gunshop',x:-202.5,z:275},
-    {id:8221,type:'gasstation',x:-202.5,z:345},{id:8222,type:'autoshop',x:-202.5,z:375},
-    {id:8223,type:'police',x:-202.5,z:445},{id:8224,type:'spraybooth',x:-202.5,z:475},
-    {id:8225,type:'dealer',x:-202.5,z:545},{id:8226,type:'carwash',x:-202.5,z:575},
-    {id:8227,type:'sportsfield',x:-202.5,z:645},{id:8228,type:'foodcart',x:-202.5,z:675},
-    {id:8229,type:'park',x:157.5,z:245},{id:8230,type:'playground',x:157.5,z:445},
-    {id:8231,type:'sport',x:-157.5,z:245},{id:8232,type:'pool',x:-157.5,z:545}
+    {id:8201,type:'seven',x:202.5,z:45,source:'seed'},{id:8202,type:'house',x:202.5,z:75,source:'seed'},
+    {id:8203,type:'bigc',x:202.5,z:145,source:'seed'},{id:8204,type:'townhouse',x:202.5,z:175,source:'seed'},
+    {id:8205,type:'lotus',x:202.5,z:245,source:'seed'},{id:8206,type:'shop',x:202.5,z:275,source:'seed'},
+    {id:8207,type:'freshmarket',x:202.5,z:345,source:'seed'},{id:8208,type:'goldshop',x:202.5,z:375,source:'seed'},
+    {id:8209,type:'apartment',x:202.5,z:445,source:'seed'},{id:8210,type:'phone',x:202.5,z:475,source:'seed'},
+    {id:8211,type:'hospital',x:202.5,z:545,source:'seed'},{id:8212,type:'laundry',x:202.5,z:575,source:'seed'},
+    {id:8213,type:'school',x:202.5,z:645,source:'seed'},{id:8214,type:'restaurant',x:202.5,z:675,source:'seed'},
+    {id:8215,type:'tower',x:-202.5,z:45,source:'seed'},{id:8216,type:'clothing',x:-202.5,z:75,source:'seed'},
+    {id:8217,type:'factory',x:-202.5,z:145,source:'seed'},{id:8218,type:'barber',x:-202.5,z:175,source:'seed'},
+    {id:8219,type:'warehouse',x:-202.5,z:245,source:'seed'},{id:8220,type:'gunshop',x:-202.5,z:275,source:'seed'},
+    {id:8221,type:'gasstation',x:-202.5,z:345,source:'seed'},{id:8222,type:'autoshop',x:-202.5,z:375,source:'seed'},
+    {id:8223,type:'police',x:-202.5,z:445,source:'seed'},{id:8224,type:'spraybooth',x:-202.5,z:475,source:'seed'},
+    {id:8225,type:'dealer',x:-202.5,z:545,source:'seed'},{id:8226,type:'carwash',x:-202.5,z:575,source:'seed'},
+    {id:8227,type:'sportsfield',x:-202.5,z:645,source:'seed'},{id:8228,type:'foodcart',x:-202.5,z:675,source:'seed'},
+    {id:8229,type:'park',x:157.5,z:245,source:'seed'},{id:8230,type:'playground',x:157.5,z:445,source:'seed'},
+    {id:8231,type:'sport',x:-157.5,z:245,source:'seed'},{id:8232,type:'pool',x:-157.5,z:545,source:'seed'}
   ];
   const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>item.id));
   for(const item of [...starterCityAssets,...cityFillAssets])if(!savedSeedIds.has(item.id)&&!removedBuildIds.has(item.id))add(item);
