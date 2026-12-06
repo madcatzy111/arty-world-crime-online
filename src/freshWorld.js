@@ -972,10 +972,15 @@ export function createFreshWorld(host) {
     {x:202.5,z:645,rx:24,rz:28},
     {x:652.5,z:245,rx:24,rz:29},{x:-652.5,z:545,rx:24,rz:29}
   ];
+  const importedResidentialPlots=new Set([
+    '-705.8:35','-599.2:135','-435.8:235','-329.2:335','-165.8:435',
+    '165.8:535','329.2:635','435.8:35','599.2:135','705.8:235'
+  ]);
   const housePlots=[];
   for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,82]){
     const z=block+offset,px=x+side*14.2;
     if(amenityParcels.some(p=>Math.abs(px-p.x)<p.rx&&Math.abs(z-p.z)<p.rz))continue;
+    if(importedResidentialPlots.has(px.toFixed(1)+':'+z))continue;
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
     housePlots.push({x:px,z,side,shop});
   }
@@ -1405,7 +1410,18 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',15,345,8.2,0],['mint/apartment.glb',45,345,18,Math.PI],
       ['mint/thai-stilt-house.glb',75,445,8.2,0],['mint/storefront-row.glb',105,445,7.8,Math.PI],
       ['mint/apartment.glb',75,545,18,0],['mint/thai-stilt-house.glb',105,545,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-45,645,8.2,0],['mint/thai-stilt-house.glb',-15,645,8.2,Math.PI]
+      ['mint/thai-stilt-house.glb',-45,645,8.2,0],['mint/thai-stilt-house.glb',-15,645,8.2,Math.PI],
+      // High-detail Thai homes are distributed across outer sois to replace isolated empty lawn plots.
+      ['mint/thai-stilt-house.glb',-705.8,35,8.2,0],
+      ['mint/thai-stilt-house.glb',-599.2,135,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-435.8,235,8.2,0],
+      ['mint/thai-stilt-house.glb',-329.2,335,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-165.8,435,8.2,0],
+      ['mint/thai-stilt-house.glb',165.8,535,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',329.2,635,8.2,0],
+      ['mint/thai-stilt-house.glb',435.8,35,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
+      ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
