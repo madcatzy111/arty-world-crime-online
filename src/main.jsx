@@ -185,6 +185,7 @@ function Game() {
       let tier = mode === 'auto' ? detectedGraphicsTier : mode;
       // A manual setting cannot force unsafe high quality on very constrained phones.
       if ((memoryGB <= 2 || cpuCores <= 2) && tier !== 'low') tier = 'low';
+      else if (mobileQuality && tier === 'high') tier = 'balanced';
       else if (memoryGB <= 4 && tier === 'high') tier = 'balanced';
       const profile = graphicsProfiles[tier] || graphicsProfiles[detectedGraphicsTier];
       activeGraphicsTier = tier;
