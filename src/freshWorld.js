@@ -1454,7 +1454,7 @@ export function createFreshWorld(host) {
   const npcControllers=[];
   const driveableVehicles=[];
   let activeVehicle=null;
-  let vehicleSpeed=0;
+  let vehicleSpeed=0,vehicleLateralSpeed=0;
   const onToggleVehicle=()=>{
     if(activeVehicle){
       const exited=activeVehicle;
@@ -1462,7 +1462,7 @@ export function createFreshWorld(host) {
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
       player.position.y=-0.1;
-      activeVehicle=null;vehicleSpeed=0;
+      activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
       // Keep the third-person camera aligned with the direction the player exits.
       yaw=playerYaw;
       player.visible=true;
@@ -1474,7 +1474,7 @@ export function createFreshWorld(host) {
       const d=vehicle.position.distanceTo(player.position);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   function attachNpcController(model,file,x,z,index){
@@ -1607,6 +1607,64 @@ export function createFreshWorld(host) {
 
   let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0;
+  // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
+  // joint with limits, impact impulses and a controlled recovery to the animation pose.
+  let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0;
+  const ragdollRootVelocity=new THREE.Vector2(),ragdollRootRotation=new THREE.Vector2();
+  const ragdollEuler=new THREE.Euler(),ragdollQuat=new THREE.Quaternion();
+  function preparePlayerRagdoll(avatar){
+    ragdollBones=[];
+    avatar.traverse(node=>{
+      if(!node.isBone)return;
+      const name=(node.name||'').toLowerCase();
+      if(!/hips|pelvis|spine|chest|neck|head|arm|forearm|hand|shoulder|leg|thigh|calf|shin|foot/i.test(name))return;
+      const isRoot=/hips|pelvis|spine/i.test(name);
+      ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:isRoot?13:18,limit:isRoot?.62:1.05});
+    });
+  }
+  function startPlayerRagdoll(impulseX=0,impulseZ=0){
+    if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
+    ragdollActive=true;ragdollTimer=1.05;ragdollRecover=0;
+    playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
+    ragdollRootVelocity.set(impulseZ*.055,-impulseX*.055);
+    ragdollRootRotation.set((Math.random()-.5)*.42,(Math.random()-.5)*.62);
+    for(const bone of ragdollBones){
+      const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
+      bone.velocity.set((Math.random()-.5)*5,side*(1.2+Math.random()*2.2),(Math.random()-.5)*5);
+    }
+    isGrounded=true;jumpVelocity=0;jumpHeight=0;playerVelocity.set(0,0,0);
+    window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:true}}));
+  }
+  function updatePlayerRagdoll(dt){
+    if(!ragdollActive&&ragdollRecover<=0)return false;
+    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;}}
+    const recovering=!ragdollActive;
+    for(const bone of ragdollBones){
+      const stiffness=recovering?27:bone.stiffness;
+      const damping=recovering?8.5:4.8;
+      bone.velocity.x+=(-bone.offset.x*stiffness-bone.velocity.x*damping)*dt;
+      bone.velocity.y+=(-bone.offset.y*stiffness-bone.velocity.y*damping)*dt;
+      bone.velocity.z+=(-bone.offset.z*stiffness-bone.velocity.z*damping)*dt;
+      bone.offset.addScaledVector(bone.velocity,dt);
+      bone.offset.x=THREE.MathUtils.clamp(bone.offset.x,-bone.limit,bone.limit);
+      bone.offset.y=THREE.MathUtils.clamp(bone.offset.y,-bone.limit,bone.limit);
+      bone.offset.z=THREE.MathUtils.clamp(bone.offset.z,-bone.limit,bone.limit);
+      bone.node.quaternion.copy(bone.base).multiply(ragdollQuat.setFromEuler(ragdollEuler.set(bone.offset.x,bone.offset.y,bone.offset.z,'XYZ')));
+    }
+    ragdollRootVelocity.x+=(-ragdollRootRotation.x*11-ragdollRootVelocity.x*5.2)*dt;
+    ragdollRootVelocity.y+=(-ragdollRootRotation.y*11-ragdollRootVelocity.y*5.2)*dt;
+    ragdollRootRotation.addScaledVector(ragdollRootVelocity,dt);
+    if(recovering){
+      ragdollRecover=Math.max(0,ragdollRecover-dt);
+      if(ragdollRecover===0){
+        for(const bone of ragdollBones){bone.offset.set(0,0,0);bone.velocity.set(0,0,0);bone.node.quaternion.copy(bone.base);}
+        ragdollRootRotation.set(0,0);ragdollRootVelocity.set(0,0);
+        activePlayerAction=null;activePlayerActionName='idle';setPlayerAction('idle',false,.3);
+        window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:false}}));
+      }
+    }
+    return true;
+  }
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
     const targetBones=new Map();
@@ -1723,6 +1781,7 @@ export function createFreshWorld(host) {
       head.visible=false;
       hair.visible=false;
       player.add(avatar);
+      preparePlayerRagdoll(avatar);
       loadPlayerAnimationSet(avatar);
       console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (1.82m)':'Kenney fallback (1.82m)');
     }
@@ -2348,25 +2407,10 @@ export function createFreshWorld(host) {
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
-  const onCameraDrag=e=>{yaw-=e.detail?.dx*0.006||0;pitch=THREE.MathUtils.clamp(pitch-(e.detail?.dy||0)*0.003,-0.08,0.62);};
+  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0082;pitch=THREE.MathUtils.clamp(pitch-dy*0.0042,-0.12,0.72);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
-  let pointer=null;
-  const onPointerDown=e=>{if(worldBuilder.active)return;pointer={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY};renderer.domElement.setPointerCapture?.(e.pointerId);};
-  const onPointerMove=e=>{
-    if(worldBuilder.active)return;
-    if(!pointer||pointer.id!==e.pointerId)return;
-    const dx=e.clientX-pointer.lastX,dy=e.clientY-pointer.lastY;
-    if(pointer.x>window.innerWidth*0.42){yaw-=dx*0.006;pitch=THREE.MathUtils.clamp(pitch-dy*0.003,-0.08,0.62);}
-    else {touchMove.x=THREE.MathUtils.clamp((e.clientX-pointer.x)/70,-1,1);touchMove.y=THREE.MathUtils.clamp((e.clientY-pointer.y)/70,-1,1);}
-    pointer.lastX=e.clientX;pointer.lastY=e.clientY;
-  };
-  const onPointerUp=()=>{if(worldBuilder.active)return;pointer=null;touchMove.x=0;touchMove.y=0;};
-  renderer.domElement.addEventListener('pointerdown',onPointerDown);
-  renderer.domElement.addEventListener('pointermove',onPointerMove);
-  renderer.domElement.addEventListener('pointerup',onPointerUp);
-  renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
   // Flush repeated boxes first, then batch the remaining static city props across parent groups.
   flushBoxBatches();
@@ -2487,7 +2531,10 @@ export function createFreshWorld(host) {
     // GTA-style third-person locomotion: WASD / the left stick moves relative to the
     // camera heading. The avatar turns smoothly toward its travel direction instead of
     // using the old limited-turn/auto-walk controller. Camera orbit stays independent.
-    const forwardInput=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
+    const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+    // On foot the left stick is fully analog; in vehicles it becomes a steering-only stick,
+    // while dedicated accelerator/brake buttons control speed.
+    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):THREE.MathUtils.clamp(keyboardForward-touchMove.y,-1,1);
     const strafeInput=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const turn=strafeInput;
     const forward=forwardInput;
@@ -2496,23 +2543,32 @@ export function createFreshWorld(host) {
     const moveSpeed=isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
-    if(activeVehicle){
-      const braking=!!keys.Space;
-      const maxForward=21;
+    if(ragdollActive&&!activeVehicle){
+      playerVelocity.set(0,0,0);speed=0;
+    }else if(activeVehicle){
+      const braking=!!(keys.Space||keys.KeyS||keys.ArrowDown);
+      const maxForward=23;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
-      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
-      const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
+      const previousSpeed=vehicleSpeed;
+      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-8:0);
+      const accel=braking?30:(forward===0?1.9:forward*vehicleSpeed<0?18:7.2);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
-      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
-      // Right input produces a right-hand yaw; steering remains independent of throttle.
-      const steering=turn*3.05*(0.72+0.28*speedFactor);
+      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
+      const steering=turn*1.9*(0.18+0.82*speedFactor)*(vehicleSpeed<-.15?-1:1);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
+      const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
+      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.055,3.6,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
+      activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
-      resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
+      const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
+      if(vehicleHit){vehicleSpeed*=-.16;vehicleLateralSpeed*=-.22;}
+      const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
+      activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*.075,4.2,dt);
+      activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028,3.5,dt);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
       yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
@@ -2536,8 +2592,9 @@ export function createFreshWorld(host) {
       playerVelocity.lerp(targetVelocity,1-Math.exp(-(inputLength>0.001?17:22)*dt));
       if(inputLength<=0.001)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
+      const impactSpeed=playerVelocity.length();
       const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
-      if(hitBuilding)playerVelocity.multiplyScalar(.12);
+      if(hitBuilding){playerVelocity.multiplyScalar(.12);if(impactSpeed>6.4)startPlayerRagdoll(-playerVelocity.x,-playerVelocity.z);}
       speed=Math.hypot(playerVelocity.x,playerVelocity.z);
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
@@ -2557,14 +2614,19 @@ export function createFreshWorld(host) {
       }
     }
     // Ground-following safety: preserve a natural foot contact point on every frame.
-    player.position.y=-0.1+jumpHeight;
+    player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
     const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
-    player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-movementLean,8,dt);
-    player.rotation.x=THREE.MathUtils.damp(player.rotation.x,0,7,dt);
+    if(ragdollPoseActive){
+      player.rotation.x=ragdollRootRotation.x;
+      player.rotation.z=ragdollRootRotation.y;
+    }else{
+      player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-movementLean,8,dt);
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,0,7,dt);
+    }
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
     const isCoverWalking=isCovering&&isWalking;
@@ -2575,7 +2637,7 @@ export function createFreshWorld(host) {
       setPlayerAction('punch',true,0.07);
       punchCooldown=Math.max(0.58,playerActions.punch?.getClip().duration||0.72);
     }
-    if(playerMixer){
+    if(playerMixer&&!ragdollActive&&ragdollRecover<=0){
       if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
@@ -2591,6 +2653,7 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }
+    const ragdollPoseActive=updatePlayerRagdoll(dt);
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(player.children.length&&isGrounded)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
@@ -2680,10 +2743,6 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);
     window.removeEventListener('game-graphics-change',onGraphicsChange);
-    renderer.domElement.removeEventListener('pointerdown',onPointerDown);
-    renderer.domElement.removeEventListener('pointermove',onPointerMove);
-    renderer.domElement.removeEventListener('pointerup',onPointerUp);
-    renderer.domElement.removeEventListener('pointercancel',onPointerUp);
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
     const disposedGeometries=new Set(),disposedMaterials=new Set();
     scene.traverse(o=>{
