@@ -602,7 +602,22 @@ export function createFreshWorld(host) {
     {x:-562.5,z:345,rx:23,rz:25},                // police station
     {x:-607.5,z:145,rx:24,rz:28},                // playground
     {x:-607.5,z:545,rx:27,rz:36},                // sports complex + pool
-    {x:652.5,z:345,rx:24,rz:29}                  // taxi / songthaew terminal
+    {x:652.5,z:345,rx:24,rz:29},                 // taxi / songthaew terminal
+    // Additional neighbourhood commercial/civic parcels distributed across the full grid.
+    {x:-202.5,z:245,rx:20,rz:24},{x:562.5,z:545,rx:20,rz:24},
+    {x:-562.5,z:645,rx:20,rz:24},{x:382.5,z:145,rx:20,rz:24},
+    {x:-382.5,z:245,rx:26,rz:30},{x:562.5,z:645,rx:26,rz:30},
+    {x:202.5,z:545,rx:26,rz:30},{x:-382.5,z:145,rx:26,rz:30},
+    {x:-247.5,z:145,rx:15,rz:35},{x:-292.5,z:145,rx:15,rz:35},
+    {x:-247.5,z:445,rx:15,rz:35},{x:-292.5,z:445,rx:15,rz:35},
+    {x:427.5,z:245,rx:15,rz:35},{x:472.5,z:245,rx:15,rz:35},
+    {x:427.5,z:545,rx:15,rz:35},{x:472.5,z:545,rx:15,rz:35},
+    {x:-202.5,z:545,rx:25,rz:29},{x:562.5,z:145,rx:25,rz:29},
+    {x:-652.5,z:345,rx:25,rz:29},
+    {x:-652.5,z:645,rx:23,rz:25},{x:652.5,z:545,rx:23,rz:25},
+    {x:-652.5,z:245,rx:24,rz:28},{x:652.5,z:145,rx:24,rz:28},
+    {x:202.5,z:645,rx:24,rz:28},
+    {x:652.5,z:245,rx:24,rz:29},{x:-652.5,z:545,rx:24,rz:29}
   ];
   const housePlots=[];
   for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,84]){
@@ -1126,6 +1141,99 @@ export function createFreshWorld(host) {
   makeParkingBay(247.5,172,4,3.2);
   makeParkingBay(292.5,472,4,3.2);
   makeParkingBay(652.5,380,6,3.2);
+
+  // Additional 24-hour convenience stores and regional retail anchors spread through the housing estate.
+  makeRetailAnchor(-202.5,245,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
+  makeRetailAnchor(562.5,545,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
+  makeRetailAnchor(-562.5,645,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
+  makeRetailAnchor(382.5,145,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS',0xe52b35);
+  makeRetailAnchor(-382.5,245,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
+  makeRetailAnchor(562.5,645,32,48,'BIG C',0xe6b92f,'MINI / MARKET',0x145da0);
+  makeRetailAnchor(202.5,545,32,48,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
+  makeRetailAnchor(-382.5,145,32,48,'Lotus’s',0x9c267e,'GO FRESH',0x48a84b);
+
+  // Repeated neighbourhood gold, phone-repair and 24-hour laundry shop-houses.
+  for(const [x,z,label,color] of [
+    [-247.5,145,'ร้านทอง',0xb88a2e],[-292.5,145,'ซ่อมมือถือ',0x2875a5],
+    [-247.5,445,'ซักอบรีด 24 ชม.',0x278b91],[-292.5,445,'ร้านทอง',0xb88a2e],
+    [427.5,245,'ร้านทอง',0xb88a2e],[472.5,245,'ซ่อมมือถือ',0x2875a5],
+    [427.5,545,'ซักอบรีด 24 ชม.',0x278b91],[472.5,545,'ร้านทอง',0xb88a2e]
+  ])makeShopUnit(x,z,label,color);
+
+  // Covered fresh markets at three additional neighbourhood centres.
+  function makeNeighbourhoodMarket(x,z){
+    addBox(34,0.2,42,concrete,x,-0.02,z,scene,false);
+    addBox(31,0.42,38,mat(0x59656a,0.82),x,5.4,z,scene,false);
+    for(const dx of [-14,0,14])addBox(0.32,5.2,0.32,mat(0x626c70,0.75),x+dx,2.6,z,scene,false);
+    const produce=[0x9b7045,0x8c9e63,0xb65e50,0xd1ae64];
+    for(let row=0;row<2;row++)for(let i=0;i<3;i++){
+      const sx=x-10+i*10,sz=z-10+row*20;
+      addBox(8,1.6,7,mat(produce[(i+row)%produce.length],0.82),sx,0.85,sz,scene,false);
+      addBox(8.2,0.2,7.2,mat([0xc94e43,0x4e9a67,0xe1c45b][i],0.55),sx,1.8,sz,scene,false);
+      addBox(8.4,0.18,7.4,mat(0xddd1b7,0.88),sx,3.6,sz,scene,false);
+    }
+    makeCitySign(x,6.2,z+22,29,1.9,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
+  }
+  makeNeighbourhoodMarket(-202.5,545);
+  makeNeighbourhoodMarket(562.5,145);
+  makeNeighbourhoodMarket(-652.5,345);
+
+  // Small police service posts for neighbourhood coverage; the main police station remains intact.
+  function makePolicePost(x,z){
+    addBox(24,0.18,25,concrete,x,-0.02,z,scene,false);
+    addBox(20,6.2,18,mat(0xe1e3df,0.9),x,3.1,z,scene,true);
+    addBox(21,0.65,0.35,mat(0x315f83,0.6),x,5.5,z+9.2,scene,false);
+    addBox(8,2.7,0.18,darkGlass,x,1.7,z+9.35,scene,false);
+    makeCitySign(x,6.8,z+9.7,19,1.7,'ป้อมตำรวจ','#174b79','#ffffff','POLICE POST');
+    makeMotorcycle(x+8,z-5,Math.PI,0x1f4f86);
+  }
+  makePolicePost(-652.5,645);
+  makePolicePost(652.5,545);
+
+  // Extra pocket playgrounds only; do not duplicate the single full sports ground and swimming pool.
+  function makePocketPlayground(x,z){
+    addBox(30,0.16,38,mat(0x79a95a,0.96),x,-0.02,z,scene,false);
+    for(const dx of [-13,13])for(const dz of [-16,16])addBox(0.18,1.15,0.18,mat(0xe4e1d5),x+dx,0.58,z+dz,scene,false);
+    addBox(1.1,2.8,0.65,mat(0xe45c46),x-7,1.4,z-3,scene,false);
+    addBox(4.2,0.22,0.7,mat(0xe8c34f),x-5,2.7,z-3,scene,false);
+    addBox(3.8,0.18,2.1,mat(0x3984ad),x+7,0.5,z+5,scene,false);
+    for(const dx of [-3,3])addBox(0.14,2.7,0.14,mat(0x48545a),x+dx,1.35,z+12,scene,false);
+    addBox(6,0.12,0.12,mat(0x48545a),x,2.65,z+12,scene,false);
+    makeCitySign(x,4.8,z+19,23,1.45,'สนามเด็กเล่น','#397b43','#ffffff','PLAYGROUND');
+  }
+  makePocketPlayground(-652.5,245);
+  makePocketPlayground(652.5,145);
+  makePocketPlayground(202.5,645);
+
+  // More taxi / songthaew stops, with separate marked waiting bays and passenger shelters.
+  function makeNeighbourhoodTaxiStop(x,z){
+    addBox(30,0.16,38,concrete,x,-0.03,z,scene,false);
+    addBox(26,0.3,9,mat(0x4d626a,0.82),x,3.5,z-11,scene,false);
+    for(const dx of [-11,11])addBox(0.3,3.4,0.3,mat(0x687477),x+dx,1.7,z-11,scene,false);
+    for(let i=0;i<3;i++)addBox(0.14,0.04,10,roadMark,x-8+i*8,0.08,z+10,scene,false);
+    makeCitySign(x,4.8,z-5,26,1.8,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
+    const taxi=makeCar(x-7,z+1,0xe3bd38);taxi.rotation.y=Math.PI/2;
+    makeSongthaew(x+8,z+1);
+  }
+  makeNeighbourhoodTaxiStop(652.5,245);
+  makeNeighbourhoodTaxiStop(-652.5,545);
+
+  // Sidecar food carts along paved lay-bys beside local footpaths, not on the asphalt lanes.
+  for(const [x,z,label,color] of [
+    [-218,278,'ลูกชิ้นทอด','#b44d32'],[-188,278,'ผลไม้สด','#4d8d4e'],
+    [-158,278,'เครื่องดื่ม','#4d718e'],[412,278,'อาหารตามสั่ง','#b87537'],
+    [442,578,'ลูกชิ้นทอด','#b44d32'],[472,578,'ผลไม้สด','#4d8d4e'],
+    [-548,478,'กาแฟ • เครื่องดื่ม','#4d718e'],[-578,478,'ของทอด','#b87537'],
+    [532,178,'อาหารตามสั่ง','#b87537'],[562,178,'ผลไม้สด','#4d8d4e'],
+    [172,578,'ลูกชิ้นทอด','#b44d32'],[202,578,'เครื่องดื่ม','#4d718e']
+  ])makeSidecarVendor(x,z,label,color,Math.PI/2);
+
+  // Marked motorcycle parking clusters beside the added shops, markets and transit bays.
+  for(const [x,z,count] of [
+    [-202.5,269,6],[562.5,569,6],[-562.5,669,6],[382.5,169,6],
+    [-382.5,278,6],[202.5,578,6],[427.5,272,5],[472.5,572,5],
+    [-652.5,378,5],[652.5,278,5]
+  ])makeParkingBay(x,z,count,3.1);
 
   function makeLamp(x,z) {
     const poleMat=mat(0x48545a,0.55,{metalness:0.5});
