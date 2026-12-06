@@ -1036,7 +1036,7 @@ export function createFreshWorld(host) {
   }
   makeCitySign(562.5,6.5,272,30,2.2,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
   // Police station with a forecourt, blue fascia and a parked patrol motorcycle.
-  addBox(40,0.2,44,concrete,-562.5,-0.03,345,scene,false);
+  addBox(34,0.2,44,concrete,-562.5,-0.03,345,scene,false);
   addBox(30,8,28,mat(0xe1e3df,0.9),-562.5,4,345,scene,true);
   addBox(31,0.8,29,mat(0x315f83,0.6),-562.5,7.8,345,scene,false);
   addBox(28,0.7,0.35,mat(0x244e75),-562.5,6.8,359.2,scene,false);
@@ -1085,7 +1085,7 @@ export function createFreshWorld(host) {
   makeSidecarVendor(529,278,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
   makeSidecarVendor(548,278,'ผลไม้สด','#4d8d4e',Math.PI/2);
   makeSidecarVendor(581,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
-  makeSidecarVendor(225,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
+  makeSidecarVendor(202.5,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
   // Extra orderly motorbike bays at busy shopfronts and the transit stop.
   makeParkingBay(247.5,172,4,3.2);
   makeParkingBay(292.5,472,4,3.2);
