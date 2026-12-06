@@ -1663,7 +1663,31 @@ export function createFreshWorld(host) {
     for(const px of [-0.95,0.95]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.13,8,14),wheelMat);wheel.rotation.y=Math.PI/2;wheel.position.set(px,0.52,-0.3);g.add(wheel);}
     const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.2,0.62),new THREE.MeshBasicMaterial({map:makeSignTexture(label,'#3c5547','#fff7df'),side:THREE.DoubleSide}));
     sign.position.set(0,2.35,0.9);g.add(sign);
-    const umbrella=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.72,8),mat(0xd7a34b,0.72));umbrella.position.y=3.55;g.add(umbrella);
+    // Street-food counter details: stainless trays, bowls, condiment jars and a textured menu panel.
+    const stainless=mat(0xb9c4c3,0.34,{metalness:0.62});
+    const foodColors=[0xd58a32,0x6d9c43,0xc74c35,0xe6c66b,0x9a5b37];
+    for(let i=0;i<3;i++){
+      const tray=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.38,0.09,20),stainless);
+      tray.position.set(-0.68+i*0.68,1.92,0.12);g.add(tray);
+      const food=new THREE.Mesh(new THREE.SphereGeometry(0.22,14,10),mat(foodColors[i],0.78));
+      food.scale.set(1,0.42,1);food.position.set(-0.68+i*0.68,2.04,0.12);g.add(food);
+    }
+    for(let i=0;i<2;i++){
+      const bowl=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.12,0.22,16),mat(i?0xe5e1d4:0xd7a34b,0.5,{metalness:i?0.05:0.18}));
+      bowl.position.set(-0.38+i*0.76,2.02,-0.42);g.add(bowl);
+    }
+    const menu=new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.58),new THREE.MeshBasicMaterial({map:makeSignTexture('เมนู  •  MENU','#263b3b','#fff0ce'),side:THREE.DoubleSide}));
+    menu.position.set(0,2.48,-0.89);menu.rotation.y=Math.PI;g.add(menu);
+    // Segmented market canopy and support posts read as a real roadside stall, not a single low-poly cone.
+    const canopyMat=mat(0xd7a34b,0.72);
+    const umbrella=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.72,20,2),canopyMat);umbrella.position.y=3.55;g.add(umbrella);
+    const canopyHub=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8),stainless);canopyHub.position.y=3.88;g.add(canopyHub);
+    for(const px of [-1.18,1.18])for(const pz of [-0.92,0.92]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,2.45,8),stainless);
+      post.position.set(px,1.35,pz);g.add(post);
+    }
+    const warmLamp=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8),new THREE.MeshStandardMaterial({color:0xffd48a,emissive:0xff9c35,emissiveIntensity:0.8,roughness:0.4}));
+    warmLamp.position.set(0,2.78,-0.48);g.add(warmLamp);
     g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
   }
 
