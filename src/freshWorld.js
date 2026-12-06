@@ -11,10 +11,10 @@ export function createFreshWorld(host) {
   scene.background = new THREE.Color(0x83b5cd);
   scene.fog = new THREE.Fog(0x83b5cd, 230, 920);
 
-  const camera = new THREE.PerspectiveCamera(68, 1, 0.1, 1200);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.25 : 1.8));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 1.8));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -27,7 +27,7 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
   sun.castShadow = true;
-  sun.shadow.mapSize.set(mobile ? 512 : 1536, mobile ? 512 : 1536);
+  sun.shadow.mapSize.set(mobile ? 768 : 2048, mobile ? 768 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -68,7 +68,7 @@ export function createFreshWorld(host) {
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
-  asphaltTexture.repeat.set(3,34);
+  asphaltTexture.repeat.set(1,1);
   asphaltTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   asphalt.map=asphaltTexture;
   asphalt.color.setHex(0xffffff);
@@ -88,7 +88,7 @@ export function createFreshWorld(host) {
   const concreteTexture=new THREE.CanvasTexture(concreteCanvas);
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
-  concreteTexture.repeat.set(2,80);
+  concreteTexture.repeat.set(1,10);
   concreteTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   concrete.map=concreteTexture;
   concrete.color.setHex(0xffffff);
@@ -385,7 +385,7 @@ export function createFreshWorld(host) {
       model.position.z=z;
       model.rotation.y=rotation;
       const path=file.toLowerCase();
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? 165 :
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? 240 :
         path.includes('palm') || path.includes('/nature/') ? 255 :
         path.includes('/vehicles/') || path.includes('sedan') ? 310 : 560;
       distanceManagedModels.push(model);
@@ -403,16 +403,20 @@ export function createFreshWorld(host) {
     // Prioritize the spawn district, then stream the rest of the Thai town.
     // Realistic storefronts face the main road; the higher towers and Thai homes form the backdrop.
     const buildings = [
-      ['mint/storefront-row.glb',-30,22,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',30,22,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-30,135,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',30,135,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-30,248,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',30,248,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-30,361,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',30,361,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-30,474,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',30,474,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,8,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,8,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,92,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,92,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,176,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,176,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,260,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,260,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,344,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,344,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,428,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,428,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-25,512,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',25,512,8.8,-Math.PI/2],
       ['mint/supermarket.glb',-67,570,12,Math.PI/2],
       ['mint/apartment.glb',69,185,28,-Math.PI/2],
       ['mint/apartment.glb',-69,390,28,Math.PI/2],
@@ -422,13 +426,7 @@ export function createFreshWorld(host) {
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
-    const roads = [
-      ['kenney/buildings/k-city-roads-road-straight.glb',0,12,38,0,true],
-      ['kenney/buildings/k-city-roads-road-straight.glb',0,50,38,0,true],
-      ['kenney/buildings/k-city-roads-road-straight.glb',0,88,38,0,true],
-      ['kenney/buildings/k-city-roads-road-crossroad.glb',0,150,38,0,true],
-      ['kenney/buildings/k-city-roads-road-crossing.glb',0,280,38,0,true]
-    ];
+    const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
     await Promise.all(roads.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -637,9 +635,9 @@ export function createFreshWorld(host) {
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
     if(direction.lengthSq()>0.001){player.rotation.y=Math.atan2(direction.x,direction.z);}
     speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
-    cameraOffset.set(Math.sin(yaw)*10,5.6+pitch*4,-Math.cos(yaw)*10);
+    cameraOffset.set(Math.sin(yaw)*7.2,4.25+pitch*3,-Math.cos(yaw)*7.2);
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.35,0));
+    lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
     // Distance-based visibility limits detailed GLB draw calls on mobile devices.
