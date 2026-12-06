@@ -319,7 +319,8 @@ export function createFreshWorld(host) {
   const utilityMetal=mat(0x485158,0.58,{metalness:0.42});
   const utilityConcrete=mat(0x858982,0.92);
   const utilityWire=mat(0x252d31,0.52,{metalness:0.62});
-  function addPowerPole(x,z,rotation=0){
+  const utilityLampMat=mat(0xffe9b5,0.42,{emissive:0xffc66b,emissiveIntensity:0.72});
+  function addPowerPole(x,z,rotation=0,lampDirection=null){
     const pole=new THREE.Group();
     const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.23,9.2,9),utilityConcrete);
     shaft.position.y=4.6;shaft.castShadow=true;pole.add(shaft);
@@ -331,25 +332,31 @@ export function createFreshWorld(host) {
     }
     const transformer=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.82,0.72),utilityMetal);
     transformer.position.set(0.38,7.1,0.34);pole.add(transformer);
+    if(lampDirection){
+      const [dx,dz]=lampDirection,arm=new THREE.Mesh(new THREE.BoxGeometry(1.65,0.12,0.12),utilityMetal);
+      arm.position.set(dx*.72,7.18,dz*.72);arm.rotation.y=Math.atan2(-dz,dx);pole.add(arm);
+      const head=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.2,0.42),utilityLampMat);
+      head.position.set(dx*1.42,7.1,dz*1.42);head.rotation.y=Math.atan2(-dz,dx);pole.add(head);
+    }
     pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
   }
   // Main arterial poles are generated once along both road verges below.
   // Industrial north-south access roads: poles stay on the west verge, outside asphalt.
   const industrialPoleRows=[];
   for(const x of [-150,-75,0,75,150]){
-    for(let z=-205;z<=-145;z+=30){const p={x:x-8,z};addPowerPole(p.x,p.z,Math.PI/2);industrialPoleRows.push(p);}
+    for(let z=-205;z<=-145;z+=30){const p={x:x-8,z};addPowerPole(p.x,p.z,0,[1,0]);industrialPoleRows.push(p);}
   }
   // Industrial east-west access roads use a separate verge row.
-  for(const z of [-145,-205])for(let x=-700;x<=700;x+=105){const p={x,z:z-8};addPowerPole(p.x,p.z,0);industrialPoleRows.push(p);}
+  for(const z of [-145,-205])for(let x=-700;x<=700;x+=105){const p={x,z:z-8};addPowerPole(p.x,p.z,Math.PI/2,[0,1]);industrialPoleRows.push(p);}
   for(const x of soiXs){
-    for(let z=-15;z<=700;z+=90){addPowerPole(x-8,z,Math.PI/2);}
+    for(let z=-15;z<=700;z+=90){addPowerPole(x-8,z,0,[1,0]);}
   }
   // Smaller low-voltage poles along east-west neighbourhood roads, extended across the full city grid.
   for(const z of soiZs){
-    for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,0);}
+    for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,Math.PI/2,[0,1]);}
   }
   // Extend the arterial utility corridor to the full playable city width.
-  for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,Math.PI/2,[0,1]);addPowerPole(x,-57,Math.PI/2,[0,-1]);}
   // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
   for(const x of expansionSoiX){
     for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,Math.PI/2);
@@ -360,7 +367,9 @@ export function createFreshWorld(host) {
   function addCableSpan(a,b,count=3){
     for(let wire=0;wire<count;wire++){
       const side=(wire-1)*0.62,baseY=8.78-wire*0.22;
-      const x1=a.x+side,z1=a.z,x2=b.x+side,z2=b.z;
+      const spanDx=b.x-a.x,spanDz=b.z-a.z,spanLength=Math.hypot(spanDx,spanDz)||1;
+      const normalX=spanDz/spanLength,normalZ=-spanDx/spanLength;
+      const x1=a.x+normalX*side,z1=a.z+normalZ*side,x2=b.x+normalX*side,z2=b.z+normalZ*side;
       const dx=x2-x1,dz=z2-z1;
       const length=Math.hypot(dx,dz)||1;
       const sag=0.82;
@@ -395,7 +404,7 @@ export function createFreshWorld(host) {
   for(let distance=0;distance<=diagonalLength;distance+=92){
     const t=distance/diagonalLength,cx=-850+735*t,cz=1250-1510*t;
     const point={x:cx+diagonalNormalX*15.5,z:cz+diagonalNormalZ*15.5};
-    addPowerPole(point.x,point.z,route3268.angle);diagonalPolePoints.push(point);
+    addPowerPole(point.x,point.z,route3268.angle,[-diagonalNormalX,-diagonalNormalZ]);diagonalPolePoints.push(point);
   }
   for(let i=0;i<diagonalPolePoints.length-1;i++)addCableSpan(diagonalPolePoints[i],diagonalPolePoints[i+1],3);
   // Route 1006 overhead lines continue beyond the central junction through the full arterial.
@@ -1314,19 +1323,7 @@ export function createFreshWorld(host) {
     [-620,378,5],[690,278,5]
   ])makeParkingBay(x,z,count,3.1);
 
-  function makeLamp(x,z,rotation=0) {
-    const poleMat=mat(0x48545a,0.55,{metalness:0.5});
-    const pole=new THREE.Group();
-    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.17,7,8),poleMat);shaft.position.y=3.5;pole.add(shaft);
-    const arm=new THREE.Mesh(new THREE.BoxGeometry(2.2,0.16,0.24),poleMat);arm.position.set(0,6.9,0);arm.rotation.y=rotation;pole.add(arm);
-    const bulb=new THREE.Mesh(new THREE.BoxGeometry(0.75,0.18,0.42),mat(0xffe6a0,0.3,{emissive:0xffd36b,emissiveIntensity:0.35}));
-    bulb.position.set(rotation===0?1.1:0,6.78,rotation===0?0:1.1);bulb.rotation.y=rotation;pole.add(bulb);
-    pole.position.set(x,0,z);scene.add(pole);
-  }
-  // Lamps are placed on the verge, parallel to mapped roads, never on carriageways.
-  for(let x=-720;x<=720;x+=180){makeLamp(x,-101);makeLamp(x,-55,Math.PI);}
-  for(const x of [...soiXs,...expansionSoiX])for(let z=35;z<=665;z+=180)makeLamp(x+8,z,Math.PI/2);
-  for(const z of soiZs)for(let x=-700;x<=700;x+=180)makeLamp(x,z+8);
+  // Roadside LED lamps are integrated into the correctly aligned utility poles above.
   // Small urban details: planted median islands and pedestrian refuge points at selected junctions.
   const medianGrass=mat(0x668d48,1);
   for(const x of [-540,-360,-180,180,360,540]){
