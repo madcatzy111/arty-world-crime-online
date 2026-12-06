@@ -712,3 +712,15 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .builder-selection-help span{font-size:11px;line-height:1.45;color:#c0dce2}
 .builder-tools button{min-height:36px;padding:7px 9px;font-size:10px}
 @media(max-width:760px){.builder-selection-help{margin:6px 0;padding:7px 9px}.builder-selection-help span{font-size:10px}.builder-tools button{min-height:34px;padding:6px 7px;font-size:9px}}
+
+/* Unified analog controller: left/right rotates the facing direction, up/down drives movement. */
+.free-control-stick{width:100%;height:100%;justify-content:center;align-items:center}
+.free-control-stick .stick-zone{width:132px;height:132px}
+.free-control-stick .stick-base{width:104px;height:104px;border:2px solid #a8eaffb8;background:radial-gradient(circle,#1a435cbb,#07131be8);box-shadow:0 0 0 7px #69d9ff18,0 8px 24px #0009,inset 0 0 18px #78dfff22;touch-action:none;user-select:none;-webkit-user-select:none}
+.free-control-stick .stick-knob{width:48px;height:48px;background:linear-gradient(145deg,#d8f8ff,#5db8d5);box-shadow:0 3px 10px #0008;touch-action:none}
+.free-control-stick .stick-zone small{bottom:-1px;font-weight:900;color:#eafaff}
+.animation-library-panel{min-height:180px}
+.animation-select-label{font-size:11px;color:#bfeaff;font-weight:800}
+.animation-select{width:100%;min-height:44px;padding:10px 12px;border:1px solid #8dcce68a;border-radius:10px;background:#122b3b;color:#f4faff;font-size:13px}
+.animation-library-panel .panel-grid>button{min-height:54px}
+@media(max-width:650px){.free-control-stick .stick-zone{transform:scale(.9);transform-origin:bottom left}.animation-library-panel{max-height:65vh;overflow:auto}}
