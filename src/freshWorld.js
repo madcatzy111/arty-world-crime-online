@@ -43,7 +43,9 @@ export function createFreshWorld(host) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
-  renderer.shadowMap.enabled = !mobile;
+  // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
+  // the cheaper contact/baked shading path to avoid WebGL memory resets.
+  renderer.shadowMap.enabled = !mobile || (!mobilePerformanceTier && activeGraphicsMode==='high');
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
@@ -72,7 +74,7 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
+  sun.shadow.mapSize.set(mobile ? 768 : 2048, mobile ? 768 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -498,11 +500,9 @@ export function createFreshWorld(host) {
   // A proper zebra crossing and stop bars mark the Route 3268 / Route 1006 junction.
   // The crossing is kept inside the arterial footprint and does not cover the side streets.
   const crosswalkMat=mat(0xf0eee4,0.82);
-  for(let x=-230;x<=-176;x+=4){
-    addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
-  }
-  for(const x of [-242,-164]){
-    addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
+  for(const centerX of [-203,-120,120]){
+    for(let x=centerX-26;x<=centerX+26;x+=4)addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
+    for(const x of [centerX-34,centerX+34])addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
   }
   // The four main-junction signal heads use the bundled traffic-light GLB models below.
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
@@ -762,6 +762,45 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
+  const worldSolidObjects=new Set(),worldCollisionBoxes=[];
+  let collisionRefreshTimer=0;
+  const registerWorldSolid=object=>{if(object?.userData?.worldSolid){worldSolidObjects.add(object);collisionRefreshTimer=1;}};
+  window.addEventListener('game-world-collider-register',event=>registerWorldSolid(event.detail?.object));
+  function rebuildWorldCollisionCache(){
+    scene.updateMatrixWorld(true);worldCollisionBoxes.length=0;
+    for(const root of worldSolidObjects){
+      if(!root.parent)continue;
+      const addCollider=object=>{
+        const bounds=new THREE.Box3().setFromObject(object);
+        if(bounds.isEmpty()||bounds.max.y-bounds.min.y<1.25||bounds.max.y<0.45)return;
+        worldCollisionBoxes.push({object,bounds});
+      };
+      if(root.userData.walkIn)root.traverse(node=>{if(node.isMesh&&node.userData.worldCollisionWall)addCollider(node);});
+      else addCollider(root);
+    }
+    collisionRefreshTimer=1.0;
+  }
+  function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
+    let x=object.position.x,z=object.position.z,collided=false;
+    for(const collider of worldCollisionBoxes){
+      const b=collider.bounds;
+      if(b.max.y<object.position.y+0.25||b.min.y>object.position.y+2.15)continue;
+      const minX=b.min.x-radius,maxX=b.max.x+radius,minZ=b.min.z-radius,maxZ=b.max.z+radius;
+      if(x<=minX||x>=maxX||z<=minZ||z>=maxZ)continue;
+      const previousOutsideX=previousX<=minX||previousX>=maxX;
+      const previousOutsideZ=previousZ<=minZ||previousZ>=maxZ;
+      if(previousOutsideX)x=previousX;
+      else if(previousOutsideZ)z=previousZ;
+      else{
+        const distances=[{v:Math.abs(x-minX),axis:'x',value:minX},{v:Math.abs(maxX-x),axis:'x',value:maxX},{v:Math.abs(z-minZ),axis:'z',value:minZ},{v:Math.abs(maxZ-z),axis:'z',value:maxZ}].sort((a,b)=>a.v-b.v);
+        if(distances[0].axis==='x')x=distances[0].value+(x<=(minX+maxX)/2?-.015:.015);
+        else z=distances[0].value+(z<=(minZ+maxZ)/2?-.015:.015);
+      }
+      collided=true;
+    }
+    object.position.x=x;object.position.z=z;
+    return collided;
+  }
   const buildingDetailDistance=mobile?150:240;
   const buildingProxyDistance=mobile?520:760;
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
@@ -770,6 +809,7 @@ export function createFreshWorld(host) {
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
     group.name='World building '+kind+' '+index;
+    group.userData.worldSolid=true;registerWorldSolid(group);
     group.userData.editorSelectable=true;group.userData.editorKind=kind;group.userData.editorLabel=kind==='shop'?'อาคารพาณิชย์':kind==='tower'?'อาคารสูง':kind==='apartment'?'อพาร์ตเมนต์':'บ้านพัก';group.userData.editorKey='city-building:'+kind+':'+index+':'+x+':'+z;
     const isShop=kind==='shop';
     const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
@@ -863,9 +903,41 @@ export function createFreshWorld(host) {
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245','-90:345','30:245','90:345','-90:545','30:645','90:645','-30:545','30:445','-30:345','-90:645']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)&&!detailedInfillLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
-    // Secondary house lots stay on the same parcel centreline and are spaced down-block
-    // far enough to keep their footprints clear of the primary home and adjacent landmark assets.
     if(index%5!==1)makeBuilding(x,z+24,'house',buildingIndex++);
+  }
+  // Dense outer-city infill: add continuous residential and mixed-use blocks between every
+  // second pair of sois, while reserving imported landmarks, retail anchors and public facilities.
+  const outerPbrLots=[
+    ['mint/thai-stilt-house.glb',-652.5,245,8.2,0],['quaternius/house-1.glb',-562.5,445,7.8,Math.PI],
+    ['mint/apartment.glb',-472.5,645,18,0],['mint/storefront-row.glb',-382.5,45,8.8,Math.PI],
+    ['mint/thai-stilt-house.glb',-292.5,245,8.2,0],['mint/storefront-row.glb',-652.5,545,8.8,Math.PI],
+    ['mint/apartment.glb',-562.5,45,18,0],['quaternius/house-2.glb',-472.5,345,7.8,Math.PI],
+    ['mint/thai-stilt-house.glb',-382.5,645,8.2,0],['mint/apartment.glb',-292.5,445,18,Math.PI],
+    ['mint/thai-stilt-house.glb',292.5,145,8.2,Math.PI],['mint/storefront-row.glb',382.5,245,8.8,0],
+    ['quaternius/house-1.glb',472.5,545,7.8,Math.PI],['mint/apartment.glb',562.5,645,18,0],
+    ['mint/thai-stilt-house.glb',652.5,345,8.2,Math.PI],['mint/apartment.glb',292.5,445,18,0],
+    ['mint/thai-stilt-house.glb',382.5,645,8.2,Math.PI],['quaternius/house-2.glb',472.5,145,7.8,0],
+    ['mint/storefront-row.glb',562.5,245,8.8,Math.PI],['quaternius/house-1.glb',652.5,545,7.8,0]
+  ];
+  const outerReservedSites=[
+    [-705.8,35,30],[-599.2,135,30],[-435.8,235,30],[-329.2,335,30],[-165.8,435,30],
+    [165.8,535,30],[329.2,635,30],[435.8,35,30],[599.2,135,30],[705.8,235,30],
+    ...outerPbrLots.map(([,x,z])=>[x,z,28]),
+    [202.5,245,42],[382.5,345,45],[-382.5,545,45],[247.5,145,28],[292.5,145,28],
+    [247.5,445,28],[292.5,445,28],[562.5,245,38],[-562.5,345,38],[-607.5,145,38],
+    [472.5,45,25],[517.5,45,25],[562.5,45,25],[652.5,245,12],[607.5,245,28],
+    [472.5,345,25],[517.5,345,25],[562.5,345,25],[607.5,445,28],[-517.5,545,30],[150,645,24]
+  ];
+  const outerBlockXs=[-697.5,-607.5,-517.5,-427.5,-337.5,-247.5,247.5,337.5,427.5,517.5,607.5,697.5];
+  for(let row=0;row<7;row++)for(let col=0;col<outerBlockXs.length;col++){
+    const x=outerBlockXs[col],z=45+row*100;
+    if(outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z-rz)<r))continue;
+    const pattern=(row*3+col)%9;
+    const kind=pattern===0?'shop':pattern===4?'apartment':pattern===7?'tower':'house';
+    makeBuilding(x,z,kind,buildingIndex++);
+    if((row+col)%3===0&&!outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z+23-rz)<r)){
+      makeBuilding(x,z+23,pattern%2?'house':'shop',buildingIndex++);
+    }
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
@@ -992,6 +1064,21 @@ export function createFreshWorld(host) {
     mesh.receiveShadow=true;
     scene.add(mesh);
   });
+  // Raised rubber speed tables are placed across secondary streets, clear of crossings.
+  const speedBumpMat=mat(0xd9d4c5,.78),speedBumpDark=mat(0x33383b,.8);
+  for(const x of districtRoadXs){
+    if(Math.abs(x)<150)continue;
+    for(const z of [45,245,445,645]){
+      addBox(8.2,.12,.72,speedBumpMat,x,.045,z,scene,false);
+      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.72,.015,.74,speedBumpDark,x+stripe,.112,z,scene,false);
+    }
+  }
+  for(const z of [95,295,495,695]){
+    for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5]){
+      addBox(.72,.12,8.2,speedBumpMat,x,.045,z,scene,false);
+      for(let stripe=-3;stripe<=3;stripe+=2)addBox(.74,.015,.72,speedBumpDark,x,.112,z+stripe,scene,false);
+    }
+  }
   const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x60767a,roughness:.16,metalness:.18,clearcoat:.92,clearcoatRoughness:.08,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide});
   const roadWetGeometry=new THREE.CircleGeometry(1,20);
   const addRoadWetPatch=(x,z,rx,rz,y)=>{
@@ -1369,6 +1456,9 @@ export function createFreshWorld(host) {
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       if(isEditableBuilding){
+        model.userData.walkIn=/storefront-row|supermarket/.test(path);
+        if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
+        model.userData.worldSolid=true;registerWorldSolid(model);
         const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
         model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
@@ -1564,6 +1654,7 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',435.8,35,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
       ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
+      ...outerPbrLots,
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
@@ -1597,6 +1688,15 @@ export function createFreshWorld(host) {
       ['quaternius/traffic-light.glb',-157,-101,4.5,Math.PI],
       ['quaternius/traffic-light.glb',-249,-55,4.5,Math.PI/2],
       ['quaternius/traffic-light.glb',-157,-55,4.5,-Math.PI/2],
+      // Additional signal heads control the main residential intersections on Route 1006.
+      ['quaternius/traffic-light.glb',-128,-101,4.5,0],
+      ['quaternius/traffic-light.glb',-112,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-128,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-112,-55,4.5,-Math.PI/2],
+      ['quaternius/traffic-light.glb',112,-101,4.5,0],
+      ['quaternius/traffic-light.glb',128,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',112,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',128,-55,4.5,-Math.PI/2],
       // Pedestrian-scale lamps mark the outer greenbelt paths without narrowing sidewalks.
       ['quaternius/streetlight-single.glb',-810,210,6.4,0],
       ['quaternius/streetlight-single.glb',-810,430,6.4,0],
@@ -2264,9 +2364,12 @@ export function createFreshWorld(host) {
     const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
     const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
     const turnRate=2.85;
+    if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
+    else rebuildWorldCollisionCache();
     if(activeVehicle){
       const braking=!!keys.Space;
       const maxForward=sprint?24:18;
+      const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
       const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
@@ -2278,6 +2381,7 @@ export function createFreshWorld(host) {
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
+      resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
@@ -2285,11 +2389,14 @@ export function createFreshWorld(host) {
       yaw+=turn*turnRate*dt;
       playerYaw=THREE.MathUtils.damp(playerYaw,yaw,turn?12:5,dt);
       direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
+      const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       const targetVelocity=direction.multiplyScalar(moveSpeed);
       const response=forward!==0?(sprint?11:15):8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
       player.position.addScaledVector(playerVelocity,dt);
+      const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
+      if(hitBuilding)playerVelocity.multiplyScalar(.12);
       speed=Math.hypot(playerVelocity.x,playerVelocity.z);
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
