@@ -19,10 +19,6 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
-      - name: Checkout repository for persistent CC0 character asset
-        uses: actions/checkout@v4
-        with:
-          ref: ${{ github.event.pull_request.head.ref || github.ref_name }}
       - name: Download source archive
         run: |
           mkdir source
@@ -171,20 +167,33 @@ jobs:
           node-version: 20
       - name: Persist EMA player asset in repository for future builds
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        run: |
-          set -euo pipefail
-          mkdir -p public/assets/models/hero
-          cp source/public/assets/models/hero/ema.glb public/assets/models/hero/ema.glb
-          cp source/public/assets/models/hero/ASSET-CREDITS.txt public/assets/models/hero/ASSET-CREDITS.txt
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add public/assets/models/hero/ema.glb public/assets/models/hero/ASSET-CREDITS.txt
-          if git diff --cached --quiet; then
-            echo "EMA asset is already versioned"
-          else
-            git commit -m "Add CC0 rigged EMA player character [skip ci]"
-            git push origin HEAD:main
-          fi
+        uses: actions/github-script@v7
+        with:
+          script: |
+            const fs = require('fs');
+            const owner = context.repo.owner;
+            const repo = context.repo.repo;
+            const files = [
+              ['public/assets/models/hero/ema.glb', 'source/public/assets/models/hero/ema.glb'],
+              ['public/assets/models/hero/ASSET-CREDITS.txt', 'source/public/assets/models/hero/ASSET-CREDITS.txt']
+            ];
+            for (const [path, localPath] of files) {
+              const content = fs.readFileSync(localPath).toString('base64');
+              try {
+                await github.rest.repos.getContent({ owner, repo, path, ref: 'main' });
+                console.log(path + ' already exists in main; keeping the pinned copy');
+                continue;
+              } catch (error) {
+                if (error.status !== 404) throw error;
+              }
+              await github.rest.repos.createOrUpdateFileContents({
+                owner, repo, path,
+                message: 'Add CC0 rigged EMA player character [skip ci]',
+                content,
+                branch: 'main'
+              });
+              console.log('Persisted ' + path + ' for repeatable future builds');
+            }
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
