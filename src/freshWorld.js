@@ -1523,12 +1523,17 @@ export function createFreshWorld(host) {
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
-  // Only use model paths shipped by the current CC0 asset manifest.
+  // All paths below are downloaded and verified by the build workflow.
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.45,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.1,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:4.45,label:'รถตำรวจ'},
-    motorcycle:{file:'mint/motorcycle.glb',height:2.1,label:'มอเตอร์ไซค์'}
+    sedan:{file:'mint/sedan.glb',height:4.45,label:'รถเก๋ง PBR'},
+    pickup:{file:'mint/pickup.glb',height:5.1,label:'รถกระบะ PBR'},
+    police:{file:'mint/police-car.glb',height:4.45,label:'รถตำรวจ PBR'},
+    motorcycle:{file:'mint/motorcycle.glb',height:2.1,label:'มอเตอร์ไซค์ PBR'},
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.1,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.4,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.2,label:'รถส่งของ'},
+    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
@@ -1700,14 +1705,14 @@ export function createFreshWorld(host) {
       model.userData.lodManaged=true;
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
-        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?360:620) : (mobile ? 210 : 300);
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
       const maxViewDistance=model.userData.maxViewDistance;
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path;model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('suv')?'รถ SUV':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -2055,12 +2060,12 @@ export function createFreshWorld(host) {
       ['mint/motorcycle.glb',495,1345,2.1,-Math.PI/2,true],
       ['mint/sedan.glb',630,270,4.45,Math.PI/2,true],
       ['mint/motorcycle.glb',630,285,2.1,Math.PI/2,true],
-      // Reuse the four verified bundled PBR vehicle assets across the dense city.
-      ['mint/sedan.glb',-34,58,4.45,Math.PI/2,true],
-      ['mint/police-car.glb',0,68,4.45,-Math.PI/2,true],
-      ['mint/pickup.glb',34,58,5.1,Math.PI/2,true],
-      ['mint/motorcycle.glb',-34,88,2.1,-Math.PI/2,true],
-      ['mint/sedan.glb',34,88,4.45,Math.PI/2,true],
+      // Additional verified Kenney city traffic (all bundled by build.yml).
+      ['kenney/vehicles/k-car-sedan.glb',-34,58,4.1,Math.PI/2,true],
+      ['kenney/vehicles/k-car-taxi.glb',0,68,4.1,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-police.glb',34,58,4.1,Math.PI/2,true],
+      ['kenney/vehicles/k-car-suv.glb',-34,88,4.4,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',34,88,4.2,Math.PI/2,true],
       ['mint/pickup.glb',-430,915,5.1,Math.PI/2,true],
       ['mint/sedan.glb',-250,1045,4.45,-Math.PI/2,true],
       ['mint/motorcycle.glb',-70,1175,2.1,Math.PI/2,true],
