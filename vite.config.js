@@ -5,4 +5,6 @@ import react from '@vitejs/plugin-react';
 export default defineConfig({
   base: './',
   plugins: [react()],
+  // Temporary diagnostic build to expose original lexical variable names and startup stack.
+  build: { minify: false, sourcemap: true },
 });
