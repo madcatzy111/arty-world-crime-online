@@ -769,6 +769,8 @@ export function createFreshWorld(host) {
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
+    group.name='World building '+kind+' '+index;
+    group.userData.editorSelectable=true;group.userData.editorKind=kind;group.userData.editorLabel=kind==='shop'?'อาคารพาณิชย์':kind==='tower'?'อาคารสูง':kind==='apartment'?'อพาร์ตเมนต์':'บ้านพัก';group.userData.editorKey='city-building:'+kind+':'+index+':'+x+':'+z;
     const isShop=kind==='shop';
     const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
     const width=kind==='tower'?22:kind==='apartment'?18:16+(index%2)*2;
@@ -831,6 +833,7 @@ export function createFreshWorld(host) {
       }
     }
     group.position.set(x,0,z);
+    group.userData.editorWidth=width;group.userData.editorDepth=depth;group.userData.editorHeight=height;
     // Far buildings retain a single textured silhouette; full facade details stream in near the player.
     const proxy=new THREE.Mesh(getBoxGeometry(width,height,depth),facade);
     proxy.position.set(x,height/2,z);proxy.castShadow=false;proxy.receiveShadow=false;
@@ -838,6 +841,8 @@ export function createFreshWorld(host) {
     group.visible=detailVisible;
     proxy.visible=!detailVisible&&isWithinInitialView(x,z,buildingProxyDistance);
     group.userData.lodManaged=true;proxy.userData.lodManaged=true;
+    proxy.name=group.name+' proxy';proxy.userData.editorSelectable=true;proxy.userData.editorProxy=true;proxy.userData.editorRoot=group;
+    group.userData.editorProxy=proxy;
     distanceManagedBuildings.push({detail:group,proxy,x,z,detailDistance:buildingDetailDistance,proxyDistance:buildingProxyDistance});
     scene.add(group);scene.add(proxy);
     return group;
@@ -2231,49 +2236,42 @@ export function createFreshWorld(host) {
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
+    // Independent steering + forward locomotion: left/right rotate the heading;
+    // forward/back move along that heading. The same mapping drives mobile joystick input.
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
-    const moveSpeed=isCrouching?2.0:isCovering?1.4:sprint?13:6.2;
-    const turnRate=2.55;
+    const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
+    const turnRate=2.85;
     if(activeVehicle){
-      // Vehicle dynamics: gradual throttle, stronger service braking, rolling resistance,
-      // speed-sensitive steering and a small reverse response instead of instant arcade turns.
+      // Continuous yaw (no angle clamp): the vehicle can complete repeated 360-degree turns.
       const braking=!!keys.Space;
-      const maxForward=sprint?24:17;
-      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-6:0);
-      const accel=braking?22:(forward===0?2.0:forward*vehicleSpeed<0?15:8.5);
+      const maxForward=sprint?24:18;
+      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
+      const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
-      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/7,0,1);
-      const steering=turn*1.12*speedFactor*(vehicleSpeed<0?-1:1);
+      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
+      const steering=turn*1.75*(0.22+speedFactor)*(vehicleSpeed<0?-1:1);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
-      player.position.copy(activeVehicle.position);
-      player.position.y=-0.1;
-      playerYaw=activeVehicle.rotation.y;
-      yaw=THREE.MathUtils.damp(yaw,playerYaw,4.2,dt);
-      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4,dt);
-      playerVelocity.set(0,0,0);
+      player.position.copy(activeVehicle.position);player.position.y=-0.1;
+      playerYaw=activeVehicle.rotation.y;yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
+      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // On-foot movement has acceleration and momentum, with diagonal input normalized.
-      direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*turn,0,Math.cos(yaw)*forward-Math.sin(yaw)*turn);
-      if(direction.lengthSq()>1)direction.normalize();
-      const targetVelocity=direction.clone().multiplyScalar(moveSpeed);
-      const response=direction.lengthSq()>0.001? sprint?10:13:7.5;
+      yaw+=turn*turnRate*dt;
+      playerYaw=THREE.MathUtils.damp(playerYaw,yaw,turn?12:5,dt);
+      direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
+      const targetVelocity=direction.multiplyScalar(moveSpeed);
+      const response=forward!==0?(sprint?11:15):8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
-      if(direction.lengthSq()<0.001)playerVelocity.multiplyScalar(Math.exp(-4.5*dt));
+      if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
       player.position.addScaledVector(playerVelocity,dt);
-      const planarSpeed=Math.hypot(playerVelocity.x,playerVelocity.z);
-      if(planarSpeed>0.16){
-        const targetYaw=Math.atan2(playerVelocity.x,playerVelocity.z);
-        playerYaw=THREE.MathUtils.damp(playerYaw,targetYaw,7.5,dt);
-      }
-      speed=planarSpeed;
+      speed=Math.hypot(playerVelocity.x,playerVelocity.z);
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
@@ -2375,7 +2373,9 @@ export function createFreshWorld(host) {
       frame=0;
       const limits=new Map();
       for(const building of distanceManagedBuildings) {
-        const dx=building.x-player.position.x,dz=building.z-player.position.z,distSq=dx*dx+dz*dz;
+        const dx=building.detail.position.x-player.position.x,dz=building.detail.position.z-player.position.z,distSq=dx*dx+dz*dz;
+        building.proxy.position.set(building.detail.position.x,building.detail.position.y+(building.detail.userData.editorHeight||0)*building.detail.scale.y/2,building.detail.position.z);
+        building.proxy.rotation.y=building.detail.rotation.y;building.proxy.scale.copy(building.detail.scale);
         let detailSq=limits.get(building.detailDistance);
         if(!detailSq){detailSq=building.detailDistance*building.detailDistance;limits.set(building.detailDistance,detailSq);}
         let proxySq=limits.get(building.proxyDistance);
