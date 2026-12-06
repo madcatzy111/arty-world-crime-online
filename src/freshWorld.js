@@ -849,7 +849,7 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
-      const avatar=fitModel(playerSource,2.25);
+      const avatar=fitModel(playerSource,1.82);
       const heroClips=modelAnimations.get(preferredHero?heroFile:fallbackFile)||[];
       const walkClip=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
       if(walkClip){playerMixer=new THREE.AnimationMixer(avatar);playerWalkAction=playerMixer.clipAction(walkClip);playerWalkAction.play();playerWalkAction.paused=true;}
@@ -859,7 +859,7 @@ export function createFreshWorld(host) {
       head.visible=false;
       hair.visible=false;
       player.add(avatar);
-      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (2.25m)':'Kenney fallback (2.25m)');
+      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (1.82m)':'Kenney fallback (1.82m)');
     }
     if (!modelLoadActive) return;
 
@@ -932,13 +932,13 @@ export function createFreshWorld(host) {
     const vehicles = [
       ['mint/sedan.glb',-145,-84,4.45,Math.PI/2,true],
       ['mint/sedan.glb',95,-72,4.45,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',-13,18,2.35,Math.PI/2],
-      ['kenney/vehicles/k-car-police.glb',145,-84,2.5,-Math.PI/2],
-      ['kenney/vehicles/k-car-suv.glb',-90,395,2.5,Math.PI/2],
-      ['kenney/vehicles/k-car-delivery.glb',90,595,2.5,-Math.PI/2],
-      ['mint/pickup.glb',-30,195,4.2,Math.PI/2],
+      ['kenney/vehicles/k-car-taxi.glb',-13,18,4.1,Math.PI/2,true],
+      ['kenney/vehicles/k-car-police.glb',145,-84,4.35,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-suv.glb',-90,395,4.5,Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',90,595,4.35,-Math.PI/2,true],
+      ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2],
-      ['mint/police-car.glb',30,495,4.3,Math.PI/2]
+      ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
@@ -1256,6 +1256,8 @@ export function createFreshWorld(host) {
 
   let raf=0;
   const direction=new THREE.Vector3();
+  const playerVelocity=new THREE.Vector3();
+  let walkPhase=0;
   const cameraOffset=new THREE.Vector3();
   const lookAt=new THREE.Vector3();
   const animate=()=>{
@@ -1273,8 +1275,17 @@ export function createFreshWorld(host) {
     const moveSpeed=sprint?13:6.2;
     const turnRate=2.55;
     if(activeVehicle){
-      vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,forward*(keys.ShiftLeft?22:15),forward===0?3.2:1.8,dt);
-      activeVehicle.rotation.y+=turn*1.45*dt*Math.max(0.35,Math.abs(vehicleSpeed)/8);
+      // Vehicle dynamics: gradual throttle, stronger service braking, rolling resistance,
+      // speed-sensitive steering and a small reverse response instead of instant arcade turns.
+      const braking=!!keys.Space;
+      const maxForward=sprint?24:17;
+      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-6:0);
+      const accel=braking?22:(forward===0?2.0:forward*vehicleSpeed<0?15:8.5);
+      vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
+      if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
+      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/7,0,1);
+      const steering=turn*1.12*speedFactor*(vehicleSpeed<0?-1:1);
+      activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
@@ -1282,24 +1293,50 @@ export function createFreshWorld(host) {
       player.position.copy(activeVehicle.position);
       player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
-      yaw=THREE.MathUtils.damp(yaw,playerYaw,5,dt);
-      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),3,dt);
+      yaw=THREE.MathUtils.damp(yaw,playerYaw,4.2,dt);
+      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4,dt);
+      playerVelocity.set(0,0,0);
     }else{
-      const side=turn;
-      direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*side,0,Math.cos(yaw)*forward-Math.sin(yaw)*side);
+      // On-foot movement has acceleration and momentum, with diagonal input normalized.
+      direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*turn,0,Math.cos(yaw)*forward-Math.sin(yaw)*turn);
       if(direction.lengthSq()>1)direction.normalize();
-      player.position.addScaledVector(direction,moveSpeed*dt);
-      if(direction.lengthSq()>0.02){const targetYaw=Math.atan2(direction.x,direction.z);playerYaw=THREE.MathUtils.damp(playerYaw,targetYaw,11,dt);}
-      speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
+      const targetVelocity=direction.clone().multiplyScalar(moveSpeed);
+      const response=direction.lengthSq()>0.001? sprint?10:13:7.5;
+      playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
+      if(direction.lengthSq()<0.001)playerVelocity.multiplyScalar(Math.exp(-4.5*dt));
+      player.position.addScaledVector(playerVelocity,dt);
+      const planarSpeed=Math.hypot(playerVelocity.x,playerVelocity.z);
+      if(planarSpeed>0.16){
+        const targetYaw=Math.atan2(playerVelocity.x,playerVelocity.z);
+        playerYaw=THREE.MathUtils.damp(playerYaw,targetYaw,7.5,dt);
+      }
+      speed=planarSpeed;
     }
     // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
     player.position.y = -0.1;
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
-    const isWalking=!activeVehicle&&direction.length()>0.12;
-    if(playerMixer&&playerWalkAction){playerMixer.update(dt);playerWalkAction.paused=!isWalking;playerWalkAction.timeScale=(sprint?1.28:1)*THREE.MathUtils.clamp(speed/5,0.62,1.25);}
-    else if(playerWalkBones.length){const gait=isWalking?Math.min(1,speed/4.5):0;for(const item of playerWalkBones){const name=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(name),swing=Math.sin(clock.elapsedTime*(sprint?10.5:7.4)+(item.phase||0))*(arm?0.34:0.58)*gait;item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
+    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,sprint?8.5:4.8):0;
+    const isWalking=gaitAmount>0.03;
+    walkPhase+=dt*(sprint?10.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
+    if(playerMixer&&playerWalkAction){
+      playerMixer.update(dt);
+      playerWalkAction.paused=!isWalking;
+      playerWalkAction.timeScale=(sprint?1.12:0.92)*THREE.MathUtils.clamp(speed/2.6,0.45,1.45);
+    }
+    if(playerWalkBones.length){
+      for(const item of playerWalkBones){
+        const name=(item.bone.name||'').toLowerCase();
+        const arm=/arm|forearm/i.test(name);
+        const leg=/leg|thigh|calf|shin|foot/i.test(name);
+        const swing=Math.sin(walkPhase+(item.phase||0));
+        const amount=arm?0.30:leg?0.46:0.12;
+        item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x+(arm?-swing:swing)*amount*gaitAmount,12,dt);
+      }
+    }
+    // Gentle body bob makes footfalls feel weighted; it returns smoothly to rest.
+    if(player.children.length)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.035*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
