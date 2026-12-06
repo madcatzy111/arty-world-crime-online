@@ -2719,22 +2719,23 @@ export function createFreshWorld(host) {
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
-      const brakeHeld=!!(keys.Space||keys.KeyS||keys.ArrowDown);
+      const brakeHeld=!!(keys.Space||keys.KeyS);
+      const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
-      const reverseGear=brakeHeld&&!handbrake&&Math.abs(vehicleSpeed)<0.7;
-      const maxForward=23;
+      const reverseGear=reverseRequested&&Math.abs(vehicleSpeed)<0.7;
+      const maxForward=28;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
-      const targetSpeed=handbrake?0:reverseGear?-6:brakeHeld?0:(forward>0?maxForward:forward<0?-8:0);
-      const accel=handbrake?34:reverseGear?5:brakeHeld?30:(forward===0?1.9:forward*vehicleSpeed<0?18:7.2);
+      const targetSpeed=handbrake?0:reverseGear?-5.5:brakeHeld||reverseRequested?0:(forward>0?maxForward:0);
+      const accel=handbrake?38:reverseGear?4.5:brakeHeld||reverseRequested?25:(forward===0?2.2:forward*vehicleSpeed<0?16:6.4);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
-      const steering=turn*1.9*(0.18+0.82*speedFactor)*(vehicleSpeed<-.15?-1:1);
+      const steering=turn*1.22*(0.16+0.84*speedFactor)*(vehicleSpeed<-.15?-1:1);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
-      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.055,3.6,dt);
+      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.035,4.4,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
