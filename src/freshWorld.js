@@ -120,7 +120,7 @@ export function createFreshWorld(host) {
 
   // Residential and commercial blocks on both sides of the Kheha-style main road.
   let buildingIndex = 0;
-  for (let block=0; block<12; block++) {
+  if (false) for (let block=0; block<12; block++) {
     const z = -105 + block*62;
     makeBuilding(-29-(block%2)*3,z,block%4===0?'apartment':block%3===0?'shop':'house',buildingIndex++);
     makeBuilding(29+(block%3)*2,z+15,block%5===0?'tower':block%2===0?'shop':'apartment',buildingIndex++);
@@ -142,7 +142,7 @@ export function createFreshWorld(host) {
     }
     crown.position.set(x,0,z); scene.add(crown);
   }
-  for(let z=-150;z<700;z+=22){makeTree(-19,z,0.85+(z%3)*0.04);makeTree(19,z+8,0.9);}
+  if (false) for(let z=-150;z<700;z+=22){makeTree(-19,z,0.85+(z%3)*0.04);makeTree(19,z+8,0.9);}
 
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
@@ -159,12 +159,12 @@ export function createFreshWorld(host) {
     modelCache.set(file, promise);
     return promise;
   }
-  function fitModel(source, targetHeight) {
+  function fitModel(source, targetHeight, fitLongest = false) {
     const object = source.clone(true);
     object.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(object);
     const size = bounds.getSize(new THREE.Vector3());
-    const modelHeight = size.y || Math.max(size.x, size.y, size.z) || 1;
+    const modelHeight = fitLongest ? Math.max(size.x, size.y, size.z) : (size.y || Math.max(size.x, size.y, size.z) || 1);
     object.scale.setScalar(targetHeight / modelHeight);
     object.updateMatrixWorld(true);
     const fitted = new THREE.Box3().setFromObject(object);
@@ -177,10 +177,10 @@ export function createFreshWorld(host) {
     });
     return object;
   }
-  function addImportedModel(file,x,z,height,rotation=0) {
+  function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
-      const model = fitModel(source,height);
+      const model = fitModel(source,height,fitLongest);
       model.position.x=x;
       model.position.z=z;
       model.rotation.y=rotation;
@@ -194,43 +194,71 @@ export function createFreshWorld(host) {
   }
 
   async function populateImportedModels() {
-    // Prioritize assets in the player's initial field of view. Load each group
-    // independently so one slow or unsupported GLB cannot block the entire city.
-    const nearSpawn = [
-      ['thai-stilt-house.glb',-38,34,11,Math.PI/2],
-      ['thai-shophouse.glb',38,52,13,-Math.PI/2],
-      ['pickup.glb',-8,22,2.7,Math.PI],
-      ['sedan.glb',8,72,2.25,0],
-      ['palm-tree.glb',-25,16,9,0],
-      ['coconut-palm-tree.glb',25,42,9,Math.PI/2],
-      ['pedestrian.glb',-12,34,1.8,Math.PI/2]
+    // All visual assets below are bundled from verified CC0 Kenney/Quaternius packs.
+    // Prioritize the spawn district, then stream the rest of the Thai town.
+    const buildings = [
+      ['kenney/buildings/k-city-commercial-building-a.glb',-38,34,17,Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-b.glb',38,52,19,-Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-c.glb',-48,112,21,Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-d.glb',48,142,22,-Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-e.glb',-48,205,24,Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-f.glb',48,235,26,-Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-g.glb',-50,305,28,Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-h.glb',50,335,30,-Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-i.glb',-48,405,22,Math.PI/2],
+      ['kenney/buildings/k-city-commercial-building-j.glb',48,435,24,-Math.PI/2]
     ];
-    await Promise.all(nearSpawn.map(args=>addImportedModel(...args)));
+    await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
-    // Stream the next landmarks and Thai streetscape props after the spawn area.
-    const district = [
-      ['supermarket.glb',-48,142,18,Math.PI/2],
-      ['apartment.glb',48,190,26,-Math.PI/2],
-      ['quaternius/building-large.glb',-50,275,34,Math.PI/2],
-      ['motorcycle.glb',10,112,1.65,0],
-      ['police-car.glb',-9,230,2.5,Math.PI],
-      ['auto-rickshaw.glb',10,345,2.2,Math.PI/2],
-      ['street-food-cart.glb',-12,92,2.1,0]
+    const roads = [
+      ['kenney/buildings/k-city-roads-road-straight.glb',0,12,38,0,true],
+      ['kenney/buildings/k-city-roads-road-straight.glb',0,50,38,0,true],
+      ['kenney/buildings/k-city-roads-road-straight.glb',0,88,38,0,true],
+      ['kenney/buildings/k-city-roads-road-crossroad.glb',0,150,38,0,true],
+      ['kenney/buildings/k-city-roads-road-crossing.glb',0,280,38,0,true]
     ];
-    await Promise.all(district.map(args=>addImportedModel(...args)));
+    await Promise.all(roads.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
-    // Keep Quaternius foliage and street furniture as supporting assets.
-    const props = [
-      ['quaternius/tree-1.glb',-29,90,9,0],
-      ['quaternius/tree-3.glb',29,125,9,Math.PI/2],
-      ['quaternius/streetlight-double.glb',-15,30,7,0],
-      ['quaternius/streetlight-double.glb',15,210,7,Math.PI],
-      ['quaternius/traffic-light.glb',-12,150,5,0],
-      ['quaternius/traffic-light.glb',12,410,5,Math.PI]
+    const trees = [];
+    for (let z=-90;z<650;z+=42) {
+      trees.push(['kenney/nature/k-nature-tree-palmdetailedtall.glb',-24,z,11,0]);
+      trees.push(['kenney/nature/k-nature-tree-detailed.glb',24,z+18,12,0]);
+    }
+    trees.push(['kenney/nature/k-nature-tree-palm.glb',-38,75,10,0]);
+    trees.push(['kenney/nature/k-nature-tree-palm.glb',38,255,10,Math.PI/2]);
+    await Promise.all(trees.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+
+    const people = [
+      ['kenney/characters/k-mini-characters-character-male-a.glb',-12,28,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-male-c.glb',12,44,1.85,-Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',-16,66,1.85,0],
+      ['kenney/characters/k-mini-characters-character-female-c.glb',16,92,1.85,Math.PI],
+      ['kenney/characters/k-mini-characters-character-male-b.glb',-22,145,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-female-b.glb',22,178,1.85,-Math.PI/2]
     ];
-    await Promise.all(props.map(args=>addImportedModel(...args)));
+    await Promise.all(people.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+
+    const vehicles = [
+      ['kenney/vehicles/k-car-sedan.glb',-8,22,2.3,Math.PI,true],
+      ['kenney/vehicles/k-car-taxi.glb',8,72,2.35,0,true],
+      ['kenney/vehicles/k-car-police.glb',-9,230,2.5,Math.PI,true],
+      ['kenney/vehicles/k-car-suv.glb',10,345,2.5,Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',-12,92,2.5,0,true]
+    ];
+    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+
+    // Replace the temporary capsule with a CC0 character model while keeping
+    // the same player root, camera follow and movement controller.
+    const playerSource = await loadModel('kenney/characters/k-blocky-characters-character-a.glb');
+    if (playerSource && modelLoadActive) {
+      const avatar = fitModel(playerSource,1.9);
+      body.visible=false;head.visible=false;hair.visible=false;
+      player.add(avatar);
+    }
   }
   populateImportedModels();
 
