@@ -73,6 +73,27 @@ jobs:
           download_cc0 "street_pack/Streetlight_Double.glb" "streetlight-double.glb" 130000
           download_cc0 "street_pack/TrafficLight.glb" "traffic-light.glb" 26000
           download_cc0 "buildings_pack_2/Building2_Large.glb" "building-large.glb" 600000
+      - name: Download realistic Mint CC0 hero models with embedded PBR textures
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/mint"
+          mkdir -p "$root"
+          download_mint() {
+            name="$1"; url="$2"; minimum="$3"
+            curl -fL --retry 4 --retry-delay 3 "$url" -o "$root/$name.glb"
+            size="$(stat -c%s "$root/$name.glb")"
+            test "$size" -ge "$minimum"
+            magic="$(od -An -tx1 -N4 "$root/$name.glb" | tr -d ' \n')"
+            test "$magic" = "676c5446"
+            echo "$name.glb: $size bytes, valid GLB header"
+          }
+          download_mint "pedestrian" "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed" 900000
+          download_mint "sedan" "https://cdn.mint.gg/owned-artifacts/781544459e0c069e93fd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6" 1100000
+          download_mint "storefront-row" "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f" 1300000
+          download_mint "supermarket" "https://cdn.mint.gg/owned-artifacts/0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9" 1000000
+          download_mint "apartment" "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a" 1800000
+          download_mint "thai-stilt-house" "https://cdn.mint.gg/owned-artifacts/f58dc5f516c534e6c35a95eea79adf3d08de2b9933b3d565a313d250c7dc57f3" 1500000
+          download_mint "palm-tree" "https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f" 1800000
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -98,6 +119,16 @@ jobs:
           test -s dist/assets/models/kenney/characters/k-blocky-characters-character-a.glb
           test -s dist/assets/models/kenney/characters/k-mini-characters-character-male-a.glb
           test -s dist/assets/models/kenney/vehicles/k-car-sedan.glb
+          test -s dist/assets/models/mint/pedestrian.glb
+          test -s dist/assets/models/mint/sedan.glb
+          test -s dist/assets/models/mint/storefront-row.glb
+          test -s dist/assets/models/mint/supermarket.glb
+          test -s dist/assets/models/mint/apartment.glb
+          test -s dist/assets/models/mint/thai-stilt-house.glb
+          test -s dist/assets/models/mint/palm-tree.glb
+          echo "Bundled Mint model count:"
+          find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
+          test "$(wc -l < /tmp/mint-models.txt)" -eq 7
           echo "Bundled model count:"
           find dist/assets/models -type f -name '*.glb' | wc -l
           echo "Bundled model size:"
