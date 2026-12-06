@@ -990,6 +990,8 @@ export function createFreshWorld(host) {
   const southBlockZs=[915,1045,1175,1305];
   for(let row=0;row<southBlockZs.length;row++){
     for(let col=0;col<southBlockXs.length;col++){
+      // Reserve the south-east block for the new community stadium landmark.
+      if(row===3&&col===5)continue;
       const cx=southBlockXs[col],cz=southBlockZs[row];
       const lot=(row*7+col*3)%12;
       const kinds=lot===0?'shop':lot===5?'apartment':lot===9?'tower':'house';
