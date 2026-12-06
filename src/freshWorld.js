@@ -371,6 +371,8 @@ export function createFreshWorld(host) {
   for(const x of expansionSoiX){
     for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,0,[1,0]);
   }
+  // The expanded soi coordinate list is shared by utility poles, cables and road geometry.
+  // It must exist before any of those systems iterate over it.
   // Realistic sagging overhead service cables between pole spans. Each span is split into
   // short Catmull-Rom curves so the lines droop gently and never become a rigid flat grid.
   const utilityCableVertices=[];
@@ -594,10 +596,11 @@ export function createFreshWorld(host) {
     return tree;
   }
 
-  // Satellite-aligned expansion: long residential soi blocks, factory compounds and wetlands.
+  // Satellite-aligned expansion coordinates are prepared before utility cables
+  // reference them, avoiding a temporal-dead-zone error during world startup.
   const expansionSoiX=[];
   for(let x=-720;x<=720;x+=45)if(Math.abs(x)>140)expansionSoiX.push(x);
-  for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+  // Expansion road meshes are created later with the rest of the road network.
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
