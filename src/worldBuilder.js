@@ -31,6 +31,7 @@ const CATALOG = {
   pool:{label:'สระว่ายน้ำ',w:22,d:12,h:1,kind:'water'},
   canal:{label:'คลอง/แหล่งน้ำ',w:40,d:16,h:.2,kind:'water'},
   streetlight:{label:'เสาไฟถนน',w:1,d:1,h:8,kind:'light'},
+  tree:{label:'ต้นไม้ 3 มิติ',w:7,d:7,h:10,kind:'green'},
   clothing:{label:'ร้านขายเสื้อผ้า',w:16,d:13,h:7,kind:'shop'},
   barber:{label:'ร้านตัดผม',w:12,d:11,h:7,kind:'shop'},
   gunshop:{label:'ร้านขายอุปกรณ์ป้องกันตัว (เกม)',w:14,d:12,h:7,kind:'shop'},
@@ -81,6 +82,12 @@ function makeAsset(type,ghost=false){
     for(const side of [-1,1]){box(group,def.w*.72,1.8,.3,mat(0x6c7478),0,.9,side*def.d*.42);for(let row=0;row<3;row++)box(group,def.w*.68,.35,.5,mat(0x386b9a),0,2+row*.45,side*(def.d*.42+row*.42));}
   } else if(type==='streetlight'){
     box(group,.24,def.h,.24,dark,0,def.h/2,0);box(group,2,.16,.2,trim,.85,def.h-.2,0);box(group,.75,.18,.5,mat(0xffe3a1,.3),1.4,def.h-.28,0);
+  } else if(type==='tree'){
+    const bark=mat(0x65432f,.96),leafMats=[0x2f713d,0x3c8446,0x57964e,0x6a9d53].map(color=>mat(color,.98));
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.58,5.8,18,4),bark);trunk.position.y=2.9;trunk.castShadow=true;group.add(trunk);
+    for(let branch=0;branch<5;branch++){const angle=branch*Math.PI*2/5;const limb=new THREE.Mesh(new THREE.CylinderGeometry(.08,.18,2.8,12),bark);limb.position.set(Math.cos(angle)*.9,4.7,Math.sin(angle)*.9);limb.rotation.set(Math.cos(angle)*-.45,0,Math.sin(angle)*.45);group.add(limb);}
+    for(let i=0;i<13;i++){const angle=i*2.399,radius=.8+(i%4)*.58;const crown=new THREE.Mesh(new THREE.SphereGeometry(1.45+(i%3)*.22,20,14),leafMats[i%leafMats.length]);crown.position.set(Math.cos(angle)*radius,5.8+(i%4)*.46,Math.sin(angle)*radius);crown.scale.set(1.12,.92,1.05);crown.castShadow=true;group.add(crown);}
+    group.userData.worldSolid=false;group.userData.walkIn=false;
   } else if(type==='gasstation'){
     box(group,def.w,.25,def.d,mat(0x777e79),0,.12,0);box(group,def.w*.85,.45,def.d*.8,trim,0,4,0);box(group,def.w*.9,.5,def.d*.82,neon,0,4.5,0);
     for(const x of [-7,0,7]){box(group,.35,2,.35,trim,x,1,0);box(group,1.2,1.8,.9,wall,x,1,2);}
