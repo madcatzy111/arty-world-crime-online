@@ -8,7 +8,7 @@ import './style.css';
 import { createFreshWorld } from './freshWorld.js';
 
 function BuilderThumbnail({ type }) {
-  const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f']})[type] || ['#d7d7cd','#8c9694','#56656b'];
+  const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
   const [front,side,roof]=colors;
   const height=type==='tower'?12:type==='apartment'?19:type==='warehouse'?30:type==='house'?38:type==='shop'?34:27;
   const isRoofed=type==='house'||type==='shop';
@@ -2007,7 +2007,7 @@ renderer.render(scene,camera);
           ['house','บ้านไทย','HOME • 12×10'],['townhouse','ตึกแถวไทย','SHOPHOUSE • 9×13'],['apartment','อพาร์ตเมนต์','RESIDENTIAL • 18×14'],['tower','อาคารสำนักงาน','TOWER • 24×20'],
           ['shop','ร้านค้าชุมชน','SHOP • 10×9'],['seven','ร้านสะดวกซื้อ 24 ชม.','CONVENIENCE • 22×16'],['bigc','ไฮเปอร์มาร์เก็ต','HYPERMARKET • 42×30'],['lotus','ซูเปอร์มาร์เก็ต','SUPERMARKET • 34×26'],
           ['goldshop','ร้านทอง','GOLD • 10×9'],['phone','ร้านซ่อมมือถือ','PHONE • 9×8'],['laundry','ร้านซักอบรีด 24 ชม.','LAUNDRY • 12×9'],['restaurant','ร้านอาหาร','FOOD • 14×12'],
-          ['clothing','ร้านขายเสื้อผ้า','FASHION • 16×13'],['barber','ร้านตัดผม','BARBER • 12×11'],['gunshop','ร้านอุปกรณ์ (เกม)','SPECIALTY • 14×12'],['freshmarket','ตลาดสด','FRESH MARKET • 32×28'],['foodcart','รถพ่วงขายอาหาร','STREET CART • 4.8×3.8'],
+          ['clothing','ร้านขายเสื้อผ้า','FASHION • 16×13'],['barber','ร้านตัดผม','BARBER • 12×11'],['gunshop','ร้านขายอาวุธ (ฉากเกม)','SPECIALTY • 14×12'],['freshmarket','ตลาดสด','FRESH MARKET • 32×28'],['foodcart','รถพ่วงขายอาหาร','STREET CART • 4.8×3.8'],
           ['factory','โรงงาน','FACTORY • 38×30'],['warehouse','คลังสินค้า','WAREHOUSE • 30×24'],['gasstation','ปั๊มน้ำมัน','SERVICE • 26×22'],['autoshop','อู่ซ่อมรถ','AUTO SERVICE • 28×22'],['spraybooth','ศูนย์พ่นสีรถ','PAINT BOOTH • 30×24'],['dealer','โชว์รูมรถ','CAR DEALER • 34×26'],['carwash','ศูนย์ล้างรถ','CAR WASH • 28×22'],
           ['hospital','โรงพยาบาล','HOSPITAL • 30×24'],['police','สถานีตำรวจ','POLICE • 22×18'],['school','โรงเรียน','SCHOOL • 34×30'],
           ['park','สวนสาธารณะ','GREEN • 22×20'],['playground','สนามเด็กเล่น','PLAYGROUND • 18×15'],['sport','สนามกีฬา','SPORT • 38×26'],['sportsfield','สนามกีฬา/อัฒจันทร์','STADIUM • 38×28'],['pool','สระว่ายน้ำ','POOL • 22×12'],
