@@ -18,7 +18,7 @@ export function createFreshWorld(host) {
   const cpuThreads = navigator.hardwareConcurrency || 4;
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile,
+    antialias: false,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     precision: mobile ? 'mediump' : 'highp',
@@ -27,7 +27,7 @@ export function createFreshWorld(host) {
     preserveDrawingBuffer: false
   });
   // Low-end Android devices use a deliberately small backing buffer to prevent GPU context resets.
-  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.48 : 0.62) : Math.min(window.devicePixelRatio || 1, 1.0);
+  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.48 : 0.62) : Math.min(window.devicePixelRatio || 1, 0.85);
   renderer.setPixelRatio(initialPixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -87,7 +87,7 @@ export function createFreshWorld(host) {
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
-  sun.castShadow = !mobile;
+  sun.castShadow = false;
   sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
@@ -671,42 +671,82 @@ export function createFreshWorld(host) {
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
-  // Reuse tree geometry and materials across the whole city; this cuts GPU allocations and shader variants.
+  // Reuse shared geometry and batch all city trees into a handful of instanced draw calls.
   const treeBarkMat=mat(0x62422e,0.96),treeBranchMat=mat(0x674830,0.94),treeTopMat=mat(0x407e43,0.95);
-  const treeLeafMaterials=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b].map(c=>mat(c,0.94));
+  const treeLeafMaterial=mat(0xffffff,0.94);
+  const treeLeafColors=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b];
   const treeTrunkGeometry=new THREE.CylinderGeometry(0.22,0.38,5.1,mobile?8:14);
   const treeBranchGeometry=new THREE.CylinderGeometry(0.07,0.15,2.1,mobile?6:9);
   const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?8:18,mobile?6:13);
   const treeTopGeometry=new THREE.SphereGeometry(1,mobile?9:20,mobile?7:14);
-  function makeTree(x,z,scale=1) {
-    const tree=new THREE.Group();
-    const foliageShadow=new THREE.Mesh(foliageShadowGeometry,foliageShadowMaterial);
-    foliageShadow.rotation.x=-Math.PI/2;foliageShadow.position.y=-.018;foliageShadow.scale.set(4.6*scale,3.9*scale,1);tree.add(foliageShadow);
-    const trunk=new THREE.Mesh(treeTrunkGeometry,treeBarkMat);
-    trunk.scale.set(scale,scale,scale);trunk.position.y=2.55*scale;trunk.castShadow=!mobile;tree.add(trunk);
+  const treeInstances={shadow:[],trunk:[],branch:[],leaf:[],top:[]};
+  const treeDummy=new THREE.Object3D();
+  function recordTreeInstance(bucket,x,y,z,rx,ry,rz,sx,sy,sz,color=null){
+    treeDummy.position.set(x,y,z);
+    treeDummy.rotation.set(rx,ry,rz);
+    treeDummy.scale.set(sx,sy,sz);
+    treeDummy.updateMatrix();
+    treeInstances[bucket].push({matrix:treeDummy.matrix.clone(),color});
+  }
+  function makeTree(x,z,scale=1){
+    const s=scale;
+    recordTreeInstance('shadow',x,-0.018,z,-Math.PI/2,0,0,4.6*s,3.9*s,1);
+    recordTreeInstance('trunk',x,2.55*s,z,0,0,0,s,s,s);
     for(let i=0;i<(mobile?2:4);i++){
       const angle=i*Math.PI/2+0.25;
-      const branch=new THREE.Mesh(treeBranchGeometry,treeBranchMat);
-      branch.scale.set(scale,scale,scale);
-      branch.position.set(Math.cos(angle)*0.78*scale,4.35*scale,Math.sin(angle)*0.78*scale);
-      branch.rotation.z=-Math.cos(angle)*0.48;branch.rotation.x=Math.sin(angle)*0.48;tree.add(branch);
+      recordTreeInstance(
+        'branch',
+        x+Math.cos(angle)*0.78*s,
+        4.35*s,
+        z+Math.sin(angle)*0.78*s,
+        Math.sin(angle)*0.48,0,-Math.cos(angle)*0.48,
+        s,s,s
+      );
     }
-    for(let i=0;i<(mobile?5:10);i++){
-      const angle=i*Math.PI*2/(mobile?5:10);
-      const radius=(0.9+(i%3)*0.42)*scale;
-      const leafRadius=(1.5+(i%2)*0.24)*scale;
-      const leaf=new THREE.Mesh(treeLeafGeometry,treeLeafMaterials[i%treeLeafMaterials.length]);
-      leaf.scale.set(leafRadius*1.18,leafRadius*0.76,leafRadius*0.96);
-      leaf.position.set(Math.cos(angle)*radius,5.5*scale+(i%3)*0.32*scale,Math.sin(angle)*radius);
-      leaf.castShadow=!mobile;tree.add(leaf);
+    const leafCount=mobile?5:10;
+    for(let i=0;i<leafCount;i++){
+      const angle=i*Math.PI*2/leafCount;
+      const radius=(0.9+(i%3)*0.42)*s;
+      const leafRadius=(1.5+(i%2)*0.24)*s;
+      recordTreeInstance(
+        'leaf',
+        x+Math.cos(angle)*radius,
+        5.5*s+(i%3)*0.32*s,
+        z+Math.sin(angle)*radius,
+        0,0,0,
+        leafRadius*1.18,leafRadius*0.76,leafRadius*0.96,
+        treeLeafColors[i%treeLeafColors.length]
+      );
     }
-    const top=new THREE.Mesh(treeTopGeometry,treeTopMat);
-    top.scale.set(1.55*1.18*scale,1.55*0.86*scale,1.55*1.1*scale);
-    top.position.y=6.3*scale;top.castShadow=!mobile;tree.add(top);
-    tree.position.set(x,0,z);scene.add(tree);return tree;
+    recordTreeInstance('top',x,6.3*s,z,0,0,0,1.55*1.18*s,1.55*0.86*s,1.55*1.1*s);
+    return null;
+  }
+  function flushTreeInstances(){
+    const addBatch=(name,geometry,material,items)=>{
+      if(!items.length)return;
+      const batch=new THREE.InstancedMesh(geometry,material,items.length);
+      batch.name=name;
+      batch.castShadow=false;
+      batch.receiveShadow=false;
+      batch.frustumCulled=false;
+      for(let i=0;i<items.length;i++){
+        batch.setMatrixAt(i,items[i].matrix);
+        if(items[i].color!==null)batch.setColorAt(i,new THREE.Color(items[i].color));
+      }
+      batch.instanceMatrix.needsUpdate=true;
+      if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
+      batch.computeBoundingSphere();
+      scene.add(batch);
+    };
+    addBatch('City tree contact shadows',foliageShadowGeometry,foliageShadowMaterial,treeInstances.shadow);
+    addBatch('City tree trunks',treeTrunkGeometry,treeBarkMat,treeInstances.trunk);
+    addBatch('City tree branches',treeBranchGeometry,treeBranchMat,treeInstances.branch);
+    addBatch('City tree foliage',treeLeafGeometry,treeLeafMaterial,treeInstances.leaf);
+    addBatch('City tree crowns',treeTopGeometry,treeTopMat,treeInstances.top);
   }
 
   for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
+
 
   // Build the expanded residential road meshes after the terrain and vegetation helpers exist.
   for(const x of expansionSoiX)addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
@@ -1546,6 +1586,9 @@ export function createFreshWorld(host) {
     addBox(3.2,0.18,18,medianGrass,x,-0.01,-78,scene,false);
       for(const dz of [-6,0,6])makeTree(x,-78+dz,0.22);
   }
+
+  // Submit tree geometry in five shared draw calls after all tree placement is complete.
+  flushTreeInstances();
 
   // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
