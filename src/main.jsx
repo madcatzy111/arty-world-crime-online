@@ -1076,12 +1076,21 @@ function Game() {
       traffic.push({mesh:car,kind:i===2?'police':(i%4===1||i%4===3)?'pickup':'sedan',direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
     }
     // Light ambient traffic on outer arterial roads, with independent district routes.
-    const outerTrafficCount=mobileQuality?4:10;
+    const outerTrafficCount=mobileQuality?8:18;
     for(let i=0;i<outerTrafficCount;i++){
       const route=i%5,lane=route===0?-750:route===1?750:route===2?-900:route===3?900:0;
       const x=-760+(i%5)*340,z=lane+(i%2?5:-5);
       const car=vehicle(x,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],Math.PI/2);
       traffic.push({mesh:car,kind:'sedan',direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180});
+    }
+    // Local-road traffic circulates through several districts, not only the main highway.
+    const neighbourhoodTrafficCount=mobileQuality?4:12;
+    const neighbourhoodStreets=[-485,-245,235,475];
+    for(let i=0;i<neighbourhoodTrafficCount;i++){
+      const street=neighbourhoodStreets[i%neighbourhoodStreets.length],dir=i%2?1:-1;
+      const z=street+(i%2?2.25:-2.25),x=dir>0?-700+(Math.floor(i/4)%3)*210:700-(Math.floor(i/4)%3)*210;
+      const car=i%5===0?pickupVehicle(x,z,[0xe2e2dc,0x2d6591,0x9d4238][i%3],Math.PI/2):vehicle(x,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],Math.PI/2);
+      traffic.push({mesh:car,kind:i%5===0?'pickup':'sedan',direction:dir,speed:3.4+(i%4)*.55,axis:'x',min:-1180,max:1180});
     }
     const pedestrians=[];
     const makePed=(x,z,shirt)=>{
@@ -1109,6 +1118,14 @@ function Game() {
     const civicCrowd=mobileQuality?10:24,civicSpots=[[-520,600],[550,650],[420,-330],[300,850],[-620,-900]];
     for(let i=0;i<civicCrowd;i++){const spot=civicSpots[i%civicSpots.length],row=Math.floor(i/civicSpots.length);makePed(spot[0]-14+(i%3)*13,spot[1]-12+row*8,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);}
     for(let i=0;i<6;i++)makePed(420+(i%3)*18,-385+Math.floor(i/3)*18,[0x3d718d,0xc17c4e,0x627b56][i%3]);
+    // Everyday foot traffic is spread across the outer neighbourhoods and commercial streets.
+    const districtCrowdZones=[[-560,600],[560,650],[420,-330],[300,850],[-620,-900],[680,240],[-680,240],[0,620],[0,-620]];
+    const districtCrowdCount=mobileQuality?18:36;
+    for(let i=0;i<districtCrowdCount;i++){
+      const zone=districtCrowdZones[i%districtCrowdZones.length],row=Math.floor(i/districtCrowdZones.length);
+      const x=zone[0]-9+(i%3)*9,z=zone[1]-7+row*6;
+      makePed(x,z,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77,0x9a6b8f][i%6]);
+    }
     // Market shoppers follow short pedestrian routes between stalls and the sidewalk.
     const marketWalkways=[
       [[46,48],[55,48],[68,58],[82,58],[96,48],[112,48]],
@@ -1610,18 +1627,19 @@ function Game() {
     // This avoids rendering several frames from the origin while the camera eases into place.
     let cameraInitialized=false;
     let yaw=0, pitch=0.22, frame=0, previous=performance.now(), animation=0;
+    let playerVelocityX=0,playerVelocityZ=0,playerFacingYaw=0;
     const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
       if(drivingRef.current){
-        drivingRef.current=false;
+        drivingRef.current=false;playerVelocityX=0;playerVelocityZ=0;playerFacingYaw=player.rotation.y;
         if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,0,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
         else{carVelocity=0;player.visible=true;player.position.set(driveCar.position.x+2.1,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('ลงจากรถยนต์แล้ว');}
         return;
       }
       const bd=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z),cd=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z);
       if(Math.min(bd,cd)>5.5){setHint('เดินเข้าใกล้มอเตอร์ไซค์หรือรถยนต์ก่อน แล้วกด E เพื่อขึ้นขับ');return;}
-      activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
+      activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;playerVelocityX=0;playerVelocityZ=0;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
       setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอย');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -1725,7 +1743,7 @@ function Game() {
       const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       switchPlayerAnimation(drivingRef.current||!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
-      const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
+      const moveSpeed=(keys.sprint||speedRef.current?7.2:3.8)*dt;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
@@ -1753,40 +1771,58 @@ function Game() {
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
       }else{
-        const nx=player.position.x+dx,nz=player.position.z+dz;
+        const targetVX=dt>0?dx/dt:0,targetVZ=dt>0?dz/dt:0;
+         playerVelocityX=THREE.MathUtils.damp(playerVelocityX,targetVX,moving?10.5:8.2,dt);
+         playerVelocityZ=THREE.MathUtils.damp(playerVelocityZ,targetVZ,moving?10.5:8.2,dt);
+         dx=playerVelocityX*dt;dz=playerVelocityZ*dt;
+         const nx=player.position.x+dx,nz=player.position.z+dz;
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
         if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-1320,1320);player.position.z=THREE.MathUtils.clamp(nz,-1320,1320);}
-        if(moving)player.rotation.y=Math.atan2(dx,dz);
+         else{playerVelocityX*=.12;playerVelocityZ*=.12;}
+        if(moving){const targetYaw=Math.atan2(dx,dz),deltaYaw=Math.atan2(Math.sin(targetYaw-playerFacingYaw),Math.cos(targetYaw-playerFacingYaw));playerFacingYaw+=deltaYaw*Math.min(1,dt*10.5);player.rotation.y=playerFacingYaw;}
       }
       if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
       if(!drivingRef.current){
         if(keys.jump&&isGrounded){keys.jump=false;isGrounded=false;jumpVelocity=7.4;}
         if(!isGrounded){jumpVelocity-=19*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);if(player.position.y===0){jumpVelocity=0;isGrounded=true;}}
       }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
-      if(moving){animation+=dt*(keys.sprint||speed?13:8);}
+      const actualFootSpeed=Math.hypot(playerVelocityX,playerVelocityZ);
+       if(!drivingRef.current&&actualFootSpeed>.12)animation+=dt*(keys.sprint||speedRef.current?9.2:6.8)*THREE.MathUtils.clamp(actualFootSpeed/3.8,.35,1.5);
       if(!drivingRef.current){
         const gait=animation;
         const idleBreath=Math.sin(now*.0018)*.012;
         const airborne=!isGrounded;
         const stride=Math.abs(Math.sin(gait*2));
-        torso.position.y=1.38+(airborne?.035:moving?stride*(keys.sprint||speed?.055:.035):idleBreath);
-        torso.rotation.x=airborne?-.08:(moving?(keys.sprint||speed?-.075:-.025):0);
+         const walking=actualFootSpeed>.16;
+        torso.position.y=1.38+(airborne?.035:walking?stride*(keys.sprint||speedRef.current?.045:.026):idleBreath);
+        torso.rotation.x=airborne?-.08:(walking?(keys.sprint||speedRef.current?-.055:-.012):0);
         torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,moving?-side*.035:0,7,dt);
         head.position.y=2.2+(moving?Math.sin(gait*2)*.018:idleBreath*.45);
         head.rotation.x=THREE.MathUtils.damp(head.rotation.x,moving?Math.sin(gait*2)*.018:0,6,dt);
         head.rotation.z=THREE.MathUtils.damp(head.rotation.z,moving?-side*.022:0,6,dt);
-        legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
-        arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
+        legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:walking?Math.sin(gait+i*Math.PI)*(keys.sprint||speedRef.current?.56:.43):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):walking?Math.cos(gait+i*Math.PI)*.018:THREE.MathUtils.damp(leg.rotation.z,0,10,dt);});
+        arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:walking?-Math.sin(gait+i*Math.PI)*(keys.sprint||speedRef.current?.29:.23):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
-      traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+      traffic.forEach(t=>{
+         const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;
+         if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}
+         const cx=t.mesh.position.x,cz=t.mesh.position.z;
+         const playerAlong=axis==='x'?(player.position.x-cx)*t.direction:(player.position.z-cz)*t.direction;
+         const playerAcross=axis==='x'?Math.abs(player.position.z-cz):Math.abs(player.position.x-cx);
+         if(!drivingRef.current&&playerAlong>0&&playerAlong<21&&playerAcross<2.65)target=0;
+         if(target>0){for(const p of pedestrians){const along=axis==='x'?(p.mesh.position.x-cx)*t.direction:(p.mesh.position.z-cz)*t.direction;const across=axis==='x'?Math.abs(p.mesh.position.z-cz):Math.abs(p.mesh.position.x-cx);if(along>0&&along<15&&across<2.25){target=0;break;}}}
+         const braking=target<(t.currentSpeed??t.speed);t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,braking?10:2.6,dt);if(t.currentSpeed<.035&&target===0)t.currentSpeed=0;
+         t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);
+         if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;
+       });
       pedestrians.forEach(p=>{
         let walking=true;
         if(p.route?.length){
           const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
           if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
           else if(p.routeWait>0){p.routeWait-=dt;walking=false;}
-          else {const step=Math.min(dist,p.walkSpeed*dt);p.mesh.position.x+=dx/dist*step;p.mesh.position.z+=dz/dist*step;p.mesh.rotation.y=Math.atan2(dx,dz);}
-          p.phase+=dt*(walking?2.5:.35);p.mesh.position.y=walking?Math.abs(Math.sin(p.phase*2.8))*.035:Math.sin(p.phase)*.008;
+          else {const step=Math.min(dist,p.walkSpeed*dt);p.mesh.position.x+=dx/dist*step;p.mesh.position.z+=dz/dist*step;const targetYaw=Math.atan2(dx,dz),yawDelta=Math.atan2(Math.sin(targetYaw-p.mesh.rotation.y),Math.cos(targetYaw-p.mesh.rotation.y));p.mesh.rotation.y+=yawDelta*Math.min(1,dt*8.5);}
+          p.phase+=dt*(walking?Math.max(2,p.walkSpeed*5.4):.35);p.mesh.position.y=walking?Math.abs(Math.sin(p.phase*2.8))*.035:Math.sin(p.phase)*.008;
         }else{
           p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;
         }
@@ -1883,7 +1919,8 @@ renderer.render(scene,camera);
           'GLB assets: ' + assetLoadStats.loaded + '/' + assetLoadStats.requested + ' loaded | ' + assetLoadStats.active + ' loading | ' + assetLoadStats.failed + ' failed',
           'Asset errors: ' + (assetLoadStats.errors.slice(-3).join(' ; ') || 'none'),
           'Device: ' + navigator.userAgent
-        ].join('\\n');
+        ].join('\
+');
       }
     };
     animate();
