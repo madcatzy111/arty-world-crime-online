@@ -528,21 +528,23 @@ function Game() {
     const buildingBlockers = [];
     // Keep every building footprint outside the full road corridors, including
     // the arterial, project roads and narrow residential lanes.
-    const roadCorridors=[
-      {axis:0,width:22},{axis:-600,width:12},{axis:-420,width:12},{axis:-240,width:12},
-      {axis:240,width:12},{axis:420,width:12},{axis:600,width:12},
-      {axis:-510,width:8},{axis:-330,width:8},{axis:-150,width:8},
-      {axis:150,width:8},{axis:330,width:8},{axis:510,width:8}
-    ];
-    const isBuildingSiteClear=(x,z,w,d,margin=3)=>{
-      const withinWorld=Math.abs(x)+w/2<742&&Math.abs(z)+d/2<742;
-      if(!withinWorld)return false;
-      for(const road of roadCorridors){
-        if(Math.abs(x-road.axis)<w/2+road.width/2+margin)return false;
-        if(Math.abs(z-road.axis)<d/2+road.width/2+margin)return false;
-      }
+    // Exact road corridors mirror the procedural city grid. Keep X and Z roads separate.
+    const verticalRoads=[...[-120,-60,0,60,120].map(axis=>({axis,width:9}))];
+    for(let x=-720;x<=720;x+=45)if(Math.abs(x)>140)verticalRoads.push({axis:x,width:9});
+    for(const x of [-150,-75,0,75,150])verticalRoads.push({axis:x,width:10});
+    for(let x=-700;x<=700;x+=230)verticalRoads.push({axis:x,width:9});
+    const horizontalRoads=[...[-5,95,195,295,395,495,595,695].map(axis=>({axis,width:9}))];
+    for(const [axis,width] of [[-78,34],[-145,10],[-205,10],[-275,9],[-300,9],[-420,9],[-490,9],[-590,9],[800,9],[930,9],[1090,9]])horizontalRoads.push({axis,width});
+    const waterCorridors=[{axis:-245,width:38},{axis:735,width:38}];
+    const pointSegmentDistance=(px,pz,x1,z1,x2,z2)=>{const dx=x2-x1,dz=z2-z1,len2=dx*dx+dz*dz||1,t=THREE.MathUtils.clamp(((px-x1)*dx+(pz-z1)*dz)/len2,0,1),qx=x1+t*dx,qz=z1+t*dz;return Math.hypot(px-qx,pz-qz);};
+    const isRoadFootprintClear=(x,z,w,d,margin=1)=>{
+      for(const road of verticalRoads)if(Math.abs(x-road.axis)<w/2+road.width/2+margin)return false;
+      for(const road of horizontalRoads)if(Math.abs(z-road.axis)<d/2+road.width/2+margin)return false;
+      for(const water of waterCorridors)if(Math.abs(z-water.axis)<d/2+water.width/2+margin)return false;
+      if(pointSegmentDistance(x,z,-850,1250,-115,-260)<Math.hypot(w/2,d/2)+12+margin)return false;
       return true;
     };
+    const isBuildingSiteClear=(x,z,w,d,margin=3)=>Math.abs(x)+w/2<742&&Math.abs(z)+d/2<742&&isRoadFootprintClear(x,z,w,d,margin);
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
@@ -1581,6 +1583,7 @@ function Game() {
       const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
+      if(target.userData.type!=='road'&&!isRoadFootprintClear(target.position.x,target.position.z,rw*2,rd*2,1.2))return false;
       if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
       for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
       return true;
@@ -1592,7 +1595,7 @@ function Game() {
     const stampRoadAt=(x,z)=>{const sx=snapRoad(x),sz=snapRoad(z);const exists=[...placedBuilds.values()].some(g=>g.userData.type==='road'&&Math.abs(g.position.x-sx)<1&&Math.abs(g.position.z-sz)<1);if(exists)return false;const blocked=buildingBlockers.some(([bx,bz,bw,bd])=>Math.abs(sx-bx)<6+bw/2+1&&Math.abs(sz-bz)<6+bd/2+1)||[...placedBuilds.values()].some(g=>!['road','plaza'].includes(g.userData.type)&&Math.abs(sx-g.position.x)<6+g.userData.width*g.scale.x/2+1&&Math.abs(sz-g.position.z)<6+g.userData.depth*g.scale.z/2+1);if(blocked){setHint('วางถนนตรงนี้ไม่ได้ เพราะทับพื้นที่อาคาร');return false;}const g=makePrefab('road',false);g.userData.buildId=nextBuildId++;g.position.set(sx,0,sz);scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;};
     const saveBuilds=()=>{const data=[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,y:g.position.y,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}};
     const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].filter(g=>!['road','plaza','streetlight','fence','water','parking'].includes(g.userData.type)).map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
-    const placeSavedBuild=data=>{const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);scene.add(g);placedBuilds.set(g.userData.buildId,g);};
+    const placeSavedBuild=data=>{const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);if(!canPlaceBuild(g)){g.traverse(node=>{node.geometry?.dispose?.();if(Array.isArray(node.material))node.material.forEach(m=>m.dispose?.());else node.material?.dispose?.();});return false;}scene.add(g);placedBuilds.set(g.userData.buildId,g);return true;};
     try{const saved=JSON.parse(localStorage.getItem('arty-world-buildings')||'[]');if(Array.isArray(saved))saved.slice(0,180).forEach(placeSavedBuild);}catch{}
     updateBuilderBlockers();
     const removePreview=()=>{if(builderPreview){scene.remove(builderPreview);builderPreview=null;}};
