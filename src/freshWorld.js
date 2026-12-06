@@ -68,7 +68,7 @@ export function createFreshWorld(host) {
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
-  asphaltTexture.repeat.set(1,1);
+  asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
   asphaltTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
   asphalt.map=asphaltTexture;
   asphalt.color.setHex(0xffffff);
@@ -406,13 +406,13 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
-      const avatar=fitModel(playerSource,1.9);
+      const avatar=fitModel(playerSource,2.25);
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
       hair.visible=false;
       player.add(avatar);
-      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'realistic textured pedestrian':'colored Kenney fallback');
+      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (2.25m)':'Kenney fallback (2.25m)');
     }
     if (!modelLoadActive) return;
 
@@ -636,7 +636,7 @@ export function createFreshWorld(host) {
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
     if(direction.lengthSq()>0.001){player.rotation.y=Math.atan2(direction.x,direction.z);}
     speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
-    cameraOffset.set(Math.sin(yaw)*7.2,4.25+pitch*3,-Math.cos(yaw)*7.2);
+    cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
