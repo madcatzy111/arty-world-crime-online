@@ -14,20 +14,22 @@ export function createFreshWorld(host) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
-  const mobilePerformanceTier = mobile && ((navigator.deviceMemory || 4) <= 3 || (navigator.hardwareConcurrency || 4) <= 4);
+  const mobilePerformanceTier = mobile;
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobilePerformanceTier,
+    antialias: false,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? (mobilePerformanceTier ? 0.86 : 1.0) : 1.75));
+  // Conservative resolution prevents GPU memory spikes while the large procedural city is uploaded.
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.68 : 1.05));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = !mobile;
+  // Keep dynamic shadow maps disabled; contact shadows and baked material shading remain active.
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   const ambienceButton=document.createElement('button');
@@ -66,9 +68,9 @@ export function createFreshWorld(host) {
   sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
-  for(let i=0;i<22;i++){
+  for(let i=0;i<(mobile?12:18);i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<6;p++){
+    for(let p=0;p<(mobile?4:6);p++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(8+((i+p)%3)*2,12,8),cloudMat);
       puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
     }
@@ -80,8 +82,8 @@ export function createFreshWorld(host) {
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
-  sun.castShadow = !mobile;
-  sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
+  sun.castShadow = false;
+  sun.shadow.mapSize.set(256,256);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -94,7 +96,7 @@ export function createFreshWorld(host) {
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
   const cityLightPositions=[[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[-650,180],[-280,390],[160,590],[620,680]];
-  for(let i=0;i<(mobile?5:cityLightPositions.length);i++){
+  for(let i=0;i<(mobile?3:6);i++){
     const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
     glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
   }
@@ -104,14 +106,14 @@ export function createFreshWorld(host) {
   const asphalt = mat(0x30383d, 0.98);
   const concrete = mat(0xb8b9b2, 0.96);
   const grass = mat(0xffffff, 1);
-  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
+  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=mobile?256:512;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
-  for(let i=0;i<38000;i++){
+  for(let i=0;i<(mobile?9000:22000);i++){
     const shade=Math.floor(Math.random()*48);
     grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
     grassCtx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*4);
   }
-  for(let i=0;i<1800;i++){
+  for(let i=0;i<(mobile?250:900);i++){
     const x=Math.random()*512,y=Math.random()*512;
     grassCtx.strokeStyle=['rgba(154,174,86,.42)','rgba(38,83,34,.45)','rgba(190,177,105,.24)'][i%3];
     grassCtx.lineWidth=1+Math.random()*1.3;
@@ -121,7 +123,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 4);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -131,17 +133,17 @@ export function createFreshWorld(host) {
   const buildingMats = [0xd7c8ad,0xc7d3d1,0xd6d0c3,0xc6b9a4,0xabbfc0,0xe0d6c5].map(c => mat(c));
   const roofMats = [0x626c70,0x7d5143,0x4e6470].map(c => mat(c));
   const asphaltTextureCanvas = document.createElement('canvas');
-  asphaltTextureCanvas.width = asphaltTextureCanvas.height = 1024;
+  asphaltTextureCanvas.width = asphaltTextureCanvas.height = mobile ? 512 : 768;
   const asphaltCtx = asphaltTextureCanvas.getContext('2d');
   asphaltCtx.fillStyle = '#343a3d';
   asphaltCtx.fillRect(0,0,1024,1024);
-  for(let i=0;i<62000;i++){
+  for(let i=0;i<(mobile?12000:30000);i++){
     const n=90+Math.floor(Math.random()*90);
     asphaltCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*0.16)+')';
     const x=Math.random()*1024,y=Math.random()*1024,s=0.5+Math.random()*2.2;
     asphaltCtx.fillRect(x,y,s,s);
   }
-  for(let i=0;i<42;i++){
+  for(let i=0;i<(mobile?18:30);i++){
     const x=Math.random()*1024,y=Math.random()*1024;
     asphaltCtx.strokeStyle='rgba(18,22,24,0.2)';
     asphaltCtx.lineWidth=1+Math.random()*2;
@@ -149,7 +151,7 @@ export function createFreshWorld(host) {
     asphaltCtx.lineTo(x+(Math.random()-0.5)*100,y+Math.random()*46);
     asphaltCtx.stroke();
   }
-  for(let i=0;i<115;i++){
+  for(let i=0;i<(mobile?45:85);i++){
     const x=Math.random()*1024,y=Math.random()*1024,r=3+Math.random()*16;
     const stain=asphaltCtx.createRadialGradient(x,y,0,x,y,r);
     stain.addColorStop(0,'rgba(13,18,20,0.22)');
@@ -664,7 +666,7 @@ export function createFreshWorld(host) {
     trunk.castShadow=true;
     tree.add(trunk);
     const branchMat=mat(0x674830,0.94);
-    for(let i=0;i<4;i++){
+    for(let i=0;i<(mobile?3:4);i++){
       const angle=i*Math.PI/2+0.25;
       const branch=new THREE.Mesh(new THREE.CylinderGeometry(0.07*scale,0.15*scale,2.1*scale,9),branchMat);
       branch.position.set(Math.cos(angle)*0.78*scale,4.35*scale,Math.sin(angle)*0.78*scale);
@@ -673,16 +675,16 @@ export function createFreshWorld(host) {
       tree.add(branch);
     }
     const leafColors=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b];
-    for(let i=0;i<10;i++){
+    for(let i=0,leafCount=mobile?6:10;i<leafCount;i++){
       const angle=i*Math.PI*2/10;
       const radius=(0.9+(i%3)*0.42)*scale;
-      const leaf=new THREE.Mesh(new THREE.SphereGeometry((1.5+(i%2)*0.24)*scale,18,13),mat(leafColors[i%leafColors.length],0.94));
+      const leaf=new THREE.Mesh(new THREE.SphereGeometry((1.5+(i%2)*0.24)*scale,mobile?10:16,mobile?8:12),mat(leafColors[i%leafColors.length],0.94));
       leaf.scale.set(1.18,0.76,0.96);
       leaf.position.set(Math.cos(angle)*radius,5.5*scale+(i%3)*0.32*scale,Math.sin(angle)*radius);
       leaf.castShadow=true;
       tree.add(leaf);
     }
-    const top=new THREE.Mesh(new THREE.SphereGeometry(1.55*scale,20,14),mat(0x407e43,0.95));
+    const top=new THREE.Mesh(new THREE.SphereGeometry(1.55*scale,mobile?12:20,mobile?8:14),mat(0x407e43,0.95));
     top.scale.set(1.18,0.86,1.1);
     top.position.y=6.3*scale;
     top.castShadow=true;
