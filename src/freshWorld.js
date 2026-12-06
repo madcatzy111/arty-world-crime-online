@@ -1291,7 +1291,7 @@ export function createFreshWorld(host) {
   }
 
   let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle',playerWalkBones=[];
-  let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0;
+  let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0;
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
     const targetBones=new Map();
@@ -1333,15 +1333,24 @@ export function createFreshWorld(host) {
       const manifest=await response.json();
       const files=manifest.files||[];
       const specs=[
-        ['idle',/idle/i],['walk',/walk/i],['run',/run|sprint/i],['jump',/jump/i],
-        ['punch',/punch|jab|cross|hook/i],['cover',/block|guard/i],['crouch',/crouch/i]
+        ['idle',[/^Idle_relaxed$/i,/idle/i]],
+        ['walk',[/^Walk_forwards$/i,/walk/i]],
+        ['run',[/^Run_jog_forwards$/i,/run|sprint/i]],
+        ['sprint',[/^Run_sprint$/i,/sprint|run/i]],
+        ['jumpTakeoff',[/^Jump_take_off$/i,/jump.*take.?off/i]],
+        ['jumpAir',[/^Jump_in_the_air$/i,/jump.*air/i]],
+        ['jumpLand',[/^Jump_landing$/i,/jump.*land/i]],
+        ['jump',[/^Jump_take_off$/i,/jump/i]],
+        ['punch',[/^Punch_jab_left_2$/i,/punch|jab|cross|hook/i]],
+        ['cover',[/^Block_with_the_sword$/i,/block|guard/i]],
+        ['crouch',[/^Idle_crouching$/i,/crouch/i]]
       ];
       playerMixer=new THREE.AnimationMixer(avatar);
-      const loaded=await Promise.all(specs.map(async([key,pattern])=>{
-        const file=files.find(entry=>pattern.test(entry.name)&&!/mannequin|character/i.test(entry.name));
+      const loaded=await Promise.all(specs.map(async([key,patterns])=>{
+        const file=files.find(entry=>patterns.some(pattern=>pattern.test(entry.name))&&!/mannequin|character/i.test(entry.name));
         if(!file)return [key,null];
         const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
-        const sourceClip=(gltf.animations||[]).find(clip=>pattern.test(clip.name))||(gltf.animations||[])[0];
+        const sourceClip=(gltf.animations||[]).find(clip=>patterns.some(pattern=>pattern.test(clip.name)))||(gltf.animations||[])[0];
         if(!sourceClip)return [key,null];
         const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
         return [key,clip];
@@ -1350,6 +1359,8 @@ export function createFreshWorld(host) {
       if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
       if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
+      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      if(!playerActions.jump&&!playerActions.jumpTakeoff)playerActions.jump=playerActions.jumpAir||playerActions.jumpLand;
       if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       if(playerActions.idle)setPlayerAction('idle',false,0);
       console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
@@ -2128,13 +2139,20 @@ export function createFreshWorld(host) {
       speed=planarSpeed;
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
+    landingCooldown=Math.max(0,landingCooldown-dt);
     if(!activeVehicle&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
-      keys.Space=false;isGrounded=false;jumpVelocity=7.25;
-      if(playerActions.jump)setPlayerAction('jump',true,0.08);
+      keys.Space=false;isGrounded=false;jumpVelocity=7.25;jumpAnimationElapsed=0;
+      setPlayerAction(playerActions.jumpTakeoff?'jumpTakeoff':'jump',true,0.08);
     }
     if(!isGrounded){
+      jumpAnimationElapsed+=dt;
+      if(jumpAnimationElapsed>0.16&&playerActions.jumpAir&&activePlayerActionName!=='jumpAir')setPlayerAction('jumpAir',false,0.1);
       jumpVelocity-=19.5*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
-      if(jumpHeight<=0){isGrounded=true;jumpVelocity=0;setPlayerAction('idle',false,0.12);}
+      if(jumpHeight<=0){
+        isGrounded=true;jumpVelocity=0;
+        if(playerActions.jumpLand){setPlayerAction('jumpLand',true,0.08);landingCooldown=Math.max(0.3,playerActions.jumpLand.getClip().duration||0.45);}
+        else setPlayerAction('idle',false,0.12);
+      }
     }
     // Ground-following safety: preserve a natural foot contact point on every frame.
     player.position.y=-0.1+jumpHeight;
@@ -2155,15 +2173,16 @@ export function createFreshWorld(host) {
     }
     if(playerMixer){
       if(isGrounded){
-        if(keys.ActionCover)setPlayerAction('cover');
+        if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
+        else if(keys.ActionCover)setPlayerAction('cover');
         else if(keys.ActionCrouch)setPlayerAction('crouch');
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
-        else if(isWalking)setPlayerAction(sprint?'run':'walk');
+        else if(isWalking)setPlayerAction(sprint?'sprint':'walk');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/3.1,0.72,1.25);
-      if(activePlayerActionName==='run'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
+      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
     }else if(playerWalkBones.length){
       // Emergency fallback only if the downloaded CC0 clip set cannot be loaded on this device.
