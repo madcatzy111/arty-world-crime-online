@@ -88,6 +88,21 @@ export function createFreshWorld(host) {
     const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
     glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
   }
+  // Pink neon is primarily emissive geometry; only a few local lights are used to keep mobile GPU cost low.
+  const cityNeonMaterials=[];
+  const makeNeonMaterial=(color,intensity=2.6)=>{
+    const material=new THREE.MeshStandardMaterial({color:0x241020,emissive:color,emissiveIntensity:intensity,roughness:0.34,metalness:0.16});
+    cityNeonMaterials.push({material,intensity});return material;
+  };
+  const neonPinkMat=makeNeonMaterial(0xff36b7,2.7);
+  const neonWindowPink=makeNeonMaterial(0xff6bc8,1.25);
+  const neonWindowWarm=makeNeonMaterial(0xffc58c,0.82);
+  const neonLightPositions=[[-202.5,245],[202.5,245],[382.5,345],[-382.5,545],[562.5,245],[247.5,445],[0,735],[540,735]];
+  const neonLightFixtures=[];
+  for(let i=0;i<(mobile?4:neonLightPositions.length);i++){
+    const [x,z]=neonLightPositions[i],light=new THREE.PointLight(0xff39b9,0,48,2);
+    light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
+  }
   let worldElapsed=0,rainActive=false,lightningFlash=0;
 
   const materialCache=new Map();
@@ -657,6 +672,34 @@ export function createFreshWorld(host) {
       addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
     }
   }
+  // Khlong Bang Pu south of Kheha Bang Phli: pedestrian canal walks, safety rails and pink guide lighting.
+  // Walkway segments stop at each bridge approach so no path geometry overlaps bridge decks.
+  const canalWalkMat=mat(0x777f7d,0.92),canalRailMat=mat(0x46545a,0.62,{metalness:0.48});
+  const canalBridgeXs=[-720,-540,-360,-180,0,180,360,540,720];
+  for(let i=0;i<canalBridgeXs.length-1;i++){
+    const start=canalBridgeXs[i]+10,end=canalBridgeXs[i+1]-10,mid=(start+end)/2,length=end-start;
+    for(const side of [-1,1]){
+      const bankZ=735+side*22.2;
+      addBox(length,0.16,3.6,canalWalkMat,mid,0.015,bankZ,scene,false);
+      addBox(length,0.12,0.12,neonPinkMat,mid,0.16,735+side*24.1,scene,false);
+      addBox(length,0.16,0.16,canalRailMat,mid,0.82,735+side*25.3,scene,false);
+      for(let x=start+12;x<end;x+=30){
+        addBox(0.14,0.82,0.14,canalRailMat,x,0.42,735+side*25.3,scene,false);
+      }
+    }
+  }
+  // Low bollard lamps illuminate the canal edge without placing bright point lights at every bridge.
+  const canalBollardMat=makeNeonMaterial(0xff73ca,1.6);
+  for(const x of [-630,-450,-270,-90,90,270,450,630]){
+    for(const side of [-1,1]){
+      const bollard=new THREE.Group();
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.09,0.12,0.9,10),canalRailMat);
+      post.position.y=0.45;bollard.add(post);
+      const cap=new THREE.Mesh(new THREE.SphereGeometry(0.14,12,8),canalBollardMat);
+      cap.position.y=0.94;bollard.add(cap);
+      bollard.position.set(x,0,735+side*23.5);scene.add(bollard);
+    }
+  }
   // Concrete crossings over the north and south canals connect the estate's sois.
   const bridgeDeck=mat(0x777d7c,0.9),bridgeRail=mat(0x59666a,0.72,{metalness:0.22});
   for(const x of [-720,-540,-360,-180,0,180,360,540,720]){
@@ -736,12 +779,20 @@ export function createFreshWorld(host) {
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
     addBox(width+0.3,0.38,0.38,buildingMats[index%buildingMats.length],0,0.24,depth/2+0.16,group,false);
+    // Pink neon corner rails and roofline make the night skyline readable without relying on heavy bloom.
+    addBox(0.14,height-0.7,0.09,neonPinkMat,-width/2+0.18,height/2,depth/2+0.12,group,false);
+    addBox(0.14,height-0.7,0.09,neonPinkMat,width/2-0.18,height/2,depth/2+0.12,group,false);
+    addBox(width-0.36,0.09,0.09,neonPinkMat,0,height-0.28,depth/2+0.12,group,false);
     // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
     const columns=kind==='tower'?5:4;
     for(let f=0;f<floors;f++){
       const y=1.75+f*floorHeight;
       for(let c=0;c<columns;c++){
         const wx=-width/2+(c+0.5)*width/columns;
+        const litWindow=(f*columns+c+index)%5===0;
+        if(litWindow){
+          addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
+        }
         if(kind!=='shop'&&f>0&&c%2===0){
           addBox(width/columns*0.72,0.12,0.72,darkGlass,wx,y-0.93,depth/2+0.28,group,false);
           addBox(width/columns*0.72,0.72,0.08,mat(0x87969a,0.52,{metalness:0.38}),wx,y-0.53,depth/2+0.58,group,false);
@@ -767,7 +818,9 @@ export function createFreshWorld(host) {
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
       sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
       addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
+      addBox(width*0.82,0.09,0.1,neonPinkMat,0,4.72,depth/2+0.45,group,false);
       addBox(width*0.64,2.25,0.16,darkGlass,0,1.18,depth/2+0.18,group,false);
+      addBox(width*0.58,1.82,0.045,neonWindowWarm,0,1.2,depth/2+0.27,group,false);
       addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
     }else{
       for(let f=0;f<Math.min(floors,5);f++){
@@ -1112,7 +1165,7 @@ export function createFreshWorld(host) {
   const bridgeXs=[-720,-540,-360,-180,0,180,360,540,720];
   for(let x=-700;x<=700;x+=30){
     if(bridgeXs.some(bridgeX=>Math.abs(x-bridgeX)<18))continue;
-    shrubPositions.push([x,-266],[x,757]);
+    shrubPositions.push([x,-266],[x,772]);
   }
   for(let z=90;z<=690;z+=60){shrubPositions.push([-795,z],[795,z+24]);}
   const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
@@ -1636,6 +1689,7 @@ export function createFreshWorld(host) {
       const fitted=new THREE.Box3().setFromObject(model),front=fitted.max.z+0.24;
       const fasciaY=Math.max(3.8,fitted.max.y-1.1);
       addBox(Math.min(w*0.9,Math.max(8,size.x*horizontalFit*.92)),0.62,0.28,mat(brandColor,0.35),x,fasciaY,front,scene,false);
+      addBox(Math.min(w*0.88,Math.max(7,size.x*horizontalFit*.9)),0.075,0.11,neonPinkMat,x,fasciaY-0.39,front+0.08,scene,false);
       makeCitySign(x,fasciaY,front+0.18,Math.min(w*0.78,Math.max(7,size.x*horizontalFit*.78)),0.9,label,brandColor,'#ffffff',subtitle);
     });
   }
@@ -2142,7 +2196,9 @@ export function createFreshWorld(host) {
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
     const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.2+daylight*.34;
     utilityLampMat.emissiveIntensity=.12+night*2.25;
+    for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
+    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
