@@ -60,7 +60,7 @@ export function createFreshWorld(host) {
     new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
   );
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.set(0, -0.34, 260);
+  terrain.position.set(0, -0.04, 260);
   terrain.receiveShadow = true;
   terrain.userData.groundCollider = true;
   scene.add(terrain);
@@ -279,7 +279,7 @@ export function createFreshWorld(host) {
   head.position.y=1.95; head.castShadow=true; player.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8,0,Math.PI*2,0,Math.PI*0.52),mat(0x211b19));
   hair.position.y=2.08; player.add(hair);
-  player.position.set(0,0.12,0);scene.add(player);
+  player.position.set(0,-0.1,0);scene.add(player);
 
   let yaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
@@ -330,7 +330,7 @@ export function createFreshWorld(host) {
     if(direction.lengthSq()>1)direction.normalize();
     player.position.addScaledVector(direction,moveSpeed*dt);
     // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
-    player.position.y = 0.12;
+    player.position.y = -0.1;
     player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
     if(direction.lengthSq()>0.001){player.rotation.y=Math.atan2(direction.x,direction.z);}
