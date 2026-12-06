@@ -105,7 +105,7 @@ function makeAsset(type,ghost=false){
       const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=96;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle=type==='seven'?'#168b4b':type==='bigc'?'#1558a6':type==='lotus'?'#a52a79':'#203744';signCtx.fillRect(0,0,512,96);signCtx.fillStyle='#ffffff';signCtx.font='bold 54px sans-serif';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(type==='seven'?'24 HOURS':type==='bigc'?'HYPERMARKET':type==='lotus'?'SUPERMARKET':type==='goldshop'?'GOLD':type==='laundry'?'24H LAUNDRY':type==='phone'?'PHONE SERVICE':type==='restaurant'?'THAI FOOD':def.label.toUpperCase(),256,48);const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(def.w*.78,.36),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));sign.position.set(0,h-.72,frontZ+.37);group.add(sign);
       if(type==='seven'){box(group,def.w*.9,.18,.18,mat(0x159b59),0,h-1.05,frontZ+.16);box(group,def.w*.9,.18,.18,mat(0xd9483e),0,h-1.28,frontZ+.16);}
       // Detailed interior furniture is attached to the same walk-in shell, not floating props.
-      const shelfMat=mat(0x9b8062,.72),productMat=mat(0xd1a34f,.58),coolerMat=mat(0x9bc8d2,.28,.18);
+      const shelfMat=mat(0x9b8062,.72),productMat=mat(0xd1a34f,.58),coolerMat=mat(0x9bc8d2,.28,.18),steel=mat(0x89979a,.4,.62);
       if(['seven','bigc','lotus','freshmarket'].includes(type)){
         const rows=type==='seven'?2:3;
         for(let row=0;row<rows;row++){
