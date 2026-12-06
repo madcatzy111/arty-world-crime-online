@@ -439,7 +439,7 @@ export function createFreshWorld(host) {
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   function attachNpcController(model,file,x,z,index){
     const clips=modelAnimations.get(file)||[];
-    const mixer=clips.length?new THREE.AnimationMixer(model):null;
+    let mixer=clips.length?new THREE.AnimationMixer(model):null;
     let walkAction=null;
     if(mixer){
       const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
@@ -530,7 +530,7 @@ export function createFreshWorld(host) {
       distanceManagedModels.push(model);
       scene.add(model);
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan'))driveableVehicles.push(model);
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/auto-rickshaw'))driveableVehicles.push(model);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
