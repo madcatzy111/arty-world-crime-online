@@ -762,6 +762,45 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
+  const worldSolidObjects=new Set(),worldCollisionBoxes=[];
+  let collisionRefreshTimer=0;
+  const registerWorldSolid=object=>{if(object?.userData?.worldSolid){worldSolidObjects.add(object);collisionRefreshTimer=1;}};
+  window.addEventListener('game-world-collider-register',event=>registerWorldSolid(event.detail?.object));
+  function rebuildWorldCollisionCache(){
+    scene.updateMatrixWorld(true);worldCollisionBoxes.length=0;
+    for(const root of worldSolidObjects){
+      if(!root.parent)continue;
+      const addCollider=object=>{
+        const bounds=new THREE.Box3().setFromObject(object);
+        if(bounds.isEmpty()||bounds.max.y-bounds.min.y<1.25||bounds.max.y<0.45)return;
+        worldCollisionBoxes.push({object,bounds});
+      };
+      if(root.userData.walkIn)root.traverse(node=>{if(node.isMesh&&node.userData.worldCollisionWall)addCollider(node);});
+      else addCollider(root);
+    }
+    collisionRefreshTimer=0;
+  }
+  function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
+    let x=object.position.x,z=object.position.z,collided=false;
+    for(const collider of worldCollisionBoxes){
+      const b=collider.bounds;
+      if(b.max.y<object.position.y+0.25||b.min.y>object.position.y+2.15)continue;
+      const minX=b.min.x-radius,maxX=b.max.x+radius,minZ=b.min.z-radius,maxZ=b.max.z+radius;
+      if(x<=minX||x>=maxX||z<=minZ||z>=maxZ)continue;
+      const previousOutsideX=previousX<=minX||previousX>=maxX;
+      const previousOutsideZ=previousZ<=minZ||previousZ>=maxZ;
+      if(previousOutsideX)x=previousX;
+      else if(previousOutsideZ)z=previousZ;
+      else{
+        const distances=[{v:Math.abs(x-minX),axis:'x',value:minX},{v:Math.abs(maxX-x),axis:'x',value:maxX},{v:Math.abs(z-minZ),axis:'z',value:minZ},{v:Math.abs(maxZ-z),axis:'z',value:maxZ}].sort((a,b)=>a.v-b.v);
+        if(distances[0].axis==='x')x=distances[0].value+(x<=(minX+maxX)/2?-.015:.015);
+        else z=distances[0].value+(z<=(minZ+maxZ)/2?-.015:.015);
+      }
+      collided=true;
+    }
+    object.position.x=x;object.position.z=z;
+    return collided;
+  }
   const buildingDetailDistance=mobile?150:240;
   const buildingProxyDistance=mobile?520:760;
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
@@ -770,6 +809,7 @@ export function createFreshWorld(host) {
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
     group.name='World building '+kind+' '+index;
+    group.userData.worldSolid=true;registerWorldSolid(group);
     group.userData.editorSelectable=true;group.userData.editorKind=kind;group.userData.editorLabel=kind==='shop'?'อาคารพาณิชย์':kind==='tower'?'อาคารสูง':kind==='apartment'?'อพาร์ตเมนต์':'บ้านพัก';group.userData.editorKey='city-building:'+kind+':'+index+':'+x+':'+z;
     const isShop=kind==='shop';
     const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
@@ -1369,6 +1409,7 @@ export function createFreshWorld(host) {
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       if(isEditableBuilding){
+        model.userData.worldSolid=true;registerWorldSolid(model);
         const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
         model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
@@ -2264,9 +2305,11 @@ export function createFreshWorld(host) {
     const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
     const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
     const turnRate=2.85;
+    if(collisionRefreshTimer>0){collisionRefreshTimer-=dt;if(collisionRefreshTimer<=0)rebuildWorldCollisionCache();}
     if(activeVehicle){
       const braking=!!keys.Space;
       const maxForward=sprint?24:18;
+      const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
       const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
@@ -2278,6 +2321,7 @@ export function createFreshWorld(host) {
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
+      resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
@@ -2285,11 +2329,14 @@ export function createFreshWorld(host) {
       yaw+=turn*turnRate*dt;
       playerYaw=THREE.MathUtils.damp(playerYaw,yaw,turn?12:5,dt);
       direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
+      const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       const targetVelocity=direction.multiplyScalar(moveSpeed);
       const response=forward!==0?(sprint?11:15):8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
       player.position.addScaledVector(playerVelocity,dt);
+      const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
+      if(hitBuilding)playerVelocity.multiplyScalar(.12);
       speed=Math.hypot(playerVelocity.x,playerVelocity.z);
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
