@@ -1911,6 +1911,7 @@ renderer.render(scene,camera);
   },[]);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
+  useEffect(()=>{const onRagdoll=()=>setAutoWalking(false);window.addEventListener('game-player-ragdoll',onRagdoll);return()=>window.removeEventListener('game-player-ragdoll',onRagdoll);},[]);
   const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
   const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
   useEffect(()=>{const onSpawn=e=>setNotice(e.detail?.ok?'เสกรถ '+e.detail.label+' สำเร็จแล้ว':(e.detail?.message||'เสกรถไม่สำเร็จ'));const onInteraction=e=>{if(e.detail?.message)setHint(e.detail.message);};window.addEventListener('game-vehicle-spawned',onSpawn);window.addEventListener('game-vehicle-interaction',onInteraction);return()=>{window.removeEventListener('game-vehicle-spawned',onSpawn);window.removeEventListener('game-vehicle-interaction',onInteraction);};},[]);
