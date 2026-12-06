@@ -74,9 +74,9 @@ function makeAsset(type,ghost=false){
       box(group,def.w*.38,2.7,.18,glass,-def.w*.29,2.5,frontZ);
       box(group,def.w*.38,2.7,.18,glass,def.w*.29,2.5,frontZ);
       box(group,def.w*.2,.18,.18,trim,0,3.85,frontZ);
-      box(group,def.w*.2,2.3,.12,dark,0,1.25,frontZ);
+      // Leave the central doorway open so the player can enter the shop shell.
       box(group,def.w*.96,.55,.45,neon,0,h-.75,frontZ+.12);
-      const sign=new THREE.Mesh(new THREE.PlaneGeometry(def.w*.78,.36),new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.DoubleSide}));sign.position.set(0,h-.72,frontZ+.37);group.add(sign);
+      const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=96;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle=type==='seven'?'#168b4b':type==='bigc'?'#1558a6':type==='lotus'?'#a52a79':'#203744';signCtx.fillRect(0,0,512,96);signCtx.fillStyle='#ffffff';signCtx.font='bold 54px sans-serif';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(type==='seven'?'24 HOURS':type==='bigc'?'HYPERMARKET':type==='lotus'?'SUPERMARKET':type==='goldshop'?'GOLD':type==='laundry'?'24H LAUNDRY':type==='phone'?'PHONE SERVICE':type==='restaurant'?'THAI FOOD':def.label.toUpperCase(),256,48);const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(def.w*.78,.36),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));sign.position.set(0,h-.72,frontZ+.37);group.add(sign);
       if(type==='seven'){box(group,def.w*.9,.18,.18,mat(0x159b59),0,h-1.05,frontZ+.16);box(group,def.w*.9,.18,.18,mat(0xd9483e),0,h-1.28,frontZ+.16);}
       if(type==='goldshop'){box(group,def.w*.5,.22,.12,mat(0xd6a92d,.25,.7),0,2.3,frontZ+.2);}
       if(type==='phone'||type==='laundry'||type==='restaurant'){for(let x=-2;x<=2;x+=2)box(group,.8,.8,.3,trim,x,1.3,frontZ+.2);}
