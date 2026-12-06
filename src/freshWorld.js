@@ -552,6 +552,9 @@ export function createFreshWorld(host) {
   route3268CanalBridge.position.y=0.12;
   addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
   addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
+  addBox(.22,.035,56,roadMark,-14.6,.69,0,route3268CanalBridge,false);
+  addBox(.22,.035,56,roadMark,14.6,.69,0,route3268CanalBridge,false);
+  for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.69,z,route3268CanalBridge,false);
   for(const side of [-1,1]){
     addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
     addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
@@ -1916,8 +1919,7 @@ export function createFreshWorld(host) {
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
-      if(previousMixer&&previousMixer!==mixer)previousMixer.uncacheRoot(avatar);
-      playerMixer=mixer;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
+      playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
       setPlayerAction('idle',false,0.12);
@@ -1931,7 +1933,7 @@ export function createFreshWorld(host) {
       const walk=nativeClips.find(clip=>/walk/i.test(clip.name||'')),idle=nativeClips.find(clip=>/idle/i.test(clip.name||''));
       if(walk)playerActions.walk=mixer.clipAction(walk);
       if(idle)playerActions.idle=mixer.clipAction(idle);
-      playerActions.run=playerActions.walk;playerMixer=mixer;
+      playerActions.run=playerActions.walk;playerMixer=mixer;playerMixerRoot=avatar;
       if(playerActions.idle)setPlayerAction('idle',false,.12);
     }
   }
@@ -2671,6 +2673,7 @@ export function createFreshWorld(host) {
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
+      playerMixer=null;playerActions=Object.create(null);playerMixerRoot=null;activePlayerAction=null;activePlayerActionName='idle';
       activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
     }
     player.add(avatar);
@@ -2711,8 +2714,6 @@ export function createFreshWorld(host) {
     if(action==='cover'){keys.ActionCover=!!down;return;}
     if(action==='crouch'){keys.ActionCrouch=!!down;}
   };
-  // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
-  const touchMove={x:0,y:0};
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   let autoWalkActive=false;
   const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
