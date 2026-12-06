@@ -1248,9 +1248,10 @@ function Game() {
     loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
-    const cc0AssetBase=modelAsset('assets/models/quaternius/');
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
-      const url=cc0AssetBase+relativePath;
+      // modelAsset normalizes path segments and removes trailing slashes, so
+      // resolve the complete relative path in one call to preserve the separator.
+      const url=modelAsset('assets/models/quaternius/'+relativePath);
       loadTrackedModel(url,gltf=>{
         const template=prepareModel(gltf.scene,{height});
         placements.forEach(({x,z,rotation=0,scale=1})=>{
