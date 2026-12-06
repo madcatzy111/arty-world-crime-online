@@ -216,30 +216,48 @@ export function createFreshWorld(host) {
   }
   for(const patch of [[-110,40,145,180,mobile?850:2200],[110,120,145,220,mobile?850:2200],[-105,420,150,250,mobile?700:1800],[105,510,150,260,mobile?700:1800]])addGrassPatch(...patch);
 
-  // Textured curb, wide pedestrian pavement and lane-level street furniture.
-  addBox(1200,0.08,1500,grass,0,-0.42,260,scene,false);
-  addBox(22,0.24,900,asphalt,0,-0.14,260,scene,false);
-  addBox(5,0.32,900,concrete,-13.5,-0.1,260,scene,false);
-  addBox(5,0.32,900,concrete,13.5,-0.1,260,scene,false);
-  addBox(34,0.18,900,grass,0,-0.34,260,scene,false);
-  const curbMat=mat(0x777b78,0.88);
-  const seamMat=mat(0x777974,0.98);
-  for(const x of [-11.05,11.05])addBox(0.32,0.42,900,curbMat,x,-0.015,260,scene,false);
-  for(let z=-170;z<710;z+=12){
-    addBox(5,0.025,0.08,seamMat,-13.5,0.085,z,scene,false);
-    addBox(5,0.025,0.08,seamMat,13.5,0.085,z,scene,false);
+  // Kheha Bang Phli street plan: a wide east-west arterial (Route 1006),
+  // a north industrial belt, and a regular residential soi grid south of it.
+  const curbMat=mat(0x777b78,0.88),seamMat=mat(0x777974,0.98);
+  const roadMark=mat(0xe7e6d8,0.72),yellowLine=mat(0xe3c34d,0.72);
+  // Main arterial, two lanes each way, with proper shoulders and continuous sidewalks.
+  addBox(520,0.22,24,asphalt,0,-0.12,-78,scene,false);
+  addBox(520,0.24,5,concrete,0,-0.08,-94,scene,false);
+  addBox(520,0.24,5,concrete,0,-0.08,-62,scene,false);
+  for(const z of [-90,-66])addBox(520,0.035,0.28,yellowLine,0,0.025,z,scene,false);
+  for(let x=-250;x<260;x+=12)addBox(4.4,0.025,0.16,roadMark,x,0.018,-78,scene,false);
+  // Industrial access streets north of the arterial.
+  for(const z of [-145,-205])addBox(460,0.2,9,asphalt,0,-0.13,z,scene,false);
+  for(const x of [-150,-75,0,75,150])addBox(9,0.2,135,asphalt,x,-0.13,-160,scene,false);
+  // Residential sois: evenly spaced cross streets and north-south connectors.
+  const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
+  for(const x of soiXs){
+    addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+    addBox(1.1,0.035,760,concrete,x-5.05,-0.02,345,scene,false);
+    addBox(1.1,0.035,760,concrete,x+5.05,-0.02,345,scene,false);
   }
-  for(let z=-170;z<710;z+=13)addBox(0.22,0.035,6,white,0,0.005,z,scene,false);
-  for(const x of [-10.2,10.2])addBox(0.18,0.04,900,yellow,x,0.02,260,scene,false);
-  for(const x of [-3.55,3.55])for(let z=-170;z<710;z+=26)addBox(0.12,0.025,5,white,x,0.008,z,scene,false);
-  // Side streets, zebra crossings and tactile pavement at each junction.
-  for(const z of [20,150,280,410,540]){
-    addBox(100,0.2,12,asphalt,0,-0.12,z,scene,false);
-    for(let i=-4;i<=4;i++)addBox(1.1,0.045,5,white,i*1.8,0.015,z-7,scene,false);
-    for(const x of [-13.5,13.5]){
-      addBox(3.8,0.035,1.2,mat(0xd0b34f,0.92),x,0.12,z-9,scene,false);
-    }
+  for(const z of soiZs){
+    addBox(520,0.2,9,asphalt,0,-0.13,z,scene,false);
+    addBox(520,0.035,1.1,concrete,0,-0.02,z-5.05,scene,false);
+    addBox(520,0.035,1.1,concrete,0,-0.02,z+5.05,scene,false);
+    for(let x=-250;x<260;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
   }
+  // Two canals form recognizable edges to the local district; banks and water are 3D meshes.
+  const canalMat=mat(0x287e91,0.22,{metalness:0.12});
+  for(const z of [-245,735]){
+    addBox(520,0.55,18,canalMat,0,-0.48,z,scene,false);
+    for(const side of [-1,1])addBox(520,0.48,2,concrete,0,-0.22,z+side*10,scene,false);
+  }
+  // Small public park/school recreation ground in the residential grid.
+  const parkMat=mat(0x719a50,1);
+  addBox(38,0.12,48,parkMat,-89,-0.13,345,scene,false);
+  for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
+  const courtMat=mat(0x577d9b,0.85);
+  addBox(17,0.08,25,courtMat,-89,-0.03,345,scene,false);
+  for(const z of [333,357])addBox(17,0.04,0.16,white,-89,0.02,z,scene,false);
+  // Market plaza and school campus markers use real ground footprints, not road space.
+  addBox(34,0.12,26,concrete,88,-0.1,245,scene,false);
+  addBox(32,0.1,34,concrete,-88,-0.1,545,scene,false);
 
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
@@ -298,16 +316,20 @@ export function createFreshWorld(host) {
     return group;
   }
 
-  // A denser Kheha commercial district: shops, apartments and taller skyline blocks.
+  // Planned city parcels: building footprints are centered inside blocks, never on roads.
   let buildingIndex=0;
-  for(let block=0;block<9;block++){
-    const z=-112+block*91;
-    makeBuilding(-64,z,block%3===0?'apartment':block%3===1?'shop':'house',buildingIndex++);
-    makeBuilding(64,z+34,block%4===0?'tower':block%2===0?'shop':'apartment',buildingIndex++);
-    if(block%3===1){
-      makeBuilding(-86,z+42,'shop',buildingIndex++);
-      makeBuilding(86,z-18,'shop',buildingIndex++);
+  const residentialLots=[];
+  for(const z of [45,145,245,445,545,645]){
+    for(const x of [-90,-30,30,90]){
+      const kind=(buildingIndex%11===0)?'tower':(buildingIndex%4===0?'apartment':(buildingIndex%3===0?'shop':'house'));
+      residentialLots.push([x,z,kind,buildingIndex++]);
     }
+  }
+  for(const [x,z,kind,index] of residentialLots)makeBuilding(x,z,kind,index);
+  // Industrial estates north of Route 1006: larger warehouses set back from access roads.
+  for(const [x,z] of [[-112,-175],[-37,-175],[38,-175],[113,-175],[-112,-115],[113,-115]]){
+    const warehouse=makeBuilding(x,z,'tower',buildingIndex++);
+    warehouse.scale.set(1.45,0.72,1.55);
   }
 
   function makeTree(x,z,scale=1) {
@@ -346,10 +368,12 @@ export function createFreshWorld(host) {
     return tree;
   }
   // Restore the street-tree canopy; alternate sides to leave entrances and bus stops clear.
-  for(let z=-115;z<680;z+=92){
-    makeTree(-19,z,0.9);
-    makeTree(19,z+42,0.94);
+  for(let z=-220;z<710;z+=72){
+    if(z>-70&&z<710){makeTree(-126,z+28,0.82);makeTree(126,z+62,0.86);}
+    else {makeTree(-175,z,0.9);makeTree(175,z+34,0.92);}
   }
+  // Tree rows along the arterial frontage, kept clear of intersections.
+  for(let x=-230;x<240;x+=58){makeTree(x,-101,0.72);makeTree(x,-55,0.72);}
 
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
@@ -418,8 +442,9 @@ export function createFreshWorld(host) {
     const mixer=clips.length?new THREE.AnimationMixer(model):null;
     let walkAction=null;
     if(mixer){
-      const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name))||clips[0];
+      const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
+      else {mixer.stopAllAction();}
     }
     const bones=[];
     model.traverse(node=>{
@@ -432,7 +457,7 @@ export function createFreshWorld(host) {
     const sign=index%2?1:-1;
     npcControllers.push({
       model,mixer,bones,phase:index*1.7,speed:0.72+(index%4)*0.12,
-      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.45,0,z+8),new THREE.Vector3(x+sign*0.45,0,z+18),new THREE.Vector3(x,0,z+25)],
+      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
       point:0,wait:0,baseY:model.position.y
     });
   }
@@ -537,25 +562,27 @@ export function createFreshWorld(host) {
 
     // City props stream in after the player is visible.
     const buildings = [
-      ['mint/storefront-row.glb',-25,8,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,8,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-25,92,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,92,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-25,176,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,176,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-25,260,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,260,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-25,344,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,344,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-25,428,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,428,8.8,-Math.PI/2],
-      ['mint/storefront-row.glb',-25,512,8.8,Math.PI/2],
-      ['mint/storefront-row.glb',25,512,8.8,-Math.PI/2],
-      ['mint/supermarket.glb',-67,570,12,Math.PI/2],
-      ['mint/apartment.glb',69,185,28,-Math.PI/2],
-      ['mint/apartment.glb',-69,390,28,Math.PI/2],
-      ['mint/thai-stilt-house.glb',57,615,8.2,-Math.PI/2],
-      ['mint/thai-stilt-house.glb',-57,660,8.2,Math.PI/2]
+      ['mint/storefront-row.glb',-155,-105,8.8,0],
+      ['mint/storefront-row.glb',-75,-105,8.8,0],
+      ['mint/storefront-row.glb',5,-105,8.8,0],
+      ['mint/storefront-row.glb',85,-105,8.8,0],
+      ['mint/storefront-row.glb',165,-105,8.8,0],
+      ['mint/storefront-row.glb',-155,-49,8.8,Math.PI],
+      ['mint/storefront-row.glb',-75,-49,8.8,Math.PI],
+      ['mint/storefront-row.glb',5,-49,8.8,Math.PI],
+      ['mint/storefront-row.glb',85,-49,8.8,Math.PI],
+      ['mint/storefront-row.glb',165,-49,8.8,Math.PI],
+      ['mint/supermarket.glb',-88,245,12,Math.PI/2],
+      ['mint/apartment.glb',90,145,28,0],
+      ['mint/apartment.glb',-90,445,28,Math.PI],
+      ['mint/thai-stilt-house.glb',-30,45,8.2,0],
+      ['mint/thai-stilt-house.glb',30,145,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-30,445,8.2,0],
+      ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
+      ['mint/warehouse.glb',-112,-175,18,0],
+      ['mint/warehouse.glb',-37,-175,18,0],
+      ['mint/warehouse.glb',38,-175,18,0],
+      ['mint/warehouse.glb',113,-175,18,0]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -573,23 +600,31 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const people = [
-      ['mint/pedestrian.glb',-16.4,28,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',16.4,74,1.9,-Math.PI/2],
-      ['mint/pedestrian.glb',-16.4,150,1.9,0],
-      ['mint/pedestrian.glb',16.4,235,1.9,Math.PI],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-17.2,185,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',17.2,315,1.85,-Math.PI/2]
+      ['mint/pedestrian.glb',-128,-48,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',128,-28,1.9,-Math.PI/2],
+      ['mint/pedestrian.glb',-54,45,1.9,0],
+      ['mint/pedestrian.glb',54,145,1.9,Math.PI],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',-54,245,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-male-b.glb',54,445,1.85,-Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-female-b.glb',-114,545,1.85,0],
+      ['kenney/characters/k-mini-characters-character-male-c.glb',114,645,1.85,Math.PI]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
-      ['mint/sedan.glb',-16.8,45,4.45,Math.PI/2,true],
-      ['mint/sedan.glb',16.8,205,4.45,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',-15,4,2.35,Math.PI/2],
-      ['kenney/vehicles/k-car-police.glb',16.8,320,2.5,-Math.PI/2],
-      ['kenney/vehicles/k-car-suv.glb',-16.8,455,2.5,Math.PI/2],
-      ['kenney/vehicles/k-car-delivery.glb',16.8,535,2.5,-Math.PI/2]
+      ['mint/sedan.glb',-145,-84,4.45,Math.PI/2,true],
+      ['mint/sedan.glb',95,-72,4.45,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-taxi.glb',-13,18,2.35,Math.PI/2],
+      ['kenney/vehicles/k-car-police.glb',145,-84,2.5,-Math.PI/2],
+      ['kenney/vehicles/k-car-suv.glb',-90,395,2.5,Math.PI/2],
+      ['kenney/vehicles/k-car-delivery.glb',90,595,2.5,-Math.PI/2],
+      ['mint/pickup.glb',-30,195,4.2,Math.PI/2],
+      ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2],
+      ['mint/auto-rickshaw.glb',-90,245,2.8,0],
+      ['mint/street-food-cart.glb',90,345,2.6,Math.PI],
+      ['mint/police-car.glb',30,495,4.3,Math.PI/2],
+      ['mint/coconut-palm-tree.glb',-150,295,7.5,0]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
@@ -691,7 +726,7 @@ export function createFreshWorld(host) {
   head.position.y=1.95; head.castShadow=true; player.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8,0,Math.PI*2,0,Math.PI*0.52),mat(0x211b19));
   hair.position.y=2.08; player.add(hair);
-  player.position.set(-12,-0.1,0);scene.add(player);
+  player.position.set(-9,-0.1,18);scene.add(player);
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
@@ -752,25 +787,27 @@ export function createFreshWorld(host) {
       activeVehicle.rotation.y+=turn*1.45*dt*Math.max(0.35,Math.abs(vehicleSpeed)/8);
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-20.2,20.2);
-      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-165,690);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-245,245);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-225,720);
       player.position.copy(activeVehicle.position);
       player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
       yaw=THREE.MathUtils.damp(yaw,playerYaw,5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),3,dt);
     }else{
-      if(Math.abs(turn)>0.015){playerYaw+=turn*turnRate*dt;yaw=THREE.MathUtils.damp(yaw,playerYaw,7,dt);}
-      direction.set(Math.sin(playerYaw)*forward,0,Math.cos(playerYaw)*forward);
+      const side=turn;
+      direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*side,0,Math.cos(yaw)*forward-Math.sin(yaw)*side);
+      if(direction.lengthSq()>1)direction.normalize();
       player.position.addScaledVector(direction,moveSpeed*dt);
+      if(direction.lengthSq()>0.02){const targetYaw=Math.atan2(direction.x,direction.z);playerYaw=THREE.MathUtils.damp(playerYaw,targetYaw,11,dt);}
       speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
     }
     // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
     player.position.y = -0.1;
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-235,235);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-225,720);
     player.rotation.y=playerYaw;
-    if(playerMixer){playerMixer.update(dt);if(playerWalkAction){const walking=!activeVehicle&&Math.abs(forward)>0.05;playerWalkAction.paused=!walking;playerWalkAction.timeScale=sprint?1.35:1;}}
+    if(playerMixer){playerMixer.update(dt);if(playerWalkAction){const walking=!activeVehicle&&direction.length()>0.12;playerWalkAction.paused=!walking;playerWalkAction.timeScale=(sprint?1.3:1)*THREE.MathUtils.clamp(speed/5,0.65,1.25);}}
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
