@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -35,7 +36,7 @@ export function createFreshWorld(host) {
   const mat = (color, roughness = 0.88, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
   const asphalt = mat(0x30383d);
   const concrete = mat(0xb8b9b2);
-  const grass = mat(0x66834b);
+  const grass = mat(0x66834b, 1);
   const white = mat(0xf4f0dc, 0.7);
   const yellow = mat(0xf3c84e, 0.65);
   const glass = mat(0x7db5c9, 0.28, { metalness: 0.25 });
@@ -51,6 +52,21 @@ export function createFreshWorld(host) {
     parent.add(mesh);
     return mesh;
   };
+
+  // Continuous terrain: a broad green ground plane beneath the whole playable district.
+  // Its top surface is at y=-0.34; roads and sidewalks sit slightly above it.
+  const terrain = new THREE.Mesh(
+    new THREE.PlaneGeometry(1200, 1500, 1, 1),
+    new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
+  );
+  terrain.rotation.x = -Math.PI / 2;
+  terrain.position.set(0, -0.34, 260);
+  terrain.receiveShadow = true;
+  terrain.userData.groundCollider = true;
+  scene.add(terrain);
+
+  // A subtle second grass verge gives the road edge a natural transition.
+  addBox(1200,0.08,1500,grass,0,-0.42,260,scene,false);
 
   // Continuous Thai suburban road and verges.
   addBox(22,0.24,900,asphalt,0,-0.14,260,scene,false);
@@ -128,6 +144,83 @@ export function createFreshWorld(host) {
   }
   for(let z=-150;z<700;z+=22){makeTree(-19,z,0.85+(z%3)*0.04);makeTree(19,z+8,0.9);}
 
+  // Load real CC0 Quaternius GLB models. Procedural scenery remains as a safe fallback.
+  let modelLoadActive = true;
+  const modelLoader = new GLTFLoader();
+  const modelRoot = 'https://raw.githubusercontent.com/anshaneja5/skyline-run/main/public/assets/models/';
+  const modelCache = new Map();
+  async function loadModel(file) {
+    if (modelCache.has(file)) return modelCache.get(file);
+    const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => gltf.scene).catch(error => {
+      console.warn('Optional GLB model failed:', file, error);
+      return null;
+    });
+    modelCache.set(file, promise);
+    return promise;
+  }
+  function fitModel(source, targetHeight) {
+    const object = source.clone(true);
+    object.updateMatrixWorld(true);
+    const bounds = new THREE.Box3().setFromObject(object);
+    const size = bounds.getSize(new THREE.Vector3());
+    const maxDim = Math.max(size.x, size.y, size.z) || 1;
+    object.scale.setScalar(targetHeight / maxDim);
+    object.updateMatrixWorld(true);
+    const fitted = new THREE.Box3().setFromObject(object);
+    object.position.y -= fitted.min.y;
+    object.traverse(node => {
+      if (node.isMesh) {
+        node.castShadow = !mobile;
+        node.receiveShadow = true;
+      }
+    });
+    return object;
+  }
+  async function populateImportedModels() {
+    const [small, medium, large, tree1, tree2, tree3, bush] = await Promise.all([
+      loadModel('b_small.glb'), loadModel('b_medium.glb'), loadModel('b_large.glb'),
+      loadModel('tree1.glb'), loadModel('tree2.glb'), loadModel('tree3.glb'), loadModel('bush.glb')
+    ]);
+    if (!modelLoadActive) return;
+    const buildingModels = [small, medium, large].filter(Boolean);
+    const treeModels = [tree1, tree2, tree3].filter(Boolean);
+    // Additional landmark buildings around the Kheha Bang Phli residential district.
+    const buildingSpots = [
+      [-78,-82,small,18], [78,-38,medium,24], [-82,82,medium,25], [82,158,large,34],
+      [-82,250,small,19], [82,340,medium,25], [-82,430,large,34], [82,525,small,19]
+    ];
+    for (const [x,z,preferred,height] of buildingSpots) {
+      const source = preferred || buildingModels[(Math.abs(Math.round(x+z)) % Math.max(1,buildingModels.length))];
+      if (!source) continue;
+      const model = fitModel(source,height);
+      model.position.x = x;
+      model.position.z = z;
+      scene.add(model);
+    }
+    if (treeModels.length) {
+      for (let z=-135, i=0; z<680; z+=54, i++) {
+        for (const x of [-27,27]) {
+          const source = treeModels[(i + (x>0?1:0)) % treeModels.length];
+          const tree = fitModel(source, 8 + (i%3));
+          tree.position.x = x;
+          tree.position.z = z + (x>0?12:0);
+          scene.add(tree);
+        }
+      }
+    }
+    if (bush) {
+      for (let z=-110; z<660; z+=38) {
+        const shrub = fitModel(bush, 2.2);
+        shrub.position.set(-14.8,0,z);
+        scene.add(shrub);
+        const shrub2 = fitModel(bush, 2.2);
+        shrub2.position.set(14.8,0,z+18);
+        scene.add(shrub2);
+      }
+    }
+  }
+  populateImportedModels();
+
   function makeLamp(x,z) {
     const poleMat=mat(0x48545a,0.55,{metalness:0.5});
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.17,7,8),poleMat);
@@ -186,7 +279,7 @@ export function createFreshWorld(host) {
   head.position.y=1.95; head.castShadow=true; player.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8,0,Math.PI*2,0,Math.PI*0.52),mat(0x211b19));
   hair.position.y=2.08; player.add(hair);
-  player.position.set(0,0,0);scene.add(player);
+  player.position.set(0,0.12,0);scene.add(player);
 
   let yaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
@@ -236,6 +329,8 @@ export function createFreshWorld(host) {
     direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*side,0,Math.cos(yaw)*forward-Math.sin(yaw)*side);
     if(direction.lengthSq()>1)direction.normalize();
     player.position.addScaledVector(direction,moveSpeed*dt);
+    // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
+    player.position.y = 0.12;
     player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
     if(direction.lengthSq()>0.001){player.rotation.y=Math.atan2(direction.x,direction.z);}
@@ -253,6 +348,7 @@ export function createFreshWorld(host) {
 
   return ()=>{
     cancelAnimationFrame(raf);
+    modelLoadActive = false;
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
