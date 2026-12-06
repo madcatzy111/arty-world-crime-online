@@ -1511,6 +1511,43 @@ export function createFreshWorld(host) {
     if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
+  const npcRagdollEuler=new THREE.Euler(),npcRagdollQuat=new THREE.Quaternion();
+  function startNpcRagdoll(npc,impulseX=0,impulseZ=0){
+    if(npc.ragdollTimer>0||npc.ragdollRecover>0||!npc.ragdollBones.length)return;
+    npc.ragdollTimer=1.2;npc.ragdollRecover=0;npc.mixer?.stopAllAction();
+    npc.ragdollRootVelocity.set(impulseX*.16,impulseZ*.16);
+    npc.ragdollRootRotation.set((Math.random()-.5)*.55,(Math.random()-.5)*.55);
+    for(const bone of npc.ragdollBones){
+      const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
+      bone.velocity.set((Math.random()-.5)*5,side*(1.5+Math.random()*2.4),(Math.random()-.5)*5);
+    }
+  }
+  function updateNpcRagdoll(npc,dt){
+    if(npc.ragdollTimer<=0&&npc.ragdollRecover<=0)return false;
+    if(npc.ragdollTimer>0){npc.ragdollTimer-=dt;if(npc.ragdollTimer<=0)npc.ragdollRecover=.95;}
+    const recovering=npc.ragdollTimer<=0;
+    for(const bone of npc.ragdollBones){
+      const stiffness=recovering?25:bone.stiffness,damping=recovering?8:4.6;
+      bone.velocity.add(new THREE.Vector3(-bone.offset.x*stiffness-bone.velocity.x*damping,-bone.offset.y*stiffness-bone.velocity.y*damping,-bone.offset.z*stiffness-bone.velocity.z*damping).multiplyScalar(dt));
+      bone.offset.addScaledVector(bone.velocity,dt);
+      bone.offset.x=THREE.MathUtils.clamp(bone.offset.x,-bone.limit,bone.limit);
+      bone.offset.y=THREE.MathUtils.clamp(bone.offset.y,-bone.limit,bone.limit);
+      bone.offset.z=THREE.MathUtils.clamp(bone.offset.z,-bone.limit,bone.limit);
+      bone.node.quaternion.copy(bone.base).multiply(npcRagdollQuat.setFromEuler(npcRagdollEuler.set(bone.offset.x,bone.offset.y,bone.offset.z,'XYZ')));
+    }
+    npc.ragdollRootVelocity.multiplyScalar(Math.exp(-3.6*dt));
+    npc.model.position.x+=npc.ragdollRootVelocity.x*dt;npc.model.position.z+=npc.ragdollRootVelocity.y*dt;
+    const rootStiffness=recovering?24:10,rootDamping=recovering?8:4.4;
+    npc.ragdollRootRotation.x+=(-npc.ragdollRootRotation.x*rootStiffness-npc.model.rotation.z*rootDamping)*dt;
+    npc.ragdollRootRotation.y+=(-npc.ragdollRootRotation.y*rootStiffness-npc.model.rotation.x*rootDamping)*dt;
+    npc.model.rotation.z=npc.ragdollRootRotation.x;npc.model.rotation.x=npc.ragdollRootRotation.y;
+    if(recovering){npc.ragdollRecover=Math.max(0,npc.ragdollRecover-dt);if(npc.ragdollRecover===0){
+      for(const bone of npc.ragdollBones){bone.offset.set(0,0,0);bone.velocity.set(0,0,0);bone.node.quaternion.copy(bone.base);}
+      npc.model.rotation.x=0;npc.model.rotation.z=0;npc.ragdollRootRotation.set(0,0);npc.ragdollRootVelocity.set(0,0);
+      npc.walkAction?.reset().play();
+    }}
+    return true;
+  }
   function attachNpcController(model,file,x,z,index){
     const clips=modelAnimations.get(file)||[];
     let mixer=clips.length?new THREE.AnimationMixer(model):null;
@@ -1520,17 +1557,20 @@ export function createFreshWorld(host) {
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
       else {mixer.stopAllAction();mixer=null;}
     }
-    const bones=[];
+    const bones=[],ragdollBones=[];
     model.traverse(node=>{
       if(node.isBone){
         const name=(node.name||'').toLowerCase();
         const limb=/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(name);
         if(limb)bones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/.test(name)?0:Math.PI});
+        if(/hips|pelvis|spine|chest|neck|head|arm|forearm|hand|shoulder|leg|thigh|calf|shin|foot/i.test(name))ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:/hips|pelvis|spine/i.test(name)?12:18,limit:/hips|pelvis|spine/i.test(name)?.62:1.05});
       }
     });
     const sign=index%2?1:-1;
     npcControllers.push({
-      model,mixer,bones,phase:index*1.7,speed:0.72+(index%4)*0.12,
+      model,mixer,walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
+      ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
+      phase:index*1.7,speed:0.72+(index%4)*0.12,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
       point:0,wait:0,baseY:model.position.y
     });
@@ -2737,8 +2777,13 @@ export function createFreshWorld(host) {
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
     worldBuilder.update();
-    // Animate walking pedestrians with imported clips only while moving; use root-motion-safe locomotion.
+    // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
+      if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
+        const dx=npc.model.position.x-activeVehicle.position.x,dz=npc.model.position.z-activeVehicle.position.z;
+        if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
+      }
+      if(updateNpcRagdoll(npc,dt))continue;
       npc.phase+=dt*npc.speed*5.2;
       if(npc.mixer)npc.mixer.update(dt);
       if(!npc.mixer&&npc.bones.length){
