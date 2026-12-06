@@ -280,9 +280,12 @@ function Game() {
     } catch (error) {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobileQuality ? (lowEndDevice ? 0.78 : 1.08) : 1.8));
+    // Safe initial GPU workload for the very dense city scene.
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.58:0.72):1.15);
+    renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
-    renderer.shadowMap.enabled = !mobileQuality;
+    // Disable dynamic shadow-map allocations until the dense city is profiled on target GPUs.
+    renderer.shadowMap.enabled = false;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -1384,17 +1387,7 @@ function Game() {
       {x:-720,z:720,rotation:.15},{x:720,z:720,rotation:-.2},
       {x:-720,z:-720,rotation:.35},{x:720,z:-720,rotation:-.3}
     ]});
-    loadOptionalModel(modelAsset('assets/models/pedestrian.glb'),gltf=>{
-      pedestrians.forEach(person=>{
-        const model=prepareModel(gltf.scene,{height:2.12});
-        person.mesh.clear();person.mesh.add(model);
-        if(gltf.animations?.length){
-          const clip=gltf.animations.find(c=>/walk|idle/i.test(c.name))||gltf.animations[0];
-          const mixer=new THREE.AnimationMixer(model);
-          mixer.clipAction(clip).play();modelMixers.push(mixer);
-        }
-      });
-    });
+    // Keep the crowd procedural: do not replace all pedestrians with a single heavy skinned GLB.
     // Optional CC0 commercial shophouse strip. These models are additive;
     // existing procedural shopfronts and collision blockers remain as fallback.
     loadOptionalModel(modelAsset('assets/models/thai-shophouse.glb'),gltf=>{
@@ -1470,27 +1463,12 @@ function Game() {
       });
     });
     // Extra Thai neighbourhood dressing from verified CC0 GLBs.
-    loadOptionalModel(modelAsset('assets/models/street-food-cart.glb'),gltf=>{
-      const cart=prepareModel(gltf.scene,{length:3.7});
-      cart.position.set(114,0,145);
-      cart.rotation.y=Math.PI*.5;
-      scene.add(cart);
-    });
-    loadOptionalModel(modelAsset('assets/models/auto-rickshaw.glb'),gltf=>{
-      const tukTuk=prepareModel(gltf.scene,{length:2.9});
-      tukTuk.position.set(170,0,139);
-      tukTuk.rotation.y=-Math.PI*.5;
-      scene.add(tukTuk);
-    });
-    loadOptionalModel(modelAsset('assets/models/coconut-palm-tree.glb'),gltf=>{
-      [[24,0,168],[176,0,164],[-18,0,168]].forEach(([x,y,z],i)=>{
-        if(!isBuildingSiteClear(x,z,7,7,4))return;
-        const palm=prepareModel(gltf.scene,{height:8.8});
-        palm.position.set(x,y,z);
-        palm.rotation.y=i*Math.PI*.62;
-        scene.add(palm);
-      });
-    });
+    // street-food-cart.glb is not bundled; existing procedural stand-in remains in the city.
+
+    // auto-rickshaw.glb is not bundled; existing procedural stand-in remains in the city.
+
+    // coconut-palm-tree.glb is not bundled; existing procedural stand-in remains in the city.
+
     // Collision blockers around building footprints.
     const blockers=[...buildingBlockers];
     // Admin World Builder: editable prefab transforms persist locally on this device.
