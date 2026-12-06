@@ -1943,6 +1943,11 @@ export function createFreshWorld(host) {
     for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
       trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
     }
+    // Full-size palms and broadleaf trees make the southern neighborhood and stadium feel planted, not bare.
+    for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
+      trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
+    }
+    for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
     await Promise.all(trees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -1986,7 +1991,13 @@ export function createFreshWorld(host) {
       ['mint/pedestrian.glb',-126,565,1.9,Math.PI/2],
       ['mint/pedestrian.glb',126,665,1.9,-Math.PI/2],
       ['kenney/characters/k-mini-characters-character-female-b.glb',-66,85,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2]
+      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2],
+      ['mint/pedestrian.glb',-492,915,1.9,0],
+      ['mint/pedestrian.glb',-312,1045,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',-132,1175,1.9,Math.PI],
+      ['mint/pedestrian.glb',228,915,1.9,-Math.PI/2],
+      ['mint/pedestrian.glb',408,1175,1.9,0],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',408,1280,1.85,Math.PI]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -2001,7 +2012,14 @@ export function createFreshWorld(host) {
       ['mint/pickup.glb',90,595,5.1,-Math.PI/2,true],
       ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
-      ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
+      ['mint/police-car.glb',30,495,4.45,Math.PI/2,true],
+      // Parked PBR vehicles give the new stadium car park and southern shops believable street life.
+      ['mint/sedan.glb',430,1340,4.45,Math.PI/2,true],
+      ['mint/pickup.glb',470,1340,5.1,-Math.PI/2,true],
+      ['mint/motorcycle.glb',405,1345,2.1,Math.PI/2,true],
+      ['mint/motorcycle.glb',495,1345,2.1,-Math.PI/2,true],
+      ['mint/sedan.glb',630,270,4.45,Math.PI/2,true],
+      ['mint/motorcycle.glb',630,285,2.1,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
