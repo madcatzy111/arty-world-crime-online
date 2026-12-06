@@ -1464,6 +1464,7 @@ export function createFreshWorld(host) {
       player.position.y=-0.1;
       activeVehicle=null;vehicleSpeed=0;
       // Keep the third-person camera aligned with the direction the player exits.
+      yaw=playerYaw;
       player.visible=true;
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
@@ -2514,6 +2515,7 @@ export function createFreshWorld(host) {
       resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
+      yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
       // Convert camera-relative input into world-space movement.
