@@ -250,7 +250,7 @@ export function createFreshWorld(host) {
     const step=horizontal?4:4, count=Math.ceil((to-from)/step);
     for(let i=0;i<count;i++){
       const p=from+i*step, len=Math.min(step,to-p);
-      const color=curbPaint[(Math.floor(p/step)+styleOffset)%curbPaint.length];
+      const color=curbPaint[((Math.floor(p/step)+styleOffset)%curbPaint.length+curbPaint.length)%curbPaint.length];
       if(horizontal){
         addBox(len,0.18,0.24,color,p+len/2,0.075,center+side*5.72,scene,false);
       }else{
@@ -263,7 +263,7 @@ export function createFreshWorld(host) {
   for(const z of [-145,-205])for(const side of [-1,1])curbRun(true,z,-235,235,side,z===-145?1:3);
   for(const x of [-150,-75,0,75,150])for(const side of [-1,1])curbRun(false,x,-225,-95,side,Math.abs(x/75)%4);
   for(const x of soiXs)for(const side of [-1,1])curbRun(false,x,-225,720,side,Math.abs(x/60)%4);
-  for(const z of soiZs)for(const side of [-1,1])curbRun(true,z,-260,260,side,Math.abs(z/100)%4);
+  for(const z of soiZs)for(const side of [-1,1])curbRun(true,z,-260,260,side,Math.floor(Math.abs(z/100))%4);
 
   // Utility poles, cross-arms, insulators and overhead cables along the arterial,
   // industrial access streets and every residential soi.
@@ -285,17 +285,17 @@ export function createFreshWorld(host) {
     pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
   }
   // Main road poles on both verges.
-  for(let x=-240;x<=240;x+=48){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  for(let x=-240;x<=240;x+=64){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
   // Every industrial lane and residential soi receives a regularly spaced row.
   for(const x of [-150,-75,0,75,150]){
     for(let z=-215;z<=-105;z+=42){addPowerPole(x-8,z,Math.PI/2);}
   }
   for(const x of soiXs){
-    for(let z=-15;z<=700;z+=54){addPowerPole(x-8,z,Math.PI/2);}
+    for(let z=-15;z<=700;z+=90){addPowerPole(x-8,z,Math.PI/2);}
   }
   // Smaller low-voltage poles along east-west neighbourhood roads.
   for(const z of soiZs){
-    for(let x=-245;x<=245;x+=68){addPowerPole(x,z-8,0);}
+    for(let x=-245;x<=245;x+=102){addPowerPole(x,z-8,0);}
   }
   // Two canals form recognizable edges to the local district; banks and water are 3D meshes.
   const canalMat=mat(0x287e91,0.22,{metalness:0.12});
