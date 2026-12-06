@@ -2645,9 +2645,16 @@ export function createFreshWorld(host) {
       for(const material of materials){
         if(!material?.color)continue;
         const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
-        if(/skin|face|hand|body_skin/.test(label)&&Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
-        else if(/hair|brow/.test(label)&&Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
-        else if(/shirt|jacket|hoodie|coat|trouser|pants|jean|uniform|vest|overall|fabric|clothing/.test(label)&&Number.isFinite(Number(profile.outfitColor)))material.color.setHex(Number(profile.outfitColor));
+        // Keep the original PBR maps and tint the rigged outfit parts from the wardrobe.
+        if(/skin|face|hand|body_skin|head_skin/.test(label)){
+          if(Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
+        }else if(/hair|brow/.test(label)){
+          if(Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
+        }else if(!/eye|teeth|mouth|glass|lens/.test(label)&&Number.isFinite(Number(profile.outfitColor))){
+          // Some CC0 exports use generic material names for clothing; tint all non-skin meshes.
+          material.color.setHex(Number(profile.outfitColor));
+        }
+        material.needsUpdate=true;
       }
     });
   };
