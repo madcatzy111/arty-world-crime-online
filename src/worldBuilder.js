@@ -83,9 +83,26 @@ function makeAsset(type,ghost=false){
       if(type==='goldshop'){box(group,def.w*.5,.22,.12,mat(0xd6a92d,.25,.7),0,2.3,frontZ+.2);}
       if(type==='phone'||type==='laundry'||type==='restaurant'){for(let x=-2;x<=2;x+=2)box(group,.8,.8,.3,trim,x,1.3,frontZ+.2);}
     } else {
-      const floors=Math.max(2,Math.floor(h/3.5));
-      for(let floor=0;floor<floors;floor++)for(let x=-def.w/2+2;x<def.w/2-1;x+=4)for(const side of [-1,1]){
-        box(group,1.8,1.35,.12,glass,x,floor*3.2+2,side*(def.d/2+.08));
+      // Residential and industrial shells are built from separate wall pieces, not a solid cube.
+      // The front opening is wide enough for the player to walk inside the building.
+      const doorWidth=(type==='factory'||type==='warehouse')?Math.min(7,def.w*.24):Math.min(3.2,def.w*.24);
+      const sideWallWidth=(def.w-doorWidth)/2;
+      box(group,def.w,.22,def.d,mat(0xb7b2a7),0,.11,0);
+      box(group,def.w,h,.55,wall,0,h/2,-def.d/2+.25);
+      box(group,.55,h,def.d,wall,-def.w/2+.275,h/2,0);
+      box(group,.55,h,def.d,wall,def.w/2-.275,h/2,0);
+      box(group,sideWallWidth,h,.55,wall,-doorWidth/2-sideWallWidth/2,h/2,frontZ);
+      box(group,sideWallWidth,h,.55,wall,doorWidth/2+sideWallWidth/2,h/2,frontZ);
+      box(group,doorWidth,.5,.55,wall,0,h-.25,frontZ);
+      box(group,def.w+0.5,.45,def.d+.5,roof,0,h+.2,0);
+      if(type==='factory'||type==='warehouse'){
+        for(const x of [-def.w*.28,def.w*.28]){box(group,2.8,3.8,.16,dark,x,2,frontZ+.12);box(group,2.4,.14,.2,trim,x,4,frontZ+.16);}
+        box(group,def.w*.78,.12,.5,neon,0,h-.6,frontZ+.2);
+      }else{
+        const floors=Math.max(2,Math.floor(h/3.5));
+        for(let floor=0;floor<floors;floor++)for(let x=-def.w/2+2;x<def.w/2-1;x+=4)for(const side of [-1,1]){
+          box(group,1.8,1.35,.12,glass,x,floor*3.2+2,side*(def.d/2+.08));
+        }
       }
       if(type==='house'||type==='townhouse'){const roofMesh=new THREE.Mesh(new THREE.ConeGeometry(def.w*.72,3,4),roof);roofMesh.position.set(0,h+1.5,0);roofMesh.rotation.y=Math.PI/4;group.add(roofMesh);}
     }
