@@ -176,10 +176,10 @@ export function createFreshWorld(host) {
   };
 
   // Continuous terrain: a broad green ground plane beneath the whole playable district.
-  // Its top surface is at y=-0.34; roads and sidewalks sit slightly above it.
+  // Its top surface is at y=-0.04; roads and segmented sidewalks sit slightly above it.
   // Canal and creek footprints are cut out of the terrain so the water sits below the banks,
   // rather than being hidden underneath one uninterrupted ground plane.
-  const creekPoints=[[500,748],[590,790],[680,855],[745,930],[790,1015],[900,1080],[1020,1180]];
+  const creekPoints=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
   const terrainShape=new THREE.Shape();
   terrainShape.moveTo(-1100,-1550);
   terrainShape.lineTo(1100,-1550);
@@ -586,7 +586,6 @@ export function createFreshWorld(host) {
     for(const side of [-1,1])addBox(length,0.46,2.2,concrete,0,0.15,side*15.1,channel,false);
     scene.add(channel);
   }
-  const marshMat=mat(0x58794a,1);
   // Preserve the open marsh grass around the creek; never place a solid ground slab above its water.
   addBox(90,0.24,76,canalMat,790,-0.44,1120,scene,false);
   for(let i=0;i<10;i++)makeTree(735+(i%5)*48,815+Math.floor(i/5)*150,0.55);
