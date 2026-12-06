@@ -325,12 +325,10 @@ export function createFreshWorld(host) {
       residentialLots.push([x,z,kind,buildingIndex++]);
     }
   }
-  for(const [x,z,kind,index] of residentialLots)makeBuilding(x,z,kind,index);
-  // Industrial estates north of Route 1006: larger warehouses set back from access roads.
-  for(const [x,z] of [[-112,-175],[-37,-175],[38,-175],[113,-175],[-112,-115],[113,-115]]){
-    const warehouse=makeBuilding(x,z,'tower',buildingIndex++);
-    warehouse.scale.set(1.45,0.72,1.55);
-  }
+  // Leave imported GLB landmark parcels clear so no duplicate procedural buildings overlap them.
+  const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245']);
+  for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z))makeBuilding(x,z,kind,index);
+  // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
   function makeTree(x,z,scale=1) {
     const tree=new THREE.Group();
