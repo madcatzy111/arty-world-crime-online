@@ -144,6 +144,12 @@ jobs:
           test -s dist/assets/models/quaternius/streetlight-single.glb
           test -s dist/assets/models/quaternius/house-1.glb
           test -s dist/assets/models/quaternius/house-2.glb
+          test -s dist/assets/models/kenney/vehicles/k-car-taxi.glb
+          test -s dist/assets/models/kenney/vehicles/k-car-police.glb
+          test -s dist/assets/models/kenney/vehicles/k-car-suv.glb
+          test -s dist/assets/models/kenney/vehicles/k-car-delivery.glb
+          test -s dist/assets/models/kenney/nature/k-nature-tree-detailed.glb
+          test -s dist/assets/models/kenney/nature/k-nature-tree-palm.glb
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
           test "$(wc -l < /tmp/mint-models.txt)" -eq 10
