@@ -628,6 +628,17 @@ export function createFreshWorld(host) {
   for(const z of [-145,-205]){const diagonalX=-115-735*((z+260)/1510);for(const side of [-1,1])addHorizontalFootpathRuns(z+side*7.0,-760,760,[...industrialCrossXs.map(x=>[x,6.9]),[diagonalX,22]]);}
   // Industrial north-south lanes have matching footpaths, trimmed at cross streets.
   for(const x of industrialCrossXs)for(const side of [-1,1]){const walkX=x+side*7.0;const safeRuns=x===-150?[[-227.5,-211.9],[-166,-151.9],[-138.1,-92.5]]:[[-227.5,-211.9],[-198.1,-151.9],[-138.1,-92.5]];for(const [start,end] of safeRuns)if(end-start>5)verticalWalkSegments.push({x:walkX,z:(start+end)/2,length:end-start});}
+  // Industrial estate and southern logistics roads also receive narrow service footpaths.
+  const warehouseServiceRoadXs=[-700,-470,-240,-10,220,450,680];
+  const warehouseServiceRoadZs=[-275,-300,-420,-490,-590];
+  const addVerticalFootpathRuns=(x,fromZ,toZ,cutPoints)=>{
+    const blocked=cutPoints.map(item=>{const z=Array.isArray(item)?item[0]:item,r=Array.isArray(item)?item[1]:6.5;return [Math.max(fromZ,z-r),Math.min(toZ,z+r)];}).sort((a,b)=>a[0]-b[0]);
+    let cursor=fromZ;for(const [start,end] of blocked){if(start-cursor>=5)verticalWalkSegments.push({x,z:(cursor+start)/2,length:start-cursor});cursor=Math.max(cursor,end);}if(toZ-cursor>=5)verticalWalkSegments.push({x,z:(cursor+toZ)/2,length:toZ-cursor});
+  };
+  for(const z of warehouseServiceRoadZs)for(const side of [-1,1])addHorizontalFootpathRuns(z+side*6.3,-750,750,warehouseServiceRoadXs.map(x=>[x,6.5]));
+  for(const x of warehouseServiceRoadXs)for(const side of [-1,1])addVerticalFootpathRuns(x+side*6.3,-640,-100,[-590,-490,-420,-300,-275,-205,-145].map(z=>[z,6.5]));
+  // Southern logistics frontage sidewalks, clear of the loading yards and road surface.
+  for(const z of [800,930,1090])for(const side of [-1,1])horizontalWalkSegments.push({x:0,z:z+side*6.3,length:1450});
   // Batch separated footpath sections into a few draw calls for mobile performance.
   const verticalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(sidewalkWidth,sidewalkThickness,1),sidewalkMat,verticalWalkSegments.length);
   const horizontalWalkMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1,sidewalkThickness,sidewalkWidth),sidewalkMat,horizontalWalkSegments.length);
@@ -712,9 +723,8 @@ export function createFreshWorld(host) {
   [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // Large warehouses and factories occupy the centres of industrial blocks, not the service roads.
-  const warehouseServiceRoadZs=[-275,-300,-420,-490,-590],warehouseServiceRoadXs=[];
   for(const z of warehouseServiceRoadZs)addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-  for(let x=-700;x<=700;x+=230){warehouseServiceRoadXs.push(x);addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);}
+  for(const x of warehouseServiceRoadXs)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
   const warehousePlots=[];
   const warehouseParcelXs=[-585,-355,-125,105,335,565];
   for(const z of [-175,-370,-535])for(const x of warehouseParcelXs){if(z===-175&&x===-125)continue;warehousePlots.push({x,z});}
