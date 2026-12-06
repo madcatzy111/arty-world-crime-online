@@ -24,30 +24,40 @@ jobs:
           mkdir source
           curl -fL "https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/$GITHUB_SHA" -o source.tar.gz
           tar -xzf source.tar.gz --strip-components=1 -C source
-      - name: Download CC0 city and vehicle GLB assets
+      - name: Download verified CC0 Kenney city, road, nature, character and vehicle models
         run: |
           set -euo pipefail
-          mkdir -p source/public/assets/models
-          download_model() {
-            url="$1"; file="$2"; expected="$3"
-            curl -fL --retry 3 --retry-delay 2 "$url" -o "source/public/assets/models/$file"
-            actual="$(stat -c%s "source/public/assets/models/$file")"
-            test "$actual" -ge "$expected"
+          base="https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main"
+          root="source/public/assets/models/kenney"
+          mkdir -p "$root/buildings" "$root/nature" "$root/characters" "$root/vehicles"
+          download_cc0() {
+            src="$1"; dest="$2"
+            curl -fL --retry 3 --retry-delay 2 "$base/$src" -o "$root/$dest"
+            test -s "$root/$dest"
+            magic="$(od -An -tx1 -N4 "$root/$dest" | tr -d ' \n')"
+            test "$magic" = "676c5446"
           }
-          download_model "https://cdn.mint.gg/owned-artifacts/f58dc5f516c534e6c35a95eea79adf3d08de2b9933b3d565a313d250c7dc57f3" "thai-stilt-house.glb" 2900000
-          download_model "https://cdn.mint.gg/owned-artifacts/0fe1779dd8df90abec4b2b977eedac1b5ead7e1f534f1a907913e7fe9bd14bf9" "supermarket.glb" 1800000
-          download_model "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a" "apartment.glb" 3700000
-          download_model "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" "pickup.glb" 1850000
-          download_model "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" "motorcycle.glb" 2100000
-          download_model "https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f" "palm-tree.glb" 3400000
-          download_model "https://cdn.mint.gg/owned-artifacts/781544459e0c069e93fd903d4bcb32cbbcd73169a61dc66e90f6a8bc2fb5a1e6" "sedan.glb" 1850000
-          download_model "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" "police-car.glb" 1700000
-          download_model "https://cdn.mint.gg/owned-artifacts/2c43441b5f006e9135f6d543a525de9a526974ab46730abe3f29d250473092ed" "pedestrian.glb" 1400000
-          download_model "https://cdn.mint.gg/owned-artifacts/c50a50e3a3df5ddd1d2ea5a95c7147283b17b88644f43d9045376b93600f5e8f" "thai-shophouse.glb" 2300000
-          # Additional CC0 Thai streetscape props from the public Mint GLB catalog.
-          download_model "https://cdn.mint.gg/owned-artifacts/1baa25d7dff5d8f8c2fe5bcdd3b9c131ad95b0aaaae6e58d9e779d10948269ee" "street-food-cart.glb" 1690000
-          download_model "https://cdn.mint.gg/owned-artifacts/ac31c37e78c0bcc5af1b7a5f1066529ac9cc0fe09e390e2da34b03773446df6f" "auto-rickshaw.glb" 1900000
-          download_model "https://cdn.mint.gg/owned-artifacts/8e3682817ae6257ad8068014018cf68763474c16a1012e605f82f0763c232825" "coconut-palm-tree.glb" 3600000
+          # Complete CC0 Kenney city exteriors, not placeholder box buildings.
+          for name in a b c d e f g h i j; do
+            download_cc0 "assets/buildings/k-city-commercial-building-$name.glb" "buildings/k-city-commercial-building-$name.glb"
+          done
+          # Modular street sections and junctions.
+          for name in road-straight road-crossroad road-crossing; do
+            download_cc0 "assets/buildings/k-city-roads-$name.glb" "buildings/k-city-roads-$name.glb"
+          done
+          # Tropical palms and detailed broadleaf trees.
+          for name in k-nature-tree-palmdetailedtall k-nature-tree-detailed k-nature-tree-palm; do
+            download_cc0 "assets/nature/$name.glb" "nature/$name.glb"
+          done
+          # Player and pedestrian character models.
+          download_cc0 "assets/characters/k-blocky-characters-character-a.glb" "characters/k-blocky-characters-character-a.glb"
+          for name in k-mini-characters-character-male-a k-mini-characters-character-male-b k-mini-characters-character-male-c k-mini-characters-character-female-a k-mini-characters-character-female-b k-mini-characters-character-female-c; do
+            download_cc0 "assets/characters/$name.glb" "characters/$name.glb"
+          done
+          # City traffic: sedan, taxi, police, SUV and delivery van.
+          for name in k-car-sedan k-car-taxi k-car-police k-car-suv k-car-delivery; do
+            download_cc0 "assets/vehicles/$name.glb" "vehicles/$name.glb"
+          done
       - name: Download verified Quaternius CC0 environment models
         run: |
           set -euo pipefail
@@ -82,13 +92,12 @@ jobs:
         working-directory: source
         run: |
           set -euo pipefail
-          test -s dist/assets/models/thai-stilt-house.glb
-          test -s dist/assets/models/thai-shophouse.glb
-          test -s dist/assets/models/apartment.glb
-          test -s dist/assets/models/palm-tree.glb
-          test -s dist/assets/models/coconut-palm-tree.glb
-          test -s dist/assets/models/pickup.glb
-          test -s dist/assets/models/sedan.glb
+          test -s dist/assets/models/kenney/buildings/k-city-commercial-building-a.glb
+          test -s dist/assets/models/kenney/buildings/k-city-roads-road-straight.glb
+          test -s dist/assets/models/kenney/nature/k-nature-tree-palmdetailedtall.glb
+          test -s dist/assets/models/kenney/characters/k-blocky-characters-character-a.glb
+          test -s dist/assets/models/kenney/characters/k-mini-characters-character-male-a.glb
+          test -s dist/assets/models/kenney/vehicles/k-car-sedan.glb
           echo "Bundled model count:"
           find dist/assets/models -type f -name '*.glb' | wc -l
           echo "Bundled model size:"
