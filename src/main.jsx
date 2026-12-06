@@ -244,10 +244,10 @@ function Game() {
         host.querySelectorAll('canvas,button,.game-runtime-error').forEach(node => node.remove());
         const notice = document.createElement('div');
         notice.className = 'game-runtime-error';
-        notice.textContent = 'ระบบฉากใหม่เริ่มต้นไม่สำเร็จ กำลังเปิดระบบสำรอง • ' + String(error?.message || error).slice(0, 180);
-        notice.style.cssText = 'position:absolute;z-index:9999;top:8px;left:8px;right:8px;padding:9px 12px;border-radius:10px;background:rgba(12,18,25,.9);color:#fff;font:12px/1.4 system-ui,sans-serif;pointer-events:none';
+        notice.textContent = 'ระบบฉากใหม่เริ่มต้นไม่สำเร็จ กำลังเปิดระบบสำรอง • ' + String(error?.message || error) + '\\n\\n' + String(error?.stack || 'No stack trace');
+        notice.style.cssText = 'position:absolute;z-index:9999;top:8px;left:8px;right:8px;max-height:42vh;overflow:auto;padding:9px 12px;border-radius:10px;background:rgba(12,18,25,.96);color:#fff;font:11px/1.4 monospace;white-space:pre-wrap;pointer-events:auto';
         host.appendChild(notice);
-        window.setTimeout(() => notice.remove(), 9000);
+        window.setTimeout(() => notice.remove(), 60000);
         useLegacyWorld = true;
       }
     }
