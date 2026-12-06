@@ -296,8 +296,16 @@ export function createFreshWorld(host) {
 
   let yaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{keys[e.code]=true;};
+  const onKeyDown=e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;};
+  const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
+  const onFreshTouch=e=>{const d=e.detail||{};touchMove.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touchMove.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
+  const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
+  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;touchMove.x=0;touchMove.y=0;};
+  window.addEventListener('game-fresh-input',onFreshInput);
+  window.addEventListener('game-fresh-touch',onFreshTouch);
+  window.addEventListener('game-fresh-run',onFreshRun);
+  window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
   const onCameraDrag=e=>{yaw-=e.detail?.dx*0.006||0;pitch=THREE.MathUtils.clamp(pitch-(e.detail?.dy||0)*0.003,-0.08,0.62);};
@@ -365,6 +373,10 @@ export function createFreshWorld(host) {
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
+    window.removeEventListener('game-fresh-input',onFreshInput);
+    window.removeEventListener('game-fresh-touch',onFreshTouch);
+    window.removeEventListener('game-fresh-run',onFreshRun);
+    window.removeEventListener('game-fresh-release',onFreshRelease);
     renderer.domElement.removeEventListener('pointerdown',onPointerDown);
     renderer.domElement.removeEventListener('pointermove',onPointerMove);
     renderer.domElement.removeEventListener('pointerup',onPointerUp);
