@@ -285,6 +285,16 @@ export function createFreshWorld(host) {
     mesh.position.set(x,y,z);mesh.castShadow=cast;mesh.receiveShadow=true;parent.add(mesh);
     return mesh;
   };
+  // Partition static geometry into local world cells so the camera can frustum-cull distant districts.
+  // A single city-wide merged mesh defeats culling and submits the whole map every frame.
+  const staticBatchCellSize=180;
+  const staticBounds=new THREE.Box3();
+  const staticCenter=new THREE.Vector3();
+  function staticSpatialCell(object){
+    staticBounds.setFromObject(object);
+    staticBounds.getCenter(staticCenter);
+    return Math.floor(staticCenter.x/staticBatchCellSize)+'|'+Math.floor(staticCenter.z/staticBatchCellSize);
+  }
   // Merge the remaining static meshes by material and vertex layout after Instancing repeated boxes.
   // This is intentionally limited to non-transparent, non-animated and non-LOD-managed objects.
   function mergeStaticMeshes(){
@@ -308,7 +318,7 @@ export function createFreshWorld(host) {
         const a=geometry.attributes[name];
         return name+':'+a.itemSize+':'+a.normalized+':'+a.array.constructor.name;
       }).join(',');
-      const key=material.uuid+'|'+attributes+'|'+(geometry.index?'indexed':'nonindexed');
+      const key=material.uuid+'|'+attributes+'|'+(geometry.index?'indexed':'nonindexed')+'|'+staticSpatialCell(object);
       let bucket=buckets.get(key);
       if(!bucket){bucket={material,attributes,geometries:[],objects:[]};buckets.set(key,bucket);}
       const clone=geometry.clone();clone.applyMatrix4(object.matrixWorld);clone.clearGroups();
@@ -323,7 +333,7 @@ export function createFreshWorld(host) {
       if(!merged)continue;
       merged.computeBoundingSphere();
       const mesh=new THREE.Mesh(merged,bucket.material);
-      mesh.name='Merged static city geometry';mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=false;mesh.userData.staticBatch=true;
+      mesh.name='Merged static city geometry';mesh.castShadow=false;mesh.receiveShadow=false;mesh.frustumCulled=true;mesh.userData.staticBatch=true;
       scene.add(mesh);
       for(const object of bucket.objects)if(object.parent)object.parent.remove(object);
       mergedCount++;sourceCount+=bucket.objects.length;
@@ -348,7 +358,7 @@ export function createFreshWorld(host) {
         ancestor=ancestor.parent;
       }
       if(blocked)return;
-      const key=object.geometry.uuid+'|'+material.uuid+'|'+object.renderOrder;
+      const key=object.geometry.uuid+'|'+material.uuid+'|'+object.renderOrder+'|'+staticSpatialCell(object);
       let bucket=buckets.get(key);
       if(!bucket){bucket={geometry:object.geometry,material,renderOrder:object.renderOrder,items:[]};buckets.set(key,bucket);}
       bucket.items.push({object,matrix:object.matrixWorld.clone()});
@@ -358,12 +368,12 @@ export function createFreshWorld(host) {
       if(bucket.items.length<2)continue;
       const batch=new THREE.InstancedMesh(bucket.geometry,bucket.material,bucket.items.length);
       batch.name='Batched static city geometry';batch.count=bucket.items.length;
-      batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=false;batch.renderOrder=bucket.renderOrder;
+      batch.castShadow=false;batch.receiveShadow=false;batch.frustumCulled=true;batch.renderOrder=bucket.renderOrder;
       for(let i=0;i<bucket.items.length;i++){
         batch.setMatrixAt(i,bucket.items[i].matrix);
         removeAfter.push(bucket.items[i].object);
       }
-      batch.instanceMatrix.setUsage(THREE.StaticDrawUsage);batch.instanceMatrix.needsUpdate=true;
+      batch.instanceMatrix.setUsage(THREE.StaticDrawUsage);batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();
       scene.add(batch);batches++;meshes+=bucket.items.length;
     }
     for(const object of removeAfter)if(object.parent)object.parent.remove(object);
