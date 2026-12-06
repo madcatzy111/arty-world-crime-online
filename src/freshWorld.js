@@ -1229,7 +1229,7 @@ export function createFreshWorld(host) {
 
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
-    const isMintAsset=path.startsWith('mint/');
+    const isMintAsset=path.startsWith('mint/')||path.includes('animated-player');
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -1252,6 +1252,15 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
+        ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','bumpMap'].forEach(key=>{
+          const texture=material[key];
+          if(texture?.isTexture){
+            texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
+            texture.generateMipmaps=true;
+            texture.minFilter=THREE.LinearMipmapLinearFilter;
+            texture.magFilter=THREE.LinearFilter;
+          }
+        });
 
         // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
@@ -1903,7 +1912,7 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyF','KeyQ','KeyC','ControlLeft'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;};
   // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
   const touchMove={x:0,y:0};
@@ -1984,7 +1993,7 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('webglcontextrestored',onContextRestored,false);
   const direction=new THREE.Vector3();
   const playerVelocity=new THREE.Vector3();
-  let walkPhase=0;
+  let walkPhase=0,jumpVelocity=0,isGrounded=true;
   const cameraOffset=new THREE.Vector3();
   const lookAt=new THREE.Vector3();
   const animate=()=>{
@@ -2083,8 +2092,16 @@ export function createFreshWorld(host) {
       }
       speed=planarSpeed;
     }
-    // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
-    player.position.y = -0.1;
+    // Ground-following jump physics: Space launches the character and gravity returns both feet to terrain.
+    if(activeVehicle){jumpVelocity=0;isGrounded=true;player.position.y=-0.1;}
+    else{
+      if(keys.Space&&isGrounded){jumpVelocity=7.2;isGrounded=false;keys.Space=false;}
+      if(!isGrounded){
+        jumpVelocity-=19*dt;
+        player.position.y+=jumpVelocity*dt;
+        if(player.position.y<=-0.1){player.position.y=-0.1;jumpVelocity=0;isGrounded=true;}
+      }else player.position.y=-0.1;
+    }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
@@ -2094,12 +2111,26 @@ export function createFreshWorld(host) {
     player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
     const isWalking=gaitAmount>0.03;
     walkPhase+=dt*(sprint?10.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
-    if(playerMixer&&playerWalkAction){
+    if(playerMixer){
+      if(keys.KeyF){keys.KeyF=false;playPlayerAction('punch',true);}
+      if(activePlayerActionName==='jump'&&isGrounded){playerOneShot=false;activePlayerAction=null;activePlayerActionName='';}
+      if(playerOneShot&&activePlayerAction&&!activePlayerAction.isRunning()&&activePlayerActionName!=='jump'){
+        playerOneShot=false;activePlayerAction=null;activePlayerActionName='';
+      }
+      if(!playerOneShot){
+        if(!isGrounded)playPlayerAction('jump',true);
+        else if(keys.KeyQ)playPlayerAction('cover');
+        else if(keys.ControlLeft||keys.KeyC)playPlayerAction('crouch');
+        else if(sprint&&isWalking)playPlayerAction('run');
+        else if(isWalking)playPlayerAction('walk');
+        else playPlayerAction('idle');
+      }
       playerMixer.update(dt);
-      playerWalkAction.paused=!isWalking;
-      playerWalkAction.timeScale=(sprint?1.12:0.92)*THREE.MathUtils.clamp(speed/2.6,0.45,1.45);
+      if(activePlayerAction&&['walk','run'].includes(activePlayerActionName)){
+        activePlayerAction.timeScale=(sprint?1.12:0.92)*THREE.MathUtils.clamp(speed/2.6,0.45,1.45);
+      }
     }
-    if(!playerMixer&&playerWalkBones.length){
+    if((!playerMixer||!playerWalkAction)&&playerWalkBones.length){
       for(const item of playerWalkBones){
         const name=(item.bone.name||'').toLowerCase();
         const arm=/arm|forearm/i.test(name);
@@ -2110,7 +2141,7 @@ export function createFreshWorld(host) {
       }
     }
     // Gentle body bob makes footfalls feel weighted; it returns smoothly to rest.
-    if(player.children.length)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.035*gaitAmount:0);
+    if(player.children.length&&isGrounded)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.025*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
