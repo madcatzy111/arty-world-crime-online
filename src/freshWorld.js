@@ -1090,10 +1090,11 @@ export function createFreshWorld(host) {
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=concrete;
-  // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
+  const arterialSidewalkMat=mat(0xc4c5bf,.93);
+  // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
-    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,path,false);
+    addBox(1600,0.12,2.4,arterialSidewalkMat,0,0.015,z,path,false);
     addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),path,false);
   }
   // Route 3268 gets continuous side paths parallel to the diagonal carriageway.
@@ -1101,7 +1102,7 @@ export function createFreshWorld(host) {
     const nx=diagonalNormalX*side,nz=diagonalNormalZ*side;
     const path=makeEditableMapGroup('ฟุตบาทถนน 3268','sidewalk-3268-'+side,(-850-115)/2+nx*14.2,(1250-260)/2+nz*14.2,route3268.angle);
     path.position.y=0.015;
-    addBox(2.2,0.12,route3268.length-8,sidewalkMat,0,0,0,path,false);
+    addBox(2.2,0.12,route3268.length-8,arterialSidewalkMat,0,0,0,path,false);
   }
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
@@ -1352,7 +1353,33 @@ export function createFreshWorld(host) {
   const southRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(74,0.8,50),mat(0x697a7c,0.88),southSheds.length);
   southSheds.forEach((p,i)=>{houseDummy.position.set(p.x,5,p.z);houseDummy.updateMatrix();southShedMesh.setMatrixAt(i,houseDummy.matrix);southShedMesh.setColorAt(i,new THREE.Color(i%2?0xc6c5b9:0xb9c1bc));houseDummy.position.set(p.x,10.4,p.z);houseDummy.updateMatrix();southRoofMesh.setMatrixAt(i,houseDummy.matrix);});
   [southShedMesh,southRoofMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;scene.add(m);});
-  for(const z of [800,930,1090])addBox(1450,0.2,9,asphalt,0,-0.13,z,scene,false);
+  for(const z of [800,930,1090]){
+    const road=makeEditableMapGroup('ถนนบริการฝั่งใต้คลอง','south-service-road-'+z,0,z);
+    addBox(1450,0.2,9,asphalt,0,-0.13,0,road,false);
+    for(const side of [-1,1]){
+      const walkZ=z+side*6.8;
+      if(z===800){
+        const walk=makeEditableMapGroup('ฟุตบาทปูนถนนบริการใต้คลอง','south-service-walk-'+z+'-'+side,0,walkZ);
+        addBox(1438,0.14,2.25,sidewalkMat,0,0.02,0,walk,false);
+      }else{
+        let segmentStart=-720;
+        for(const crossingX of southRoadXs){
+          const segmentEnd=crossingX-12;
+          if(segmentEnd-segmentStart>8){
+            const mid=(segmentStart+segmentEnd)/2,length=segmentEnd-segmentStart;
+            const walk=makeEditableMapGroup('ฟุตบาทปูนถนนบริการใต้คลอง','south-service-walk-'+z+'-'+side+'-'+Math.round(mid),mid,walkZ);
+            addBox(length,0.14,2.25,sidewalkMat,0,0.02,0,walk,false);
+          }
+          segmentStart=crossingX+12;
+        }
+        if(720-segmentStart>8){
+          const mid=(segmentStart+720)/2,length=720-segmentStart;
+          const walk=makeEditableMapGroup('ฟุตบาทปูนถนนบริการใต้คลอง','south-service-walk-'+z+'-'+side+'-end',mid,walkZ);
+          addBox(length,0.14,2.25,sidewalkMat,0,0.02,0,walk,false);
+        }
+      }
+    }
+  }
   for(let i=0;i<creekPoints.length-1;i++){
     const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx),channel=new THREE.Group();
     channel.position.set((a[0]+b[0])/2,-0.45,(a[1]+b[1])/2);channel.rotation.y=angle;
