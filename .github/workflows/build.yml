@@ -103,6 +103,35 @@ jobs:
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
+      - name: Download CC0 Quaternius humanoid and animation libraries
+        run: |
+          set -euo pipefail
+          root="source/.animation-build"
+          mkdir -p "$root"
+          base="https://raw.githubusercontent.com/NafisRayan/Animate-Rigged-Humanoid-No-Blender/main"
+          download() {
+            path="$1"; file="$2"
+            curl -fL --retry 4 --retry-delay 2 "$base/$path" -o "$root/$file"
+            test -s "$root/$file"
+          }
+          character="Universal%20Base%20Characters%5BStandard%5D/Universal%20Base%20Characters%5BStandard%5D/Base%20Characters/Godot%20-%20UE"
+          library1="Universal%20Animation%20Library%5BStandard%5D/Universal%20Animation%20Library%5BStandard%5D/Unreal-Godot"
+          library2="Universal%20Animation%20Library%202%5BStandard%5D/Universal%20Animation%20Library%202%5BStandard%5D/Unreal-Godot"
+          download "$character/Superhero_Male_FullBody.gltf" "Superhero_Male_FullBody.gltf"
+          download "$character/Superhero_Male_FullBody.bin" "Superhero_Male_FullBody.bin"
+          for texture in T_Hair_1_Normal.png T_Hair_1_BaseColor.png T_Eye_Normal.png T_Eye_Brown.png T_Superhero_Male_Normal.png T_Superhero_Male_Dark.png T_Superhero_Male_Roughness.png; do
+            download "$character/$texture" "$texture"
+          done
+          # Repair two suffix typos in the upstream glTF image URI table.
+          cp "$root/T_Hair_1_Normal.png" "$root/T_Hair_1_Normal_png.png"
+          cp "$root/T_Eye_Normal.png" "$root/T_Eye_Normal_png.png"
+          download "$library1/UAL1_Standard.glb" "UAL1_Standard.glb"
+          download "$library2/UAL2_Standard.glb" "UAL2_Standard.glb"
+          download "Universal%20Animation%20Library%5BStandard%5D/Universal%20Animation%20Library%5BStandard%5D/License.txt" "QUATERNIUS-CC0-LICENSE.txt"
+          for file in UAL1_Standard.glb UAL2_Standard.glb; do
+            magic="$(od -An -tx1 -N4 "$root/$file" | tr -d ' \\n')"
+            test "$magic" = "676c5446"
+          done
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -115,10 +144,16 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
-      - name: Build
+      - name: Assemble CC0 player with 80+ humanoid animations
         working-directory: source
-        run: npm run build
-      - name: Verify bundled 3D model files
+        run: |
+          set -euo pipefail
+          npm install --no-save --package-lock=false @gltf-transform/core @gltf-transform/extensions
+          mkdir -p public/assets/models
+          node scripts/merge-quaternius-animations.mjs .animation-build/Superhero_Male_FullBody.gltf public/assets/models/animated-player.glb .animation-build/UAL1_Standard.glb .animation-build/UAL2_Standard.glb
+          cp .animation-build/QUATERNIUS-CC0-LICENSE.txt public/assets/models/QUATERNIUS-CC0-LICENSE.txt
+          test -s public/assets/models/animated-player.glb
+      - name: Build\n        working-directory: source\n        run: npm run build\n      - name: Verify bundled 3D model files
         working-directory: source
         run: |
           set -euo pipefail
@@ -129,6 +164,7 @@ jobs:
           test -s dist/assets/models/kenney/characters/k-mini-characters-character-male-a.glb
           test -s dist/assets/models/kenney/vehicles/k-car-sedan.glb
           test -s dist/assets/models/mint/pedestrian.glb
+          test -s dist/assets/models/animated-player.glb
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
           test -s dist/assets/models/mint/supermarket.glb
