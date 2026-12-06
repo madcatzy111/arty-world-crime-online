@@ -1584,8 +1584,8 @@ function Game() {
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
       if(target.userData.type!=='road'&&!isRoadFootprintClear(target.position.x,target.position.z,rw*2,rd*2,1.2))return false;
-      if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
-      for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
+      if(buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
+      for(const other of placedBuilds.values()){if(other===target)continue;if(target.userData.type==='road'&&other.userData.type==='road')continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
       return true;
     };
     const tintPreview=valid=>{if(!builderPreview)return;builderPreview.traverse(o=>{if(o.isMesh&&o.material?.color)o.material.color.setHex(valid?0x9bc8d8:0xef7777);});};
