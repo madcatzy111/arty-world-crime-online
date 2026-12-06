@@ -358,7 +358,7 @@ export function createFreshWorld(host) {
     for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,Math.PI/2,[0,1]);}
   }
   // Extend the arterial utility corridor to the full playable city width.
-  for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,Math.PI/2,[0,1]);addPowerPole(x,-57,Math.PI/2,[0,-1]);}
+  for(let x=-680;x<=760;x+=80){addPowerPole(x,-99,Math.PI/2,[0,1]);addPowerPole(x,-57,Math.PI/2,[0,-1]);}
   // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
   for(const x of expansionSoiX){
     for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,0,[1,0]);
@@ -410,7 +410,7 @@ export function createFreshWorld(host) {
   }
   for(let i=0;i<diagonalPolePoints.length-1;i++)addCableSpan(diagonalPolePoints[i],diagonalPolePoints[i+1],3);
   // Route 1006 overhead lines continue beyond the central junction through the full arterial.
-  for(let x=-760;x<760;x+=80){
+  for(let x=-680;x<760;x+=80){
     addCableSpan({x,z:-99},{x:x+80,z:-99},4);
     addCableSpan({x,z:-57},{x:x+80,z:-57},4);
   }
@@ -595,7 +595,7 @@ export function createFreshWorld(host) {
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=mat(0xb8b9b2,0.96);
   // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
-  for(const z of [-98.25,-57.75]){
+  for(const z of [-97.2,-58.8]){
     addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,scene,false);
     addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),scene,false);
   }
