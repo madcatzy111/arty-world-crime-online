@@ -395,6 +395,11 @@ export function createFreshWorld(host) {
   let vehicleSpeed=0;
   const onToggleVehicle=()=>{
     if(activeVehicle){
+      const exited=activeVehicle;
+      player.position.copy(exited.position);
+      player.position.x+=Math.cos(exited.rotation.y)*2.2;
+      player.position.z-=Math.sin(exited.rotation.y)*2.2;
+      player.position.y=-0.1;
       activeVehicle=null;vehicleSpeed=0;
       player.visible=true;
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
@@ -509,6 +514,7 @@ export function createFreshWorld(host) {
     });
   }
 
+  let playerMixer=null,playerWalkAction=null;
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
     const heroFile='mint/pedestrian.glb';
@@ -518,6 +524,8 @@ export function createFreshWorld(host) {
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,2.25);
+      const heroClips=modelAnimations.get(preferredHero?heroFile:fallbackFile)||[];
+      if(heroClips.length){playerMixer=new THREE.AnimationMixer(avatar);const walk=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));if(walk){playerWalkAction=playerMixer.clipAction(walk);playerWalkAction.play();playerWalkAction.paused=true;}}
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
@@ -762,6 +770,7 @@ export function createFreshWorld(host) {
     player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
     player.rotation.y=playerYaw;
+    if(playerMixer){playerMixer.update(dt);if(playerWalkAction){const walking=!activeVehicle&&Math.abs(forward)>0.05;playerWalkAction.paused=!walking;playerWalkAction.timeScale=sprint?1.35:1;}}
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
