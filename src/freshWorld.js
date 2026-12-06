@@ -9,9 +9,9 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 export function createFreshWorld(host) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bc8e6);
-  scene.fog = new THREE.Fog(0xa8c9d8, 300, 1250);
+  scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
+  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent);
   renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 1.35 : 1.8));
@@ -178,16 +178,16 @@ export function createFreshWorld(host) {
   // Continuous terrain: a broad green ground plane beneath the whole playable district.
   // Its top surface is at y=-0.34; roads and sidewalks sit slightly above it.
   const terrain = new THREE.Mesh(
-    new THREE.PlaneGeometry(1200, 1500, 1, 1),
+    new THREE.PlaneGeometry(2200, 2600, 1, 1),
     new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
   );
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.set(0, -0.04, 260);
+  terrain.position.set(0, -0.04, 250);
   terrain.receiveShadow = true;
   terrain.userData.groundCollider = true;
   terrain.material.map=grassTexture;
   terrain.material.color.setHex(0xffffff);
-  terrain.material.map.repeat.set(120,150);
+  terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
   // Dense, genuinely 3D grass blades (not billboard cards); one instanced draw call per patch.
@@ -221,11 +221,11 @@ export function createFreshWorld(host) {
   const roadMark=mat(0xe7e6d8,0.72),yellowLine=mat(0xe3c34d,0.72);
   const curbPaint=[0xf0eee4,0x24282b,0xc94136,0xf0eee4,0xe8c43d,0xf0eee4,0xc94136,0x24282b].map(v=>mat(v,0.86));
   // Main arterial: Route 1006 / Bang Phli industrial frontage.
-  addBox(520,0.22,26,asphalt,0,-0.12,-78,scene,false);
-  addBox(520,0.24,4,concrete,0,-0.08,-94,scene,false);
-  addBox(520,0.24,4,concrete,0,-0.08,-62,scene,false);
-  for(const z of [-90,-66])addBox(520,0.035,0.28,yellowLine,0,0.025,z,scene,false);
-  for(let x=-250;x<260;x+=13)addBox(4.5,0.025,0.16,roadMark,x,0.018,-78,scene,false);
+  addBox(1600,0.22,26,asphalt,0,-0.12,-78,scene,false);
+  addBox(1600,0.24,4,concrete,0,-0.08,-94,scene,false);
+  addBox(1600,0.24,4,concrete,0,-0.08,-62,scene,false);
+  for(const z of [-90,-66])addBox(1600,0.035,0.28,yellowLine,0,0.025,z,scene,false);
+  for(let x=-790;x<800;x+=13)addBox(4.5,0.025,0.16,roadMark,x,0.018,-78,scene,false);
   // Route 3268: diagonal connector from the south-west, crossing 1006 at a broad junction.
   function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
     const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
@@ -236,7 +236,7 @@ export function createFreshWorld(host) {
     scene.add(group);
     return {group,angle:group.rotation.y,length};
   }
-  const route3268=addDiagonalRoad(-205,720,-102,-245,18,asphalt);
+  const route3268=addDiagonalRoad(-850,1250,-115,-260,20,asphalt);
   const diagonalSidewalk=(offset,material,width)=>{
     const g=new THREE.Group();
     g.position.copy(route3268.group.position);
@@ -247,9 +247,9 @@ export function createFreshWorld(host) {
   diagonalSidewalk(-11,concrete,2.2);
   diagonalSidewalk(11,concrete,2.2);
   // Double centre line on the diagonal highway, split into short road-marking segments.
-  for(let z=-230;z<700;z+=22){
-    const t=(z+245)/965;
-    const x=-102-103*t;
+  for(let z=-245;z<1240;z+=22){
+    const t=(z+260)/1510;
+    const x=-115-735*t;
     const g=new THREE.Group();
     g.position.set(x,0.018,z);
     g.rotation.y=route3268.angle;
@@ -257,7 +257,7 @@ export function createFreshWorld(host) {
     scene.add(g);
   }
   // Industrial estate access roads and warehouse service lanes north of Route 1006.
-  for(const z of [-145,-205])addBox(460,0.2,10,asphalt,0,-0.13,z,scene,false);
+  for(const z of [-145,-205])addBox(1500,0.2,10,asphalt,0,-0.13,z,scene,false);
   for(const x of [-150,-75,0,75,150])addBox(10,0.2,135,asphalt,x,-0.13,-160,scene,false);
   // Residential sois south of Route 1006. The blocks remain long and narrow like the real estate.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
@@ -267,10 +267,10 @@ export function createFreshWorld(host) {
     addBox(1.1,0.035,760,concrete,x+5.05,-0.02,345,scene,false);
   }
   for(const z of soiZs){
-    addBox(520,0.2,9,asphalt,0,-0.13,z,scene,false);
-    addBox(520,0.035,1.1,concrete,0,-0.02,z-5.05,scene,false);
-    addBox(520,0.035,1.1,concrete,0,-0.02,z+5.05,scene,false);
-    for(let x=-250;x<260;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
+    addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
+    addBox(1500,0.035,2.8,concrete,0,-0.02,z-6.35,scene,false);
+    addBox(1500,0.035,2.8,concrete,0,-0.02,z+6.35,scene,false);
+    for(let x=-745;x<750;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
   }
   // Painted curb blocks along the 1006 frontage and selected neighbourhood sois.
   function curbRun(horizontal,center,from,to,side,styleOffset=0){
@@ -309,7 +309,7 @@ export function createFreshWorld(host) {
   }
   // Main road poles on both verges and the diagonal Route 3268 approach.
   for(let x=-240;x<=240;x+=64){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
-  for(let z=-210;z<=680;z+=105){const t=(z+245)/965;const x=-102-103*t;addPowerPole(x-13,z,route3268.angle);}
+  for(let z=-210;z<=1180;z+=105){const t=(z+260)/1510;const x=-115-735*t;addPowerPole(x-13,z,route3268.angle);}
   // Every industrial lane and residential soi receives a regularly spaced row.
   for(const x of [-150,-75,0,75,150]){
     for(let z=-215;z<=-105;z+=42){addPowerPole(x-8,z,Math.PI/2);}
@@ -324,23 +324,23 @@ export function createFreshWorld(host) {
   // Two canals form recognizable edges to the local district; banks and water are 3D meshes.
   const canalMat=mat(0x287e91,0.22,{metalness:0.12});
   for(const z of [-245,735]){
-    addBox(520,0.55,18,canalMat,0,-0.48,z,scene,false);
-    for(const side of [-1,1])addBox(520,0.48,2,concrete,0,-0.22,z+side*10,scene,false);
+    addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
+    for(const side of [-1,1])addBox(1500,0.48,2.4,concrete,0,-0.22,z+side*16,scene,false);
   }
   // Concrete crossings over the north and south canals connect the estate's sois.
   const bridgeDeck=mat(0x777d7c,0.9),bridgeRail=mat(0x59666a,0.72,{metalness:0.22});
-  for(const x of [-120,-60,0,60,120]){
+  for(const x of [-720,-540,-360,-180,0,180,360,540,720]){
     for(const z of [-245,735]){
-      addBox(13,0.48,30,bridgeDeck,x,-0.02,z,scene,false);
+      addBox(13,0.48,38,bridgeDeck,x,-0.02,z,scene,false);
       for(const side of [-1,1]){
-        addBox(0.32,1.05,30,bridgeRail,x+side*6.15,0.68,z,scene,false);
-        for(let p=-12;p<=12;p+=6)addBox(0.42,0.62,0.42,bridgeRail,x+side*6.15,0.38,z+p,scene,false);
+        addBox(0.32,1.05,38,bridgeRail,x+side*6.15,0.68,z,scene,false);
+        for(let p=-16;p<=16;p+=8)addBox(0.42,0.62,0.42,bridgeRail,x+side*6.15,0.38,z+p,scene,false);
       }
       addBox(1.2,0.04,24,roadMark,x,0.23,z,scene,false);
     }
   }
   // Small bridge warning signs at the canal approaches.
-  for(const x of [-120,0,120]){
+  for(const x of [-540,0,540]){
     makeThaiSign(x,-265,'สะพานข้ามคลอง','โปรดใช้ความระมัดระวัง',0);
     makeThaiSign(x,755,'สะพานข้ามคลอง','โปรดใช้ความระมัดระวัง',Math.PI);
   }
@@ -465,6 +465,87 @@ export function createFreshWorld(host) {
     scene.add(tree);
     return tree;
   }
+
+  // Satellite-aligned expansion: long residential soi blocks, factory compounds and wetlands.
+  const expansionSoiX=[];
+  for(let x=-720;x<=720;x+=45)if(Math.abs(x)>140)expansionSoiX.push(x);
+  for(const x of expansionSoiX){
+    addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
+    for(const side of [-1,1]){
+      addBox(2.8,0.035,760,concrete,x+side*6.15,-0.02,345,scene,false);
+      addBox(0.24,0.18,760,curbPaint[side===1?0:2],x+side*4.58,0.075,345,scene,false);
+    }
+  }
+  for(const side of [-1,1]){
+    addBox(1600,0.035,3.2,concrete,0,-0.015,-78+side*17.8,scene,false);
+    addBox(1600,0.18,0.22,curbPaint[side===1?0:2],0,0.075,-78+side*19.45,scene,false);
+  }
+  // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
+  const housePlots=[];
+  for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [25,72]){
+    const z=block+offset,shop=Math.abs(x)%180===0&&offset===25&&(block+5)%200===0;
+    housePlots.push({x:x+side*14.2,z,side,shop});
+  }
+  const houseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(14,5.4,20),mat(0xd2c2a6,0.96),housePlots.length);
+  const houseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(15,0.8,21),mat(0x8b6250,0.9),housePlots.length);
+  const houseWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,1.35,1.55),darkGlass,housePlots.length*2);
+  const houseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,2.1,1.5),mat(0x76523b,0.88),housePlots.length);
+  const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
+  let windowIndex=0;
+  housePlots.forEach((p,i)=>{
+    houseDummy.position.set(p.x,2.7,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+    houseBodyMesh.setMatrixAt(i,houseDummy.matrix);houseBodyMesh.setColorAt(i,new THREE.Color(p.shop?0xd3b98d:wallPalette[i%wallPalette.length]));
+    houseDummy.position.set(p.x,5.75,p.z);houseDummy.updateMatrix();houseRoofMesh.setMatrixAt(i,houseDummy.matrix);
+    houseRoofMesh.setColorAt(i,new THREE.Color(p.shop?0x3f7180:roofPalette[i%roofPalette.length]));
+    for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
+    houseDummy.position.set(p.x-p.side*7.09,1.45,p.z);houseDummy.updateMatrix();houseDoorMesh.setMatrixAt(i,houseDummy.matrix);
+  });
+  [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+
+  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
+  for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
+  for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
+  const warehousePlots=[];
+  for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115)warehousePlots.push({x,z});
+  const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
+  const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,47),mat(0x747d7c,0.88),warehousePlots.length);
+  const warehouseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(8,5.4,0.2),mat(0x596b73,0.72),warehousePlots.length*2);
+  const warehouseSkylightMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2,0.35,34),mat(0xb4d0d0,0.36,{metalness:0.18}),warehousePlots.length*3);
+  let doorIndex=0,skyIndex=0;
+  warehousePlots.forEach((p,i)=>{
+    houseDummy.position.set(p.x,6.5,p.z);houseDummy.updateMatrix();warehouseBodyMesh.setMatrixAt(i,houseDummy.matrix);
+    warehouseBodyMesh.setColorAt(i,new THREE.Color([0xb9bcb2,0xc4c3b6,0xb7c4c0,0xd1c8b6][i%4]));
+    houseDummy.position.set(p.x,13.45,p.z);houseDummy.updateMatrix();warehouseRoofMesh.setMatrixAt(i,houseDummy.matrix);
+    warehouseRoofMesh.setColorAt(i,new THREE.Color([0x697478,0x7b817d,0x5e6f75][i%3]));
+    for(const dx of [-18,18]){houseDummy.position.set(p.x+dx,3.4,p.z+22.62);houseDummy.updateMatrix();warehouseDoorMesh.setMatrixAt(doorIndex++,houseDummy.matrix);}
+    for(const dx of [-22,0,22]){houseDummy.position.set(p.x+dx,14.1,p.z);houseDummy.updateMatrix();warehouseSkylightMesh.setMatrixAt(skyIndex++,houseDummy.matrix);}
+  });
+  [warehouseBodyMesh,warehouseRoofMesh,warehouseDoorMesh,warehouseSkylightMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+
+  // South of Khlong Bang Pu: logistics sheds, wide service roads and an open wetland belt.
+  const southSheds=[];
+  for(const z of [850,1010])for(let x=-610;x<=610;x+=135)southSheds.push({x,z});
+  const southShedMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(72,10,48),mat(0xc2c1b4,0.95),southSheds.length);
+  const southRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(74,0.8,50),mat(0x697a7c,0.88),southSheds.length);
+  southSheds.forEach((p,i)=>{houseDummy.position.set(p.x,5,p.z);houseDummy.updateMatrix();southShedMesh.setMatrixAt(i,houseDummy.matrix);southShedMesh.setColorAt(i,new THREE.Color(i%2?0xc6c5b9:0xb9c1bc));houseDummy.position.set(p.x,10.4,p.z);houseDummy.updateMatrix();southRoofMesh.setMatrixAt(i,houseDummy.matrix);});
+  [southShedMesh,southRoofMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;scene.add(m);});
+  for(const z of [800,930,1090])addBox(1450,0.2,9,asphalt,0,-0.13,z,scene,false);
+  const creekPoints=[[500,748],[590,790],[680,855],[745,930],[790,1015],[900,1080],[1020,1180]];
+  for(let i=0;i<creekPoints.length-1;i++){
+    const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx),channel=new THREE.Group();
+    channel.position.set((a[0]+b[0])/2,-0.45,(a[1]+b[1])/2);channel.rotation.y=angle;
+    addBox(length,0.5,28,canalMat,0,0,0,channel,false);
+    for(const side of [-1,1])addBox(length,0.46,2.2,concrete,0,0.15,side*15.1,channel,false);
+    scene.add(channel);
+  }
+  const marshMat=mat(0x58794a,1);
+  addBox(300,0.08,430,marshMat,850,-0.06,990,scene,false);
+  addBox(90,0.24,76,canalMat,790,-0.44,1120,scene,false);
+  addBox(110,0.24,84,canalMat,940,-0.44,1210,scene,false);
+  for(let i=0;i<10;i++)makeTree(735+(i%5)*48,815+Math.floor(i/5)*150,0.55);
+  // Sparse tree rows mark main residential lanes while keeping the compact street grid readable.
+  for(const x of expansionSoiX){if(Math.abs(x)%180===0)for(let z=80;z<680;z+=300)makeTree(x+9,z,0.5);}
+
   // Restore the street-tree canopy; alternate sides to leave entrances and bus stops clear.
   for(let z=-220;z<710;z+=72){
     if(z>-70&&z<710){makeTree(-126,z+28,0.82);makeTree(126,z+62,0.86);}
@@ -679,15 +760,6 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',30,145,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',-30,445,8.2,0],
       ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
-      ['quaternius/building-large.glb',-205,-175,18,0],
-      ['quaternius/building-large.glb',-135,-175,18,0],
-      ['quaternius/building-large.glb',-65,-175,18,0],
-      ['quaternius/building-large.glb',5,-175,18,0],
-      ['quaternius/building-large.glb',75,-175,18,0],
-      ['quaternius/building-large.glb',145,-175,18,0],
-      ['quaternius/building-large.glb',215,-175,18,0],
-      ['mint/storefront-row.glb',-205,45,8.8,0],
-      ['mint/storefront-row.glb',205,145,8.8,Math.PI],
       ['mint/thai-stilt-house.glb',-90,95,8.2,Math.PI/2],
       ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2]
     ];
@@ -908,8 +980,8 @@ export function createFreshWorld(host) {
       activeVehicle.rotation.y+=turn*1.45*dt*Math.max(0.35,Math.abs(vehicleSpeed)/8);
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-245,245);
-      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-225,720);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       player.position.copy(activeVehicle.position);
       player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
@@ -925,8 +997,8 @@ export function createFreshWorld(host) {
     }
     // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
     player.position.y = -0.1;
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-235,235);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,-225,720);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
     const isWalking=!activeVehicle&&direction.length()>0.12;
     if(playerMixer&&playerWalkAction){playerMixer.update(dt);playerWalkAction.paused=!isWalking;playerWalkAction.timeScale=(sprint?1.28:1)*THREE.MathUtils.clamp(speed/5,0.62,1.25);}
