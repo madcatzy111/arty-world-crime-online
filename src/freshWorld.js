@@ -360,9 +360,36 @@ export function createFreshWorld(host) {
   for(const x of soiXs){
     for(let z=-15;z<=700;z+=90){addPowerPole(x-8,z,Math.PI/2);}
   }
-  // Smaller low-voltage poles along east-west neighbourhood roads.
+  // Smaller low-voltage poles along east-west neighbourhood roads, extended across the full city grid.
   for(const z of soiZs){
-    for(let x=-245;x<=245;x+=102){addPowerPole(x,z-8,0);}
+    for(let x=-700;x<=700;x+=102){addPowerPole(x,z-8,0);}
+  }
+  // Extend the arterial utility corridor to the full playable city width.
+  for(let x=-760;x<=760;x+=80){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  // Add poles to every expanded residential soi so no outer neighbourhood is left without services.
+  for(const x of expansionSoiX){
+    for(let z=35;z<=665;z+=105)addPowerPole(x-8,z,Math.PI/2);
+  }
+  // Realistic sagging overhead service cables between pole spans. Each span is split into
+  // short Catmull-Rom curves so the lines droop gently and never become a rigid flat grid.
+  function addCableSpan(a,b,count=3){
+    for(let wire=0;wire<count;wire++){
+      const side=(wire-1)*0.62;
+      const start=new THREE.Vector3(a.x+side,8.78-wire*0.22,a.z);
+      const end=new THREE.Vector3(b.x+side,8.78-wire*0.22,b.z);
+      const mid=new THREE.Vector3((start.x+end.x)/2,7.95-wire*0.22,(start.z+end.z)/2);
+      const curve=new THREE.CatmullRomCurve3([start,mid,end]);
+      const cable=new THREE.Mesh(new THREE.TubeGeometry(curve,8,wire===0?0.045:0.028,5,false),utilityWire);
+      cable.castShadow=false;cable.receiveShadow=false;scene.add(cable);
+    }
+  }
+  // Parallel cable bundles over each east-west street and the long residential sois.
+  for(const z of soiZs)for(let x=-700;x<700;x+=102)addCableSpan({x,z:z-8},{x:x+102,z:z-8},3);
+  for(const x of expansionSoiX)for(let z=35;z<665;z+=105)addCableSpan({x:x-8,z},{x:x-8,z:z+105},3);
+  // Route 1006 overhead lines continue beyond the central junction through the full arterial.
+  for(let x=-760;x<760;x+=80){
+    addCableSpan({x,z:-99},{x:x+80,z:-99},4);
+    addCableSpan({x,z:-57},{x:x+80,z:-57},4);
   }
   // Real recessed canals with moving surface texture and visible concrete embankments.
   const waterCanvas=document.createElement('canvas');waterCanvas.width=512;waterCanvas.height=256;
@@ -1244,6 +1271,16 @@ export function createFreshWorld(host) {
     bulb.position.set(x+(x<0?1.7:-1.7),6.78,z);scene.add(bulb);
   }
   for(let z=-130;z<700;z+=42){makeLamp(-16,z);makeLamp(16,z+20);}
+  // Citywide street lighting: arterial frontage, every outer soi and neighbourhood cross street.
+  for(let x=-720;x<=720;x+=96){makeLamp(x,-101);makeLamp(x,-55);}
+  for(const x of expansionSoiX)for(let z=30;z<=660;z+=126){makeLamp(x-6,z);}
+  for(const z of soiZs)for(let x=-700;x<=700;x+=150){makeLamp(x,z-7);}
+  // Small urban details: planted median islands and pedestrian refuge points at selected junctions.
+  const medianGrass=mat(0x668d48,1);
+  for(const x of [-540,-360,-180,180,360,540]){
+    addBox(3.2,0.18,18,medianGrass,x,-0.01,-78,scene,false);
+      for(const dz of [-6,0,6])makeTree(x,-78+dz,0.22);
+  }
 
   // Traffic signals and bus-stop details bring the junctions to life.
   function makeTrafficSignal(x,z,side=1){
