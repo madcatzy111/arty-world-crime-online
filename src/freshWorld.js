@@ -14,20 +14,22 @@ export function createFreshWorld(host) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
-  const mobilePerformanceTier = mobile && ((navigator.deviceMemory || 4) <= 3 || (navigator.hardwareConcurrency || 4) <= 4);
+  // Every phone/tablet starts in the conservative GPU tier; avoid relying on unreliable deviceMemory hints.
+  const mobilePerformanceTier = mobile;
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobilePerformanceTier,
+    antialias: !mobile,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? (mobilePerformanceTier ? 0.86 : 1.0) : 1.75));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.58 : 1.2));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = !mobile;
+  // Use shared contact shadows on all devices; defer expensive dynamic shadow maps to a later quality toggle.
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   const ambienceButton=document.createElement('button');
@@ -66,9 +68,9 @@ export function createFreshWorld(host) {
   sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
-  for(let i=0;i<22;i++){
+  for(let i=0;i<(mobile?8:22);i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<6;p++){
+    for(let p=0;p<(mobile?3:6);p++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(8+((i+p)%3)*2,12,8),cloudMat);
       puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
     }
@@ -80,7 +82,7 @@ export function createFreshWorld(host) {
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
-  sun.castShadow = !mobile;
+  sun.castShadow = false;
   sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
@@ -121,7 +123,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -1115,6 +1117,13 @@ export function createFreshWorld(host) {
   }
 
   let playerMixer=null,playerWalkAction=null,playerWalkBones=[];
+  // Decode and attach only a small batch at a time to prevent GPU/decoder memory spikes.
+  async function addImportedModelsInBatches(items,batchSize=mobile?2:5){
+    for(let i=0;i<items.length;i+=batchSize){
+      if(!modelLoadActive)return;
+      await Promise.all(items.slice(i,i+batchSize).map(args=>addImportedModel(...args)));
+    }
+  }
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
     const heroFile='mint/pedestrian.glb';
@@ -1162,7 +1171,8 @@ export function createFreshWorld(host) {
       ['quaternius/house-1.glb',-90,245,7.8,Math.PI],
       ['quaternius/house-2.glb',90,245,7.8,0]
     ];
-    await Promise.all(buildings.map(args=>addImportedModel(...args)));
+    const activeBuildings=mobile?buildings.filter((_,i)=>[0,2,4,10,11,13,16,19,20].includes(i)):buildings;
+    await addImportedModelsInBatches(activeBuildings);
     if (!modelLoadActive) return;
 
     const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
@@ -1183,7 +1193,8 @@ export function createFreshWorld(host) {
     for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
       trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
     }
-    await Promise.all(trees.map(args=>addImportedModel(...args)));
+    const activeTrees=mobile?trees.filter((_,i)=>i%3===0):trees;
+    await addImportedModelsInBatches(activeTrees);
     if (!modelLoadActive) return;
 
     const streetFurniture=[
@@ -1198,7 +1209,8 @@ export function createFreshWorld(host) {
       ['quaternius/streetlight-single.glb',810,230,6.4,Math.PI],
       ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI]
     ];
-    await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
+    const activeStreetFurniture=mobile?streetFurniture.filter((_,i)=>[0,2,4,6].includes(i)):streetFurniture;
+    await addImportedModelsInBatches(activeStreetFurniture);
     if (!modelLoadActive) return;
 
     const people = [
@@ -1219,7 +1231,8 @@ export function createFreshWorld(host) {
       ['kenney/characters/k-mini-characters-character-female-b.glb',-66,85,1.85,Math.PI/2],
       ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2]
     ];
-    await Promise.all(people.map(args=>addImportedModel(...args)));
+    const activePeople=mobile?people.filter((_,i)=>[0,4,8,12].includes(i)):people;
+    await addImportedModelsInBatches(activePeople);
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -1233,7 +1246,8 @@ export function createFreshWorld(host) {
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
       ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
     ];
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    const activeVehicles=mobile?vehicles.filter((_,i)=>[0,2].includes(i)):vehicles;
+    await addImportedModelsInBatches(activeVehicles);
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
@@ -1658,7 +1672,7 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
   const clock=new THREE.Clock();
-  const rainCount=mobile?520:1450;
+  const rainCount=mobile?180:1100;
   const rainPositions=new Float32Array(rainCount*2*3);
   for(let i=0;i<rainCount;i++){
     const k=i*6,x=(Math.random()-.5)*72,z=(Math.random()-.5)*72,y=2+Math.random()*30;
