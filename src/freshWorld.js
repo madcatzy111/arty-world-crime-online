@@ -151,6 +151,33 @@ export function createFreshWorld(host) {
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
 
+  // Thai-language district signs, generated locally as canvas textures (no image downloads).
+  function makeThaiSign(x,z,title,subtitle,rotation=0) {
+    const canvas=document.createElement('canvas');
+    canvas.width=1024;canvas.height=320;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#123c58';ctx.fillRect(0,0,1024,320);
+    ctx.strokeStyle='#f4d47b';ctx.lineWidth=14;ctx.strokeRect(12,12,1000,296);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff4d1';ctx.font='bold 92px sans-serif';ctx.fillText(title,512,126);
+    ctx.fillStyle='#d6ecf4';ctx.font='42px sans-serif';ctx.fillText(subtitle,512,232);
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    const board=new THREE.Mesh(new THREE.BoxGeometry(12,3.8,0.28),mat(0x163d55));
+    const face=new THREE.Mesh(new THREE.PlaneGeometry(11.7,3.5),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+    face.position.z=0.16;board.add(face);
+    const legMat=mat(0x58656a,0.55,{metalness:0.45});
+    for(const lx of [-4.2,4.2]){
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,5.8,8),legMat);
+      leg.position.set(lx,-4.65,0);board.add(leg);
+    }
+    board.position.set(x,8,z);board.rotation.y=rotation;scene.add(board);
+  }
+  makeThaiSign(0,72,'เคหะบางพลี','สมุทรปราการ • เขตชุมชน',0);
+  makeThaiSign(0,330,'ย่านตลาดชุมชน','ร้านค้า • อาหาร • บริการ',Math.PI);
+  makeThaiSign(-40,490,'เขตที่อยู่อาศัย','โปรดขับขี่ด้วยความระมัดระวัง',Math.PI/2);
+  makeThaiSign(40,610,'ทางไปศูนย์กลางเมือง','Arty World • City District',-Math.PI/2);
+
   // Player avatar: capsule-like body and head, visible immediately at spawn.
   const player = new THREE.Group();
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,4,8),mat(0x243d58));
