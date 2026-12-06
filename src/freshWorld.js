@@ -1318,7 +1318,11 @@ export function createFreshWorld(host) {
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return;
     const action=playerActions[name]||playerActions.idle||playerActions.walk;
-    if(!action||activePlayerAction===action)return;
+    if(!action)return;
+    if(activePlayerAction===action){
+      if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
+      return;
+    }
     const previous=activePlayerAction;
     action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
     action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
