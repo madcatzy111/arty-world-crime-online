@@ -50,7 +50,7 @@ const box=(group,w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new RoundedBo
 
 function makeAsset(type,ghost=false){
   const def=CATALOG[type]||CATALOG.shop,group=new THREE.Group();
-  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:true,walkIn:['shop','market','service'].includes(def.kind)};
+  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:['shop','market','service','home','tower','factory'].includes(def.kind)||['foodcart','streetlight','fence'].includes(type),walkIn:['shop','market','service'].includes(def.kind)};
   const fade=ghost?.48:1;
   const wall=mat(ghost?0x9bd7ed:COLORS.wall,.82),roof=mat(ghost?0x6fb5d0:COLORS.roof,.9),glass=mat(ghost?0xb5f2ff:COLORS.glass,.24,.15),trim=mat(ghost?0xcaf6ff:COLORS.trim,.6),dark=mat(0x26343a),neon=new THREE.MeshStandardMaterial({color:ghost?0xc9f5ff:COLORS.neon,emissive:ghost?0x55bde0:0xd51b83,emissiveIntensity:ghost?.5:1.4,roughness:.35});
   [wall,roof,glass,trim,dark,neon].forEach(m=>{if(ghost){m.transparent=true;m.opacity=fade;m.depthWrite=false;}});
