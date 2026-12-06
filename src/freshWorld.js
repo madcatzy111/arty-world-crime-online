@@ -1018,7 +1018,17 @@ export function createFreshWorld(host) {
   });
   [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
-  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
+  // North industrial expansion: connected service streets extend the playable city beyond the original estate.
+  for(const z of [-650,-780,-910]){
+    addBox(1500,0.22,12,asphalt,0,-0.13,z,scene,false);
+    for(let x=-735;x<=735;x+=18)addBox(2.8,0.025,0.14,roadMark,x,0.012,z,scene,false);
+  }
+  for(const x of [-600,-300,0,300,600]){
+    addBox(10,0.22,270,asphalt,x,-0.13,-780,scene,false);
+    for(let z=-900;z<=-660;z+=20)addBox(0.14,0.025,3.2,roadMark,x,0.012,z,scene,false);
+  }
+  const northIndustrialLots=[[-450,-715],[-150,-715],[150,-715],[-450,-845],[-150,-845],[150,-845]];
+  //  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
   for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
   for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
   const warehousePlots=[];
@@ -1044,6 +1054,30 @@ export function createFreshWorld(host) {
     for(const dx of [-22,0,22]){houseDummy.position.set(p.x+dx,14.1,p.z);houseDummy.updateMatrix();warehouseSkylightMesh.setMatrixAt(skyIndex++,houseDummy.matrix);}
   });
   [warehouseBodyMesh,warehouseRoofMesh,warehouseDoorMesh,warehouseSkylightMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+
+  // A fenced, active construction site gives the northern expansion a recognisable Thai city-growth edge.
+  const constructionX=450,constructionZ=-845;
+  const constructionGround=mat(0x9b8b70,0.98),constructionConcrete=mat(0x9da5a3,0.9),constructionSteel=mat(0x65747a,0.62,{metalness:0.58});
+  addBox(76,0.18,58,constructionGround,constructionX,-0.015,constructionZ,scene,false);
+  addBox(54,0.35,38,constructionConcrete,constructionX,0.18,constructionZ,scene,false);
+  for(const y of [3.2,6.5]){
+    addBox(40,0.35,28,constructionConcrete,constructionX,y,constructionZ,scene,false);
+    for(const dx of [-18,-6,6,18])for(const dz of [-12,0,12])
+      addBox(0.42,y,0.42,constructionSteel,constructionX+dx,y/2,constructionZ+dz,scene,false);
+    for(const dx of [-18,-6,6,18])addBox(0.34,0.34,28,constructionSteel,constructionX+dx,y+0.25,constructionZ,scene,false);
+  }
+  addBox(0.85,20,0.85,mat(0xe0a928,0.56),constructionX+27,10,constructionZ-17,scene,false);
+  addBox(32,0.62,0.62,mat(0xe0a928,0.56),constructionX+12,20.2,constructionZ-17,scene,false);
+  addBox(8,1.1,1.4,mat(0x50585b,0.78),constructionX-7,19.9,constructionZ-17,scene,false);
+  addBox(0.16,7,0.16,constructionSteel,constructionX+23,16.7,constructionZ-17,scene,false);
+  addBox(0.16,0.18,0.16,mat(0xe0a928,0.56),constructionX+23,13.2,constructionZ-17,scene,false);
+  for(const x of [constructionX-37,constructionX+37])for(const z of [constructionZ-28,constructionZ+28])
+    addBox(0.22,2.2,0.22,constructionSteel,x,1.1,z,scene,false);
+  for(const z of [constructionZ-28,constructionZ+28])addBox(74,1.8,0.12,constructionSteel,constructionX,0.9,z,scene,false);
+  for(const x of [constructionX-37,constructionX+37])addBox(0.12,1.8,56,constructionSteel,x,0.9,constructionZ,scene,false);
+  for(let i=0;i<8;i++)addBox(3.2,0.72,0.45,mat(i%2?0xf0e7d4:0xd84a36,0.72),constructionX-25+i*7,0.48,constructionZ+29,scene,false);
+  addBox(10,2.8,3.2,mat(0x3d7787,0.72),constructionX-27,1.4,constructionZ+18,scene,false);
+  for(let i=0;i<4;i++)addBox(5.5,0.55,1.2,mat(0x8a765b,0.94),constructionX+18,0.32+i*0.58,constructionZ+18,scene,false);
 
   // South of Khlong Bang Pu: logistics sheds, wide service roads and an open wetland belt.
   const southSheds=[];
@@ -1449,7 +1483,9 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',329.2,635,8.2,0],
       ['mint/thai-stilt-house.glb',435.8,35,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
-      ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI]
+      ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
+      ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
+      ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
