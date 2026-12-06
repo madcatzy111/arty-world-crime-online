@@ -581,3 +581,14 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .status-divider{display:none}
   .quick-menu button{padding:4px 5px}
 }
+
+/* GTA-style combat and movement action cluster */
+.action-zone{position:relative}
+.combat-actions{position:absolute;right:0;bottom:calc(100% + 9px);display:flex;gap:7px;pointer-events:auto}
+.combat-action-btn{width:clamp(42px,4.6vw,54px);height:clamp(42px,4.6vw,54px);display:flex;flex-direction:column;align-items:center;justify-content:center;border:1px solid #ffffffaa;border-radius:50%;color:#fff;background:linear-gradient(145deg,#344d60ee,#101e2bee);box-shadow:0 4px 14px #0008,inset 0 1px 4px #ffffff30;font-size:18px;font-weight:900;touch-action:none;user-select:none;-webkit-user-select:none}
+.combat-action-btn small{font-size:7px;line-height:1.1;letter-spacing:.45px}
+.combat-action-btn.punch{border-color:#ffb5a6;background:linear-gradient(145deg,#b94c3c,#672b29)}
+.combat-action-btn.cover{border-color:#a6d8ff;background:linear-gradient(145deg,#2875a6,#18384f)}
+.combat-action-btn.crouch{border-color:#d4c6ff;background:linear-gradient(145deg,#6651a0,#30264f)}
+@media(max-width:760px){.combat-actions{gap:5px;bottom:calc(100% + 7px)}.combat-action-btn{width:38px;height:38px;font-size:15px}.combat-action-btn small{font-size:6px}}
+@media(orientation:landscape) and (max-height:520px){.combat-action-btn{width:35px;height:35px;font-size:14px}.combat-action-btn small{font-size:5px}}
