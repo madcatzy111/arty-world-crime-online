@@ -532,7 +532,7 @@ export function createFreshWorld(host) {
   for(const z of [800,930,1090])addBox(1450,0.2,9,asphalt,0,-0.13,z,scene,false);
   const creekPoints=[[500,748],[590,790],[680,855],[745,930],[790,1015],[900,1080],[1020,1180]];
   for(let i=0;i<creekPoints.length-1;i++){
-    const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=Math.atan2(dx,dz),channel=new THREE.Group();
+    const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx),channel=new THREE.Group();
     channel.position.set((a[0]+b[0])/2,-0.45,(a[1]+b[1])/2);channel.rotation.y=angle;
     addBox(length,0.5,28,canalMat,0,0,0,channel,false);
     for(const side of [-1,1])addBox(length,0.46,2.2,concrete,0,0.15,side*15.1,channel,false);
