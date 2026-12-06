@@ -192,7 +192,33 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
   const grid=new THREE.GridHelper(3000,150,0x55c9e7,0x365b70);grid.position.y=.025;grid.visible=false;scene.add(grid);
   const selectionBox=new THREE.Box3Helper(new THREE.Box3(),new THREE.Color(0x66e7ff));selectionBox.visible=false;scene.add(selectionBox);
+  // Source-style XYZ translation gizmo: large touch-friendly hit volumes with coloured axis handles.
+  const gizmoRoot=new THREE.Group();gizmoRoot.name='Source Engine XYZ transform gizmo';gizmoRoot.visible=false;scene.add(gizmoRoot);
+  const gizmoAxisVector={x:new THREE.Vector3(1,0,0),y:new THREE.Vector3(0,1,0),z:new THREE.Vector3(0,0,1)};
+  for(const [axis,color] of [['x',0xff554f],['y',0x55e58b],['z',0x55aaff]]){
+    const handle=new THREE.Group();handle.name='Move '+axis.toUpperCase();
+    handle.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),gizmoAxisVector[axis]);
+    const shaft=new THREE.Mesh(new THREE.CylinderGeometry(.055,.055,1.0,12),new THREE.MeshStandardMaterial({color,roughness:.36,metalness:.28,emissive:color,emissiveIntensity:.12}));
+    shaft.position.y=.46;shaft.userData.gizmoAxis=axis;handle.add(shaft);
+    const tip=new THREE.Mesh(new THREE.ConeGeometry(.17,.34,16),new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.24,emissive:color,emissiveIntensity:.14}));
+    tip.position.y=1.13;tip.userData.gizmoAxis=axis;handle.add(tip);
+    const hitShaft=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,1.12,8),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+    hitShaft.position.y=.52;hitShaft.userData.gizmoAxis=axis;handle.add(hitShaft);
+    const hitTip=new THREE.Mesh(new THREE.SphereGeometry(.31,8,6),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false}));
+    hitTip.position.y=1.16;hitTip.userData.gizmoAxis=axis;handle.add(hitTip);
+    gizmoRoot.add(handle);
+  }
   const snap=v=>Math.round(v/2)*2;
+  const snapAxis=v=>Math.round(v*2)/2;
+  const updateGizmo=()=>{
+    if(!selected||!active){gizmoRoot.visible=false;return;}
+    scene.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(selected),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+    gizmoRoot.position.copy(center);
+    gizmoRoot.scale.setScalar(THREE.MathUtils.clamp(Math.max(size.x,size.y,size.z)*.24,3.5,9));
+    gizmoRoot.visible=true;
+  };
+
   const getPoint=e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*2-1;pointer.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(pointer,camera);return raycaster.ray.intersectPlane(ground,hit)?hit.clone():null;};
   const disposeObject=object=>{object.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});};
   const removePreview=()=>{if(preview){scene.remove(preview);disposeObject(preview);preview=null;}};
@@ -326,21 +352,39 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
-  const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;drag=null;}};
+  const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;gizmoRoot.visible=false;drag=null;}};
   const setView=e=>{topDown=!!e.detail?.topDown;};
-  const removeSelected=()=>{if(!selected)return;const key=selected.userData.editorKey;if(key){removedKeys.add(key);existingByKey.delete(key);}if(selected.userData.editorSource==='seed')removedBuildIds.add(selected.userData.buildId);if(selected.userData.editorProxy)scene.remove(selected.userData.editorProxy);scene.remove(selected);placed.delete(selected.userData.buildId);selected=null;selectionBox.visible=false;save();};
-  const transform=e=>{if(!active)return;const action=e.detail?.action;if(action==='deselect'){selected=null;selectionBox.visible=false;return;}if(action==='duplicate'&&selected){const type=selected.userData.editorKind||selected.userData.type;if(CATALOG[type]){selected=add({id:nextId++,type,x:selected.position.x+20,y:selected.position.y,z:selected.position.z+12,rotation:selected.rotation.y,scale:selected.scale.x});selectionBox.visible=true;selectionBox.box.setFromObject(selected);save();}return;}const object=selected||preview;if(!object)return;const before={rotation:object.rotation.y,scale:object.scale.x,y:object.position.y};if(action==='rotate')object.rotation.y+=Number(e.detail.delta)||Math.PI/12;if(action==='rotate90')object.rotation.y+=Math.PI/2;if(action==='scale')object.scale.setScalar(THREE.MathUtils.clamp(object.scale.x+(Number(e.detail.delta)||.1),.35,4));if(action==='raise')object.position.y=Math.min(80,object.position.y+1);if(action==='lower')object.position.y=Math.max(0,object.position.y-1);if(action==='reset'){object.rotation.y=0;object.scale.setScalar(1);object.position.y=0;}if(action==='delete'&&selected){removeSelected();return;}if(selected&&overlaps(selected,selected)){object.rotation.y=before.rotation;object.scale.setScalar(before.scale);object.position.y=before.y;}if(selected){syncProxy(selected);selectionBox.box.setFromObject(selected);save();}};
+  const removeSelected=()=>{if(!selected)return;const key=selected.userData.editorKey;if(key){removedKeys.add(key);existingByKey.delete(key);}if(selected.userData.editorSource==='seed')removedBuildIds.add(selected.userData.buildId);if(selected.userData.editorProxy)scene.remove(selected.userData.editorProxy);scene.remove(selected);placed.delete(selected.userData.buildId);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;save();};
+  const transform=e=>{if(!active)return;const action=e.detail?.action;if(action==='deselect'){selected=null;selectionBox.visible=false;gizmoRoot.visible=false;return;}if(action==='duplicate'&&selected){const type=selected.userData.editorKind||selected.userData.type;if(CATALOG[type]){selected=add({id:nextId++,type,x:selected.position.x+20,y:selected.position.y,z:selected.position.z+12,rotation:selected.rotation.y,scale:selected.scale.x});selectionBox.visible=true;selectionBox.box.setFromObject(selected);save();}return;}const object=selected||preview;if(!object)return;const before={rotation:object.rotation.y,scale:object.scale.x,y:object.position.y};if(action==='rotate')object.rotation.y+=Number(e.detail.delta)||Math.PI/12;if(action==='rotate90')object.rotation.y+=Math.PI/2;if(action==='scale')object.scale.setScalar(THREE.MathUtils.clamp(object.scale.x+(Number(e.detail.delta)||.1),.35,4));if(action==='raise')object.position.y=Math.min(80,object.position.y+1);if(action==='lower')object.position.y=Math.max(0,object.position.y-1);if(action==='reset'){object.rotation.y=0;object.scale.setScalar(1);object.position.y=0;}if(action==='delete'&&selected){removeSelected();return;}if(selected&&overlaps(selected,selected)){object.rotation.y=before.rotation;object.scale.setScalar(before.scale);object.position.y=before.y;}if(selected){syncProxy(selected);selectionBox.box.setFromObject(selected);updateGizmo();save();}};
   const down=e=>{
     if(!active)return;
     if(e.button===2&&topDown){e.preventDefault();e.stopImmediatePropagation();drag={id:e.pointerId,mode:'pan',startX:e.clientX,startY:e.clientY,originX:panX,originZ:panZ};renderer.domElement.setPointerCapture?.(e.pointerId);return;}
     if(e.button!==0)return;
+    const rect=renderer.domElement.getBoundingClientRect();
+    pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;
+    raycaster.setFromCamera(pointer,camera);
+    if(selected&&gizmoRoot.visible){
+      const axisHit=raycaster.intersectObjects(gizmoRoot.children,true).find(hit=>hit.object.userData?.gizmoAxis);
+      if(axisHit){
+        e.preventDefault();e.stopImmediatePropagation();renderer.domElement.setPointerCapture?.(e.pointerId);
+        const axis=gizmoAxisVector[axisHit.object.userData.gizmoAxis].clone();
+        const view=camera.getWorldDirection(new THREE.Vector3());
+        let normal=new THREE.Vector3().crossVectors(axis,view).cross(axis);
+        if(normal.lengthSq()<.01){normal.copy(camera.up);if(Math.abs(normal.dot(axis))>.9)normal.set(1,0,0);}
+        normal.normalize();
+        const plane=new THREE.Plane().setFromNormalAndCoplanarPoint(normal,gizmoRoot.position);
+        const start=raycaster.ray.intersectPlane(plane,new THREE.Vector3());
+        if(start)drag={id:e.pointerId,mode:'axis',axis,plane,start:start.clone(),origin:selected.position.clone()};
+        return;
+      }
+    }
     const point=getPoint(e);if(!point)return;e.preventDefault();e.stopImmediatePropagation();renderer.domElement.setPointerCapture?.(e.pointerId);
     const hitObject=raycaster.intersectObjects(pickRoots(),true).find(h=>h.object.userData?.builderPick||h.object.parent?.userData?.builderObject||h.object.parent?.parent?.userData?.builderObject||h.object.parent?.userData?.editorRoot);
     if(hitObject){
       let root=hitObject.object.userData?.editorRoot||hitObject.object;
       while(root.parent&&!root.userData.builderObject&&!root.userData.editorSelectable)root=root.parent;
       if(root.userData.editorProxy)root=root.userData.editorRoot;
-      selected=root;selectionBox.visible=true;selectionBox.box.setFromObject(selected);
+      selected=root;selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();
       drag={id:e.pointerId,mode:'move',offset:{x:root.position.x-point.x,z:root.position.z-point.z},origin:{x:root.position.x,z:root.position.z}};return;
     }
     if(preview){preview.position.set(snap(point.x),0,snap(point.z));if(overlaps(preview)){tint(preview,false);return;}const item={id:nextId++,type:preview.userData.type,x:preview.position.x,y:preview.position.y,z:preview.position.z,rotation:preview.rotation.y,scale:preview.scale.x};const object=add(item);selected=object;removePreview();selectionBox.visible=true;selectionBox.box.setFromObject(selected);save();}
@@ -348,9 +392,15 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const move=e=>{
     if(!active||!drag||drag.id!==e.pointerId)return;
     if(drag.mode==='pan'){const scale=cameraHeight/renderer.domElement.clientHeight;panX=drag.originX-(e.clientX-drag.startX)*scale;panZ=drag.originZ+(e.clientY-drag.startY)*scale;return;}
-    const point=getPoint(e);if(point&&selected){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);syncProxy(selected);selectionBox.box.setFromObject(selected);tint(selected,!overlaps(selected,selected));}
+    if(drag.mode==='axis'){
+      const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;raycaster.setFromCamera(pointer,camera);
+      const point=raycaster.ray.intersectPlane(drag.plane,new THREE.Vector3());
+      if(point&&selected){const distance=snapAxis(point.sub(drag.start).dot(drag.axis));selected.position.copy(drag.origin).addScaledVector(drag.axis,distance);syncProxy(selected);selectionBox.box.setFromObject(selected);tint(selected,!overlaps(selected,selected));updateGizmo();}
+      return;
+    }
+    const point=getPoint(e);if(point&&selected){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);syncProxy(selected);selectionBox.box.setFromObject(selected);tint(selected,!overlaps(selected,selected));updateGizmo();}
   };
-  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.mode==='move'&&selected){if(overlaps(selected,selected)){selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);save();}drag=null;};
+  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if((drag.mode==='move'||drag.mode==='axis')&&selected){if(overlaps(selected,selected)){if(drag.mode==='axis')selected.position.copy(drag.origin);else{selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;}syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);updateGizmo();save();}drag=null;};
   const wheel=e=>{if(active&&topDown){e.preventDefault();cameraHeight=THREE.MathUtils.clamp(cameraHeight+Math.sign(e.deltaY)*8,32,320);}};
   const exportMap=()=>{const data={format:'arty-world-map',version:3,items:[...placed.values()].map(record),removed:[...removedKeys]};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='arty-world-map.json';a.click();URL.revokeObjectURL(url);};
   const importMap=e=>{const items=e.detail?.items||e.detail?.buildings;if(!Array.isArray(items))return;for(const [id,o] of [...placed]){if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);placed.delete(id);}}for(const item of items.slice(0,700)){if(item.source==='world'&&item.editorKey){const object=existingByKey.get(item.editorKey);if(object){object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));syncProxy(object);}}else if(CATALOG[item.type])add(item);}selected=null;save();};
@@ -360,7 +410,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
   listeners.forEach(([name,fn])=>window.addEventListener(name,fn));
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);renderer.domElement.addEventListener('wheel',wheel,{passive:false});renderer.domElement.addEventListener('contextmenu',onContext);
-  const update=()=>{if(!active)return;if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}if(selected&&selectionBox.visible)selectionBox.box.setFromObject(selected);};
-  const dispose=()=>{window.removeEventListener('game-builder-register',onRegister);listeners.forEach(([name,fn])=>window.removeEventListener(name,fn));renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);renderer.domElement.removeEventListener('wheel',wheel);renderer.domElement.removeEventListener('contextmenu',onContext);grid.geometry.dispose();grid.material.dispose();scene.remove(grid,selectionBox);selectionBox.geometry.dispose();selectionBox.material.dispose();for(const o of placed.values())if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);}removePreview();};
+  const update=()=>{if(!active)return;if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}if(selected&&selectionBox.visible){selectionBox.box.setFromObject(selected);updateGizmo();}};
+  const dispose=()=>{window.removeEventListener('game-builder-register',onRegister);listeners.forEach(([name,fn])=>window.removeEventListener(name,fn));renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);renderer.domElement.removeEventListener('wheel',wheel);renderer.domElement.removeEventListener('contextmenu',onContext);grid.geometry.dispose();grid.material.dispose();scene.remove(grid,selectionBox,gizmoRoot);selectionBox.geometry.dispose();selectionBox.material.dispose();gizmoRoot.traverse(node=>{if(node.isMesh){node.geometry.dispose();if(node.material)node.material.dispose();}});for(const o of placed.values())if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);}removePreview();};
   return {update,dispose,get active(){return active;},get count(){return placed.size;},catalog:CATALOG};
 }
