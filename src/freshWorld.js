@@ -374,14 +374,14 @@ export function createFreshWorld(host) {
   // Planned city parcels: building footprints are centered inside blocks, never on roads.
   let buildingIndex=0;
   const residentialLots=[];
-  for(const z of [45,145,245,445,545,645]){
+  for(const z of [45,145,245,345,445,545,645]){
     for(const x of [-90,-30,30,90]){
       const kind=(buildingIndex%11===0)?'tower':(buildingIndex%4===0?'apartment':(buildingIndex%3===0?'shop':'house'));
       residentialLots.push([x,z,kind,buildingIndex++]);
     }
   }
   // Leave imported GLB landmark parcels clear so no duplicate procedural buildings overlap them.
-  const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245']);
+  const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
     // Compact rental homes / shop-houses fill each block as a planned row, set back from roads.
