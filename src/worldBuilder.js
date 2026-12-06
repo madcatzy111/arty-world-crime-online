@@ -3,6 +3,10 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 
 const CATALOG = {
   road:{label:'ถนนเมือง',w:18,d:8,h:.18,kind:'road'},
+  plaza:{label:'ลานคอนกรีต',w:18,d:18,h:.2,kind:'road'},
+  parking:{label:'ลานจอดรถ',w:20,d:18,h:.2,kind:'road'},
+  fence:{label:'รั้วชุมชน',w:12,d:1,h:1.8,kind:'road'},
+  water:{label:'บ่อน้ำ',w:24,d:18,h:.2,kind:'water'},
   bridge:{label:'สะพานข้ามคลอง',w:18,d:34,h:1,kind:'bridge'},
   house:{label:'บ้านไทย',w:12,d:10,h:7,kind:'home'},
   townhouse:{label:'ตึกแถวไทย',w:9,d:13,h:12,kind:'shop'},
@@ -118,7 +122,8 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const importMap=e=>{const items=e.detail?.items||e.detail?.buildings;if(!Array.isArray(items))return;placed.forEach(o=>scene.remove(o));placed.clear();nextId=1;items.slice(0,500).forEach(add);selected=null;save();};
   const clear=()=>{placed.forEach(o=>scene.remove(o));placed.clear();selected=null;save();selectionBox.visible=false;};
   const onContext=e=>{if(active)e.preventDefault();};
-  const listeners=[['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
+  const resetView=()=>{cameraHeight=115;panX=0;panZ=0;};
+  const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
   listeners.forEach(([name,fn])=>window.addEventListener(name,fn));
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);renderer.domElement.addEventListener('wheel',wheel,{passive:false});renderer.domElement.addEventListener('contextmenu',onContext);
   const update=()=>{if(!active)return;if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}if(selected&&selectionBox.visible)selectionBox.box.setFromObject(selected);};
