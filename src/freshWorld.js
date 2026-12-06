@@ -219,6 +219,8 @@ export function createFreshWorld(host) {
   concreteTexture.repeat.set(1,10);
   concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   concrete.map=concreteTexture;
+  const concreteReliefTexture=concreteTexture.clone();concreteReliefTexture.colorSpace=THREE.NoColorSpace;concreteReliefTexture.needsUpdate=true;
+  concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
   function getFacadeTexture(variant=0){
@@ -985,6 +987,8 @@ export function createFreshWorld(host) {
       }
     }
   }
+  // Replace selected southern parcels with full PBR GLB architecture rather than repeating box shells.
+  const southPbrLots=[];
   // Four grounded buildings per block turn the previously open land into a lived-in district.
   const southBlockXs=[-450,-270,-90,90,270,450];
   const southBlockZs=[915,1045,1175,1305];
@@ -998,8 +1002,9 @@ export function createFreshWorld(host) {
       const lotKinds=[kinds,lot%4===1?'shop':'house',lot%6===2?'apartment':'house',lot%8===3?'shop':'house'];
       const spots=[[-42,-28],[42,-28],[-42,28],[42,28]];
       for(let n=0;n<spots.length;n++){
-        const [ox,oz]=spots[n];
-        makeBuilding(cx+ox,cz+oz,lotKinds[n],buildingIndex++);
+        const [ox,oz]=spots[n],x=cx+ox,z=cz+oz;
+        if((row*11+col*3+n)%7===0){southPbrLots.push([x,z]);continue;}
+        makeBuilding(x,z,lotKinds[n],buildingIndex++);
       }
     }
   }
@@ -1085,10 +1090,11 @@ export function createFreshWorld(host) {
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=concrete;
-  // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
+  const arterialSidewalkMat=mat(0xc4c5bf,.93);
+  // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
-    addBox(1600,0.12,2.4,sidewalkMat,0,0.015,z,path,false);
+    addBox(1600,0.12,2.4,arterialSidewalkMat,0,0.015,z,path,false);
     addBox(1600,0.16,0.22,concrete,0,0.04,z+(z< -78?1.38:-1.38),path,false);
   }
   // Route 3268 gets continuous side paths parallel to the diagonal carriageway.
@@ -1096,7 +1102,7 @@ export function createFreshWorld(host) {
     const nx=diagonalNormalX*side,nz=diagonalNormalZ*side;
     const path=makeEditableMapGroup('ฟุตบาทถนน 3268','sidewalk-3268-'+side,(-850-115)/2+nx*14.2,(1250-260)/2+nz*14.2,route3268.angle);
     path.position.y=0.015;
-    addBox(2.2,0.12,route3268.length-8,sidewalkMat,0,0,0,path,false);
+    addBox(2.2,0.12,route3268.length-8,arterialSidewalkMat,0,0,0,path,false);
   }
   const sidewalkRoadOffset=5.75,sidewalkWidth=2.1,sidewalkY=0.015,sidewalkThickness=0.12;
   const verticalWalkSegments=[],horizontalWalkSegments=[];
@@ -1347,7 +1353,33 @@ export function createFreshWorld(host) {
   const southRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(74,0.8,50),mat(0x697a7c,0.88),southSheds.length);
   southSheds.forEach((p,i)=>{houseDummy.position.set(p.x,5,p.z);houseDummy.updateMatrix();southShedMesh.setMatrixAt(i,houseDummy.matrix);southShedMesh.setColorAt(i,new THREE.Color(i%2?0xc6c5b9:0xb9c1bc));houseDummy.position.set(p.x,10.4,p.z);houseDummy.updateMatrix();southRoofMesh.setMatrixAt(i,houseDummy.matrix);});
   [southShedMesh,southRoofMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;scene.add(m);});
-  for(const z of [800,930,1090])addBox(1450,0.2,9,asphalt,0,-0.13,z,scene,false);
+  for(const z of [800,930,1090]){
+    const road=makeEditableMapGroup('ถนนบริการฝั่งใต้คลอง','south-service-road-'+z,0,z);
+    addBox(1450,0.2,9,asphalt,0,-0.13,0,road,false);
+    for(const side of [-1,1]){
+      const walkZ=z+side*6.8;
+      if(z===800){
+        const walk=makeEditableMapGroup('ฟุตบาทปูนถนนบริการใต้คลอง','south-service-walk-'+z+'-'+side,0,walkZ);
+        addBox(1438,0.14,2.25,sidewalkMat,0,0.02,0,walk,false);
+      }else{
+        let segmentStart=-720;
+        for(const crossingX of southRoadXs){
+          const segmentEnd=crossingX-12;
+          if(segmentEnd-segmentStart>8){
+            const mid=(segmentStart+segmentEnd)/2,length=segmentEnd-segmentStart;
+            const walk=makeEditableMapGroup('ฟุตบาทปูนถนนบริการใต้คลอง','south-service-walk-'+z+'-'+side+'-'+Math.round(mid),mid,walkZ);
+            addBox(length,0.14,2.25,sidewalkMat,0,0.02,0,walk,false);
+          }
+          segmentStart=crossingX+12;
+        }
+        if(720-segmentStart>8){
+          const mid=(segmentStart+720)/2,length=720-segmentStart;
+          const walk=makeEditableMapGroup('ฟุตบาทปูนถนนบริการใต้คลอง','south-service-walk-'+z+'-'+side+'-end',mid,walkZ);
+          addBox(length,0.14,2.25,sidewalkMat,0,0.02,0,walk,false);
+        }
+      }
+    }
+  }
   for(let i=0;i<creekPoints.length-1;i++){
     const a=creekPoints[i],b=creekPoints[i+1],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz),angle=Math.atan2(-dz,dx),channel=new THREE.Group();
     channel.position.set((a[0]+b[0])/2,-0.45,(a[1]+b[1])/2);channel.rotation.y=angle;
@@ -1479,6 +1511,43 @@ export function createFreshWorld(host) {
     if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
+  const npcRagdollEuler=new THREE.Euler(),npcRagdollQuat=new THREE.Quaternion();
+  function startNpcRagdoll(npc,impulseX=0,impulseZ=0){
+    if(npc.ragdollTimer>0||npc.ragdollRecover>0||!npc.ragdollBones.length)return;
+    npc.ragdollTimer=1.2;npc.ragdollRecover=0;npc.mixer?.stopAllAction();
+    npc.ragdollRootVelocity.set(impulseX*.16,impulseZ*.16);
+    npc.ragdollRootRotation.set((Math.random()-.5)*.55,(Math.random()-.5)*.55);
+    for(const bone of npc.ragdollBones){
+      const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
+      bone.velocity.set((Math.random()-.5)*5,side*(1.5+Math.random()*2.4),(Math.random()-.5)*5);
+    }
+  }
+  function updateNpcRagdoll(npc,dt){
+    if(npc.ragdollTimer<=0&&npc.ragdollRecover<=0)return false;
+    if(npc.ragdollTimer>0){npc.ragdollTimer-=dt;if(npc.ragdollTimer<=0)npc.ragdollRecover=.95;}
+    const recovering=npc.ragdollTimer<=0;
+    for(const bone of npc.ragdollBones){
+      const stiffness=recovering?25:bone.stiffness,damping=recovering?8:4.6;
+      bone.velocity.add(new THREE.Vector3(-bone.offset.x*stiffness-bone.velocity.x*damping,-bone.offset.y*stiffness-bone.velocity.y*damping,-bone.offset.z*stiffness-bone.velocity.z*damping).multiplyScalar(dt));
+      bone.offset.addScaledVector(bone.velocity,dt);
+      bone.offset.x=THREE.MathUtils.clamp(bone.offset.x,-bone.limit,bone.limit);
+      bone.offset.y=THREE.MathUtils.clamp(bone.offset.y,-bone.limit,bone.limit);
+      bone.offset.z=THREE.MathUtils.clamp(bone.offset.z,-bone.limit,bone.limit);
+      bone.node.quaternion.copy(bone.base).multiply(npcRagdollQuat.setFromEuler(npcRagdollEuler.set(bone.offset.x,bone.offset.y,bone.offset.z,'XYZ')));
+    }
+    npc.ragdollRootVelocity.multiplyScalar(Math.exp(-3.6*dt));
+    npc.model.position.x+=npc.ragdollRootVelocity.x*dt;npc.model.position.z+=npc.ragdollRootVelocity.y*dt;
+    const rootStiffness=recovering?24:10,rootDamping=recovering?8:4.4;
+    npc.ragdollRootRotation.x+=(-npc.ragdollRootRotation.x*rootStiffness-npc.model.rotation.z*rootDamping)*dt;
+    npc.ragdollRootRotation.y+=(-npc.ragdollRootRotation.y*rootStiffness-npc.model.rotation.x*rootDamping)*dt;
+    npc.model.rotation.z=npc.ragdollRootRotation.x;npc.model.rotation.x=npc.ragdollRootRotation.y;
+    if(recovering){npc.ragdollRecover=Math.max(0,npc.ragdollRecover-dt);if(npc.ragdollRecover===0){
+      for(const bone of npc.ragdollBones){bone.offset.set(0,0,0);bone.velocity.set(0,0,0);bone.node.quaternion.copy(bone.base);}
+      npc.model.rotation.x=0;npc.model.rotation.z=0;npc.ragdollRootRotation.set(0,0);npc.ragdollRootVelocity.set(0,0);
+      npc.walkAction?.reset().play();
+    }}
+    return true;
+  }
   function attachNpcController(model,file,x,z,index){
     const clips=modelAnimations.get(file)||[];
     let mixer=clips.length?new THREE.AnimationMixer(model):null;
@@ -1488,17 +1557,20 @@ export function createFreshWorld(host) {
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
       else {mixer.stopAllAction();mixer=null;}
     }
-    const bones=[];
+    const bones=[],ragdollBones=[];
     model.traverse(node=>{
       if(node.isBone){
         const name=(node.name||'').toLowerCase();
         const limb=/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(name);
         if(limb)bones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/.test(name)?0:Math.PI});
+        if(/hips|pelvis|spine|chest|neck|head|arm|forearm|hand|shoulder|leg|thigh|calf|shin|foot/i.test(name))ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:/hips|pelvis|spine/i.test(name)?12:18,limit:/hips|pelvis|spine/i.test(name)?.62:1.05});
       }
     });
     const sign=index%2?1:-1;
     npcControllers.push({
-      model,mixer,bones,phase:index*1.7,speed:0.72+(index%4)*0.12,
+      model,mixer,walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
+      ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
+      phase:index*1.7,speed:0.72+(index%4)*0.12,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
       point:0,wait:0,baseY:model.position.y
     });
@@ -1576,13 +1648,15 @@ export function createFreshWorld(host) {
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
-      if(isEditableBuilding||isEditableStreetProp){
-        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket/.test(path);
+      const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
+      if(isEditableBuilding||isEditableStreetProp||isEditableNature){
+        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket|thai-stilt-house|apartment/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
-        model.userData.worldSolid=isEditableBuilding||/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path);
+        model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path)&&!isEditableNature);
         if(model.userData.worldSolid)registerWorldSolid(model);
-        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
-        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
+        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;
+        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
         model.userData.editorNoOverlap=!isEditableBuilding;
         const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
@@ -1596,7 +1670,7 @@ export function createFreshWorld(host) {
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
-      if(isEditableBuilding)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
+      if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/auto-rickshaw'))driveableVehicles.push(model);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
@@ -1844,6 +1918,7 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
       ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
+      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/thai-stilt-house.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
@@ -1868,6 +1943,11 @@ export function createFreshWorld(host) {
     for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
       trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
     }
+    // Full-size palms and broadleaf trees make the southern neighborhood and stadium feel planted, not bare.
+    for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
+      trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
+    }
+    for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
     await Promise.all(trees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -1911,7 +1991,13 @@ export function createFreshWorld(host) {
       ['mint/pedestrian.glb',-126,565,1.9,Math.PI/2],
       ['mint/pedestrian.glb',126,665,1.9,-Math.PI/2],
       ['kenney/characters/k-mini-characters-character-female-b.glb',-66,85,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2]
+      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2],
+      ['mint/pedestrian.glb',-492,915,1.9,0],
+      ['mint/pedestrian.glb',-312,1045,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',-132,1175,1.9,Math.PI],
+      ['mint/pedestrian.glb',228,915,1.9,-Math.PI/2],
+      ['mint/pedestrian.glb',408,1175,1.9,0],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',408,1280,1.85,Math.PI]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -1926,7 +2012,14 @@ export function createFreshWorld(host) {
       ['mint/pickup.glb',90,595,5.1,-Math.PI/2,true],
       ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
-      ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
+      ['mint/police-car.glb',30,495,4.45,Math.PI/2,true],
+      // Parked PBR vehicles give the new stadium car park and southern shops believable street life.
+      ['mint/sedan.glb',430,1340,4.45,Math.PI/2,true],
+      ['mint/pickup.glb',470,1340,5.1,-Math.PI/2,true],
+      ['mint/motorcycle.glb',405,1345,2.1,Math.PI/2,true],
+      ['mint/motorcycle.glb',495,1345,2.1,-Math.PI/2,true],
+      ['mint/sedan.glb',630,270,4.45,Math.PI/2,true],
+      ['mint/motorcycle.glb',630,285,2.1,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
@@ -2253,6 +2346,40 @@ export function createFreshWorld(host) {
 
   // Upload all city tree geometry as instanced batches after the final tree placement.
   flushTreeInstances();
+  // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
+  const grassBladePositions=[];
+  const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
+  for(let x=-710;x<=710;x+=5.5){
+    if(bridgeClearanceXs.some(bx=>Math.abs(x-bx)<20))continue;
+    grassBladePositions.push([x,0,704+(Math.sin(x*.071)*1.8)],[x,0,766+(Math.cos(x*.063)*1.8)]);
+  }
+  for(let z=875;z<=1360;z+=18){grassBladePositions.push([-555,0,z],[555,0,z]);}
+  const grassBladeGeometry=new THREE.BufferGeometry();
+  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
+    -.075,0,0,.075,0,0,-.018,.78,.045,
+    -.075,0,0,-.018,.78,.045,-.018,.78,-.045,
+    -.075,0,0,-.018,.78,-.045,.075,0,0
+  ],3));
+  grassBladeGeometry.computeVertexNormals();
+  const grassBladeMaterial=new THREE.MeshStandardMaterial({color:0x6b9d45,roughness:1,side:THREE.DoubleSide,vertexColors:false});
+  const grassBladeMesh=new THREE.InstancedMesh(grassBladeGeometry,grassBladeMaterial,grassBladePositions.length*3);
+  const grassBladeDummy=new THREE.Object3D();
+  let grassBladeIndex=0;
+  for(let i=0;i<grassBladePositions.length;i++){
+    const [x,y,z]=grassBladePositions[i];
+    for(let blade=0;blade<3;blade++){
+      grassBladeDummy.position.set(x+(blade-1)*.1,y,z+(blade%2)*.12);
+      grassBladeDummy.rotation.set(0,(i*1.71+blade*2.1),0);
+      const scale=.65+((i*7+blade*3)%9)*.055;
+      grassBladeDummy.scale.set(scale,scale,scale);grassBladeDummy.updateMatrix();
+      grassBladeMesh.setMatrixAt(grassBladeIndex,grassBladeDummy.matrix);
+      grassBladeMesh.setColorAt(grassBladeIndex,new THREE.Color([0x4f8438,0x659b42,0x83a94e,0x3d7336][(i+blade)%4]));
+      grassBladeIndex++;
+    }
+  }
+  grassBladeMesh.count=grassBladeIndex;grassBladeMesh.instanceMatrix.needsUpdate=true;
+  if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
+  grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
 
   // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
@@ -2668,8 +2795,13 @@ export function createFreshWorld(host) {
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
     worldBuilder.update();
-    // Animate walking pedestrians with imported clips only while moving; use root-motion-safe locomotion.
+    // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
+      if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
+        const dx=npc.model.position.x-activeVehicle.position.x,dz=npc.model.position.z-activeVehicle.position.z;
+        if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
+      }
+      if(updateNpcRagdoll(npc,dt))continue;
       npc.phase+=dt*npc.speed*5.2;
       if(npc.mixer)npc.mixer.update(dt);
       if(!npc.mixer&&npc.bones.length){
