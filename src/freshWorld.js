@@ -709,11 +709,13 @@ export function createFreshWorld(host) {
   });
   [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
-  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
-  for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-  for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
+  // Large warehouses and factories occupy the centres of industrial blocks, not the service roads.
+  const warehouseServiceRoadZs=[-275,-300,-420,-490,-590],warehouseServiceRoadXs=[];
+  for(const z of warehouseServiceRoadZs)addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
+  for(let x=-700;x<=700;x+=230){warehouseServiceRoadXs.push(x);addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);}
   const warehousePlots=[];
-  for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115)warehousePlots.push({x,z});
+  const warehouseParcelXs=[-585,-355,-125,105,335,565];
+  for(const z of [-175,-370,-535])for(const x of warehouseParcelXs)warehousePlots.push({x,z});
   const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
   const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,47),mat(0x747d7c,0.88),warehousePlots.length);
   const warehouseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(8,5.4,0.2),mat(0x596b73,0.72),warehousePlots.length*2);
@@ -1302,9 +1304,9 @@ export function createFreshWorld(host) {
   // Distributed motorcycle bays are offset to the sides of shopfronts and terminal shelters.
   // This leaves automatic doors, vendor lay-bys and pedestrian approaches unobstructed.
   for(const [x,z,count] of [
-    [-172.5,269,6],[592.5,569,6],[-532.5,669,6],[412.5,169,6],
-    [-347.5,278,6],[232.5,578,6],[427.5,286,5],[502.5,572,5],
-    [-620,378,5],[690,278,5]
+    [-157.5,269,6],[607.5,569,6],[-517.5,669,6],[427.5,169,6],
+    [-337.5,278,6],[247.5,578,6],[427.5,286,5],[517.5,572,5],
+    [-607.5,378,5],[690,278,5]
   ])makeParkingBay(x,z,count,3.1);
 
   function makeLamp(x,z) {
