@@ -1380,6 +1380,9 @@ export function createFreshWorld(host) {
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
       player.position.y=-0.1;
       activeVehicle=null;vehicleSpeed=0;
+      // Rebase the limited on-foot turning arc to the vehicle's exit heading.
+      footHeadingOrigin=playerYaw;
+      yaw=playerYaw;
       player.visible=true;
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
@@ -2239,7 +2242,7 @@ export function createFreshWorld(host) {
   hair.position.y=2.08; player.add(hair);
   player.position.set(-9,-0.1,18);scene.add(player);
 
-  let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
+  let yaw=0, playerYaw=0, footHeadingOrigin=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
   const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;};
@@ -2403,7 +2406,9 @@ export function createFreshWorld(host) {
     // forward/back move along that heading. The same mapping drives mobile joystick input.
     // CC0-style free locomotion: one analog stick controls both heading and forward/reverse travel.
     // A/D or left/right stick rotate continuously; W/S or stick vertical moves along the facing direction.
-    const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
+    const forwardInput=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
+    // Walk forward automatically on foot; vehicle throttle stays manual.
+    const forward=activeVehicle?forwardInput:(forwardInput===0?1:forwardInput);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const moveSpeed=isCrouching?1.9:isCovering?1.5:6.4;
@@ -2430,7 +2435,8 @@ export function createFreshWorld(host) {
       playerYaw=activeVehicle.rotation.y;yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      yaw+=turn*turnRate*dt;
+      // Limit on-foot steering to a 90-degree arc on either side; vehicles retain free 360-degree yaw.
+      yaw=THREE.MathUtils.clamp(yaw+turn*turnRate*dt,footHeadingOrigin-Math.PI/2,footHeadingOrigin+Math.PI/2);
       playerYaw=THREE.MathUtils.damp(playerYaw,yaw,turn?12:5,dt);
       direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
