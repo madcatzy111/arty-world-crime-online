@@ -14,15 +14,16 @@ export function createFreshWorld(host) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
+  const mobilePerformanceTier = mobile && ((navigator.deviceMemory || 4) <= 3 || (navigator.hardwareConcurrency || 4) <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile,
+    antialias: !mobilePerformanceTier,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? 0.68 : 1.5));
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? (mobilePerformanceTier ? 0.86 : 1.0) : 1.75));
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
@@ -36,13 +37,16 @@ export function createFreshWorld(host) {
   const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,24,16),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
   sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
-  for(let i=0;i<18;i++){
+  const cloudGroups=[];
+  for(let i=0;i<22;i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<5;p++){
+    for(let p=0;p<6;p++){
       const puff=new THREE.Mesh(new THREE.SphereGeometry(8+((i+p)%3)*2,12,8),cloudMat);
-      puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2)*10,(p%2)*2,0);cloud.add(puff);
+      puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
     }
-    cloud.position.set(((i*137)%900)-450,125+(i%4)*18,-240-((i*83)%850));scene.add(cloud);
+    cloud.position.set(((i*137)%1100)-550,126+(i%5)*15,-240-((i*83)%850));
+    cloud.userData.drift=1.1+(i%4)*0.22;
+    scene.add(cloud);cloudGroups.push(cloud);
   }
   scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.55));
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
@@ -79,7 +83,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -99,13 +103,26 @@ export function createFreshWorld(host) {
     const x=Math.random()*1024,y=Math.random()*1024,s=0.5+Math.random()*2.2;
     asphaltCtx.fillRect(x,y,s,s);
   }
-  for(let i=0;i<26;i++){
+  for(let i=0;i<42;i++){
     const x=Math.random()*1024,y=Math.random()*1024;
-    asphaltCtx.strokeStyle='rgba(18,22,24,0.22)';
+    asphaltCtx.strokeStyle='rgba(18,22,24,0.2)';
     asphaltCtx.lineWidth=1+Math.random()*2;
     asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);
-    asphaltCtx.lineTo(x+(Math.random()-0.5)*90,y+Math.random()*38);
+    asphaltCtx.lineTo(x+(Math.random()-0.5)*100,y+Math.random()*46);
     asphaltCtx.stroke();
+  }
+  for(let i=0;i<115;i++){
+    const x=Math.random()*1024,y=Math.random()*1024,r=3+Math.random()*16;
+    const stain=asphaltCtx.createRadialGradient(x,y,0,x,y,r);
+    stain.addColorStop(0,'rgba(13,18,20,0.22)');
+    stain.addColorStop(0.62,'rgba(18,22,23,0.11)');
+    stain.addColorStop(1,'rgba(18,22,23,0)');
+    asphaltCtx.fillStyle=stain;asphaltCtx.beginPath();asphaltCtx.ellipse(x,y,r*1.8,r*.55,Math.random()*.25,0,Math.PI*2);asphaltCtx.fill();
+  }
+  for(let i=0;i<24;i++){
+    const x=Math.random()*1024,y=Math.random()*1024;
+    asphaltCtx.strokeStyle='rgba(13,18,20,0.12)';asphaltCtx.lineWidth=2+Math.random()*2;
+    asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(x+(Math.random()-.5)*150,y+8+Math.random()*8);asphaltCtx.stroke();
   }
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
@@ -113,6 +130,11 @@ export function createFreshWorld(host) {
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
   asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
   asphalt.map=asphaltTexture;
+  const asphaltReliefTexture=asphaltTexture.clone();
+  asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
+  asphaltReliefTexture.needsUpdate=true;
+  asphalt.bumpMap=asphaltReliefTexture;
+  asphalt.bumpScale=0.022;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
   concreteCanvas.width=concreteCanvas.height=512;
@@ -450,7 +472,7 @@ export function createFreshWorld(host) {
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
   waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 1 : 8);
-  const canalMat=mat(0xffffff,0.22,{metalness:0.12});
+  const canalMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
   canalMat.map=waterTexture;
   for(const z of [-245,735]){
     addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
@@ -563,8 +585,18 @@ export function createFreshWorld(host) {
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
+  const foliageShadowCanvas=document.createElement('canvas');foliageShadowCanvas.width=128;foliageShadowCanvas.height=128;
+  const foliageShadowCtx=foliageShadowCanvas.getContext('2d');
+  const foliageGradient=foliageShadowCtx.createRadialGradient(64,64,8,64,64,62);
+  foliageGradient.addColorStop(0,'rgba(14,20,14,0.36)');foliageGradient.addColorStop(.55,'rgba(14,20,14,0.18)');foliageGradient.addColorStop(1,'rgba(14,20,14,0)');
+  foliageShadowCtx.fillStyle=foliageGradient;foliageShadowCtx.fillRect(0,0,128,128);
+  const foliageShadowTexture=new THREE.CanvasTexture(foliageShadowCanvas);
+  const foliageShadowMaterial=new THREE.MeshBasicMaterial({map:foliageShadowTexture,transparent:true,opacity:.78,depthWrite:false,toneMapped:false});
+  const foliageShadowGeometry=new THREE.CircleGeometry(1,20);
   function makeTree(x,z,scale=1) {
     const tree=new THREE.Group();
+    const foliageShadow=new THREE.Mesh(foliageShadowGeometry,foliageShadowMaterial);
+    foliageShadow.rotation.x=-Math.PI/2;foliageShadow.position.y=-.018;foliageShadow.scale.set(4.6*scale,3.9*scale,1);tree.add(foliageShadow);
     const bark=mat(0x62422e,0.96);
     const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22*scale,0.38*scale,5.1*scale,14),bark);
     trunk.position.y=2.55*scale;
@@ -670,6 +702,17 @@ export function createFreshWorld(host) {
     mesh.receiveShadow=true;
     scene.add(mesh);
   });
+  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x60767a,roughness:.16,metalness:.18,clearcoat:.92,clearcoatRoughness:.08,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide});
+  const roadWetGeometry=new THREE.CircleGeometry(1,20);
+  const addRoadWetPatch=(x,z,rx,rz,y)=>{
+    const patch=new THREE.Mesh(roadWetGeometry,roadWetMaterial);
+    patch.rotation.x=-Math.PI/2;patch.position.set(x,y,z);patch.scale.set(rx,rz,1);patch.renderOrder=1;patch.receiveShadow=false;scene.add(patch);
+  };
+  // Small reflective patches and worn tire zones break up the uniform asphalt on Route 1006.
+  for(const x of [-700,-575,-425,-315,-70,55,305,465,625,735])for(const z of [-88,-68])addRoadWetPatch(x,z,1.5+(Math.abs(x)%3)*.35,2.4+(Math.abs(x)%4)*.35,.008);
+  // Light wear on selected residential roads, away from the main junction and crossings.
+  for(const z of [95,295,495,695])for(const x of [-585,-360,360,585])addRoadWetPatch(x,z,1.1,2.4,-.021);
+  for(const x of [-585,-360,360,585])for(const z of [45,245,445,645])addRoadWetPatch(x,z,1.05,2.0,-.021);
   // Dense rows of low-rise Thai houses and shop-houses, batched for mobile performance.
   // Reserve complete parcels for civic and commercial landmarks. These are deliberately
   // placed between the 45m street grid so large footprints do not cover roads or homes.
@@ -701,7 +744,7 @@ export function createFreshWorld(host) {
     {x:652.5,z:245,rx:24,rz:29},{x:-652.5,z:545,rx:24,rz:29}
   ];
   const housePlots=[];
-  for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,84]){
+  for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,82]){
     const z=block+offset,px=x+side*14.2;
     if(amenityParcels.some(p=>Math.abs(px-p.x)<p.rx&&Math.abs(z-p.z)<p.rz))continue;
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
@@ -727,7 +770,13 @@ export function createFreshWorld(host) {
   for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
   for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
   const warehousePlots=[];
-  for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115)warehousePlots.push({x,z});
+  const warehouseRoadXs=[-700,-470,-240,-10,220,450,680];
+  for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115){
+    const blockedByServiceRoad=warehouseRoadXs.some(roadX=>Math.abs(x-roadX)<41);
+    const diagonalHighwayX=-115-735*((z+260)/1510);
+    const blockedByRoute3268=Math.abs(x-diagonalHighwayX)<48;
+    if(!blockedByServiceRoad&&!blockedByRoute3268)warehousePlots.push({x,z});
+  }
   const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
   const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,47),mat(0x747d7c,0.88),warehousePlots.length);
   const warehouseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(8,5.4,0.2),mat(0x596b73,0.72),warehousePlots.length*2);
@@ -771,6 +820,28 @@ export function createFreshWorld(host) {
   }
   // Tree rows along the arterial frontage, kept clear of intersections.
   for(let x=-230;x<240;x+=58){makeTree(x,-101,0.72);makeTree(x,-55,0.72);}
+  // Native shrub clusters add mid-height greenery along canal edges and the outer city verge.
+  const shrubPositions=[];
+  const bridgeXs=[-720,-540,-360,-180,0,180,360,540,720];
+  for(let x=-700;x<=700;x+=30){
+    if(bridgeXs.some(bridgeX=>Math.abs(x-bridgeX)<18))continue;
+    shrubPositions.push([x,-266],[x,757]);
+  }
+  for(let z=90;z<=690;z+=60){shrubPositions.push([-795,z],[795,z+24]);}
+  const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
+  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.98});
+  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length);
+  const shrubDummy=new THREE.Object3D();
+  const shrubPalette=[0x3f7541,0x518848,0x668e4b,0x376b3c,0x779954];
+  shrubPositions.forEach(([x,z],i)=>{
+    shrubDummy.position.set(x,.55,z);shrubDummy.rotation.y=(i%7)*.74;
+    const scale=.72+(i%4)*.1;shrubDummy.scale.set(1.35*scale,.68*scale,1.08*scale);shrubDummy.updateMatrix();
+    shrubMesh.setMatrixAt(i,shrubDummy.matrix);shrubMesh.setColorAt(i,new THREE.Color(shrubPalette[i%shrubPalette.length]));
+  });
+  shrubMesh.instanceMatrix.needsUpdate=true;if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
+  shrubMesh.castShadow=!mobile;shrubMesh.receiveShadow=true;scene.add(shrubMesh);
+  // Additional perimeter trees fill the edge greenbelts without blocking roads or building lots.
+  for(let z=80;z<=680;z+=120){makeTree(-865,z,.68);makeTree(865,z+35,.68);}
 
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
@@ -1019,7 +1090,15 @@ export function createFreshWorld(host) {
       ['kenney/characters/k-mini-characters-character-female-a.glb',-54,245,1.85,Math.PI/2],
       ['kenney/characters/k-mini-characters-character-male-b.glb',54,445,1.85,-Math.PI/2],
       ['kenney/characters/k-mini-characters-character-female-b.glb',-114,545,1.85,0],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',114,645,1.85,Math.PI]
+      ['kenney/characters/k-mini-characters-character-male-c.glb',114,645,1.85,Math.PI],
+      ['mint/pedestrian.glb',-126,165,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',126,265,1.9,-Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',-66,365,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-male-b.glb',66,465,1.85,-Math.PI/2],
+      ['mint/pedestrian.glb',-126,565,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',126,665,1.9,-Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-female-b.glb',-66,85,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -1378,11 +1457,12 @@ export function createFreshWorld(host) {
     {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]}
   ];
   trafficLanes.forEach((lane,laneIndex)=>{
-    for(let i=0;i<3;i++){
-      const x=lane.dir>0?-690+i*470:690-i*470;
-      const car=makeCar(x,lane.z,lane.colors[i]);
+    for(let i=0;i<4;i++){
+      const x=lane.dir>0?-720+i*470:720-i*470;
+      const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
       car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
-      ambientTraffic.push({car,dir:lane.dir,speed:lane.speed+(i%2)*1.2});
+      const speed=lane.speed+(i%2)*1.2;
+      ambientTraffic.push({car,dir:lane.dir,speed,currentSpeed:speed});
     }
   });
 
@@ -1495,8 +1575,21 @@ export function createFreshWorld(host) {
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const dt=Math.min(clock.getDelta(),0.04);
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
+    for(const cloud of cloudGroups){cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>565)cloud.position.x=-565;}
     for(const traffic of ambientTraffic){
-      traffic.car.position.x+=traffic.dir*traffic.speed*dt;
+      let blocked=false;
+      if(!activeVehicle){
+        const playerAhead=(player.position.x-traffic.car.position.x)*traffic.dir;
+        if(playerAhead>0&&playerAhead<19&&Math.abs(player.position.z-traffic.car.position.z)<2.6)blocked=true;
+      }
+      if(!blocked){
+        for(const npc of npcControllers){
+          const ahead=(npc.model.position.x-traffic.car.position.x)*traffic.dir;
+          if(ahead>0&&ahead<12&&Math.abs(npc.model.position.z-traffic.car.position.z)<2.1){blocked=true;break;}
+        }
+      }
+      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
+      traffic.car.position.x+=traffic.dir*traffic.currentSpeed*dt;
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
@@ -1549,6 +1642,9 @@ export function createFreshWorld(host) {
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
     const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,sprint?8.5:4.8):0;
+    const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
+    player.rotation.z=THREE.MathUtils.damp(player.rotation.z,-movementLean,8,dt);
+    player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
     const isWalking=gaitAmount>0.03;
     walkPhase+=dt*(sprint?10.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
     if(playerMixer&&playerWalkAction){
@@ -1643,6 +1739,8 @@ export function createFreshWorld(host) {
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
     scene.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});
     waterTexture.dispose();
+    asphaltReliefTexture.dispose();
+    foliageShadowTexture.dispose();
     renderer.dispose();
     if(renderer.domElement.parentNode===host)host.removeChild(renderer.domElement);
   };
