@@ -43,38 +43,54 @@ function BuilderThumbnail({ type }) {
 
 // In-game schematic of the planned district. No external satellite tiles or map imagery.
 function DistrictPlanMap(){
-  const verticalRoads=[72,186,300,414,528];
-  const horizontalRoads=[290,380,470,560,650,740,830,920];
-  const blocks=[];
-  for(let row=0;row<7;row++)for(let col=0;col<4;col++){
-    const x=82+col*114,y=300+row*90;
-    const park=(row===3&&col===0);
-    const market=(row===2&&col===3);
-    const supermarket=(row===2&&col===0);
-    blocks.push(<g key={row+'-'+col}>
-      <rect x={x} y={y} width="94" height="80" rx="3" fill={park?'#477c4d':market?'#547f87':'#8e806c'} stroke="#d7c5a6" strokeWidth="2"/>
-      {park?<><ellipse cx={x+44} cy={y+44} rx="31" ry="23" fill="#5c9a5b" stroke="#c6d1a2" strokeWidth="3"/><path d={`M ${x+15} ${y+44} H ${x+73}`} stroke="#d4d0a2" strokeWidth="3"/></>:market?<><rect x={x+8} y={y+10} width="72" height="48" fill="#b5a28a"/><path d={`M ${x+8} ${y+10} L ${x+80} ${y+10} L ${x+80} ${y+58} L ${x+8} ${y+58} Z`} fill="none" stroke="#e4d4bb" strokeWidth="2"/><text x={x+44} y={y+75} fill="white" textAnchor="middle" fontSize="10">ตลาด / ร้านค้า</text></>:supermarket?<><rect x={x+8} y={y+8} width="78" height="56" fill="#7e9991" stroke="#e6e0ce" strokeWidth="3"/><text x={x+47} y={y+77} fill="white" textAnchor="middle" fontSize="10">ซูเปอร์มาร์เก็ต</text></>:<g fill="#c7b69b" stroke="#62584b" strokeWidth="1">{[0,1,2,3,4,5].map(n=><rect key={n} x={x+7+(n%3)*25} y={y+8+Math.floor(n/3)*35} width="18" height="25" rx="1"/>)}</g>}
-    </g>);
+  const residentialBlocks=[];
+  for(let row=0;row<7;row++){
+    for(let col=0;col<4;col++){
+      const x=72+col*116,y=330+row*82;
+      const park=(row===2&&col===0);
+      const market=(row===1&&col===2);
+      const school=(row===3&&col===3);
+      residentialBlocks.push(<g key={row+'-'+col}>
+        <rect x={x} y={y} width="98" height="70" rx="3" fill={park?'#477c4d':market?'#8b7557':school?'#7b8e80':'#8e806c'} stroke="#d7c5a6" strokeWidth="2"/>
+        {park?<><ellipse cx={x+49} cy={y+35} rx="30" ry="22" fill="#5c9a5b" stroke="#c6d1a2" strokeWidth="3"/><path d={`M ${x+16} ${y+35} H ${x+82}`} stroke="#d4d0a2" strokeWidth="3"/></>:market?<><rect x={x+8} y={y+8} width="82" height="48" fill="#b5a28a"/><text x={x+49} y={y+66} fill="white" textAnchor="middle" fontSize="10">ตลาดสดเคหะ</text></>:school?<><rect x={x+12} y={y+10} width="74" height="45" fill="#aab8aa" stroke="#e4e1cf" strokeWidth="2"/><text x={x+49} y={y+66} fill="white" textAnchor="middle" fontSize="10">โรงเรียน</text></>:<g fill="#c7b69b" stroke="#62584b" strokeWidth="1">{[0,1,2,3,4,5].map(n=><rect key={n} x={x+8+(n%3)*27} y={y+7+Math.floor(n/3)*31} width="20" height="23" rx="1"/>)}</g>}
+      </g>);
+    }
   }
+  const soiLabels=['ซอย 1','ซอย 3','ซอย 5','ซอย 7','ซอย 9','ซอย 11','ซอย 13','ซอย 15'];
   return <div className="district-plan">
-    <div className="district-plan-header"><b>ผังเมืองเคหะบางพลี • สมุทรปราการ</b><small>แผนผังจำลองตำแหน่งถนนและแปลงเมืองที่ใช้ในฉาก 3D</small></div>
-    <svg className="district-plan-svg" viewBox="0 0 600 1000" role="img" aria-label="ผังเมืองเคหะบางพลี">
-      <defs><pattern id="sat-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#637c59"/><path d="M0 8L26 4M4 26L18 0" stroke="#78906b" strokeWidth="1" opacity=".5"/></pattern><pattern id="industrial-roof" width="28" height="24" patternUnits="userSpaceOnUse"><rect width="28" height="24" fill="#9b9b8e"/><path d="M0 4H28M0 12H28M0 20H28" stroke="#6c7775" strokeWidth="2"/></pattern></defs>
+    <div className="district-plan-header"><b>ผังเมืองเคหะบางพลี • สมุทรปราการ</b><small>ผังจำลองอ้างอิงภาพแผนที่พื้นที่จริง • ทิศเหนืออยู่ด้านบน</small></div>
+    <svg className="district-plan-svg" viewBox="0 0 600 1000" role="img" aria-label="ผังเมืองเคหะบางพลี ถนน 1006 ถนน 3268 และคลองบางปู">
+      <defs>
+        <pattern id="sat-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#637c59"/><path d="M0 8L26 4M4 26L18 0" stroke="#78906b" strokeWidth="1" opacity=".5"/></pattern>
+        <pattern id="industrial-roof" width="28" height="24" patternUnits="userSpaceOnUse"><rect width="28" height="24" fill="#9b9b8e"/><path d="M0 4H28M0 12H28M0 20H28" stroke="#6c7775" strokeWidth="2"/></pattern>
+      </defs>
       <rect width="600" height="1000" fill="url(#sat-ground)"/>
-      <rect x="0" y="20" width="600" height="40" fill="#277f91" stroke="#a4d7d8" strokeWidth="5"/><text x="300" y="46" fill="white" textAnchor="middle" fontSize="17" fontWeight="bold">คลองหัวเกลือ</text>
-      <rect x="20" y="72" width="560" height="166" rx="5" fill="#6f755d" stroke="#d3c5a5" strokeWidth="3"/>
-      {[0,1,2,3,4,5].map(i=><g key={i}><rect x={35+i*91} y={90+(i%2)*12} width="75" height="54" fill="url(#industrial-roof)" stroke="#ded5c2" strokeWidth="2"/><rect x={35+i*91} y="158" width="75" height="56" fill="#a9a89b" stroke="#ded5c2" strokeWidth="2"/></g>)}
-      <text x="300" y="230" fill="white" textAnchor="middle" fontSize="15" fontWeight="bold">เขตนิคมอุตสาหกรรมบางพลี • โรงงาน / คลังสินค้า</text>
-      <rect x="0" y="248" width="600" height="44" fill="#30383c" stroke="#e6d05b" strokeWidth="4"/><path d="M0 270H600" stroke="#f0eee4" strokeWidth="2" strokeDasharray="24 18"/><text x="300" y="265" fill="#fff" textAnchor="middle" fontSize="14" fontWeight="bold">ทางหลวง 1006 • ถนนสายหลัก</text>
-      <rect x="0" y="294" width="600" height="646" fill="#637c59"/>
-      {blocks}
-      {verticalRoads.map((x,i)=><g key={'v'+i}><rect x={x-7} y="292" width="14" height="648" fill="#343b3e"/><path d={`M${x} 292V940`} stroke="#d9d8c9" strokeWidth="1" strokeDasharray="9 8"/></g>)}
-      {horizontalRoads.map((y,i)=><g key={'h'+i}><rect x="0" y={y-7} width="600" height="14" fill="#343b3e"/><path d={`M0 ${y}H600`} stroke="#d9d8c9" strokeWidth="1" strokeDasharray="9 8"/></g>)}
-      <text x="300" y="315" fill="#fff" textAnchor="middle" fontSize="11">ซอยชุมชน • บ้านเช่า • อาคารพาณิชย์</text>
-      <rect x="0" y="950" width="600" height="42" fill="#277f91" stroke="#a4d7d8" strokeWidth="5"/><text x="300" y="977" fill="white" textAnchor="middle" fontSize="16" fontWeight="bold">คลองบางปู</text>
-      <text x="22" y="997" fill="#f6f2df" fontSize="10">แผนผังเกม • ยังรอภาพสถานที่จริงเพื่อกำหนดตำแหน่ง Landmark</text>
+      <path d="M0 25H600" stroke="#277f91" strokeWidth="34"/><path d="M0 25H600" stroke="#a4d7d8" strokeWidth="2"/>
+      <text x="300" y="31" fill="white" textAnchor="middle" fontSize="15" fontWeight="bold">คลองหัวเกลือ / แนวคลองด้านเหนือ</text>
+      <rect x="18" y="65" width="564" height="150" rx="5" fill="#6f755d" stroke="#d3c5a5" strokeWidth="3"/>
+      {[0,1,2,3,4,5,6].map(i=><g key={i}><rect x={30+i*77} y={82+(i%2)*9} width="64" height="48" fill="url(#industrial-roof)" stroke="#ded5c2" strokeWidth="2"/><rect x={30+i*77} y="143" width="64" height="55" fill="#a9a89b" stroke="#ded5c2" strokeWidth="2"/></g>)}
+      <text x="300" y="207" fill="white" textAnchor="middle" fontSize="14" fontWeight="bold">นิคมอุตสาหกรรมบางพลี • โรงงาน / คลังสินค้า</text>
+      <rect x="0" y="235" width="600" height="48" fill="#30383c" stroke="#e6d05b" strokeWidth="4"/>
+      <path d="M0 259H600" stroke="#f0eee4" strokeWidth="2" strokeDasharray="24 18"/>
+      <text x="300" y="254" fill="#fff" textAnchor="middle" fontSize="14" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
+      <rect x="0" y="286" width="600" height="642" fill="#637c59"/>
+      {residentialBlocks}
+      {[72,188,304,420,536].map((x,i)=><g key={'v'+i}><rect x={x-7} y="286" width="14" height="642" fill="#343b3e"/><path d={`M${x} 286V928`} stroke="#d9d8c9" strokeWidth="1" strokeDasharray="9 8"/></g>)}
+      {[330,412,494,576,658,740,822,904].map((y,i)=><g key={'h'+i}><rect x="0" y={y-7} width="600" height="14" fill="#343b3e"/><path d={`M0 ${y}H600`} stroke="#d9d8c9" strokeWidth="1" strokeDasharray="9 8"/></g>)}
+      <path d="M70 930 L225 278" stroke="#343b3e" strokeWidth="22" fill="none"/>
+      <path d="M70 930 L225 278" stroke="#d9d8c9" strokeWidth="2" fill="none"/>
+      <path d="M65 930 L220 278 M75 930 L230 278" stroke="#e6d05b" strokeWidth="2" fill="none"/>
+      <g transform="translate(126 690) rotate(-77)"><rect x="-49" y="-14" width="98" height="24" rx="4" fill="#1a3444" stroke="#fff" strokeWidth="1"/><text x="0" y="3" fill="white" fontSize="12" fontWeight="bold" textAnchor="middle">ถนน 3268</text></g>
+      <g><rect x="270" y="302" width="128" height="25" rx="4" fill="#244d3e" stroke="#d7e4d4"/><text x="334" y="319" fill="white" fontSize="12" textAnchor="middle">เคหะบางพลี</text></g>
+      <g><rect x="395" y="510" width="142" height="24" rx="4" fill="#244d3e" stroke="#d7e4d4"/><text x="466" y="527" fill="white" fontSize="11" textAnchor="middle">เมืองใหม่บางพลี 2</text></g>
+      <g><rect x="390" y="760" width="145" height="24" rx="4" fill="#244d3e" stroke="#d7e4d4"/><text x="462" y="777" fill="white" fontSize="11" textAnchor="middle">เมืองใหม่บางพลี 6</text></g>
+      <g><rect x="180" y="445" width="120" height="24" rx="4" fill="#526b78" stroke="#fff"/><text x="240" y="462" fill="white" fontSize="11" textAnchor="middle">ตลาดสดเคหะ</text></g>
+      <g><rect x="390" y="600" width="110" height="24" rx="4" fill="#526b78" stroke="#fff"/><text x="445" y="617" fill="white" fontSize="11" textAnchor="middle">โรงเรียน</text></g>
+      <path d="M0 958H600" stroke="#277f91" strokeWidth="42"/><path d="M0 958H600" stroke="#a4d7d8" strokeWidth="3"/>
+      <text x="300" y="965" fill="white" textAnchor="middle" fontSize="16" fontWeight="bold">คลองบางปู</text>
+      <text x="18" y="991" fill="#f6f2df" fontSize="10">แผนผังเกมอ้างอิงภาพพื้นที่จริง • สัดส่วนโดยประมาณ</text>
     </svg>
-    <div className="district-plan-legend"><span>🟫 บ้านพัก / บ้านเช่า</span><span>🟦 ตลาด / ร้านค้า</span><span>🟩 สวนสาธารณะ</span><span>⬛ ถนนและซอย</span><span>🟦 คลอง</span></div>
+    <div className="district-plan-legend"><span>🟫 บ้านพัก / อาคารพาณิชย์</span><span>🟦 ตลาด / ร้านค้า</span><span>🟩 สวน / โรงเรียน</span><span>⬛ ถนน 1006 / 3268 และซอย</span><span>🟦 คลอง</span></div>
   </div>;
 }
 

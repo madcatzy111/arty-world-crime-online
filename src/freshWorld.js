@@ -216,20 +216,50 @@ export function createFreshWorld(host) {
   }
   for(const patch of [[-110,40,145,180,mobile?850:2200],[110,120,145,220,mobile?850:2200],[-105,420,150,250,mobile?700:1800],[105,510,150,260,mobile?700:1800]])addGrassPatch(...patch);
 
-  // Kheha Bang Phli street plan: a wide east-west arterial (Route 1006),
-  // a north industrial belt, and a regular residential soi grid south of it.
-  const curbMat=mat(0x777b78,0.88),seamMat=mat(0x777974,0.98);
+  // Khaha Bang Phli reference layout: Route 1006 runs east-west above the housing estate.
+  // Route 3268 enters diagonally from the south-west and joins 1006 near the industrial edge.
   const roadMark=mat(0xe7e6d8,0.72),yellowLine=mat(0xe3c34d,0.72);
-  // Main arterial, two lanes each way, with proper shoulders and continuous sidewalks.
-  addBox(520,0.22,24,asphalt,0,-0.12,-78,scene,false);
-  addBox(520,0.24,5,concrete,0,-0.08,-94,scene,false);
-  addBox(520,0.24,5,concrete,0,-0.08,-62,scene,false);
+  const curbPaint=[0xf0eee4,0x24282b,0xc94136,0xf0eee4,0xe8c43d,0xf0eee4,0xc94136,0x24282b].map(v=>mat(v,0.86));
+  // Main arterial: Route 1006 / Bang Phli industrial frontage.
+  addBox(520,0.22,26,asphalt,0,-0.12,-78,scene,false);
+  addBox(520,0.24,4,concrete,0,-0.08,-94,scene,false);
+  addBox(520,0.24,4,concrete,0,-0.08,-62,scene,false);
   for(const z of [-90,-66])addBox(520,0.035,0.28,yellowLine,0,0.025,z,scene,false);
-  for(let x=-250;x<260;x+=12)addBox(4.4,0.025,0.16,roadMark,x,0.018,-78,scene,false);
-  // Industrial access streets north of the arterial.
-  for(const z of [-145,-205])addBox(460,0.2,9,asphalt,0,-0.13,z,scene,false);
-  for(const x of [-150,-75,0,75,150])addBox(9,0.2,135,asphalt,x,-0.13,-160,scene,false);
-  // Residential sois: evenly spaced cross streets and north-south connectors.
+  for(let x=-250;x<260;x+=13)addBox(4.5,0.025,0.16,roadMark,x,0.018,-78,scene,false);
+  // Route 3268: diagonal connector from the south-west, crossing 1006 at a broad junction.
+  function addDiagonalRoad(x1,z1,x2,z2,width,material,y=-0.12){
+    const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
+    const group=new THREE.Group();
+    group.position.set((x1+x2)/2,y,(z1+z2)/2);
+    group.rotation.y=Math.atan2(dx,dz);
+    addBox(width,0.22,length,material,0,0,0,group,false);
+    scene.add(group);
+    return {group,angle:group.rotation.y,length};
+  }
+  const route3268=addDiagonalRoad(-205,720,-102,-245,18,asphalt);
+  const diagonalSidewalk=(offset,material,width)=>{
+    const g=new THREE.Group();
+    g.position.copy(route3268.group.position);
+    g.rotation.y=route3268.angle;
+    addBox(width,0.2,route3268.length,material,offset,-0.015,0,g,false);
+    scene.add(g);
+  };
+  diagonalSidewalk(-11,concrete,2.2);
+  diagonalSidewalk(11,concrete,2.2);
+  // Double centre line on the diagonal highway, split into short road-marking segments.
+  for(let z=-230;z<700;z+=22){
+    const t=(z+245)/965;
+    const x=-102-103*t;
+    const g=new THREE.Group();
+    g.position.set(x,0.018,z);
+    g.rotation.y=route3268.angle;
+    addBox(0.18,0.025,9,yellowLine,0,0,0,g,false);
+    scene.add(g);
+  }
+  // Industrial estate access roads and warehouse service lanes north of Route 1006.
+  for(const z of [-145,-205])addBox(460,0.2,10,asphalt,0,-0.13,z,scene,false);
+  for(const x of [-150,-75,0,75,150])addBox(10,0.2,135,asphalt,x,-0.13,-160,scene,false);
+  // Residential sois south of Route 1006. The blocks remain long and narrow like the real estate.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
   for(const x of soiXs){
     addBox(9,0.2,760,asphalt,x,-0.13,345,scene,false);
@@ -242,23 +272,16 @@ export function createFreshWorld(host) {
     addBox(520,0.035,1.1,concrete,0,-0.02,z+5.05,scene,false);
     for(let x=-250;x<260;x+=18)addBox(2.6,0.025,0.12,roadMark,x,0.005,z,scene,false);
   }
-
-  // Continuous walkable sidewalks on both sides of every street, with
-  // alternating Thai curb paint patterns (white/black, red/white, yellow/white, red/black).
-  const curbPaint=[0xf0eee4,0x24282b,0xc94136,0xf0eee4,0xe8c43d,0xf0eee4,0xc94136,0x24282b].map(v=>mat(v,0.86));
+  // Painted curb blocks along the 1006 frontage and selected neighbourhood sois.
   function curbRun(horizontal,center,from,to,side,styleOffset=0){
-    const step=horizontal?4:4, count=Math.ceil((to-from)/step);
+    const step=4,count=Math.ceil((to-from)/step);
     for(let i=0;i<count;i++){
-      const p=from+i*step, len=Math.min(step,to-p);
+      const p=from+i*step,len=Math.min(step,to-p);
       const color=curbPaint[((Math.floor(p/step)+styleOffset)%curbPaint.length+curbPaint.length)%curbPaint.length];
-      if(horizontal){
-        addBox(len,0.18,0.24,color,p+len/2,0.075,center+side*5.72,scene,false);
-      }else{
-        addBox(0.24,0.18,len,color,center+side*5.72,0.075,p+len/2,scene,false);
-      }
+      if(horizontal)addBox(len,0.18,0.24,color,p+len/2,0.075,center+side*5.72,scene,false);
+      else addBox(0.24,0.18,len,color,center+side*5.72,0.075,p+len/2,scene,false);
     }
   }
-  // The four curb styles rotate by street so every soi is legible and consistent.
   curbRun(true,-78,-260,260,-1,0);curbRun(true,-78,-260,260,1,2);
   for(const z of [-145,-205])for(const side of [-1,1])curbRun(true,z,-235,235,side,z===-145?1:3);
   for(const x of [-150,-75,0,75,150])for(const side of [-1,1])curbRun(false,x,-225,-95,side,Math.abs(x/75)%4);
@@ -284,8 +307,9 @@ export function createFreshWorld(host) {
     transformer.position.set(0.38,7.1,0.34);pole.add(transformer);
     pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
   }
-  // Main road poles on both verges.
+  // Main road poles on both verges and the diagonal Route 3268 approach.
   for(let x=-240;x<=240;x+=64){addPowerPole(x,-99,0);addPowerPole(x,-57,Math.PI);}
+  for(let z=-210;z<=680;z+=105){const t=(z+245)/965;const x=-102-103*t;addPowerPole(x-13,z,route3268.angle);}
   // Every industrial lane and residential soi receives a regularly spaced row.
   for(const x of [-150,-75,0,75,150]){
     for(let z=-215;z<=-105;z+=42){addPowerPole(x-8,z,Math.PI/2);}
@@ -785,10 +809,11 @@ export function createFreshWorld(host) {
     }
     board.position.set(x,8,z);board.rotation.y=rotation;scene.add(board);
   }
-  makeThaiSign(0,72,'เคหะบางพลี','สมุทรปราการ • เขตชุมชน',0);
-  makeThaiSign(0,330,'ย่านตลาดชุมชน','ร้านค้า • อาหาร • บริการ',Math.PI);
-  makeThaiSign(-40,490,'เขตที่อยู่อาศัย','โปรดขับขี่ด้วยความระมัดระวัง',Math.PI/2);
-  makeThaiSign(40,610,'ทางไปศูนย์กลางเมือง','Arty World • City District',-Math.PI/2);
+  makeThaiSign(0,-112,'ถนน 1006','ทางหลวงสายหลัก • บางพลี',0);
+  makeThaiSign(-145,20,'ถนน 3268','ทางเชื่อมเขตเคหะบางพลี',route3268.angle);
+  makeThaiSign(0,330,'เคหะบางพลี','ตลาดชุมชน • ร้านค้า • ที่อยู่อาศัย',Math.PI);
+  makeThaiSign(-40,490,'เมืองใหม่บางพลี 2','เขตชุมชนและสถานศึกษา',Math.PI/2);
+  makeThaiSign(40,610,'เมืองใหม่บางพลี 6','เชื่อมต่อบางเสาธง',-Math.PI/2);
 
   // Player avatar: capsule-like body and head, visible immediately at spawn.
   const player = new THREE.Group();
