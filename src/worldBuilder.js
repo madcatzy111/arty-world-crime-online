@@ -200,10 +200,11 @@ function makeAsset(type,ghost=false){
       }
     }
     // Exterior architecture pass: ledges, canopies, service hardware and realistic scale cues.
+    const facadeSteel=mat(0x48555a,.42,{metalness:.52});
     if(['shop','market','service'].includes(def.kind)){
       const canopy=box(group,def.w*.96,.16,1.35,mat(type==='seven'?0x178b50:type==='bigc'?0x1958a6:type==='lotus'?0xa82c7a:0x65777b,.72),0,3.05,frontZ+.62);
       canopy.rotation.x=-.045;
-      for(const x of [-def.w*.43,def.w*.43])box(group,.12,2.8,.12,steel,x,1.55,frontZ+.72);
+      for(const x of [-def.w*.43,def.w*.43])box(group,.12,2.8,.12,facadeSteel,x,1.55,frontZ+.72);
       box(group,def.w*.22,.12,.12,trim,0,.24,frontZ+.36);
       for(const x of [-def.w*.32,def.w*.32])box(group,.12,2.25,.12,trim,x,1.15,frontZ+.08);
       if(type!=='seven'&&type!=='bigc'&&type!=='lotus'){
@@ -217,7 +218,7 @@ function makeAsset(type,ghost=false){
       }
       for(const x of [-def.w*.32,0,def.w*.32]){
         const vent=box(group,3.2,.65,2.2,mat(0x899493,.68,{metalness:.25}),x,h+.55,-def.d*.2);
-        for(let slat=0;slat<3;slat++)box(group,2.6,.06,1.7,steel,x,h+.25+slat*.18,-def.d*.2);
+        for(let slat=0;slat<3;slat++)box(group,2.6,.06,1.7,facadeSteel,x,h+.25+slat*.18,-def.d*.2);
       }
       box(group,def.w*.8,.18,2.4,mat(0x7d8582,.9),0,.12,frontZ+1.0);
     }
