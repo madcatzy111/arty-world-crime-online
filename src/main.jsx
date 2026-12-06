@@ -40,6 +40,59 @@ function BuilderThumbnail({ type }) {
   </svg>;
 }
 
+
+// Real-world Kheha Bang Phli map tiles. Imagery is served by Esri; street layer uses OSM.
+const KHEHA_MAP_ANCHOR={latitude:13.5871409,longitude:100.7809495};
+function mapTilePosition(lat,lon,zoom){
+  const n=2**zoom,rad=lat*Math.PI/180;
+  return {x:(lon+180)/360*n,y:(1-Math.asinh(Math.tan(rad))/Math.PI)/2*n};
+}
+function SatelliteMap(){
+  const [center,setCenter]=useState(KHEHA_MAP_ANCHOR);
+  const [zoom,setZoom]=useState(16);
+  const [layer,setLayer]=useState('satellite');
+  const [player,setPlayer]=useState({x:0,z:0,yaw:0});
+  const drag=useRef(null);
+  useEffect(()=>{
+    const onPos=e=>setPlayer(e.detail||{x:0,z:0,yaw:0});
+    window.addEventListener('game-map-position',onPos);
+    return()=>window.removeEventListener('game-map-position',onPos);
+  },[]);
+  const tiles=(()=>{
+    const p=mapTilePosition(center.latitude,center.longitude,zoom),bx=Math.floor(p.x),by=Math.floor(p.y),fx=p.x-bx,fy=p.y-by;
+    const out=[];
+    for(let row=0;row<5;row++)for(let col=0;col<5;col++){
+      const x=bx+col-2,y=by+row-2;
+      const url=layer==='satellite'
+        ? 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/'+zoom+'/'+y+'/'+x
+        : 'https://tile.openstreetmap.org/'+zoom+'/'+x+'/'+y+'.png';
+      out.push({key:zoom+'-'+x+'-'+y,url,left:(col-2-fx)*20+50,top:(row-2-fy)*20+50});
+    }
+    return out;
+  })();
+  const n=2**zoom,lat=KHEHA_MAP_ANCHOR.latitude-player.z/111320,lon=KHEHA_MAP_ANCHOR.longitude+player.x/(111320*Math.cos(KHEHA_MAP_ANCHOR.latitude*Math.PI/180));
+  const cp=mapTilePosition(center.latitude,center.longitude,zoom),pp=mapTilePosition(lat,lon,zoom);
+  const px=50+(pp.x-cp.x)*20,py=50+(pp.y-cp.y)*20;
+  const start=e=>{if(e.target.closest('button'))return;drag.current={x:e.clientX,y:e.clientY,lat:center.latitude,lon:center.longitude};e.currentTarget.setPointerCapture?.(e.pointerId);};
+  const move=e=>{if(!drag.current)return;const d=drag.current,metersPerPixel=Math.cos(d.lat*Math.PI/180)*40075016.686/(256*n);setCenter({latitude:d.lat+((e.clientY-d.y)*metersPerPixel/111320),longitude:d.lon-((e.clientX-d.x)*metersPerPixel)/(111320*Math.cos(d.lat*Math.PI/180))});};
+  const stop=()=>{drag.current=null;};
+  return <div className="satellite-map-shell">
+    <div className="satellite-map-view" onPointerDown={start} onPointerMove={move} onPointerUp={stop} onPointerCancel={stop} onWheel={e=>setZoom(z=>Math.max(14,Math.min(19,z+(e.deltaY<0?1:-1))))}>
+      {tiles.map(t=><img key={t.key} className="satellite-tile" draggable="false" src={t.url} alt="" style={{left:t.left+'%',top:t.top+'%'}} onError={e=>{e.currentTarget.style.opacity='.12';}}/>)}
+      <i className="map-player-large" id="map-player-large" style={{left:px+'%',top:py+'%',transform:'translate(-50%,-50%) rotate('+(-player.yaw*180/Math.PI)+'deg)'}}>▲</i>
+      <span className="map-north">N ↑</span><span className="map-scale">{zoom>=18?'0 ─── 100 m':zoom===17?'0 ─── 200 m':'0 ─── 500 m'}</span>
+      <span className="satellite-attribution">{layer==='satellite'?'Imagery © Esri, Maxar, Earthstar Geographics':'© OpenStreetMap contributors'}</span>
+    </div>
+    <div className="satellite-map-controls">
+      <button type="button" onClick={()=>setZoom(z=>Math.min(19,z+1))}>＋</button><button type="button" onClick={()=>setZoom(z=>Math.max(14,z-1))}>−</button>
+      <button type="button" onClick={()=>{setCenter(KHEHA_MAP_ANCHOR);setZoom(16);}}>⌖ กลับเคหะบางพลี</button>
+      <button type="button" className={layer==='satellite'?'selected':''} onClick={()=>setLayer('satellite')}>🛰️ ดาวเทียม</button>
+      <button type="button" className={layer==='street'?'selected':''} onClick={()=>setLayer('street')}>🗺️ ถนน</button>
+    </div>
+    <div className="map-legend"><span>🔵 ตำแหน่งผู้เล่น</span><span>ลากแผนที่เพื่อเลื่อน • ใช้ปุ่ม +/- เพื่อซูม</span></div>
+  </div>;
+}
+
 function Game() {
   const mountRef = useRef(null);
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
@@ -1738,7 +1791,8 @@ function Game() {
       if(speedNode) speedNode.textContent=drivingRef.current?String(Math.round(Math.abs(activeVehicle==='bike'?bikeVelocity:carVelocity)*3.6)):'0';
       const mapNode=document.getElementById('map-player'),largeMapNode=document.getElementById('map-player-large');
       const mx=THREE.MathUtils.clamp((player.position.x+1300)/2600*100,4,96),mz=THREE.MathUtils.clamp((player.position.z+1300)/2600*100,4,96);
-      [mapNode,largeMapNode].forEach(node=>{if(node){node.style.left=mx+'%';node.style.top=mz+'%';node.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';}});
+      if(mapNode){mapNode.style.left=mx+'%';mapNode.style.top=mz+'%';mapNode.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';}
+      if(frame%6===0)window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:player.rotation.y}}));
       if(frame%6===0&&assetLodMeshes.length){
         const px=player.position.x,pz=player.position.z;
         assetLodMeshes.forEach(mesh=>{
@@ -1862,14 +1916,9 @@ renderer.render(scene,camera);
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',builder:'SIMCITY • ADMIN BUILD MODE',time:'ควบคุมเวลาแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
-        <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>แผนที่เมืองภายในเกม • ตำแหน่งผู้เล่นแบบเรียลไทม์</small></div>
-        <div className="world-map-view" aria-label="แผนที่เมืองจำลอง">
-          <div className="map-water"/><div className="map-greenbelt"/><div className="map-road major-road-a"/><div className="map-road major-road-b"/><div className="map-road major-road-c"/><div className="map-road minor-road-a"/><div className="map-road minor-road-b"/><div className="map-road minor-road-c"/><div className="map-blocks"/>
-          <span className="map-place market-label">ตลาดชุมชน</span><span className="map-place school-label">โรงเรียน</span><span className="map-place hospital-label">ศูนย์สุขภาพ</span><span className="map-place police-label">สถานีตำรวจ</span><span className="map-place mall-label">ศูนย์การค้า</span>
-          <i className="map-player-large" id="map-player-large">▲</i><span className="map-north">N ↑</span><span className="map-scale">0 ───── 250 m</span>
-        </div>
-        <div className="map-legend"><span>🔵 ตำแหน่งผู้เล่น</span><span>━ ถนนหลัก</span><span>🟩 พื้นที่สีเขียว</span></div>
-        <small className="map-disclaimer">ผังจำลองจากโครงสร้างเมืองในเกม ไม่ใช่ภาพดาวเทียมหรือข้อมูล GIS ที่สำรวจจริง</small>
+        <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>ภาพถ่ายดาวเทียม • พื้นที่จริง • ตำแหน่งผู้เล่น</small></div>
+        <SatelliteMap/>
+        <small className="map-disclaimer">ภาพดาวเทียมและแผนที่ถนนจากผู้ให้บริการภายนอก ข้อมูลภาพอาจไม่ใช่ภาพปัจจุบันแบบเรียลไทม์</small>
       </div>}
       {panel==='graphics' && <div className="panel-content graphics-settings"><div className="info-card"><b>🎮 กราฟิกแบบปรับตามกำลังเครื่อง</b><p>อุปกรณ์: RAM โดยประมาณ {navigator.deviceMemory||'ไม่เปิดเผย'} GB • การตั้งค่า Auto จะเลือกคุณภาพตามข้อมูลที่เบราว์เซอร์รายงาน ซึ่งอาจไม่ตรงกับ RAM จริง</p></div><div className="panel-grid">{[['auto','⚙️','อัตโนมัติ'],['low','📱','Low • RAM 2GB'],['balanced','🏙️','Balanced • RAM 3–4GB'],['high','✨','High • RAM 6–8GB']].map(([mode,icon,label])=><button key={mode} className={graphicsMode===mode?'selected':''} onClick={()=>setGraphicsMode(mode)}><b>{icon}</b>{label}{graphicsMode===mode?' ✓':''}</button>)}</div><div className="info-card"><b>ระบบ Adaptive Quality</b><p>ปรับความละเอียดการเรนเดอร์ เงา และระยะหมอกตามโปรไฟล์ • เครื่อง RAM 2GB จะถูกจำกัด High เพื่อป้องกันอาการหน่วงและหน่วยความจำเต็ม</p><small>โหมดปัจจุบัน: {graphicsMode==='auto'?'Auto':graphicsMode.toUpperCase()}</small></div></div>}
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}{isGameAdmin&&<button onClick={()=>setPanel('time')}><b>🕒</b>ควบคุมเวลาแอดมิน</button>}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
