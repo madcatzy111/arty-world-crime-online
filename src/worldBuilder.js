@@ -425,6 +425,15 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets,...landmarkCityAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
+  const resolveEditorRoot=node=>{
+    let current=node;
+    while(current){
+      if(current.userData?.editorRoot)return current.userData.editorRoot;
+      if(current.userData?.builderObject||current.userData?.editorSelectable)return current;
+      current=current.parent;
+    }
+    return null;
+  };
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();};
   const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;gizmoRoot.visible=false;drag=null;announceSelection();}};
   const setView=e=>{topDown=!!e.detail?.topDown;};
@@ -453,10 +462,9 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
       }
     }
     const point=getPoint(e);if(!point)return;e.preventDefault();e.stopImmediatePropagation();renderer.domElement.setPointerCapture?.(e.pointerId);
-    const hitObject=raycaster.intersectObjects(pickRoots(),true).find(h=>h.object.userData?.builderPick||h.object.parent?.userData?.builderObject||h.object.parent?.parent?.userData?.builderObject||h.object.parent?.userData?.editorRoot);
+    const hitObject=raycaster.intersectObjects(pickRoots(),true).find(h=>resolveEditorRoot(h.object));
     if(hitObject){
-      let root=hitObject.object.userData?.editorRoot||hitObject.object;
-      while(root.parent&&!root.userData.builderObject&&!root.userData.editorSelectable)root=root.parent;
+      let root=resolveEditorRoot(hitObject.object);
       if(root.userData.editorProxy)root=root.userData.editorRoot;
       selected=root;selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();announceSelection();
       drag={id:e.pointerId,mode:'move',offset:{x:root.position.x-point.x,z:root.position.z-point.z},origin:{x:root.position.x,z:root.position.z}};return;
