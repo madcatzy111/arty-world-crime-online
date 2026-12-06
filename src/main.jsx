@@ -5,6 +5,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import './style.css';
+import { createFreshWorld } from './freshWorld.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -134,6 +135,10 @@ function Game() {
   useEffect(() => {
     const host = mountRef.current;
     if (!host) return;
+    // The legacy world is retained only as a reversible fallback. The default game
+    // now boots the clean, deterministic procedural world with no remote GLB dependency.
+    const useLegacyWorld = new URLSearchParams(window.location.search).get('legacyworld') === '1';
+    if (!useLegacyWorld) return createFreshWorld(host);
     const debug3d = new URLSearchParams(window.location.search).get('debug3d') === '1';
     let debugPanel = null;
     if (debug3d) {
