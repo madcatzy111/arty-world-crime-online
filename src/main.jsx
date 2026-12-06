@@ -532,7 +532,7 @@ function Game() {
     const cityRoadXs=[];for(let axis=-720;axis<=720;axis+=45)if(Math.abs(axis)>140)cityRoadXs.push(axis);
     cityRoadXs.push(-120,-60,0,60,120);
     const cityRoadZs=[-5,95,195,295,395,495,595,695];
-    const industrialRoadXs=[];for(let axis=-700;axis<=700;axis+=230)industrialRoadXs.push(axis);
+    const industrialRoadXs=[-150,-75,0,75,150];for(let axis=-700;axis<=700;axis+=230)industrialRoadXs.push(axis);
     const industrialRoadZs=[-145,-205,-275,-300,-420,-490,-590];
     const pointToSegmentDistance=(px,pz,ax,az,bx,bz)=>{
       const dx=bx-ax,dz=bz-az,lenSq=dx*dx+dz*dz||1;
@@ -541,12 +541,14 @@ function Game() {
     };
     const roadFootprintBlocked=(x,z,halfW,halfD,margin=1.5)=>{
       if(Math.abs(z+78)<halfD+19.7+margin)return true;
-      if(cityRoadXs.some(axis=>Math.abs(x-axis)<halfW+6+margin))return true;
-      if(cityRoadZs.some(axis=>Math.abs(z-axis)<halfD+6+margin))return true;
-      if(industrialRoadXs.some(axis=>Math.abs(x-axis)<halfW+6+margin))return true;
-      if(industrialRoadZs.some(axis=>Math.abs(z-axis)<halfD+6+margin))return true;
+      if(cityRoadXs.some(axis=>Math.abs(x-axis)<halfW+5.6+margin))return true;
+      if(cityRoadZs.some(axis=>Math.abs(z-axis)<halfD+5.6+margin))return true;
+      if(industrialRoadXs.some(axis=>Math.abs(x-axis)<halfW+5+margin))return true;
+      if(industrialRoadZs.some(axis=>Math.abs(z-axis)<halfD+5+margin))return true;
       if(pointToSegmentDistance(x,z,-850,1250,-115,-260)<12+Math.hypot(halfW,halfD)+margin)return true;
       if([-245,735].some(axis=>Math.abs(z-axis)<halfD+20+margin))return true;
+      const mappedCanal=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
+      for(let i=0;i<mappedCanal.length-1;i++)if(pointToSegmentDistance(x,z,...mappedCanal[i],...mappedCanal[i+1])<17+Math.hypot(halfW,halfD)+margin)return true;
       return false;
     };
     const isBuildingSiteClear=(x,z,w,d,margin=3)=>{
@@ -1563,7 +1565,7 @@ function Game() {
       const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
       const isBuilding=!['road','plaza','streetlight','fence','water','parking'].includes(target.userData.type);
-      if(isBuilding&&roadFootprintBlocked(target.position.x,target.position.z,rw,rd,2))return false;
+      if(isBuilding&&roadFootprintBlocked(target.position.x,target.position.z,rw,rd,0.5))return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
       if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
       for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
