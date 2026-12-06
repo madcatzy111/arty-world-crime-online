@@ -91,9 +91,12 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
       <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-850)+' '+mapY(1250)+'L'+mapX(-115)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="19" fill="none"/>
-      <path d={'M'+mapX(-850)+' '+mapY(1250)+'L'+mapX(-115)+' '+mapY(-260)} stroke="#343b40" strokeWidth="15" fill="none"/>
-      <text x={mapX(-505)} y={mapY(535)} fill="#fff" fontSize="16" fontWeight="bold" transform={'rotate(-64 '+mapX(-505)+' '+mapY(535)+')'}>ถนน 3268</text>
+      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
+      <path d={'M'+mapX(-925)+' '+mapY(1250)+'L'+mapX(-925)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
+      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(-925)+' '+mapY(z)+'H'+mapX(-750)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
+      <path d={'M'+mapX(-925)+' '+mapY(-78)+'H'+mapX(-900)} stroke="#343b40" strokeWidth="9" fill="none"/>
+      <text x={mapX(-925)+12} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลักด้านนอก</text>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#258ca0" strokeWidth="18" fill="none"/>
       <path d={'M0 '+mapY(-245)+'H1000'} stroke="#9bd7df" strokeWidth="1.8" fill="none"/>
       <text x="500" y={mapY(-245)-10} fill="#e7ffff" fontSize="14" fontWeight="bold" textAnchor="middle">คลองหัวเกลือ • คลองด้านเหนือ</text>
