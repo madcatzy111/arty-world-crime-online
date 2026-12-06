@@ -1093,6 +1093,8 @@ export function createFreshWorld(host) {
   }
   function makeSidecarVendor(x,z,label,color,rotation=0){
     const g=new THREE.Group(),cartMat=mat(color,0.55),wheelMat=mat(0x1b1d1f,0.98);
+    // A small recessed paved lay-by keeps the cart's footprint defined and off the walking line.
+    addBox(4.8,0.08,3.8,mat(0xb8b9b2,0.96),0,-0.035,0,g,false);
     addBox(2.5,1.15,1.75,cartMat,0,1.15,0,g,false);
     addBox(2.35,0.14,1.62,mat(0xddd6c5),0,1.8,0,g,false);
     addBox(2.85,0.18,2.05,mat(0xe7d7ae),0,3.1,0,g,false);
@@ -1119,7 +1121,8 @@ export function createFreshWorld(host) {
     for(let i=0;i<=count;i++)addBox(0.12,0.035,9,roadMark,x-count*spacing/2+i*spacing,0.045,z,scene,false);
     for(let i=0;i<count;i++)makeMotorcycle(x-count*spacing/2+(i+0.5)*spacing,z,0,(i%3===0)?0x234f75:0x292d31);
   }
-  makeParkingBay(202.5,269,5,3.2);
+  // Keep the 7-Eleven entrance apron clear; place motorcycles in a side bay instead of across the doors.
+  makeParkingBay(231,269,5,3.2);
   makeParkingBay(382.5,382,7,3.5);
   makeParkingBay(-382.5,582,7,3.5);
   // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
@@ -1276,10 +1279,12 @@ export function createFreshWorld(host) {
   ])makeSidecarVendor(x,z,label,color,Math.PI/2);
 
   // Marked motorcycle parking clusters beside the added shops, markets and transit bays.
+  // Distributed motorcycle bays are offset to the sides of shopfronts and terminal shelters.
+  // This leaves automatic doors, vendor lay-bys and pedestrian approaches unobstructed.
   for(const [x,z,count] of [
-    [-202.5,269,6],[562.5,569,6],[-562.5,669,6],[382.5,169,6],
-    [-382.5,278,6],[202.5,578,6],[427.5,272,5],[472.5,572,5],
-    [-652.5,378,5],[652.5,278,5]
+    [-172.5,269,6],[592.5,569,6],[-532.5,669,6],[412.5,169,6],
+    [-347.5,278,6],[232.5,578,6],[427.5,286,5],[502.5,572,5],
+    [-620,378,5],[690,278,5]
   ])makeParkingBay(x,z,count,3.1);
 
   function makeLamp(x,z) {
