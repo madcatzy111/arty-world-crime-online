@@ -525,20 +525,22 @@ export function createFreshWorld(host) {
   }
   // Route 3268 is now an outer arterial, offset west of the built-up plan.
   // Short access links reconnect it to Route 1006 and the residential edge without cutting through lots.
-  const route3268=addDiagonalRoad(-925,1250,-925,-260,28,asphalt);
+  const route3268=addDiagonalRoad(-980,1250,-820,-260,28,asphalt);
   for(let z=-245;z<1240;z+=22){
-    const x=-925;
+    const t=(1250-z)/1510,x=-980+160*t;
     const g=new THREE.Group();
     g.position.set(x,0.018,z);
     g.rotation.y=route3268.angle;
     addBox(0.18,0.025,9,yellowLine,0,0,0,g,false);
     scene.add(g);
   }
-  const route3268Links=[95,295,495,695];
-  for(const z of route3268Links){
-    const link=makeEditableMapGroup('ทางเชื่อมถนน 3268 เข้าเมือง','route-3268-link-'+z,-837.5,z);
-    addBox(175,0.2,10,asphalt,0,-0.13,0,link,false);
-    for(let x=-917;x<-755;x+=18)addBox(2.8,0.025,0.12,roadMark,x+837.5,0.005,0,link,false);
+  // Short feeder roads meet the eastern shoulder and enter the urban grid at separate junctions.
+  for(const z of [95,295,495,695]){
+    const routeX=-980+160*((1250-z)/1510),startX=routeX+14,endX=-750;
+    const width=endX-startX,centerX=(startX+endX)/2;
+    const link=makeEditableMapGroup('ทางเชื่อมถนน 3268 เข้าเมือง','route-3268-link-'+z,centerX,z);
+    addBox(width,0.2,10,asphalt,0,-0.13,0,link,false);
+    for(let x=startX+12;x<endX;x+=18)addBox(2.8,0.025,0.12,roadMark,x-centerX,0.005,0,link,false);
   }
   const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',-912.5,-78);
   addBox(25,0.2,12,asphalt,0,-0.13,0,route3268MainLink,false);
@@ -1512,14 +1514,14 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=10.5;
+    let nearest=null,nearestDistance=14;
     for(const vehicle of driveableVehicles){
       if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
     if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 10 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
@@ -1703,7 +1705,7 @@ export function createFreshWorld(host) {
       model.userData.lodManaged=true;
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
-        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?360:620) : (mobile ? 210 : 300);
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
       const maxViewDistance=model.userData.maxViewDistance;
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
@@ -2558,7 +2560,7 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if(e.code==='KeyE'||String(e.key||'').toLowerCase()==='e'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;};
   const onFreshAction=e=>{
     const {action,down=true}=e.detail||{};
@@ -2731,7 +2733,8 @@ export function createFreshWorld(host) {
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
-      const steering=turn*1.22*(0.16+0.84*speedFactor)*(vehicleSpeed<-.15?-1:1);
+      const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
+      const steering=turn*(isMotorcycle?1.48:1.12)*(0.2+0.8*speedFactor)*(vehicleSpeed<-.15?-1:1);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
@@ -2743,7 +2746,7 @@ export function createFreshWorld(host) {
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       if(vehicleHit){vehicleSpeed*=-.16;vehicleLateralSpeed*=-.22;}
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
-      activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*.075,4.2,dt);
+      activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
       activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028,3.5,dt);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
@@ -2761,12 +2764,12 @@ export function createFreshWorld(host) {
       if(inputLength>0.001){
         const targetHeading=Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-13.5*dt));
+        playerYaw+=headingDelta*(1-Math.exp(-10.5*dt));
       }
       direction.set(moveX,0,moveZ);
-      const targetVelocity=direction.multiplyScalar(moveSpeed);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
-      const response=inputLength>0.001?13.5:7.2;
+      const targetVelocity=direction.multiplyScalar(moveSpeed*analogMagnitude);
+      const response=inputLength>0.001?10.5:8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(inputLength<=0.001&&playerVelocity.lengthSq()<0.0025)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
