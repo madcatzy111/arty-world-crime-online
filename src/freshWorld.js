@@ -314,7 +314,7 @@ export function createFreshWorld(host) {
       const styled=sourceMaterials.map(source=>{
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
-        const label=((node.name||'')+' '+(source.name||'')).toLowerCase();
+        const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
         // Tint the base color even when a GLB includes a white/neutral texture.
         // The original map remains attached, so detailed source textures are preserved.
         let color=palette[index++ % palette.length];
