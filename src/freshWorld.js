@@ -19,52 +19,32 @@ export function createFreshWorld(host) {
   const cpuThreads = navigator.hardwareConcurrency || 4;
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: false,
+    antialias: !mobile,
     alpha: false,
-    powerPreference: mobile ? 'low-power' : 'high-performance',
-    precision: mobile ? 'mediump' : 'highp',
+    powerPreference: mobile ? 'high-performance' : 'high-performance',
+    precision: 'highp',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  // Low-end Android devices use a deliberately small backing buffer to prevent GPU context resets.
-  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.48 : 0.62) : Math.min(window.devicePixelRatio || 1, 0.85);
-  renderer.setPixelRatio(initialPixelRatio);
+  // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
+  const graphicsProfiles={
+    high:mobile?(mobilePerformanceTier?1.0:1.22):Math.min(window.devicePixelRatio||1,1.6),
+    balanced:mobile?0.92:1.3,
+    low:mobile?0.76:1.0,
+    auto:mobile?(mobilePerformanceTier?0.9:1.12):1.4
+  };
+  let activeGraphicsMode=window.__artyGraphicsMode||'high';
+  const getGraphicsPixelRatio=()=>graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high;
+  renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.0;
-  // The city has contact shadows on imported models; skip expensive full-scene dynamic shadow maps.
-  renderer.shadowMap.enabled = false;
+  renderer.toneMappingExposure = 1.08;
+  // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
+  renderer.shadowMap.enabled = !mobile;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
-  const ambienceButton=document.createElement('button');
-  ambienceButton.type='button';ambienceButton.textContent='🔇 เสียงเมือง: ปิด';
-  ambienceButton.setAttribute('aria-label','เปิดหรือปิดเสียงบรรยากาศเมือง');
-  ambienceButton.style.cssText='position:absolute;z-index:40;top:12px;right:12px;padding:9px 12px;border:1px solid rgba(255,255,255,.35);border-radius:999px;background:rgba(9,18,28,.78);color:#fff;font:600 12px/1.2 system-ui,sans-serif;backdrop-filter:blur(8px);cursor:pointer;touch-action:manipulation';
   if(getComputedStyle(host).position==='static')host.style.position='relative';
-  host.appendChild(ambienceButton);
-  let ambienceEnabled=false,audioContext=null,ambienceMaster=null,cityNoiseGain=null,rainNoiseGain=null;
-  const makeNoiseSource=(ctx)=>{const buffer=ctx.createBuffer(1,ctx.sampleRate*2,ctx.sampleRate),data=buffer.getChannelData(0);for(let i=0;i<data.length;i++)data[i]=(Math.random()*2-1)*0.35;const source=ctx.createBufferSource();source.buffer=buffer;source.loop=true;return source;};
-  const setupAmbience=()=>{
-    const AudioContextClass=window.AudioContext||window.webkitAudioContext;if(!AudioContextClass)return false;
-    audioContext=new AudioContextClass();ambienceMaster=audioContext.createGain();ambienceMaster.gain.value=0;ambienceMaster.connect(audioContext.destination);
-    const cityFilter=audioContext.createBiquadFilter();cityFilter.type='lowpass';cityFilter.frequency.value=420;
-    cityNoiseGain=audioContext.createGain();cityNoiseGain.gain.value=0.22;
-    const cityNoise=makeNoiseSource(audioContext);cityNoise.connect(cityFilter);cityFilter.connect(cityNoiseGain);cityNoiseGain.connect(ambienceMaster);cityNoise.start();
-    const rainFilter=audioContext.createBiquadFilter();rainFilter.type='lowpass';rainFilter.frequency.value=1900;
-    rainNoiseGain=audioContext.createGain();rainNoiseGain.gain.value=0;
-    const rainNoise=makeNoiseSource(audioContext);rainNoise.connect(rainFilter);rainFilter.connect(rainNoiseGain);rainNoiseGain.connect(ambienceMaster);rainNoise.start();
-    const distantEngine=audioContext.createOscillator(),engineGain=audioContext.createGain();distantEngine.type='sawtooth';distantEngine.frequency.value=48;engineGain.gain.value=0.012;distantEngine.connect(engineGain);engineGain.connect(ambienceMaster);distantEngine.start();
-    return true;
-  };
-  const onAmbienceClick=async()=>{
-    if(!audioContext&&!setupAmbience()){ambienceButton.textContent='เสียงไม่รองรับ';return;}
-    ambienceEnabled=!ambienceEnabled;
-    if(audioContext.state==='suspended')await audioContext.resume();
-    ambienceMaster.gain.setTargetAtTime(ambienceEnabled?0.72:0,audioContext.currentTime,0.25);
-    ambienceButton.textContent=ambienceEnabled?'🔊 เสียงเมือง: เปิด':'🔇 เสียงเมือง: ปิด';
-  };
-  ambienceButton.addEventListener('click',onAmbienceClick);
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,20),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
@@ -89,7 +69,7 @@ export function createFreshWorld(host) {
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
-  sun.castShadow = false;
+  sun.castShadow = renderer.shadowMap.enabled;
   sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
@@ -130,8 +110,8 @@ export function createFreshWorld(host) {
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
   const grass = mat(0xffffff, 1, {}, false);
-  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
-  const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
+  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
+  const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
   for(let i=0;i<(mobile?3000:18000);i++){
     const shade=Math.floor(Math.random()*48);
     grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
@@ -147,7 +127,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -157,8 +137,8 @@ export function createFreshWorld(host) {
   const buildingMats = [0xd7c8ad,0xc7d3d1,0xd6d0c3,0xc6b9a4,0xabbfc0,0xe0d6c5].map(c => mat(c));
   const roofMats = [0x626c70,0x7d5143,0x4e6470].map(c => mat(c));
   const asphaltTextureCanvas = document.createElement('canvas');
-  asphaltTextureCanvas.width = asphaltTextureCanvas.height = 1024;
-  const asphaltCtx = asphaltTextureCanvas.getContext('2d');
+  asphaltTextureCanvas.width = asphaltTextureCanvas.height = 2048;
+  const asphaltCtx = asphaltTextureCanvas.getContext('2d');asphaltCtx.scale(2,2);
   asphaltCtx.fillStyle = '#343a3d';
   asphaltCtx.fillRect(0,0,1024,1024);
   for(let i=0;i<(mobile?5000:26000);i++){
@@ -192,7 +172,7 @@ export function createFreshWorld(host) {
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
-  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   asphalt.map=asphaltTexture;
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
@@ -201,8 +181,8 @@ export function createFreshWorld(host) {
   asphalt.bumpScale=0.022;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
-  concreteCanvas.width=concreteCanvas.height=512;
-  const concreteCtx=concreteCanvas.getContext('2d');
+  concreteCanvas.width=concreteCanvas.height=1024;
+  const concreteCtx=concreteCanvas.getContext('2d');concreteCtx.scale(2,2);
   concreteCtx.fillStyle='#aaa9a2';concreteCtx.fillRect(0,0,512,512);
   for(let i=0;i<(mobile?1800:9000);i++){
     const shade=100+Math.floor(Math.random()*75);
@@ -217,15 +197,15 @@ export function createFreshWorld(host) {
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
   concreteTexture.repeat.set(1,10);
-  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   concrete.map=concreteTexture;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
   function getFacadeTexture(variant=0){
     const key=variant%6;
     if(facadeTextureCache.has(key))return facadeTextureCache.get(key);
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=1024;
-    const ctx=canvas.getContext('2d');
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=2048;
+    const ctx=canvas.getContext('2d');ctx.scale(2,2);
     const palettes=[
       ['#aeb6b5','#d7d1c6'],['#9baeb7','#d2d8d6'],['#bcae9b','#e4d7c4'],
       ['#8d999c','#c5ccca'],['#b7b8b0','#e0ded5'],['#a58f80','#d2bba6']
@@ -255,7 +235,7 @@ export function createFreshWorld(host) {
     ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
     facadeTextureCache.set(key,texture);
     return texture;
   }
@@ -816,9 +796,11 @@ export function createFreshWorld(host) {
       residentialLots.push([x,z,kind,buildingIndex++]);
     }
   }
+  // Reserve the chosen central blocks for paired, higher-detail imported Thai homes.
+  const detailedInfillLots=new Set(['-90:45','-90:145','-30:245','30:345','90:445','90:545','-30:645']);
   // Leave imported GLB landmark parcels clear so no duplicate procedural buildings overlap them.
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245']);
-  for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)){
+  for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)&&!detailedInfillLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
     // Secondary house lots stay on the same parcel centreline and are spaced down-block
     // far enough to keep their footprints clear of the primary home and adjacent landmark assets.
@@ -990,10 +972,15 @@ export function createFreshWorld(host) {
     {x:202.5,z:645,rx:24,rz:28},
     {x:652.5,z:245,rx:24,rz:29},{x:-652.5,z:545,rx:24,rz:29}
   ];
+  const importedResidentialPlots=new Set([
+    '-705.8:35','-599.2:135','-435.8:235','-329.2:335','-165.8:435',
+    '165.8:535','329.2:635','435.8:35','599.2:135','705.8:235'
+  ]);
   const housePlots=[];
   for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,82]){
     const z=block+offset,px=x+side*14.2;
     if(amenityParcels.some(p=>Math.abs(px-p.x)<p.rx&&Math.abs(z-p.z)<p.rz))continue;
+    if(importedResidentialPlots.has(px.toFixed(1)+':'+z))continue;
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
     housePlots.push({x:px,z,side,shop});
   }
@@ -1303,7 +1290,89 @@ export function createFreshWorld(host) {
     });
   }
 
-  let playerMixer=null,playerWalkAction=null,playerWalkBones=[];
+  let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle',playerWalkBones=[];
+  let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0;
+  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
+    const targetBones=new Map();
+    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
+    const tracks=[];
+    for(const track of sourceClip.tracks){
+      const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
+      if(!match)continue;
+      const path=match[1],property=match[2];
+      const bracket=path.match(/\[([^\]]+)\]$/);
+      const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
+      const targetName=targetBones.get(normalizeBoneName(sourceBone));
+      if(!targetName)continue;
+      // Keep locomotion in place; the game controller owns world-space translation and jumping.
+      if(property==='position'&&/hips|pelvis|root/i.test(targetName))continue;
+      const cloned=track.clone();cloned.name=targetName+'.'+property;tracks.push(cloned);
+    }
+    if(tracks.length<6){
+      console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
+      return null;
+    }
+    return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+  }
+  function setPlayerAction(name,oneShot=false,fade=0.16){
+    if(!playerMixer)return;
+    const action=playerActions[name]||playerActions.idle||playerActions.walk;
+    if(!action)return;
+    if(activePlayerAction===action){
+      if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
+      return;
+    }
+    const previous=activePlayerAction;
+    action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
+    action.fadeIn(fade).play();
+    if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
+    activePlayerAction=action;activePlayerActionName=name;
+  }
+  async function loadPlayerAnimationSet(avatar){
+    try{
+      const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
+      if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
+      const manifest=await response.json();
+      const files=manifest.files||[];
+      const specs=[
+        ['idle',[/^Idle_relaxed$/i,/idle/i]],
+        ['walk',[/^Walk_forwards$/i,/walk/i]],
+        ['run',[/^Run_jog_forwards$/i,/run|sprint/i]],
+        ['sprint',[/^Run_sprint$/i,/sprint|run/i]],
+        ['jumpTakeoff',[/^Jump_take_off$/i,/jump.*take.?off/i]],
+        ['jumpAir',[/^Jump_in_the_air$/i,/jump.*air/i]],
+        ['jumpLand',[/^Jump_landing$/i,/jump.*land/i]],
+        ['jump',[/^Jump_take_off$/i,/jump/i]],
+        ['punch',[/^Punch_jab_left_2$/i,/punch|jab|cross|hook/i]],
+        ['cover',[/^Block_with_the_sword$/i,/block|guard/i]],
+        ['crouch',[/^Idle_crouching$/i,/crouch/i]]
+      ];
+      playerMixer=new THREE.AnimationMixer(avatar);
+      const loaded=await Promise.all(specs.map(async([key,patterns])=>{
+        const file=patterns.map(pattern=>files.find(entry=>pattern.test(entry.name)&&!/mannequin|character/i.test(entry.name))).find(Boolean);
+        if(!file)return [key,null];
+        const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
+        const sourceClip=(gltf.animations||[]).find(clip=>patterns.some(pattern=>pattern.test(clip.name)))||(gltf.animations||[])[0];
+        if(!sourceClip)return [key,null];
+        const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
+        return [key,clip];
+      }));
+      for(const [key,clip] of loaded)if(clip)playerActions[key]=playerMixer.clipAction(clip);
+      if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
+      if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
+      if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
+      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      if(!playerActions.jump&&!playerActions.jumpTakeoff)playerActions.jump=playerActions.jumpAir||playerActions.jumpLand;
+      if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      if(playerActions.idle)setPlayerAction('idle',false,0);
+      console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
+    }catch(error){
+      playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
+      console.warn('[ArtyWorld] CC0 animation set unavailable; procedural locomotion fallback active:',error);
+    }
+  }
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
     const heroFile='mint/pedestrian.glb';
@@ -1313,15 +1382,14 @@ export function createFreshWorld(host) {
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
-      const heroClips=modelAnimations.get(preferredHero?heroFile:fallbackFile)||[];
-      const walkClip=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
-      if(walkClip){playerMixer=new THREE.AnimationMixer(avatar);playerWalkAction=playerMixer.clipAction(walkClip);playerWalkAction.play();playerWalkAction.paused=true;}
+      // Ignore any legacy walk clip embedded in the old hero model; use the new CC0 action set.
       avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/i.test(node.name)?0:Math.PI});});
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
       hair.visible=false;
       player.add(avatar);
+      loadPlayerAnimationSet(avatar);
       console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (1.82m)':'Kenney fallback (1.82m)');
     }
     if (!modelLoadActive) return;
@@ -1349,7 +1417,26 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2],
       // Two distinct CC0 house models fill reserved residential parcels for less repetition.
       ['quaternius/house-1.glb',-90,245,7.8,Math.PI],
-      ['quaternius/house-2.glb',90,245,7.8,0]
+      ['quaternius/house-2.glb',90,245,7.8,0],
+      // Replace seven empty-looking central lawn parcels with paired high-detail Thai homes.
+      ['mint/thai-stilt-house.glb',-105,45,8.2,0],['mint/thai-stilt-house.glb',-75,45,8.2,Math.PI],
+      ['mint/apartment.glb',-105,145,18,0],['mint/thai-stilt-house.glb',-75,145,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-45,245,8.2,0],['mint/storefront-row.glb',-15,245,7.8,Math.PI],
+      ['mint/thai-stilt-house.glb',15,345,8.2,0],['mint/apartment.glb',45,345,18,Math.PI],
+      ['mint/thai-stilt-house.glb',75,445,8.2,0],['mint/storefront-row.glb',105,445,7.8,Math.PI],
+      ['mint/apartment.glb',75,545,18,0],['mint/thai-stilt-house.glb',105,545,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-45,645,8.2,0],['mint/thai-stilt-house.glb',-15,645,8.2,Math.PI],
+      // High-detail Thai homes are distributed across outer sois to replace isolated empty lawn plots.
+      ['mint/thai-stilt-house.glb',-705.8,35,8.2,0],
+      ['mint/thai-stilt-house.glb',-599.2,135,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-435.8,235,8.2,0],
+      ['mint/thai-stilt-house.glb',-329.2,335,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',-165.8,435,8.2,0],
+      ['mint/thai-stilt-house.glb',165.8,535,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',329.2,635,8.2,0],
+      ['mint/thai-stilt-house.glb',435.8,35,8.2,Math.PI],
+      ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
+      ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -1414,10 +1501,11 @@ export function createFreshWorld(host) {
     const vehicles = [
       ['mint/sedan.glb',-145,-84,4.45,Math.PI/2,true],
       ['mint/sedan.glb',95,-72,4.45,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',-13,18,4.1,Math.PI/2,true],
-      ['kenney/vehicles/k-car-police.glb',145,-84,4.35,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-suv.glb',-90,395,4.5,Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',90,595,4.35,-Math.PI/2,true],
+      // Use textured PBR hero vehicles instead of the former low-poly traffic stand-ins.
+      ['mint/sedan.glb',-13,18,4.45,Math.PI/2,true],
+      ['mint/police-car.glb',145,-84,4.45,-Math.PI/2,true],
+      ['mint/sedan.glb',-90,395,4.45,Math.PI/2,true],
+      ['mint/pickup.glb',90,595,5.1,-Math.PI/2,true],
       ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
       ['mint/police-car.glb',30,495,4.45,Math.PI/2,true]
@@ -1530,7 +1618,7 @@ export function createFreshWorld(host) {
     g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
   }
 
-  // 7-Eleven, Big C and Lotus's are recognisable low-poly storefront models with branded fascia.
+  // 7-Eleven, Big C and Lotus's use detailed imported PBR storefront models with branded fascia.
   makeModelRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
   makeModelRetailAnchor(382.5,345,30,58,'BIG C',0xe6b92f,'SUPERCENTER','supermarket');
   makeModelRetailAnchor(-382.5,545,30,58,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
@@ -1856,8 +1944,15 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
-  const onKeyUp=e=>{keys[e.code]=false;};
+  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;};
+  const onFreshAction=e=>{
+    const {action,down=true}=e.detail||{};
+    if(action==='jump'){if(down)keys.Space=true;return;}
+    if(action==='punch'){if(down)keys.ActionPunch=true;return;}
+    if(action==='cover'){keys.ActionCover=!!down;return;}
+    if(action==='crouch'){keys.ActionCrouch=!!down;}
+  };
   // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
   const touchMove={x:0,y:0};
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
@@ -1867,6 +1962,7 @@ export function createFreshWorld(host) {
   window.addEventListener('game-fresh-input',onFreshInput);
   window.addEventListener('game-fresh-touch',onFreshTouch);
   window.addEventListener('game-fresh-run',onFreshRun);
+  window.addEventListener('game-fresh-action',onFreshAction);
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
@@ -1905,12 +2001,21 @@ export function createFreshWorld(host) {
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;if(rainNoiseGain&&audioContext)rainNoiseGain.gain.setTargetAtTime(rainActive ? 0.34 : 0,audioContext.currentTime,.6);};
+  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;};
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
     camera.aspect=w/h;camera.updateProjectionMatrix();renderer.setSize(w,h);
   };
+  const onGraphicsChange=e=>{
+    activeGraphicsMode=e.detail?.mode||'high';
+    renderer.setPixelRatio(getGraphicsPixelRatio());
+    renderer.shadowMap.enabled=!mobile&&activeGraphicsMode==='high';
+    sun.castShadow=renderer.shadowMap.enabled;
+    renderer.shadowMap.needsUpdate=true;
+    resize();
+  };
+  window.addEventListener('game-graphics-change',onGraphicsChange);
   resize();
   const observer=typeof ResizeObserver!=='undefined'?new ResizeObserver(resize):null;
   if(observer)observer.observe(host);else window.addEventListener('resize',resize);
@@ -1995,8 +2100,9 @@ export function createFreshWorld(host) {
     }
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
-    const sprint=keys.ShiftLeft||keys.ShiftRight;
-    const moveSpeed=sprint?13:6.2;
+    const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
+    const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
+    const moveSpeed=isCrouching?2.0:isCovering?1.4:sprint?13:6.2;
     const turnRate=2.55;
     if(activeVehicle){
       // Vehicle dynamics: gradual throttle, stronger service braking, rolling resistance,
@@ -2036,8 +2142,24 @@ export function createFreshWorld(host) {
       }
       speed=planarSpeed;
     }
-    // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
-    player.position.y = -0.1;
+    // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
+    landingCooldown=Math.max(0,landingCooldown-dt);
+    if(!activeVehicle&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
+      keys.Space=false;isGrounded=false;jumpVelocity=7.25;jumpAnimationElapsed=0;
+      setPlayerAction(playerActions.jumpTakeoff?'jumpTakeoff':'jump',true,0.08);
+    }
+    if(!isGrounded){
+      jumpAnimationElapsed+=dt;
+      if(jumpAnimationElapsed>0.16&&playerActions.jumpAir&&activePlayerActionName!=='jumpAir')setPlayerAction('jumpAir',false,0.1);
+      jumpVelocity-=19.5*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
+      if(jumpHeight<=0){
+        isGrounded=true;jumpVelocity=0;
+        if(playerActions.jumpLand){setPlayerAction('jumpLand',true,0.08);landingCooldown=Math.max(0.3,playerActions.jumpLand.getClip().duration||0.45);}
+        else setPlayerAction('idle',false,0.12);
+      }
+    }
+    // Ground-following safety: preserve a natural foot contact point on every frame.
+    player.position.y=-0.1+jumpHeight;
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
@@ -2047,23 +2169,36 @@ export function createFreshWorld(host) {
     player.rotation.x=THREE.MathUtils.damp(player.rotation.x,sprint&&speed>.8?.035:0,7,dt);
     const isWalking=gaitAmount>0.03;
     walkPhase+=dt*(sprint?10.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
-    if(playerMixer&&playerWalkAction){
-      playerMixer.update(dt);
-      playerWalkAction.paused=!isWalking;
-      playerWalkAction.timeScale=(sprint?1.12:0.92)*THREE.MathUtils.clamp(speed/2.6,0.45,1.45);
+    punchCooldown=Math.max(0,punchCooldown-dt);
+    if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle){
+      keys.ActionPunch=false;
+      setPlayerAction('punch',true,0.07);
+      punchCooldown=Math.max(0.58,playerActions.punch?.getClip().duration||0.72);
     }
-    if(!playerMixer&&playerWalkBones.length){
+    if(playerMixer){
+      if(isGrounded){
+        if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
+        else if(keys.ActionCover)setPlayerAction('cover');
+        else if(keys.ActionCrouch)setPlayerAction('crouch');
+        else if(punchCooldown>0&&activePlayerActionName==='punch'){}
+        else if(isWalking)setPlayerAction(sprint?'sprint':'walk');
+        else setPlayerAction('idle');
+      }
+      playerMixer.update(dt);
+      if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/3.1,0.72,1.25);
+      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
+      if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
+    }else if(playerWalkBones.length){
+      // Emergency fallback only if the downloaded CC0 clip set cannot be loaded on this device.
       for(const item of playerWalkBones){
         const name=(item.bone.name||'').toLowerCase();
-        const arm=/arm|forearm/i.test(name);
-        const leg=/leg|thigh|calf|shin|foot/i.test(name);
-        const swing=Math.sin(walkPhase+(item.phase||0));
-        const amount=arm?0.30:leg?0.46:0.12;
+        const arm=/arm|forearm/i.test(name),leg=/leg|thigh|calf|shin|foot/i.test(name);
+        const swing=Math.sin(walkPhase+(item.phase||0)),amount=arm?0.22:leg?0.38:0.08;
         item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x+(arm?-swing:swing)*amount*gaitAmount,12,dt);
       }
     }
-    // Gentle body bob makes footfalls feel weighted; it returns smoothly to rest.
-    if(player.children.length)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.035*gaitAmount:0);
+    // Small, weighted footfall bounce; jump height is owned by the jump controller above.
+    if(player.children.length&&isGrounded)player.position.y=-0.1+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
@@ -2142,11 +2277,10 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-fresh-input',onFreshInput);
     window.removeEventListener('game-fresh-touch',onFreshTouch);
     window.removeEventListener('game-fresh-run',onFreshRun);
+    window.removeEventListener('game-fresh-action',onFreshAction);
     window.removeEventListener('game-fresh-release',onFreshRelease);
     window.removeEventListener('game-weather-change',onWeatherChange);
-    ambienceButton.removeEventListener('click',onAmbienceClick);
-    if(audioContext){audioContext.close().catch(()=>{});audioContext=null;}
-    if(ambienceButton.parentNode)ambienceButton.parentNode.removeChild(ambienceButton);
+    window.removeEventListener('game-graphics-change',onGraphicsChange);
     renderer.domElement.removeEventListener('pointerdown',onPointerDown);
     renderer.domElement.removeEventListener('pointermove',onPointerMove);
     renderer.domElement.removeEventListener('pointerup',onPointerUp);
