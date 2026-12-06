@@ -251,6 +251,13 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     {id:8110,type:'school',x:-517.5,z:545,source:'seed'},
     {id:8111,type:'sportsfield',x:150,z:645,source:'seed'}
   ];
+  // High-visibility landmarks added with new IDs so old local deletions cannot hide them.
+  // The southern stadium parcel replaces four ordinary houses in the matching reserved block.
+  const landmarkCityAssets=[
+    {id:8401,type:'seven',x:382.5,z:45,source:'seed'},
+    {id:8402,type:'sportsfield',x:450,z:1305,source:'seed'},
+    {id:8403,type:'parking',x:450,z:1343,source:'seed'}
+  ];
   // Populate the reserved inner-city blocks with every major Admin Building category.
   // The two columns sit between the residential road grid and the outer shop-house blocks.
   const cityFillAssets=[
@@ -315,7 +322,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     }
   }
   const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>Number(item.id)));
-  for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
+  for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets,...landmarkCityAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
