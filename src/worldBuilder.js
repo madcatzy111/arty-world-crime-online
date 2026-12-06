@@ -211,7 +211,8 @@ function makeAsset(type,ghost=false){
         box(group,2.2,.08,.6,linen,3.5,1.04,1.45);
         // Low central table and a warm pendant lamp make the interior legible through the doorway.
         box(group,1.45,.18,.9,timber,.25,.62,.1);
-        const pendant=new THREE.Mesh(new THREE.CylinderGeometry(.06,.34,.24,12),mat(0xffd58c,.32,{emissive:0xffc56e,emissiveIntensity:.6}));
+        const pendantMat=new THREE.MeshStandardMaterial({color:0xffd58c,roughness:.32,emissive:0xffc56e,emissiveIntensity:.6});
+        const pendant=new THREE.Mesh(new THREE.CylinderGeometry(.06,.34,.24,12),pendantMat);
         pendant.position.set(0,5.45,-1.1);group.add(pendant);
         for(const z of [-3.2,2.7])box(group,def.w*.7,.08,.12,timber,0,.16,z);
       }else if(type==='townhouse'){
@@ -274,7 +275,8 @@ function makeAsset(type,ghost=false){
       for(let slot=0;slot<5;slot++)box(group,.27,.16,.06,trim,-def.w*.31-.55+(slot%3)*.54,.55+Math.floor(slot/3)*.38,def.d*.055);
       box(group,2.8,1.0,.7,lobbyWall,def.w*.25,.72,def.d*.28);
       box(group,2.35,.1,.78,trim,def.w*.25,1.27,def.d*.28);
-      for(const x of [-def.w*.22,def.w*.22])box(group,.45,.08,.45,mat(0xffe7ad,.25,{emissive:0xffd27d,emissiveIntensity:.55}),x,h-.28,-def.d*.25);
+      const lobbyLight=new THREE.MeshStandardMaterial({color:0xffe7ad,roughness:.25,emissive:0xffd27d,emissiveIntensity:.55});
+      for(const x of [-def.w*.22,def.w*.22])box(group,.45,.08,.45,lobbyLight,x,h-.28,-def.d*.25);
       const floors=Math.floor(h/4);
       for(let floor=0;floor<floors;floor++){
         const y=floor*4+2;
