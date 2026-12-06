@@ -136,6 +136,7 @@ function Game() {
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
   const [speed, setSpeed] = useState(false);
   const [driving, setDriving] = useState(false);
+  const [autoWalk,setAutoWalk]=useState(false);
   const [panel, setPanel] = useState('');
   const [profile, setProfile] = useState(() => {
     const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
@@ -1918,7 +1919,9 @@ renderer.render(scene,camera);
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,true);};
-  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',jump:'Space'})[key]||key,false);};
+  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,false);};
+  const startAutoWalk=()=>{if(driving)return;setAutoWalk(true);input.current.forward=true;emitFreshInput('KeyW',true);setHint('กำลังเดินอัตโนมัติ • กดหยุดเพื่อหยุดเดิน');};
+  const stopAutoWalk=()=>{setAutoWalk(false);input.current.forward=false;emitFreshInput('KeyW',false);setHint('หยุดเดินแล้ว');};
   const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
   const releaseRun=e=>{e.preventDefault();e.stopPropagation();setSpeed(false);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:false}}));};
   const readAnalogStick=(clientX,clientY,element)=>{const r=element.getBoundingClientRect();const dx=clientX-(r.left+r.width/2),dy=clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy);const radius=Math.max(1,Math.min(r.width,r.height)*.38);const deadZone=radius*.14;const strength=len<=deadZone?0:Math.min(1,(len-deadZone)/(radius-deadZone));const amount=len>0?strength/len:0;touch.current.x=Math.max(-1,Math.min(1,dx*amount));touch.current.y=driving?0:Math.max(-1,Math.min(1,dy*amount));setStickVisual({x:dx*amount*0.72,y:dy*amount*0.72});emitFreshTouch();};
@@ -1930,6 +1933,7 @@ renderer.render(scene,camera);
     const releaseAll=()=>{
       input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false,jump:false};
       touch.current={x:0,y:0,active:false};
+      setAutoWalk(false);
       joystickRef.current=null;
       setSpeed(false);
       window.dispatchEvent(new Event('game-fresh-release'));
@@ -1962,6 +1966,7 @@ renderer.render(scene,camera);
       <div className="hud-right">
         <div className="world-clock-pill"><span>LOCAL TIME</span><b id="world-clock">12:00</b></div>
         <button className="wallet-pill" onClick={()=>setPanel('wallet')}><small>CASH</small><b>฿ {profile.cash.toLocaleString('th-TH')}</b></button>
+        {isGameAdmin&&<button className="admin-spawn-shortcut" aria-label="เสกรถแอดมิน" title="เสกรถแอดมิน" onClick={()=>setPanel('admin-vehicles')}>🚘</button>}
         <button className="menu-btn" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
       </div>
     </header>
@@ -1986,7 +1991,7 @@ renderer.render(scene,camera);
     </div>
     <div className="mobile-controls">
       <div className="direction-pad">
-        <div className="walking-controls free-control-stick"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick} onLostPointerCapture={stopStick}><div className="stick-knob" style={{transform:`translate(${stickVisual.x}px,${stickVisual.y}px)`}}>✥</div></div><small>{driving?'STEER • LEFT / RIGHT':'MOVE • CAMERA RELATIVE'}</small></div></div>
+        {driving?<div className="vehicle-steering"><button className="dir-btn left" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀</button><button className="dir-btn right" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶</button><small>STEER • LEFT / RIGHT</small></div>:<div className="walk-auto-controls"><button className={autoWalk?'walk-active':''} onClick={startAutoWalk}>▶<small>{autoWalk?'กำลังเดิน':'เดินอัตโนมัติ'}</small></button><button className="walk-stop" onClick={stopAutoWalk}>■<small>หยุดเดิน</small></button></div>}
       </div>
       <div className="action-zone">
         {!driving&&<div className="combat-actions">
@@ -1997,7 +2002,7 @@ renderer.render(scene,camera);
         {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{tapAction('jump');setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}
       </div>
     </div>
-    <footer className="bottom-hud"><span>ลากนิ้วด้านขวาเพื่อหมุนกล้องตามมือ • ลูกศร CAMERA บอกทิศที่กำลังหมุน</span><span>{driving?'รถ: จอยซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':'เดิน: จอยซ้ายเดินรอบทิศตามกล้อง • ปล่อยจอยแล้วหยุด • E ขึ้นรถ'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
+    <footer className="bottom-hud"><span>ลากนิ้วบนหน้าจอเพื่อหมุนมุมกล้องตามมือ</span><span>{driving?'รถ: กดซ้าย/ขวาค้างเพื่อเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':autoWalk?'เดินอัตโนมัติอยู่ • กดหยุดเพื่อหยุดเดิน':'กดเดินอัตโนมัติเพื่อเดิน • กดหยุดเพื่อหยุด • ลากหน้าจอเพื่อหมุนกล้อง'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
       <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button>{isGameAdmin&&<button onClick={()=>setPanel('admin-vehicles')}><b>🚘</b> เสกรถ</button>}
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>
