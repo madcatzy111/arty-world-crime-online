@@ -1138,6 +1138,7 @@ function Game() {
     // Optional production GLB asset pipeline. Procedural models remain as fallbacks
     // until licensed high-detail assets are added under public/assets/models/.
     const modelLoader=new GLTFLoader();
+    const modelAsset=path=>`${import.meta.env.BASE_URL}${String(path).replace(/^\\/+/, '')}`;
     const modelMixers=[];
     const playerAnimation={actions:{},active:null};
     const switchPlayerAnimation=name=>{const next=playerAnimation.actions[name]||playerAnimation.actions.idle;if(!next||next===playerAnimation.active)return;next.reset().fadeIn(.22).play();playerAnimation.active?.fadeOut(.22);playerAnimation.active=next;};
@@ -1209,12 +1210,12 @@ function Game() {
         item.mesh.clear();item.mesh.add(model);
       });
     };
-    loadOptionalModel('/assets/models/sedan.glb',gltf=>replaceTrafficModels('sedan',gltf,4.45));
-    loadOptionalModel('/assets/models/pickup.glb',gltf=>replaceTrafficModels('pickup',gltf,5.25));
-    loadOptionalModel('/assets/models/police-car.glb',gltf=>replaceTrafficModels('police',gltf,4.85));
+    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.45));
+    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.25));
+    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
-    const cc0AssetBase='/assets/models/quaternius/';
+    const cc0AssetBase=modelAsset('assets/models/quaternius/');
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
       const url=cc0AssetBase+relativePath;
       modelLoader.load(url,gltf=>{
@@ -1248,7 +1249,7 @@ function Game() {
       {x:-720,z:720,rotation:.15},{x:720,z:720,rotation:-.2},
       {x:-720,z:-720,rotation:.35},{x:720,z:-720,rotation:-.3}
     ]});
-    loadOptionalModel('/assets/models/pedestrian.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/pedestrian.glb'),gltf=>{
       pedestrians.forEach(person=>{
         const model=prepareModel(gltf.scene,{height:2.12});
         person.mesh.clear();person.mesh.add(model);
@@ -1261,7 +1262,7 @@ function Game() {
     });
     // Optional CC0 commercial shophouse strip. These models are additive;
     // existing procedural shopfronts and collision blockers remain as fallback.
-    loadOptionalModel('/assets/models/thai-shophouse.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/thai-shophouse.glb'),gltf=>{
       // Share the licensed Thai storefront asset with the RTS construction catalog.
       const shopTemplate=prepareModel(gltf.scene,{height:11});
       builderModelTemplates.shop={model:shopTemplate,height:11};
@@ -1278,7 +1279,7 @@ function Game() {
     });
     // Optional CC0 Thai village architecture pack. The procedural city remains
     // untouched; these houses appear only when the licensed GLB is supplied.
-    loadOptionalModel('/assets/models/thai-stilt-house.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/thai-stilt-house.glb'),gltf=>{
       const houseTemplate=prepareModel(gltf.scene,{height:8.2});
       builderModelTemplates.house={model:houseTemplate,height:8.2};
       const villageHomes=[[660,0,660],[690,0,660],[720,0,660]];
@@ -1291,7 +1292,7 @@ function Game() {
         buildingBlockers.push([x,z,13,13]);
       });
     });
-    loadOptionalModel('/assets/models/motorcycle.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
       const model=prepareModel(gltf.scene,{length:2.25});
       motorcycle.clear();motorcycle.add(model);
       if(gltf.animations?.length){
@@ -1301,7 +1302,7 @@ function Game() {
     });
 
     // CC0 GLB city dressing: supermarket, apartment and tropical palms.
-    loadOptionalModel('/assets/models/supermarket.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/supermarket.glb'),gltf=>{
       const marketTemplate=prepareModel(gltf.scene,{height:12});
       builderModelTemplates.supermarket={model:marketTemplate,height:12};
       const market=cloneSkinnedModel(marketTemplate);
@@ -1312,7 +1313,7 @@ function Game() {
         buildingBlockers.push([-660,540,30,26]);
       }
     });
-    loadOptionalModel('/assets/models/apartment.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/apartment.glb'),gltf=>{
       const apartmentTemplate=prepareModel(gltf.scene,{height:28});
       builderModelTemplates.apartment={model:apartmentTemplate,height:28};
       builderModelTemplates.tower={model:apartmentTemplate,height:28};
@@ -1323,7 +1324,7 @@ function Game() {
         buildingBlockers.push([660,540,30,28]);
       }
     });
-    loadOptionalModel('/assets/models/palm-tree.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/palm-tree.glb'),gltf=>{
       // Palms are grouped in the planted verge, with road and building clearance.
       [[-690,0,690],[-690,0,720],[-690,0,735],[-720,0,690]].forEach(([x,y,z],i)=>{
         if(!isBuildingSiteClear(x,z,8,8,5))return;
@@ -1334,19 +1335,19 @@ function Game() {
       });
     });
     // Extra Thai neighbourhood dressing from verified CC0 GLBs.
-    loadOptionalModel('/assets/models/street-food-cart.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/street-food-cart.glb'),gltf=>{
       const cart=prepareModel(gltf.scene,{length:3.7});
       cart.position.set(114,0,145);
       cart.rotation.y=Math.PI*.5;
       scene.add(cart);
     });
-    loadOptionalModel('/assets/models/auto-rickshaw.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/auto-rickshaw.glb'),gltf=>{
       const tukTuk=prepareModel(gltf.scene,{length:2.9});
       tukTuk.position.set(170,0,139);
       tukTuk.rotation.y=-Math.PI*.5;
       scene.add(tukTuk);
     });
-    loadOptionalModel('/assets/models/coconut-palm-tree.glb',gltf=>{
+    loadOptionalModel(modelAsset('assets/models/coconut-palm-tree.glb'),gltf=>{
       [[24,0,168],[176,0,164],[-18,0,168]].forEach(([x,y,z],i)=>{
         if(!isBuildingSiteClear(x,z,7,7,4))return;
         const palm=prepareModel(gltf.scene,{height:8.8});
