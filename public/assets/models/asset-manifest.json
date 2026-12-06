@@ -130,5 +130,59 @@
     "embeddedTextures": true,
     "preferPbr": true,
     "noCommercialGameRips": true
+  },
+  "realisticCitySet": {
+    "runtimeFolder": "/assets/models/mint/",
+    "format": "GLB (glTF 2.0 binary)",
+    "license": "CC0-1.0 Universal",
+    "textures": "Embedded PBR textures preserved by Three.js GLTFLoader",
+    "assets": {
+      "playerAndPedestrians": {
+        "file": "pedestrian.glb",
+        "source": "https://mint.gg/free-3d-models/walking-pedestrian-man",
+        "triangles": 19204,
+        "targetHeightMeters": 1.9
+      },
+      "trafficSedan": {
+        "file": "sedan.glb",
+        "source": "https://mint.gg/free-3d-models/black-sedan-car",
+        "triangles": 19884,
+        "targetLengthMeters": 4.45
+      },
+      "shopFrontage": {
+        "file": "storefront-row.glb",
+        "source": "https://mint.gg/free-3d-models/downtown-storefront-row",
+        "triangles": 19120
+      },
+      "supermarket": {
+        "file": "supermarket.glb",
+        "source": "https://mint.gg/free-3d-models/supermarket-building",
+        "triangles": 19690,
+        "targetHeightMeters": 12
+      },
+      "apartment": {
+        "file": "apartment.glb",
+        "source": "https://mint.gg/free-3d-models/apartment-tower-block",
+        "triangles": 19944,
+        "targetHeightMeters": 28
+      },
+      "thaiStiltHouse": {
+        "file": "thai-stilt-house.glb",
+        "source": "https://mint.gg/free-3d-models/thai-stilt-house",
+        "triangles": 19598,
+        "targetHeightMeters": 8.2
+      },
+      "palmTree": {
+        "file": "palm-tree.glb",
+        "source": "https://mint.gg/free-3d-models/palm-tree",
+        "triangles": 19100,
+        "targetHeightMeters": 8.5
+      }
+    },
+    "mobilePolicy": {
+      "renderPixelRatio": "Capped by reported device memory",
+      "visibilityCulling": "Per-model distance culling for buildings, vehicles, pedestrians and trees",
+      "fallback": "Procedural character and city assets remain available if an optional GLB fails to load"
+    }
   }
 }
