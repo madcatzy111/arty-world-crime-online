@@ -1637,7 +1637,7 @@ export function createFreshWorld(host) {
 
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
-    const isMintAsset=path.startsWith('mint/')||path.includes('hero/ema.glb');
+    const isMintAsset=path.startsWith('mint/');
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -1903,22 +1903,22 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
-    const heroFile='hero/ema.glb';
+    const heroFile='mint/pedestrian.glb';
     const playerSource=await loadModel(heroFile);
     if (!modelLoadActive) return;
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,1.82);
       // Use one consistent, rigged CC0 Mint hero mesh for the player; do not mix in Kenney low-poly parts.
       styleImportedModel(avatar,heroFile);
-      avatar.userData.avatarSource='THEUNSEENVULGA EMA • CC0 • 76K tris';
       activePlayerAvatar=avatar;
       player.userData.avatarModel=avatar;
       applyImportedAvatarProfile(avatar,window.__artyProfile||{});
       primitiveAvatar.visible=false;
       player.add(avatar);
-      preparePlayerRagdoll(avatar);
-      loadPlayerAnimationSet(avatar);
-      console.info('[ArtyWorld] Unified rigged player avatar ready: EMA GLB (1.82m, high-poly CC0)');
+      let avatarBoneCount=0;avatar.traverse(node=>{if(node.isBone)avatarBoneCount++;});
+      if(avatarBoneCount>=6){preparePlayerRagdoll(avatar);loadPlayerAnimationSet(avatar);}
+      else {playerMixer=null;playerActions=Object.create(null);console.info('[ArtyWorld] Mint pedestrian is a static high-detail mesh; using procedural body gait without low-poly limb overlays.');}
+      console.info('[ArtyWorld] Unified realistic CC0 player avatar ready: Mint pedestrian GLB (1.82m)');
     } else {
       console.warn('[ArtyWorld] Mint pedestrian avatar unavailable; keeping one grouped startup silhouette instead of mixing low-poly assets.');
     }
@@ -2918,7 +2918,12 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }
-    // Small, weighted footfall bounce; jump height is owned by the jump controller above.
+    // Small, weighted footfall bounce; the static high-detail hero mesh gets a subtle whole-body gait.
+    if(activePlayerAvatar&&!playerMixer){
+      activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,isWalking?Math.abs(Math.sin(walkPhase*2))*.025:0,9,dt);
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,isWalking?Math.sin(walkPhase)*.025:0,8,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,isWalking?Math.sin(walkPhase*2)*.012:0,8,dt);
+    }
     if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
