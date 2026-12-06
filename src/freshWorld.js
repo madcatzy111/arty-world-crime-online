@@ -2016,10 +2016,10 @@ export function createFreshWorld(host) {
         if(playerCurrentAction)playerCurrentAction.crossFadeTo(targetAction,0.18,false);
         targetAction.reset().play();playerCurrentAction=targetAction;
       }
-      if(playerCurrentAction)playerCurrentAction.timeScale=isWalking?(sprint?1.18:0.96)*THREE.MathUtils.clamp(speed/3.2,0.72,1.5):1;
+      if(playerCurrentAction){playerCurrentAction.paused=!isWalking&&!playerIdleAction;playerCurrentAction.timeScale=isWalking?(sprint?1.18:0.96)*THREE.MathUtils.clamp(speed/3.2,0.72,1.5):1;}
       playerMixer.update(dt);
     }
-    if(!playerMixer&&playerWalkBones.length){
+    if((!playerMixer||(!playerWalkAction&&!playerRunAction))&&playerWalkBones.length){
       for(const item of playerWalkBones){
         const name=(item.bone.name||'').toLowerCase();
         const arm=/arm|forearm/i.test(name);
