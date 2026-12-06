@@ -553,6 +553,27 @@ export function createFreshWorld(host) {
   const courtMat=mat(0x577d9b,0.85);
   addBox(17,0.08,25,courtMat,-89,-0.03,345,scene,false);
   for(const z of [333,357])addBox(17,0.04,0.16,white,-89,0.02,z,scene,false);
+  // Grounded park furniture: timber benches and lidded bins fit inside the existing park parcel.
+  const parkBenchWood=mat(0x805638,0.94),parkBenchMetal=mat(0x303a3d,0.72,{metalness:0.48});
+  for(const x of [-103,-75]){
+    const bench=new THREE.Group();
+    addBox(2.35,0.14,0.58,parkBenchWood,0,0.62,0,bench,false);
+    addBox(2.35,0.12,0.16,parkBenchWood,0,1.05,-0.2,bench,false);
+    addBox(2.35,0.12,0.16,parkBenchWood,0,0.86,-0.2,bench,false);
+    for(const side of [-1,1]){
+      addBox(0.12,0.58,0.12,parkBenchMetal,side*0.94,0.3,0,bench,false);
+      addBox(0.12,0.72,0.12,parkBenchMetal,side*0.94,0.83,-0.2,bench,false);
+    }
+    bench.position.set(x,0,345);scene.add(bench);
+  }
+  const parkBinBody=mat(0x496b68,0.86),parkBinLid=mat(0x303f40,0.74,{metalness:0.22});
+  for(const [x,z] of [[-104,325],[-74,325],[-104,365],[-74,365]]){
+    const bin=new THREE.Group();
+    addBox(0.72,0.95,0.68,parkBinBody,0,0.48,0,bin,false);
+    addBox(0.82,0.12,0.76,parkBinLid,0,1.02,0,bin,false);
+    addBox(0.34,0.08,0.05,parkBinLid,0,0.73,0.35,bin,false);
+    bin.position.set(x,0,z);scene.add(bin);
+  }
   // Market plaza and school campus markers use real ground footprints, not road space.
   addBox(34,0.12,26,concrete,88,-0.1,245,scene,false);
   addBox(32,0.1,34,concrete,-88,-0.1,545,scene,false);
