@@ -1943,19 +1943,6 @@ export function createFreshWorld(host) {
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
-    const playerSource=preferredHero || await loadModel(fallbackFile);
-    if (playerSource && modelLoadActive) {
-      const avatar=fitModel(playerSource,1.82);
-      // Use the verified external CC0 animation pack exclusively for the player avatar.
-      styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
-      body.visible=false;
-      head.visible=false;
-      hair.visible=false;
-      player.add(avatar);
-      preparePlayerRagdoll(avatar);
-      loadPlayerAnimationSet(avatar);
-      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'Mint pedestrian GLB (1.82m)':'Kenney fallback (1.82m)');
-    }
     if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
