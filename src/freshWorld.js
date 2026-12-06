@@ -286,8 +286,8 @@ export function createFreshWorld(host) {
   const signalPoleMat=mat(0x4c5558,0.72,{metalness:0.25});
   const signalHousingMat=mat(0x20272b,0.55,{metalness:0.18});
   const signalRed=mat(0xff3028,0.28,{emissive:0x7a0804,emissiveIntensity:0.65});
-  const signalAmber=mat(0xffc12e,0.3,{emissive:0x694000,emissiveIntensity:0.45});
-  const signalGreen=mat(0x38d56b,0.3,{emissive:0x075a22,emissiveIntensity:0.45});
+  const signalAmber=mat(0x62502a,0.3,{emissive:0x241700,emissiveIntensity:0.08});
+  const signalGreen=mat(0x28543a,0.3,{emissive:0x062512,emissiveIntensity:0.06});
   for(const x of [-249,-157])for(const z of [-101,-55]){
     const post=new THREE.Group();
     const pole=new THREE.Mesh(new THREE.CylinderGeometry(0.12,0.16,5.8,8),signalPoleMat);
@@ -298,6 +298,8 @@ export function createFreshWorld(host) {
       const lamp=new THREE.Mesh(new THREE.SphereGeometry(0.22,10,8),lens);
       lamp.position.set(0,y,0.34);post.add(lamp);
     }
+    // Face each signal toward the approaching traffic on Route 1006.
+    post.rotation.y=x<-203?Math.PI/2:-Math.PI/2;
     post.position.set(x,0,z);scene.add(post);
   }
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
