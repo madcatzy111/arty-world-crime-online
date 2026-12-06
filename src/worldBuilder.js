@@ -93,9 +93,20 @@ function makeAsset(type,ghost=false){
     box(group,def.w,.25,def.d,mat(COLORS.water,.2,.15),0,.1,0);
     for(let x=-def.w/2;x<=def.w/2;x+=4)box(group,.08,.04,.18,glass,x,.25,0);
   } else if(type==='park'||type==='playground'||type==='sport'){
-    box(group,def.w,.25,def.d,mat(type==='sport'?0x477c65:COLORS.green),0,.12,0);
+    const turf=mat(type==='sport'?0x477c65:0x527b43,.98);
+    box(group,def.w,.25,def.d,turf,0,.12,0);
+    if(type==='park'||type==='playground'){
+      const grassGeo=new THREE.ConeGeometry(.045,.48,5),grassMat=mat(0x67934c,.98);
+      const grassBlades=new THREE.InstancedMesh(grassGeo,grassMat,ghost?28:220),dummy=new THREE.Object3D();
+      for(let i=0;i<(ghost?28:220);i++){dummy.position.set((Math.random()-.5)*(def.w-1),.42,(Math.random()-.5)*(def.d-1));dummy.rotation.set((Math.random()-.5)*.22,Math.random()*Math.PI*2,(Math.random()-.5)*.22);dummy.updateMatrix();grassBlades.setMatrixAt(i,dummy.matrix);}
+      grassBlades.castShadow=!ghost;group.add(grassBlades);
+      if(type==='park'){
+        box(group,def.w*.72,.12,1.5,mat(0xc3bba8,.96),0,.28,0);
+        for(const x of [-def.w*.3,def.w*.3]){box(group,2.4,.12,.55,mat(0x76563e,.82),x,.85,def.d*.28);for(const leg of [-1,1])box(group,.12,.78,.12,mat(0x414b4b,.7),x+leg*.9,.42,def.d*.28);}
+      }
+    }
     if(type==='sport'){box(group,def.w*.7,.04,def.d*.55,trim,0,.27,0);for(const x of [-def.w*.34,def.w*.34])box(group,.12,.08,def.d*.55,trim,x,.3,0);}
-    else for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){box(group,.35,2,.35,mat(0x76533a),x,1,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1,8,6),mat(0x4b9657));crown.position.set(x,3,z);group.add(crown);}
+    else for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){box(group,.35,2,.35,mat(0x76533a),x,1,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1,24,16),mat(0x4b9657));crown.position.set(x,3,z);crown.scale.set(1.08,1,.98);crown.castShadow=true;group.add(crown);}
     if(type==='playground'){box(group,5,.3,.5,mat(0xe8b64f),0,1.5,0);for(const x of [-2,2])box(group,.16,3,.16,trim,x,1.6,0);}
   } else if(type==='foodcart'){
     const rubber=mat(0x1c2023,.96),steel=mat(0xb8c2c1,.38,.62),awning=mat(0xd9a34b,.72);
