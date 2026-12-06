@@ -577,7 +577,9 @@ export function createFreshWorld(host) {
       const head=new THREE.Mesh(new THREE.BoxGeometry(0.72,0.2,0.42),utilityLampMat);
       head.position.set(dx*1.42,7.1,dz*1.42);head.rotation.y=Math.atan2(-dz,dx);pole.add(head);
     }
-    pole.position.set(x,0,z);pole.rotation.y=rotation;scene.add(pole);
+    pole.position.set(x,0,z);pole.rotation.y=rotation;
+    pole.userData={editorSelectable:true,editorKind:'streetlight',editorLabel:'เสาไฟฟ้าและสายสื่อสาร',editorKey:'map:utility-pole:'+x+':'+z,editorNoOverlap:true,worldSolid:true};
+    scene.add(pole);
   }
   // Main arterial poles are generated once along both road verges below.
   // Industrial north-south access roads: poles stay on the west verge, outside asphalt.
@@ -1473,13 +1475,16 @@ export function createFreshWorld(host) {
       model.rotation.y=rotation;
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
-      if(isEditableBuilding){
-        model.userData.walkIn=/storefront-row|supermarket/.test(path);
+      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
+      if(isEditableBuilding||isEditableStreetProp){
+        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
-        model.userData.worldSolid=true;registerWorldSolid(model);
-        const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
-        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
+        model.userData.worldSolid=isEditableBuilding||/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path);
+        if(model.userData.worldSolid)registerWorldSolid(model);
+        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
+        model.userData.editorNoOverlap=!isEditableBuilding;
         const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
@@ -2376,24 +2381,25 @@ export function createFreshWorld(host) {
     }
     // Independent steering + forward locomotion: left/right rotate the heading;
     // forward/back move along that heading. The same mapping drives mobile joystick input.
+    // CC0-style free locomotion: one analog stick controls both heading and forward/reverse travel.
+    // A/D or left/right stick rotate continuously; W/S or stick vertical moves along the facing direction.
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
-    const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
-    const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
-    const turnRate=2.85;
+    const moveSpeed=isCrouching?2.2:isCovering?1.7:2.8+5.6*Math.abs(forward);
+    const turnRate=3.65;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if(activeVehicle){
       const braking=!!keys.Space;
-      const maxForward=sprint?24:18;
+      const maxForward=21;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
       const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
-      const steering=turn*1.75*(0.22+speedFactor)*(vehicleSpeed<0?-1:1);
+      const steering=turn*2.55*(0.62+0.38*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
@@ -2409,7 +2415,7 @@ export function createFreshWorld(host) {
       direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       const targetVelocity=direction.multiplyScalar(moveSpeed);
-      const response=forward!==0?(sprint?11:15):8.5;
+      const response=forward!==0?18:9.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
       player.position.addScaledVector(playerVelocity,dt);
@@ -2445,7 +2451,7 @@ export function createFreshWorld(host) {
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
     const isCoverWalking=isCovering&&isWalking;
-    walkPhase+=dt*(sprint?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
+    walkPhase+=dt*(speed>5.5?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
     punchCooldown=Math.max(0,punchCooldown-dt);
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle){
       keys.ActionPunch=false;
@@ -2458,7 +2464,7 @@ export function createFreshWorld(host) {
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
         else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
-        else if(isWalking)setPlayerAction(sprint?'sprint':'walk');
+        else if(isWalking)setPlayerAction(speed>5.5?'run':'walk');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
