@@ -578,7 +578,7 @@ export function createFreshWorld(host) {
     const vehicles = [
       ['mint/sedan.glb',-16.8,45,4.45,Math.PI/2,true],
       ['mint/sedan.glb',16.8,205,4.45,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',-16.8,34,2.35,Math.PI/2],
+      ['kenney/vehicles/k-car-taxi.glb',-15,4,2.35,Math.PI/2],
       ['kenney/vehicles/k-car-police.glb',16.8,320,2.5,-Math.PI/2],
       ['kenney/vehicles/k-car-suv.glb',-16.8,455,2.5,Math.PI/2],
       ['kenney/vehicles/k-car-delivery.glb',16.8,535,2.5,-Math.PI/2]
@@ -683,7 +683,7 @@ export function createFreshWorld(host) {
   head.position.y=1.95; head.castShadow=true; player.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,12,8,0,Math.PI*2,0,Math.PI*0.52),mat(0x211b19));
   hair.position.y=2.08; player.add(hair);
-  player.position.set(0,-0.1,0);scene.add(player);
+  player.position.set(-12,-0.1,0);scene.add(player);
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
