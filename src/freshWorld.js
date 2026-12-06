@@ -1010,8 +1010,8 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     let palette;
-    if(path.includes('/buildings/')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
-    else if(path.includes('/nature/')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
+    if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
+    else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
     else if(path.includes('/vehicles/')) {
       if(path.includes('taxi')) palette=[0xe7b92e,0xf2ca48,0x292d32,0x31566a];
       else if(path.includes('police')) palette=[0xe8e9e5,0x244d7d,0x252b31,0x31566a];
@@ -1134,7 +1134,10 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',-30,445,8.2,0],
       ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',-90,95,8.2,Math.PI/2],
-      ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2]
+      ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2],
+      // Two distinct CC0 house models fill reserved residential parcels for less repetition.
+      ['quaternius/house-1.glb',-90,245,7.8,Math.PI],
+      ['quaternius/house-2.glb',90,245,7.8,0]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -1153,6 +1156,10 @@ export function createFreshWorld(host) {
       trees.push(['quaternius/tree-1.glb',x,z,10,0]);
       trees.push(['quaternius/tree-3.glb',x+12,z+12,9,0]);
     }
+    // Add varied 3D shrubs along the outer greenbelt and creek margins, away from roads and plots.
+    for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
+      trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
+    }
     await Promise.all(trees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -1161,7 +1168,12 @@ export function createFreshWorld(host) {
       ['quaternius/traffic-light.glb',-249,-101,4.5,0],
       ['quaternius/traffic-light.glb',-157,-101,4.5,Math.PI],
       ['quaternius/traffic-light.glb',-249,-55,4.5,Math.PI/2],
-      ['quaternius/traffic-light.glb',-157,-55,4.5,-Math.PI/2]
+      ['quaternius/traffic-light.glb',-157,-55,4.5,-Math.PI/2],
+      // Pedestrian-scale lamps mark the outer greenbelt paths without narrowing sidewalks.
+      ['quaternius/streetlight-single.glb',-810,210,6.4,0],
+      ['quaternius/streetlight-single.glb',-810,430,6.4,0],
+      ['quaternius/streetlight-single.glb',810,230,6.4,Math.PI],
+      ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI]
     ];
     await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -1592,6 +1604,8 @@ export function createFreshWorld(host) {
   const keys = Object.create(null);
   const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;};
+  // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
+  const touchMove={x:0,y:0};
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   const onFreshTouch=e=>{const d=e.detail||{};touchMove.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touchMove.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
   const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
@@ -1614,7 +1628,6 @@ export function createFreshWorld(host) {
     else {touchMove.x=THREE.MathUtils.clamp((e.clientX-pointer.x)/70,-1,1);touchMove.y=THREE.MathUtils.clamp((e.clientY-pointer.y)/70,-1,1);}
     pointer.lastX=e.clientX;pointer.lastY=e.clientY;
   };
-  const touchMove={x:0,y:0};
   const onPointerUp=()=>{pointer=null;touchMove.x=0;touchMove.y=0;};
   renderer.domElement.addEventListener('pointerdown',onPointerDown);
   renderer.domElement.addEventListener('pointermove',onPointerMove);
