@@ -500,11 +500,9 @@ export function createFreshWorld(host) {
   // A proper zebra crossing and stop bars mark the Route 3268 / Route 1006 junction.
   // The crossing is kept inside the arterial footprint and does not cover the side streets.
   const crosswalkMat=mat(0xf0eee4,0.82);
-  for(let x=-230;x<=-176;x+=4){
-    addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
-  }
-  for(const x of [-242,-164]){
-    addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
+  for(const centerX of [-203,-120,120]){
+    for(let x=centerX-26;x<=centerX+26;x+=4)addBox(2.05,0.045,29,crosswalkMat,x,0.035,-78,scene,false);
+    for(const x of [centerX-34,centerX+34])addBox(1.25,0.045,31,roadMark,x,0.04,-78,scene,false);
   }
   // The four main-junction signal heads use the bundled traffic-light GLB models below.
   // Route 3268 is the diagonal connector joining the arterial; its path is kept clear of sidewalks.
