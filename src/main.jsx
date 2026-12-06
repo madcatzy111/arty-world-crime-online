@@ -148,6 +148,8 @@ function Game() {
     scene.background = new THREE.Color(0x071126);
     scene.fog = new THREE.FogExp2(0x10152b, 0.00062);
     const camera = new THREE.PerspectiveCamera(68, (host.clientWidth||window.innerWidth||1) / (host.clientHeight||window.innerHeight||1), 0.1, 3200);
+    // Reversible material-isolation mode: bypass scene materials and fog without changing world geometry.
+    const debugMaterialMode = debug3d && new URLSearchParams(window.location.search).get('debugmaterial') === 'normal';
     // Device-aware rendering: prioritise stable frame time on Android phones.
     const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
     const memoryGB = navigator.deviceMemory || 4;
@@ -169,6 +171,10 @@ function Game() {
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.16;
     renderer.setClearColor(0x071126, 1);
+    if (debugMaterialMode) {
+      scene.overrideMaterial = new THREE.MeshNormalMaterial({side: THREE.DoubleSide});
+      renderer.toneMapping = THREE.NoToneMapping;
+    }
     host.appendChild(renderer.domElement);
     // A camera-visible, unlit test marker isolates camera/rendering from world materials.
     let debugMarker = null;
@@ -211,7 +217,7 @@ function Game() {
       sun.castShadow = profile.shadows;
       sun.shadow.mapSize.set(profile.shadowSize, profile.shadowSize);
       sun.shadow.needsUpdate = true;
-      scene.fog.density = profile.fog;
+      scene.fog.density = debugMaterialMode ? 0 : profile.fog;
       renderer.domElement.dataset.graphicsTier = tier;
       renderer.domElement.dataset.deviceMemory = String(memoryGB);
     };
@@ -1751,7 +1757,7 @@ renderer.render(scene,camera);
         });
         const boundsText=worldBounds.isEmpty()?'none':worldBounds.min.toArray().map(v=>v.toFixed(0)).join(',')+' → '+worldBounds.max.toArray().map(v=>v.toFixed(0)).join(',');
         debugPanel.textContent = [
-          'ARTY WORLD 3D DIAGNOSTICS • expanded',
+          'ARTY WORLD 3D DIAGNOSTICS • expanded' + (debugMaterialMode ? ' • NORMAL MATERIAL TEST' : ''),
           'WebGL: ' + (gl ? gl.getParameter(gl.VERSION) : 'NO CONTEXT') + ' | lost: ' + (gl ? gl.isContextLost() : 'unknown'),
           'Canvas CSS: ' + Math.round(rect.width) + ' x ' + Math.round(rect.height) + ' | buffer: ' + renderer.domElement.width + ' x ' + renderer.domElement.height,
           'Frames: ' + frame + ' | calls: ' + renderer.info.render.calls + ' | triangles: ' + renderer.info.render.triangles,
