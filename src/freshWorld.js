@@ -200,7 +200,7 @@ export function createFreshWorld(host) {
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
-  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 8);
   asphalt.map=asphaltTexture;
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
@@ -225,7 +225,7 @@ export function createFreshWorld(host) {
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
   concreteTexture.repeat.set(1,10);
-  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 8);
   concrete.map=concreteTexture;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
@@ -263,7 +263,7 @@ export function createFreshWorld(host) {
     ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 8);
     facadeTextureCache.set(key,texture);
     return texture;
   }
@@ -664,7 +664,7 @@ export function createFreshWorld(host) {
   waterTexture.colorSpace=THREE.SRGBColorSpace;
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
-  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 8);
   const canalMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
   canalMat.map=waterTexture;
   for(const z of [-245,735]){
@@ -735,8 +735,8 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
-  const buildingDetailDistance=mobile?150:240;
-  const buildingProxyDistance=mobile?520:760;
+  const buildingDetailDistance=mobile?300:520;
+  const buildingProxyDistance=mobile?850:1250;
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
   const initialSpawnX=-9,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
