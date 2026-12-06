@@ -769,6 +769,8 @@ export function createFreshWorld(host) {
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
   function makeBuilding(x,z,kind,index) {
     const group=new THREE.Group();
+    group.name='World building '+kind+' '+index;
+    group.userData.editorSelectable=true;group.userData.editorKind=kind;group.userData.editorLabel=kind==='shop'?'อาคารพาณิชย์':kind==='tower'?'อาคารสูง':kind==='apartment'?'อพาร์ตเมนต์':'บ้านพัก';group.userData.editorKey='city-building:'+kind+':'+index+':'+x+':'+z;
     const isShop=kind==='shop';
     const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
     const width=kind==='tower'?22:kind==='apartment'?18:16+(index%2)*2;
@@ -831,6 +833,7 @@ export function createFreshWorld(host) {
       }
     }
     group.position.set(x,0,z);
+    group.userData.editorWidth=width;group.userData.editorDepth=depth;group.userData.editorHeight=height;
     // Far buildings retain a single textured silhouette; full facade details stream in near the player.
     const proxy=new THREE.Mesh(getBoxGeometry(width,height,depth),facade);
     proxy.position.set(x,height/2,z);proxy.castShadow=false;proxy.receiveShadow=false;
@@ -838,6 +841,8 @@ export function createFreshWorld(host) {
     group.visible=detailVisible;
     proxy.visible=!detailVisible&&isWithinInitialView(x,z,buildingProxyDistance);
     group.userData.lodManaged=true;proxy.userData.lodManaged=true;
+    proxy.name=group.name+' proxy';proxy.userData.editorSelectable=true;proxy.userData.editorProxy=true;proxy.userData.editorRoot=group;
+    group.userData.editorProxy=proxy;
     distanceManagedBuildings.push({detail:group,proxy,x,z,detailDistance:buildingDetailDistance,proxyDistance:buildingProxyDistance});
     scene.add(group);scene.add(proxy);
     return group;
@@ -1362,6 +1367,14 @@ export function createFreshWorld(host) {
       model.position.z=z;
       model.rotation.y=rotation;
       const path=file.toLowerCase();
+      const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
+      if(isEditableBuilding){
+        const kind=/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;model.userData.editorLabel=kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์';
+        model.userData.editorKey='imported:'+file+':'+x+':'+z;
+        const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
+        model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
+      }
       model.userData.lodManaged=true;
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
@@ -1370,6 +1383,7 @@ export function createFreshWorld(host) {
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
+      if(isEditableBuilding)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/auto-rickshaw'))driveableVehicles.push(model);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
@@ -1426,31 +1440,42 @@ export function createFreshWorld(host) {
       if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
       const manifest=await response.json();
       const files=manifest.files||[];
-      const specs=[
-        ['idle',[/^Idle_relaxed$/i,/idle/i]],
-        ['walk',[/^Walk_forwards$/i,/walk/i]],
-        ['run',[/^Run_jog_forwards$/i,/run|sprint/i]],
-        ['sprint',[/^Run_sprint$/i,/sprint|run/i]],
-        ['jumpTakeoff',[/^Jump_take_off$/i,/jump.*take.?off/i]],
-        ['jumpAir',[/^Jump_in_the_air$/i,/jump.*air/i]],
-        ['jumpLand',[/^Jump_landing$/i,/jump.*land/i]],
-        ['jump',[/^Jump_take_off$/i,/jump/i]],
-        ['punch',[/^Punch_jab_left_2$/i,/punch|jab|cross|hook/i]],
-        ['cover',[/^Block_with_the_sword$/i,/block|guard/i]],
-        ['crouch',[/^Idle_crouching$/i,/idle.*crouch|crouch.*idle/i]],
-        ['crouchWalk',[/^Walk_crouched$/i,/walk.*crouch|crouch.*walk/i]]
-      ];
       playerMixer=new THREE.AnimationMixer(avatar);
-      const loaded=await Promise.all(specs.map(async([key,patterns])=>{
-        const file=patterns.map(pattern=>files.find(entry=>pattern.test(entry.name)&&!/mannequin|character/i.test(entry.name))).find(Boolean);
-        if(!file)return [key,null];
-        const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
-        const sourceClip=(gltf.animations||[]).find(clip=>patterns.some(pattern=>pattern.test(clip.name)))||(gltf.animations||[])[0];
-        if(!sourceClip)return [key,null];
-        const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
-        return [key,clip];
-      }));
-      for(const [key,clip] of loaded)if(clip)playerActions[key]=playerMixer.clipAction(clip);
+      const libraryEntries=[];
+      let cursor=0;
+      const workers=Array.from({length:mobile?2:3},async()=>{
+        while(cursor<files.length){
+          const file=files[cursor++];
+          if(!file?.file)continue;
+          try{
+            const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
+            for(const sourceClip of (gltf.animations||[])){
+              const label=sourceClip.name||file.name||'motion';
+              const key='library_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+              const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
+              if(!clip)continue;
+              playerActions[key]=playerMixer.clipAction(clip);
+              libraryEntries.push({name:label,key});
+            }
+            gltf.scene.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});
+          }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
+        }
+      });
+      await Promise.all(workers);
+      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?playerActions[entry.key]:null;};
+      playerActions.idle=findAction([/idle.*relax/i,/idle/i]);
+      playerActions.walk=findAction([/walk.*forward/i,/walk/i]);
+      playerActions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
+      playerActions.sprint=findAction([/run.*sprint/i,/sprint/i]);
+      playerActions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
+      playerActions.jumpAir=findAction([/jump.*air/i,/fall/i]);
+      playerActions.jumpLand=findAction([/jump.*land/i,/landing/i]);
+      playerActions.jump=findAction([/jump/i]);
+      playerActions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      playerActions.cover=findAction([/block/i,/guard/i,/defend/i]);
+      playerActions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
+      playerActions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      window.__artyAnimationLibrary=libraryEntries.map(item=>item.name);
       if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
       if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
@@ -2231,49 +2256,41 @@ export function createFreshWorld(host) {
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
+    // Independent steering + forward locomotion: left/right rotate the heading;
+    // forward/back move along that heading. The same mapping drives mobile joystick input.
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
     const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
-    const moveSpeed=isCrouching?2.0:isCovering?1.4:sprint?13:6.2;
-    const turnRate=2.55;
+    const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
+    const turnRate=2.85;
     if(activeVehicle){
-      // Vehicle dynamics: gradual throttle, stronger service braking, rolling resistance,
-      // speed-sensitive steering and a small reverse response instead of instant arcade turns.
       const braking=!!keys.Space;
-      const maxForward=sprint?24:17;
-      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-6:0);
-      const accel=braking?22:(forward===0?2.0:forward*vehicleSpeed<0?15:8.5);
+      const maxForward=sprint?24:18;
+      const targetSpeed=braking?0:(forward>0?maxForward:forward<0?-7:0);
+      const accel=braking?24:(forward===0?2.4:forward*vehicleSpeed<0?16:9.5);
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
-      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/7,0,1);
-      const steering=turn*1.12*speedFactor*(vehicleSpeed<0?-1:1);
+      const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/5,0,1);
+      const steering=turn*1.75*(0.22+speedFactor)*(vehicleSpeed<0?-1:1);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
-      player.position.copy(activeVehicle.position);
-      player.position.y=-0.1;
-      playerYaw=activeVehicle.rotation.y;
-      yaw=THREE.MathUtils.damp(yaw,playerYaw,4.2,dt);
-      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4,dt);
-      playerVelocity.set(0,0,0);
+      player.position.copy(activeVehicle.position);player.position.y=-0.1;
+      playerYaw=activeVehicle.rotation.y;yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
+      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // On-foot movement has acceleration and momentum, with diagonal input normalized.
-      direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*turn,0,Math.cos(yaw)*forward-Math.sin(yaw)*turn);
-      if(direction.lengthSq()>1)direction.normalize();
-      const targetVelocity=direction.clone().multiplyScalar(moveSpeed);
-      const response=direction.lengthSq()>0.001? sprint?10:13:7.5;
+      yaw+=turn*turnRate*dt;
+      playerYaw=THREE.MathUtils.damp(playerYaw,yaw,turn?12:5,dt);
+      direction.set(Math.sin(yaw)*forward,0,Math.cos(yaw)*forward);
+      const targetVelocity=direction.multiplyScalar(moveSpeed);
+      const response=forward!==0?(sprint?11:15):8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
-      if(direction.lengthSq()<0.001)playerVelocity.multiplyScalar(Math.exp(-4.5*dt));
+      if(forward===0)playerVelocity.multiplyScalar(Math.exp(-5.2*dt));
       player.position.addScaledVector(playerVelocity,dt);
-      const planarSpeed=Math.hypot(playerVelocity.x,playerVelocity.z);
-      if(planarSpeed>0.16){
-        const targetYaw=Math.atan2(playerVelocity.x,playerVelocity.z);
-        playerYaw=THREE.MathUtils.damp(playerYaw,targetYaw,7.5,dt);
-      }
-      speed=planarSpeed;
+      speed=Math.hypot(playerVelocity.x,playerVelocity.z);
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
@@ -2375,7 +2392,9 @@ export function createFreshWorld(host) {
       frame=0;
       const limits=new Map();
       for(const building of distanceManagedBuildings) {
-        const dx=building.x-player.position.x,dz=building.z-player.position.z,distSq=dx*dx+dz*dz;
+        const dx=building.detail.position.x-player.position.x,dz=building.detail.position.z-player.position.z,distSq=dx*dx+dz*dz;
+        building.proxy.position.set(building.detail.position.x,building.detail.position.y+(building.detail.userData.editorHeight||0)*building.detail.scale.y/2,building.detail.position.z);
+        building.proxy.rotation.y=building.detail.rotation.y;building.proxy.scale.copy(building.detail.scale);
         let detailSq=limits.get(building.detailDistance);
         if(!detailSq){detailSq=building.detailDistance*building.detailDistance;limits.set(building.detailDistance,detailSq);}
         let proxySq=limits.get(building.proxyDistance);

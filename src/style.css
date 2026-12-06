@@ -705,3 +705,10 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
   .minimap{border-radius:10px}
   .quick-menu{border-radius:10px}
 }
+
+/* Admin world editor — clear selection guidance and compact mobile dock */
+.builder-selection-help{display:flex;flex-direction:column;gap:3px;margin:8px 0;padding:9px 11px;border:1px solid #73dbe955;border-left:3px solid #69dfe4;border-radius:10px;background:linear-gradient(110deg,#0c2b39e8,#101b2be8);color:#e7f8fb}
+.builder-selection-help b{font-size:9px;letter-spacing:1.5px;color:#8be8e5}
+.builder-selection-help span{font-size:11px;line-height:1.45;color:#c0dce2}
+.builder-tools button{min-height:36px;padding:7px 9px;font-size:10px}
+@media(max-width:760px){.builder-selection-help{margin:6px 0;padding:7px 9px}.builder-selection-help span{font-size:10px}.builder-tools button{min-height:34px;padding:6px 7px;font-size:9px}}
