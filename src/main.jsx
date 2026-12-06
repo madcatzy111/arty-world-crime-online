@@ -191,8 +191,7 @@ function Game() {
         host.appendChild(panel);
       }
       const message = String(reason || 'Unknown error').slice(0, 500);
-      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('
-');
+      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('\n');
       panel.replaceChildren();
       const heading = document.createElement('strong');
       heading.textContent = 'เกมเริ่มทำงานไม่สำเร็จ';
