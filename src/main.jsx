@@ -158,7 +158,7 @@ function Game() {
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
   useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
   const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
-  useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
+  useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.__artyGraphicsMode=graphicsMode;window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
