@@ -43,7 +43,9 @@ export function createFreshWorld(host) {
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.08;
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
-  renderer.shadowMap.enabled = !mobile;
+  // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
+  // the cheaper contact/baked shading path to avoid WebGL memory resets.
+  renderer.shadowMap.enabled = !mobile || (!mobilePerformanceTier && activeGraphicsMode==='high');
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
@@ -72,7 +74,7 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? 256 : 2048, mobile ? 256 : 2048);
+  sun.shadow.mapSize.set(mobile ? 768 : 2048, mobile ? 768 : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -778,7 +780,7 @@ export function createFreshWorld(host) {
       if(root.userData.walkIn)root.traverse(node=>{if(node.isMesh&&node.userData.worldCollisionWall)addCollider(node);});
       else addCollider(root);
     }
-    collisionRefreshTimer=0;
+    collisionRefreshTimer=0.35;
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
@@ -2348,7 +2350,8 @@ export function createFreshWorld(host) {
     const sprint=(keys.ShiftLeft||keys.ShiftRight)&&!isCrouching&&!isCovering;
     const moveSpeed=isCrouching?2.2:isCovering?1.7:sprint?11.5:7.2;
     const turnRate=2.85;
-    if(collisionRefreshTimer>0){collisionRefreshTimer-=dt;if(collisionRefreshTimer<=0)rebuildWorldCollisionCache();}
+    if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
+    else rebuildWorldCollisionCache();
     if(activeVehicle){
       const braking=!!keys.Space;
       const maxForward=sprint?24:18;
