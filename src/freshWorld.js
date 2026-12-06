@@ -14,20 +14,25 @@ export function createFreshWorld(host) {
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
   // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
-  const mobilePerformanceTier = mobile && ((navigator.deviceMemory || 4) <= 3 || (navigator.hardwareConcurrency || 4) <= 4);
+  const deviceMemoryGB = navigator.deviceMemory || 4;
+  const cpuThreads = navigator.hardwareConcurrency || 4;
+  const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobilePerformanceTier,
+    antialias: !mobile,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, mobile ? (mobilePerformanceTier ? 0.86 : 1.0) : 1.75));
+  // Low-end Android devices use a deliberately small backing buffer to prevent GPU context resets.
+  const initialPixelRatio = mobile ? (mobilePerformanceTier ? 0.48 : 0.62) : Math.min(window.devicePixelRatio || 1, 1.0);
+  renderer.setPixelRatio(initialPixelRatio);
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
   renderer.toneMappingExposure = 1.0;
-  renderer.shadowMap.enabled = !mobile;
+  // Dense Thai city scene: contact shadows are baked into assets; skip dynamic shadow maps.
+  renderer.shadowMap.enabled = false;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   const ambienceButton=document.createElement('button');
@@ -66,11 +71,14 @@ export function createFreshWorld(host) {
   sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
-  for(let i=0;i<22;i++){
+  const cloudCount=mobile?7:15;
+  const cloudPuffs=mobile?3:5;
+  const cloudGeo=new THREE.SphereGeometry(9,8,6);
+  for(let i=0;i<cloudCount;i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<6;p++){
-      const puff=new THREE.Mesh(new THREE.SphereGeometry(8+((i+p)%3)*2,12,8),cloudMat);
-      puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
+    for(let p=0;p<cloudPuffs;p++){
+      const puff=new THREE.Mesh(cloudGeo,cloudMat);
+      puff.scale.set(1.8,0.48,0.85);puff.position.set((p-(cloudPuffs-1)/2)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
     }
     cloud.position.set(((i*137)%1100)-550,126+(i%5)*15,-240-((i*83)%850));
     cloud.userData.drift=1.1+(i%4)*0.22;
@@ -106,12 +114,13 @@ export function createFreshWorld(host) {
   const grass = mat(0xffffff, 1);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
-  for(let i=0;i<38000;i++){
+  const grassNoiseSamples=mobile?7000:18000;
+  for(let i=0;i<grassNoiseSamples;i++){
     const shade=Math.floor(Math.random()*48);
     grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
     grassCtx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*4);
   }
-  for(let i=0;i<1800;i++){
+  for(let i=0;i<(mobile?420:900);i++){
     const x=Math.random()*512,y=Math.random()*512;
     grassCtx.strokeStyle=['rgba(154,174,86,.42)','rgba(38,83,34,.45)','rgba(190,177,105,.24)'][i%3];
     grassCtx.lineWidth=1+Math.random()*1.3;
@@ -135,7 +144,7 @@ export function createFreshWorld(host) {
   const asphaltCtx = asphaltTextureCanvas.getContext('2d');
   asphaltCtx.fillStyle = '#343a3d';
   asphaltCtx.fillRect(0,0,1024,1024);
-  for(let i=0;i<62000;i++){
+  for(let i=0;i<(mobile?9000:26000);i++){
     const n=90+Math.floor(Math.random()*90);
     asphaltCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*0.16)+')';
     const x=Math.random()*1024,y=Math.random()*1024,s=0.5+Math.random()*2.2;
@@ -178,7 +187,7 @@ export function createFreshWorld(host) {
   concreteCanvas.width=concreteCanvas.height=512;
   const concreteCtx=concreteCanvas.getContext('2d');
   concreteCtx.fillStyle='#aaa9a2';concreteCtx.fillRect(0,0,512,512);
-  for(let i=0;i<16000;i++){
+  for(let i=0;i<(mobile?3800:9000);i++){
     const shade=100+Math.floor(Math.random()*75);
     concreteCtx.fillStyle='rgba('+shade+','+shade+','+shade+','+(Math.random()*0.12)+')';
     const x=Math.random()*512,y=Math.random()*512,s=0.5+Math.random()*2;
@@ -312,6 +321,7 @@ export function createFreshWorld(host) {
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setIndex(indices);geometry.computeVertexNormals();
     const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:1,side:THREE.DoubleSide});
+    if(count<=0){geometry.dispose();bladeMat.dispose();return;}
     const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
     const dummy=new THREE.Object3D();
     const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a];
@@ -326,7 +336,8 @@ export function createFreshWorld(host) {
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
     mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
   }
-  for(const patch of [[-110,40,145,180,mobile?850:2200],[110,120,145,220,mobile?850:2200],[-105,420,150,250,mobile?700:1800],[105,510,150,260,mobile?700:1800]])addGrassPatch(...patch);
+  const grassPatches=[[-110,40,145,180,2200],[110,120,145,220,2200],[-105,420,150,250,1800],[105,510,150,260,1800]];
+  for(const patch of grassPatches)addGrassPatch(...patch.slice(0,4),mobile?0:patch[4]);
 
   // Khaha Bang Phli reference layout: Route 1006 runs east-west above the housing estate.
   // Route 3268 enters diagonally from the south-west and joins 1006 near the industrial edge.
@@ -1658,7 +1669,7 @@ export function createFreshWorld(host) {
   renderer.domElement.addEventListener('pointercancel',onPointerUp);
 
   const clock=new THREE.Clock();
-  const rainCount=mobile?520:1450;
+  const rainCount=mobile?160:1000;
   const rainPositions=new Float32Array(rainCount*2*3);
   for(let i=0;i<rainCount;i++){
     const k=i*6,x=(Math.random()-.5)*72,z=(Math.random()-.5)*72,y=2+Math.random()*30;
