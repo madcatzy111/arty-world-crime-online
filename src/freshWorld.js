@@ -182,33 +182,37 @@ export function createFreshWorld(host) {
     let palette;
     if(path.includes('/buildings/')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
-    else if(path.includes('/vehicles/')) palette=[0xc43b32,0xe1e2dc,0x235b9a,0xd2a52e,0x28343d];
-    else if(path.includes('/characters/')) palette=[0x244e8a,0xb64c35,0x3b7952,0xd0a16b,0x393a42];
+    else if(path.includes('/vehicles/')) {
+      if(path.includes('taxi')) palette=[0xe7b92e,0xf2ca48,0x292d32,0x31566a];
+      else if(path.includes('police')) palette=[0xe8e9e5,0x244d7d,0x252b31,0x31566a];
+      else if(path.includes('delivery')) palette=[0xe5e5dc,0xc43b32,0x292d32,0x31566a];
+      else if(path.includes('suv')) palette=[0x244d7d,0x303a43,0x292d32,0x31566a];
+      else palette=[0xc43b32,0x8f2928,0x292d32,0x31566a];
+    }
+    else if(path.includes('/characters/')) palette=[0x24558c,0xb64c35,0x3b7952,0xd0a16b,0x393a42,0xdec09b];
     else palette=[0x777777];
     let index=0;
     object.traverse(node=>{
       if(!node.isMesh)return;
       const sourceMaterials=Array.isArray(node.material)?node.material:[node.material];
-      const styled=sourceMaterials.map((source)=>{
+      const styled=sourceMaterials.map(source=>{
+        if(!source)return source;
         const material=source.clone();
-        const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        // Preserve original packed PBR textures. Give untextured meshes a deliberate,
-        // category-specific palette instead of Three's default white material.
-        if(!material.map && material.color) {
-          let color=palette[index++ % palette.length];
-          if(/window|glass|windshield/.test(label)) color=0x31566a;
-          else if(/roof|tile/.test(label)) color=0x56504a;
-          else if(/trunk|wood|bark/.test(label)) color=0x765033;
-          else if(/leaf|foliage|crown/.test(label)) color=0x397b3b;
-          else if(/road|asphalt|pavement/.test(label)) color=0x343a3d;
-          else if(/line|marking/.test(label)) color=0xe8dfbf;
-          else if(/wheel|tire|rubber/.test(label)) color=0x202326;
-          else if(/skin|face|hand/.test(label)) color=0xc99068;
-          material.color.setHex(color);
-        }
-        if(material.color && material.color.r>0.96 && material.color.g>0.96 && material.color.b>0.96 && !material.map) {
-          material.color.setHex(palette[index++ % palette.length]);
-        }
+        const label=((node.name||'')+' '+(source.name||'')).toLowerCase();
+        // Tint the base color even when a GLB includes a white/neutral texture.
+        // The original map remains attached, so detailed source textures are preserved.
+        let color=palette[index++ % palette.length];
+        if(/window|glass|windshield/.test(label)) color=0x31566a;
+        else if(/roof|tile/.test(label)) color=path.includes('/vehicles/')?0x30343a:0x56504a;
+        else if(/trunk|wood|bark/.test(label)) color=0x765033;
+        else if(/leaf|foliage|crown/.test(label)) color=0x397b3b;
+        else if(/road|asphalt|pavement/.test(label)) color=0x343a3d;
+        else if(/line|marking/.test(label)) color=0xe8dfbf;
+        else if(/wheel|tire|rubber/.test(label)) color=0x202326;
+        else if(/skin|face|hand/.test(label)) color=0xc99068;
+        else if(/metal|chrome|bumper/.test(label)) color=0x858d91;
+        if(material.color) material.color.setHex(color);
+        if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
         material.needsUpdate=true;
         return material;
       });
