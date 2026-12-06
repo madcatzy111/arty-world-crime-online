@@ -444,7 +444,7 @@ export function createFreshWorld(host) {
     if(mixer){
       const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
-      else {mixer.stopAllAction();}
+      else {mixer.stopAllAction();mixer=null;}
     }
     const bones=[];
     model.traverse(node=>{
@@ -539,7 +539,7 @@ export function createFreshWorld(host) {
     });
   }
 
-  let playerMixer=null,playerWalkAction=null;
+  let playerMixer=null,playerWalkAction=null,playerWalkBones=[];
   async function populateImportedModels() {
     // Prioritize the player hero: replace the temporary capsule before loading the city props.
     const heroFile='mint/pedestrian.glb';
@@ -550,7 +550,9 @@ export function createFreshWorld(host) {
     if (playerSource && modelLoadActive) {
       const avatar=fitModel(playerSource,2.25);
       const heroClips=modelAnimations.get(preferredHero?heroFile:fallbackFile)||[];
-      if(heroClips.length){playerMixer=new THREE.AnimationMixer(avatar);const walk=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));if(walk){playerWalkAction=playerMixer.clipAction(walk);playerWalkAction.play();playerWalkAction.paused=true;}}
+      const walkClip=heroClips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
+      if(walkClip){playerMixer=new THREE.AnimationMixer(avatar);playerWalkAction=playerMixer.clipAction(walkClip);playerWalkAction.play();playerWalkAction.paused=true;}
+      avatar.traverse(node=>{if(node.isBone&&/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(node.name||''))playerWalkBones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/i.test(node.name)?0:Math.PI});});
       styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
       body.visible=false;
       head.visible=false;
@@ -579,10 +581,10 @@ export function createFreshWorld(host) {
       ['mint/thai-stilt-house.glb',30,145,8.2,Math.PI],
       ['mint/thai-stilt-house.glb',-30,445,8.2,0],
       ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
-      ['mint/warehouse.glb',-112,-175,18,0],
-      ['mint/warehouse.glb',-37,-175,18,0],
-      ['mint/warehouse.glb',38,-175,18,0],
-      ['mint/warehouse.glb',113,-175,18,0]
+      ['quaternius/building-large.glb',-112,-175,18,0],
+      ['quaternius/building-large.glb',-37,-175,18,0],
+      ['quaternius/building-large.glb',38,-175,18,0],
+      ['quaternius/building-large.glb',113,-175,18,0]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -807,7 +809,9 @@ export function createFreshWorld(host) {
     player.position.x=THREE.MathUtils.clamp(player.position.x,-235,235);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-225,720);
     player.rotation.y=playerYaw;
-    if(playerMixer){playerMixer.update(dt);if(playerWalkAction){const walking=!activeVehicle&&direction.length()>0.12;playerWalkAction.paused=!walking;playerWalkAction.timeScale=(sprint?1.3:1)*THREE.MathUtils.clamp(speed/5,0.65,1.25);}}
+    const isWalking=!activeVehicle&&direction.length()>0.12;
+    if(playerMixer&&playerWalkAction){playerMixer.update(dt);playerWalkAction.paused=!isWalking;playerWalkAction.timeScale=(sprint?1.28:1)*THREE.MathUtils.clamp(speed/5,0.62,1.25);}
+    else if(playerWalkBones.length){const gait=isWalking?Math.min(1,speed/4.5):0;for(const item of playerWalkBones){const name=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(name),swing=Math.sin(clock.elapsedTime*(sprint?10.5:7.4)+(item.phase||0))*(arm?0.34:0.58)*gait;item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
@@ -828,15 +832,16 @@ export function createFreshWorld(host) {
       const target=npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;}
+      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
       else if(npc.wait>0){npc.wait-=dt;if(npc.mixer)npc.mixer.timeScale=0;}
       else{
         const step=Math.min(distance,npc.speed*dt);
         npc.model.position.x+=dx/distance*step;
         npc.model.position.z+=dz/distance*step;
         npc.model.rotation.y=Math.atan2(dx,dz);
-        npc.model.position.y=npc.baseY;
+        npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
         if(npc.mixer){npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=THREE.MathUtils.clamp(step/Math.max(dt,0.001)/npc.speed,0.65,1.2);}
+        else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
     }
     // Distance-based visibility limits detailed GLB draw calls on mobile devices.
