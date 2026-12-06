@@ -39,7 +39,27 @@ export function createFreshWorld(host) {
   const mat = (color, roughness = 0.88, extra = {}) => new THREE.MeshStandardMaterial({ color, roughness, ...extra });
   const asphalt = mat(0x30383d, 0.98);
   const concrete = mat(0xb8b9b2, 0.96);
-  const grass = mat(0x66834b, 1);
+  const grass = mat(0xffffff, 1);
+  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
+  const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
+  for(let i=0;i<38000;i++){
+    const shade=Math.floor(Math.random()*48);
+    grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
+    grassCtx.fillRect(Math.random()*512,Math.random()*512,1+Math.random()*3,1+Math.random()*4);
+  }
+  for(let i=0;i<1800;i++){
+    const x=Math.random()*512,y=Math.random()*512;
+    grassCtx.strokeStyle=['rgba(154,174,86,.42)','rgba(38,83,34,.45)','rgba(190,177,105,.24)'][i%3];
+    grassCtx.lineWidth=1+Math.random()*1.3;
+    grassCtx.beginPath();grassCtx.moveTo(x,y);grassCtx.lineTo(x+(Math.random()-.5)*3,y-2-Math.random()*7);grassCtx.stroke();
+  }
+  const grassTexture=new THREE.CanvasTexture(grassCanvas);
+  grassTexture.colorSpace=THREE.SRGBColorSpace;
+  grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
+  grassTexture.repeat.set(90,110);
+  grassTexture.anisotropy=renderer.capabilities.getMaxAnisotropy();
+  grass.map=grassTexture;
+  grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
   const yellow = mat(0xf3c84e, 0.65);
   const glass = mat(0x7db5c9, 0.2, { metalness: 0.28 });
@@ -151,7 +171,36 @@ export function createFreshWorld(host) {
   terrain.position.set(0, -0.04, 260);
   terrain.receiveShadow = true;
   terrain.userData.groundCollider = true;
+  terrain.material.map=grassTexture;
+  terrain.material.color.setHex(0xffffff);
+  terrain.material.map.repeat.set(120,150);
   scene.add(terrain);
+
+  // Dense, genuinely 3D grass blades (not billboard cards); one instanced draw call per patch.
+  function addGrassPatch(centerX,centerZ,width,depth,count){
+    const vertices=[],indices=[];
+    const bladeHeight=0.28,bladeWidth=0.045;
+    vertices.push(-bladeWidth/2,0,0, bladeWidth/2,0,0, bladeWidth*.22,bladeHeight*.62,0.035, 0,bladeHeight,0.07);
+    indices.push(0,1,2,2,1,3);
+    const geometry=new THREE.BufferGeometry();
+    geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
+    geometry.setIndex(indices);geometry.computeVertexNormals();
+    const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:1,side:THREE.DoubleSide});
+    const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
+    const dummy=new THREE.Object3D();
+    const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a];
+    for(let i=0;i<count;i++){
+      dummy.position.set(centerX+(Math.random()-.5)*width,-0.015,centerZ+(Math.random()-.5)*depth);
+      dummy.rotation.set((Math.random()-.5)*.18,Math.random()*Math.PI*2,0);
+      const s=.65+Math.random()*1.25;dummy.scale.set(s,s,s);
+      dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
+      mesh.setColorAt(i,new THREE.Color(colors[i%colors.length]));
+    }
+    mesh.instanceMatrix.needsUpdate=true;
+    if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+  }
+  for(const patch of [[-110,40,145,180,mobile?850:2200],[110,120,145,220,mobile?850:2200],[-105,420,150,250,mobile?700:1800],[105,510,150,260,mobile?700:1800]])addGrassPatch(...patch);
 
   // Textured curb, wide pedestrian pavement and lane-level street furniture.
   addBox(1200,0.08,1500,grass,0,-0.42,260,scene,false);
@@ -294,9 +343,13 @@ export function createFreshWorld(host) {
   const modelLoader = new GLTFLoader();
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
+  const modelAnimations=new Map();
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
-    const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => gltf.scene).catch(error => {
+    const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
+      modelAnimations.set(file,gltf.animations||[]);
+      return gltf.scene;
+    }).catch(error => {
       console.warn('Optional local GLB model failed:', file, error);
       return null;
     });
@@ -322,6 +375,30 @@ export function createFreshWorld(host) {
     return object;
   }
   const distanceManagedModels=[];
+  const npcControllers=[];
+  function attachNpcController(model,file,x,z,index){
+    const clips=modelAnimations.get(file)||[];
+    const mixer=clips.length?new THREE.AnimationMixer(model):null;
+    let walkAction=null;
+    if(mixer){
+      const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name))||clips[0];
+      if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
+    }
+    const bones=[];
+    model.traverse(node=>{
+      if(node.isBone){
+        const name=(node.name||'').toLowerCase();
+        const limb=/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(name);
+        if(limb)bones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/.test(name)?0:Math.PI});
+      }
+    });
+    const sign=index%2?1:-1;
+    npcControllers.push({
+      model,mixer,bones,phase:index*1.7,speed:0.72+(index%4)*0.12,
+      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*3.8,0,z+8),new THREE.Vector3(x+sign*3.8,0,z+18),new THREE.Vector3(x,0,z+25)],
+      point:0,wait:0,baseY:model.position.y
+    });
+  }
 
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
@@ -390,6 +467,7 @@ export function createFreshWorld(host) {
         path.includes('/vehicles/') || path.includes('sedan') ? 310 : 560;
       distanceManagedModels.push(model);
       scene.add(model);
+      if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -574,7 +652,7 @@ export function createFreshWorld(host) {
   hair.position.y=2.08; player.add(hair);
   player.position.set(0,-0.1,0);scene.add(player);
 
-  let yaw=0, pitch=0.16, speed=0, frame=0;
+  let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
   const onKeyDown=e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;};
@@ -623,24 +701,53 @@ export function createFreshWorld(host) {
   const animate=()=>{
     raf=requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.04);
-    const forward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y;
-    const side=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x;
+    const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
+    const turn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x;
     const sprint=keys.ShiftLeft||keys.ShiftRight;
     const moveSpeed=sprint?15:8;
-    direction.set(Math.sin(yaw)*forward+Math.cos(yaw)*side,0,Math.cos(yaw)*forward-Math.sin(yaw)*side);
-    if(direction.lengthSq()>1)direction.normalize();
+    const turnRate=2.35;
+    if(Math.abs(turn)>0.015){
+      playerYaw-=turn*turnRate*dt;
+      yaw=THREE.MathUtils.damp(yaw,playerYaw,7,dt);
+    }
+    direction.set(Math.sin(playerYaw)*forward,0,Math.cos(playerYaw)*forward);
     player.position.addScaledVector(direction,moveSpeed*dt);
     // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
     player.position.y = -0.1;
     player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
-    if(direction.lengthSq()>0.001){player.rotation.y=Math.atan2(direction.x,direction.z);}
+    player.rotation.y=playerYaw;
     speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
+    // Animate walking pedestrians with imported clips where present; otherwise drive rigged limbs.
+    for(const npc of npcControllers){
+      npc.phase+=dt*npc.speed*5.2;
+      if(npc.mixer)npc.mixer.update(dt);
+      else if(npc.bones.length){
+        for(const item of npc.bones){
+          const name=(item.bone.name||'').toLowerCase();
+          const arm=/arm|forearm/i.test(name);
+          const swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.48);
+          item.bone.rotation.x=item.base.x+(arm?-swing:swing);
+        }
+      }
+      const target=npc.points[npc.point];
+      const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
+      const distance=Math.hypot(dx,dz);
+      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.35+(npc.point%3)*0.25;}
+      else if(npc.wait>0)npc.wait-=dt;
+      else{
+        const step=Math.min(distance,npc.speed*dt);
+        npc.model.position.x+=dx/distance*step;
+        npc.model.position.z+=dz/distance*step;
+        npc.model.rotation.y=Math.atan2(dx,dz);
+        npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase*2))*.025;
+      }
+    }
     // Distance-based visibility limits detailed GLB draw calls on mobile devices.
     frame+=dt;
     if(frame>=0.35) {
