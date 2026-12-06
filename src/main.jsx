@@ -184,8 +184,7 @@ function Game() {
   const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false, jump: false });
   const touch = useRef({ x: 0, y: 0, active: false });
   const cameraDrag = useRef({ active: false, x: 0, y: 0 });
-  const joystickRef = useRef(null);
-  const [stickVisual,setStickVisual]=useState({x:0,y:0});
+  const [autoWalking,setAutoWalking]=useState(false);
   const builderModeRef = useRef(false);
   useEffect(()=>{builderModeRef.current=panel==='builder';if(panel==='builder'){setBuilderTopDown(true);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:true}}));}window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:panel==='builder'}}));},[panel]);
 
@@ -1906,31 +1905,28 @@ renderer.render(scene,camera);
     return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
-  useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);setHint(active?'กำลังขับรถ • ใช้ปุ่มซ้ายขวาเพื่อเลี้ยว':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
+  useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
   const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
   const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
   useEffect(()=>{const onSpawn=e=>setNotice(e.detail?.ok?'เสกรถ '+e.detail.label+' สำเร็จแล้ว':(e.detail?.message||'เสกรถไม่สำเร็จ'));const onInteraction=e=>{if(e.detail?.message)setHint(e.detail.message);};window.addEventListener('game-vehicle-spawned',onSpawn);window.addEventListener('game-vehicle-interaction',onInteraction);return()=>{window.removeEventListener('game-vehicle-spawned',onSpawn);window.removeEventListener('game-vehicle-interaction',onInteraction);};},[]);
   // Pointer capture keeps each mobile control active during multi-touch gestures.
   const emitFreshInput=(key,down)=>window.dispatchEvent(new CustomEvent('game-fresh-input',{detail:{key,down}}));
-  const emitFreshTouch=()=>window.dispatchEvent(new CustomEvent('game-fresh-touch',{detail:{x:touch.current.x,y:touch.current.y}}));
   const emitFreshAction=(action,down=true)=>window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action,down}}));
   const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,true);};
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',jump:'Space'})[key]||key,false);};
+  const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
+  const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
   const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
   const releaseRun=e=>{e.preventDefault();e.stopPropagation();setSpeed(false);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:false}}));};
-  const readAnalogStick=(clientX,clientY,element)=>{const r=element.getBoundingClientRect();const dx=clientX-(r.left+r.width/2),dy=clientY-(r.top+r.height/2);const len=Math.hypot(dx,dy);const radius=Math.max(1,Math.min(r.width,r.height)*.38);const deadZone=radius*.14;const strength=len<=deadZone?0:Math.min(1,(len-deadZone)/(radius-deadZone));const amount=len>0?strength/len:0;touch.current.x=Math.max(-1,Math.min(1,dx*amount));touch.current.y=driving?0:Math.max(-1,Math.min(1,dy*amount));setStickVisual({x:dx*amount*0.72,y:dy*amount*0.72});emitFreshTouch();};
-  const startStick=e=>{e.preventDefault();e.stopPropagation();joystickRef.current=e.currentTarget;e.currentTarget.setPointerCapture?.(e.pointerId);readAnalogStick(e.clientX,e.clientY,e.currentTarget);};
-  const moveStick=e=>{if(!joystickRef.current)return;e.preventDefault();readAnalogStick(e.clientX,e.clientY,joystickRef.current);};
-  const stopStick=()=>{touch.current={x:0,y:0,active:false};setStickVisual({x:0,y:0});joystickRef.current=null;emitFreshTouch();};
   // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
   useEffect(()=>{
     const releaseAll=()=>{
       input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false,jump:false};
-      touch.current={x:0,y:0,active:false};
-      joystickRef.current=null;
+      setAutoWalking(false);
+      window.dispatchEvent(new Event('game-stop-walk'));
       setSpeed(false);
       window.dispatchEvent(new Event('game-fresh-release'));
     };
@@ -1980,13 +1976,14 @@ renderer.render(scene,camera);
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
       <div className="map-grid"/><i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i><b>N</b><small>KEHA DISTRICT</small>
     </button>
+    {isGameAdmin&&<button className="admin-spawn-fab" onClick={()=>setPanel('admin-vehicles')}><b>🚘</b><span>เสกรถแอดมิน</span></button>}
     <div className="camera-turn-indicator" aria-live="polite">
       <span>CAMERA HEADING</span><b>{cameraTurnDirection==='right'?'หมุนขวา':cameraTurnDirection==='left'?'หมุนซ้าย':'ทิศทางกล้อง'}</b>
       <i style={{transform:'rotate('+(cameraHeading*180/Math.PI)+'deg)'}}>▲</i>
     </div>
     <div className="mobile-controls">
       <div className="direction-pad">
-        <div className="walking-controls free-control-stick"><div className="stick-zone"><div className="stick-base" onPointerDown={startStick} onPointerMove={moveStick} onPointerUp={stopStick} onPointerCancel={stopStick} onLostPointerCapture={stopStick}><div className="stick-knob" style={{transform:`translate(${stickVisual.x}px,${stickVisual.y}px)`}}>✥</div></div><small>{driving?'STEER • LEFT / RIGHT':'MOVE • CAMERA RELATIVE'}</small></div></div>
+        {!driving?<div className="walking-controls auto-walk-controls"><button className={'walk-toggle-btn'+(autoWalking?' active':'')} onClick={startAutoWalk} disabled={autoWalking}>▶<small>เดินอัตโนมัติ</small></button><button className="walk-stop-btn" onClick={stopAutoWalk} disabled={!autoWalking}>■<small>หยุดเดิน</small></button></div>:<div className="walking-controls vehicle-steering-controls"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀<small>ซ้าย</small></button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶<small>ขวา</small></button></div>}
       </div>
       <div className="action-zone">
         {!driving&&<div className="combat-actions">
@@ -1997,9 +1994,9 @@ renderer.render(scene,camera);
         {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{tapAction('jump');setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}
       </div>
     </div>
-    <footer className="bottom-hud"><span>ลากนิ้วด้านขวาเพื่อหมุนกล้องตามมือ • ลูกศร CAMERA บอกทิศที่กำลังหมุน</span><span>{driving?'รถ: จอยซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':'เดิน: จอยซ้ายเดินรอบทิศตามกล้อง • ปล่อยจอยแล้วหยุด • E ขึ้นรถ'}</span><span>ARTY WORLD • BANG PHLI</span></footer>
+    <footer className="bottom-hud"><span>ลากนิ้วบนพื้นที่เกมเพื่อหมุนกล้อง • กล้องเป็นตัวกำหนดทิศเดิน</span><span>{driving?'รถ: กดปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':`เดิน: ${autoWalking?'กำลังเดิน • หมุนกล้องเพื่อเปลี่ยนทิศ':'กดเดินอัตโนมัติ แล้วกดหยุดเมื่อพอ'} • E ขึ้นรถ`}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
-      <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button>{isGameAdmin&&<button onClick={()=>setPanel('admin-vehicles')}><b>🚘</b> เสกรถ</button>}
+      <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button>{isGameAdmin&&<button className="admin-spawn-link" onClick={()=>setPanel('admin-vehicles')}><b>🚘</b> เสกรถแอดมิน</button>}
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>
     </nav>
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
