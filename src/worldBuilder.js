@@ -271,28 +271,51 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     {id:8229,type:'park',x:157.5,z:245,source:'seed'},{id:8230,type:'playground',x:157.5,z:445,source:'seed'},
     {id:8231,type:'sport',x:-157.5,z:245,source:'seed'},{id:8232,type:'pool',x:-157.5,z:545,source:'seed'}
   ];
-  // Extend the same building catalogue across four outer-city corridors. These are
-  // deliberately placed between the existing 100m building rows, away from the canal
-  // and the main road corridors, so every major Admin Building type is represented.
-  const outerAdminTypes=[
-    'seven','bigc','lotus','shop','goldshop','phone','laundry',
+  // Expand the northern industrial edge into a connected mixed-use district.
+  // Lots sit between the existing service roads (x=-600/-300/0/300/600,
+  // z=-650/-780/-910), with clearance from Route 3268 and the construction site.
+  // The existing road and canal/bridge network is already part of the base map.
+  const northCityTypes=[
+    'house','townhouse','shop','seven','bigc','lotus','goldshop','phone','laundry',
     'restaurant','apartment','tower','factory','warehouse','gasstation','hospital',
-    'police','school','clothing','barber','autoshop','spraybooth','dealer','carwash',
-    'freshmarket','foodcart','park','playground','sport','sportsfield'
+    'police','park','playground','sport','pool','clothing','barber','gunshop',
+    'autoshop','spraybooth','dealer','freshmarket','foodcart','school','carwash',
+    'sportsfield','parking','plaza','fence','streetlight'
   ];
-  const outerAdminAssets=[];
-  let outerAdminId=8301;
-  for(const x of [-562.5,-382.5,382.5,562.5]){
-    for(let row=0;row<7;row++){
-      outerAdminAssets.push({
-        id:outerAdminId++,
-        type:outerAdminTypes[(row*4+Math.round(Math.abs(x)/180))%outerAdminTypes.length],
-        x,z:95+row*100,source:'seed'
-      });
+  const northCityPositions=[];
+  for(const blockZ of [-715,-845]){
+    for(const blockX of [-450,-150,150,450]){
+      for(const dz of [-36,36]){
+        for(const dx of [-90,0,90]){
+          const x=blockX+dx,z=blockZ+dz;
+          const diagonalRoadX=-115-735*((z+260)/1510);
+          const nearRoute3268=Math.abs(x-diagonalRoadX)<52;
+          const nearConstruction=Math.abs(x-450)<43&&Math.abs(z+845)<45;
+          if(nearRoute3268||nearConstruction)continue;
+          northCityPositions.push({x,z});
+        }
+      }
     }
   }
-  const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>item.id));
-  for(const item of [...starterCityAssets,...cityFillAssets,...outerAdminAssets])if(!savedSeedIds.has(item.id)&&!removedBuildIds.has(item.id))add(item);
+  const northCityAssets=northCityPositions.map((p,i)=>({
+    id:8301+i,type:northCityTypes[i%northCityTypes.length],x:p.x,z:p.z,source:'seed'
+  }));
+  // One-time migration: earlier 8301-8328 assets were mistakenly placed on the
+  // residential cross streets. Move only untouched defaults into the new northern
+  // parcels; preserve any positions the player has already edited in Admin Building.
+  const legacyOuterXs=[-562.5,-382.5,382.5,562.5];
+  for(const item of saved?.items||[]){
+    const index=Number(item.id)-8301;
+    if(item.source!=='seed'||index<0||index>=28||removedBuildIds.has(Number(item.id)))continue;
+    const row=Math.floor(index/4),col=index%4;
+    const oldX=legacyOuterXs[col],oldZ=95+row*100;
+    if(Math.abs(Number(item.x)-oldX)<0.1&&Math.abs(Number(item.z)-oldZ)<0.1){
+      const destination=northCityPositions[index];
+      if(destination){item.x=destination.x;item.z=destination.z;item.type=northCityTypes[index%northCityTypes.length];}
+    }
+  }
+  const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>Number(item.id)));
+  for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
