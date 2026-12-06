@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -303,7 +304,7 @@ export function createFreshWorld(host) {
     return promise;
   }
   function fitModel(source, targetHeight, fitLongest = false) {
-    const object = source.clone(true);
+    const object = cloneSkinnedModel(source);
     object.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(object);
     const size = bounds.getSize(new THREE.Vector3());
