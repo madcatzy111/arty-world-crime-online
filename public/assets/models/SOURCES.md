@@ -38,3 +38,8 @@ The build workflow downloads these seven exact GLB files into `public/assets/mod
 - Keep procedural fallbacks for optional models and test the final models in the deployed scene.
 - Review scale, orientation, material appearance, texture resolution, topology, animation clips and mobile load cost before materially expanding the asset set.
 - These are environment/game assets, not a standalone stock-model download pack.
+
+
+## Additional CC0 city-detail assets
+
+The build also bundles Quaternius CC0-1.0 models for two residential house variants (`buildings_pack_2/House1.glb`, `House2.glb`), two low shrubs (`simple_nature_pack/Bush1.glb`, `Bush2.glb`), and a pedestrian-path lamp (`street_pack/Streetlight_Single.glb`). These are used only in reserved residential plots and outer greenbelt locations; road lanes and sidewalk corridors remain clear.
