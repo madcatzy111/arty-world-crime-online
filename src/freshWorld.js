@@ -1930,10 +1930,10 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
-    // Prioritize the player hero: replace the temporary capsule before loading the city props.
-    const heroFile='mint/pedestrian.glb';
-    const fallbackFile='kenney/characters/k-blocky-characters-character-a.glb';
-    const preferredHero=await loadModel(heroFile);
+    // Load one rigged, realistic CC0 hero before streaming city assets.
+    const heroFile='tevy/people/casual-walker-lod0.glb';
+    const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
+    if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
     const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
@@ -2597,25 +2597,26 @@ export function createFreshWorld(host) {
 
   // Player avatar: capsule-like body and head, visible immediately at spawn.
   const player = new THREE.Group();player.userData.dynamic=true;
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;player.add(fallbackAvatarGroup);
   const avatarClothMat=mat(0x315f78,.72),avatarSkinMat=mat(0xc98f6d,.78),avatarHairMat=mat(0x211b19,.9),avatarPantsMat=mat(0x293746,.82),avatarShoeMat=mat(0x20252b,.7);
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,8,16),avatarClothMat);
-  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;player.add(body);
+  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;fallbackAvatarGroup.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,24,18),avatarSkinMat);
-  head.position.y=1.95;head.castShadow=true;player.add(head);
+  head.position.y=1.95;head.castShadow=true;fallbackAvatarGroup.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,20,14,0,Math.PI*2,0,Math.PI*0.52),avatarHairMat);
-  hair.position.y=2.08;player.add(hair);
+  hair.position.y=2.08;fallbackAvatarGroup.add(hair);
   const avatarArms=[],avatarLegs=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;player.add(arm);avatarArms.push(arm);
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);player.add(hand);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;player.add(leg);avatarLegs.push(leg);
-    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);player.add(shoe);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;fallbackAvatarGroup.add(arm);avatarArms.push(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);fallbackAvatarGroup.add(hand);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);fallbackAvatarGroup.add(shoe);
   }
   const avatarCap=new THREE.Group();
   const capCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.2,16),avatarClothMat);capCrown.position.y=2.28;avatarCap.add(capCrown);
-  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;player.add(avatarCap);
-  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;player.add(avatarBadge);
-  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;player.add(avatarVest);
+  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;fallbackAvatarGroup.add(avatarCap);
+  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;fallbackAvatarGroup.add(avatarBadge);
+  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;fallbackAvatarGroup.add(avatarVest);
   const applyAvatarProfile=profile=>{
     if(!profile)return;
     if(Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
@@ -2628,9 +2629,67 @@ export function createFreshWorld(host) {
     avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x293746);
     avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
   };
-  const onAvatarOutfit=e=>applyAvatarProfile({...(window.__artyProfile||{}),outfit:e.detail?.outfit||window.__artyProfile?.outfit,outfitColor:e.detail?.color??e.detail?.outfitColor??window.__artyProfile?.outfitColor});
-  const onAvatarCharacter=e=>applyAvatarProfile({...window.__artyProfile,...(e.detail||{})});
-  const onAvatarProfile=e=>applyAvatarProfile(e.detail||window.__artyProfile);
+  const playerOutfitAssets={
+    'ชุดพลเมือง':'tevy/people/casual-walker-lod0.glb',
+    'ชุดตำรวจ':'tevy/people/road-worker-lod0.glb',
+    'ชุดช่าง':'tevy/people/pit-crew-lod0.glb',
+    'ชุดสตรีท':'tevy/people/dog-walker-lod0.glb',
+    'ชุดนักกีฬา':'tevy/people/cyclist-lod0.glb',
+    'ชุดกู้ภัย':'tevy/people/road-worker-lod0.glb'
+  };
+  let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null;
+  const applyImportedAvatarProfile=(avatar,profile={})=>{
+    if(!avatar||!profile)return;
+    avatar.traverse(node=>{
+      if(!node.isMesh)return;
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of materials){
+        if(!material?.color)continue;
+        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
+        if(/skin|face|hand|body_skin/.test(label)&&Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
+        else if(/hair|brow/.test(label)&&Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
+        else if(/shirt|jacket|hoodie|coat|trouser|pants|jean|uniform|vest|overall|fabric|clothing/.test(label)&&Number.isFinite(Number(profile.outfitColor)))material.color.setHex(Number(profile.outfitColor));
+      }
+    });
+  };
+  async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
+    const token=++playerAvatarLoadToken;
+    if(!file)file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
+    const source=await loadModel(file);
+    if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
+    if(!source){fallbackAvatarGroup.visible=true;return false;}
+    const avatar=fitModel(source,1.82);
+    styleImportedModel(avatar,file);
+    applyImportedAvatarProfile(avatar,profile);
+    if(activePlayerAvatar){
+      player.remove(activePlayerAvatar);
+      if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
+      activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
+    }
+    player.add(avatar);
+    activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;
+    fallbackAvatarGroup.visible=false;
+    preparePlayerRagdoll(avatar);
+    await loadPlayerAnimationSet(avatar);
+    console.info('[ArtyWorld] Active rigged CC0 avatar:',file);
+    return true;
+  }
+  const onAvatarOutfit=e=>{
+    const profile={...(window.__artyProfile||{}),outfit:e.detail?.outfit||window.__artyProfile?.outfit,outfitColor:e.detail?.color??e.detail?.outfitColor??window.__artyProfile?.outfitColor};
+    applyAvatarProfile(profile);
+    void setPlayerAvatar(playerOutfitAssets[profile.outfit],profile);
+  };
+  const onAvatarCharacter=e=>{
+    const profile={...(window.__artyProfile||{}),...(e.detail||{})};
+    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+  };
+  const onAvatarProfile=e=>{
+    const profile=e.detail||window.__artyProfile||{};
+    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+    const file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
+  };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
   player.position.set(-9,-0.1,18);scene.add(player);
