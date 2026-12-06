@@ -99,6 +99,7 @@ jobs:
           manifest={"license":"CC0-1.0","source":"KinemIQ / Quaternius Universal Animation Library","files":[{"name":p.stem,"file":p.relative_to(root/"cc0").as_posix()} for p in files]}
           (root/"manifest.json").write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+"\n")
           print(f"Verified {len(files)} CC0 humanoid GLB assets")
+          print("Animation clips: "+", ".join(p.stem for p in files))
           PY
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
