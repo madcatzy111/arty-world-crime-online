@@ -110,8 +110,8 @@ export function createFreshWorld(host) {
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
   const grass = mat(0xffffff, 1, {}, false);
-  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=512;
-  const grassCtx=grassCanvas.getContext('2d');grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
+  const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
+  const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
   for(let i=0;i<(mobile?3000:18000);i++){
     const shade=Math.floor(Math.random()*48);
     grassCtx.fillStyle='rgba('+Math.floor(45+shade*.55)+','+Math.floor(75+shade)+','+Math.floor(30+shade*.35)+','+(0.12+Math.random()*.22)+')';
@@ -137,8 +137,8 @@ export function createFreshWorld(host) {
   const buildingMats = [0xd7c8ad,0xc7d3d1,0xd6d0c3,0xc6b9a4,0xabbfc0,0xe0d6c5].map(c => mat(c));
   const roofMats = [0x626c70,0x7d5143,0x4e6470].map(c => mat(c));
   const asphaltTextureCanvas = document.createElement('canvas');
-  asphaltTextureCanvas.width = asphaltTextureCanvas.height = 1024;
-  const asphaltCtx = asphaltTextureCanvas.getContext('2d');
+  asphaltTextureCanvas.width = asphaltTextureCanvas.height = 2048;
+  const asphaltCtx = asphaltTextureCanvas.getContext('2d');asphaltCtx.scale(2,2);
   asphaltCtx.fillStyle = '#343a3d';
   asphaltCtx.fillRect(0,0,1024,1024);
   for(let i=0;i<(mobile?5000:26000);i++){
@@ -172,7 +172,7 @@ export function createFreshWorld(host) {
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
-  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   asphalt.map=asphaltTexture;
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
@@ -181,8 +181,8 @@ export function createFreshWorld(host) {
   asphalt.bumpScale=0.022;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
-  concreteCanvas.width=concreteCanvas.height=512;
-  const concreteCtx=concreteCanvas.getContext('2d');
+  concreteCanvas.width=concreteCanvas.height=1024;
+  const concreteCtx=concreteCanvas.getContext('2d');concreteCtx.scale(2,2);
   concreteCtx.fillStyle='#aaa9a2';concreteCtx.fillRect(0,0,512,512);
   for(let i=0;i<(mobile?1800:9000);i++){
     const shade=100+Math.floor(Math.random()*75);
@@ -197,15 +197,15 @@ export function createFreshWorld(host) {
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
   concreteTexture.repeat.set(1,10);
-  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
   concrete.map=concreteTexture;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
   function getFacadeTexture(variant=0){
     const key=variant%6;
     if(facadeTextureCache.has(key))return facadeTextureCache.get(key);
-    const canvas=document.createElement('canvas');canvas.width=512;canvas.height=1024;
-    const ctx=canvas.getContext('2d');
+    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=2048;
+    const ctx=canvas.getContext('2d');ctx.scale(2,2);
     const palettes=[
       ['#aeb6b5','#d7d1c6'],['#9baeb7','#d2d8d6'],['#bcae9b','#e4d7c4'],
       ['#8d999c','#c5ccca'],['#b7b8b0','#e0ded5'],['#a58f80','#d2bba6']
@@ -235,7 +235,7 @@ export function createFreshWorld(host) {
     ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
     facadeTextureCache.set(key,texture);
     return texture;
   }
@@ -1345,7 +1345,7 @@ export function createFreshWorld(host) {
       if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
       if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
-      if(!playerActions.idle&&playerActions.walk)playerActions.idle=playerActions.walk;
+      if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       if(playerActions.idle)setPlayerAction('idle',false,0);
       console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
