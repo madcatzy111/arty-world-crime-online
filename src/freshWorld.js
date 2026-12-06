@@ -144,15 +144,16 @@ export function createFreshWorld(host) {
   }
   for(let z=-150;z<700;z+=22){makeTree(-19,z,0.85+(z%3)*0.04);makeTree(19,z+8,0.9);}
 
-  // Load real CC0 Quaternius GLB models. Procedural scenery remains as a safe fallback.
+  // Load bundled GLB models downloaded by the GitHub Actions build.
+  // Local assets keep the world independent from third-party runtime hosts.
   let modelLoadActive = true;
   const modelLoader = new GLTFLoader();
-  const modelRoot = 'https://raw.githubusercontent.com/anshaneja5/skyline-run/main/public/assets/models/';
+  const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
     const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => gltf.scene).catch(error => {
-      console.warn('Optional GLB model failed:', file, error);
+      console.warn('Optional local GLB model failed:', file, error);
       return null;
     });
     modelCache.set(file, promise);
@@ -163,8 +164,8 @@ export function createFreshWorld(host) {
     object.updateMatrixWorld(true);
     const bounds = new THREE.Box3().setFromObject(object);
     const size = bounds.getSize(new THREE.Vector3());
-    const maxDim = Math.max(size.x, size.y, size.z) || 1;
-    object.scale.setScalar(targetHeight / maxDim);
+    const modelHeight = size.y || Math.max(size.x, size.y, size.z) || 1;
+    object.scale.setScalar(targetHeight / modelHeight);
     object.updateMatrixWorld(true);
     const fitted = new THREE.Box3().setFromObject(object);
     object.position.y -= fitted.min.y;
@@ -177,47 +178,66 @@ export function createFreshWorld(host) {
     return object;
   }
   async function populateImportedModels() {
-    const [small, medium, large, tree1, tree2, tree3, bush] = await Promise.all([
-      loadModel('b_small.glb'), loadModel('b_medium.glb'), loadModel('b_large.glb'),
-      loadModel('tree1.glb'), loadModel('tree2.glb'), loadModel('tree3.glb'), loadModel('bush.glb')
-    ]);
-    if (!modelLoadActive) return;
-    const buildingModels = [small, medium, large].filter(Boolean);
-    const treeModels = [tree1, tree2, tree3].filter(Boolean);
-    // Additional landmark buildings around the Kheha Bang Phli residential district.
-    const buildingSpots = [
-      [-78,-82,small,18], [78,-38,medium,24], [-82,82,medium,25], [82,158,large,34],
-      [-82,250,small,19], [82,340,medium,25], [-82,430,large,34], [82,525,small,19]
+    const files = [
+      'thai-stilt-house.glb','supermarket.glb','apartment.glb','pickup.glb',
+      'motorcycle.glb','palm-tree.glb','sedan.glb','police-car.glb',
+      'pedestrian.glb','thai-shophouse.glb','street-food-cart.glb',
+      'auto-rickshaw.glb','coconut-palm-tree.glb',
+      'quaternius/tree-1.glb','quaternius/tree-3.glb',
+      'quaternius/streetlight-double.glb','quaternius/traffic-light.glb',
+      'quaternius/building-large.glb'
     ];
-    for (const [x,z,preferred,height] of buildingSpots) {
-      const source = preferred || buildingModels[(Math.abs(Math.round(x+z)) % Math.max(1,buildingModels.length))];
-      if (!source) continue;
-      const model = fitModel(source,height);
-      model.position.x = x;
-      model.position.z = z;
+    const loaded = await Promise.all(files.map(file => loadModel(file)));
+    if (!modelLoadActive) return;
+    const assets = Object.fromEntries(files.map((file,index)=>[file,loaded[index]]));
+    const addFitted = (file,x,z,height,rotation=0) => {
+      const source=assets[file];
+      if(!source)return null;
+      const model=fitModel(source,height);
+      model.position.x=x;model.position.z=z;model.rotation.y=rotation;
       scene.add(model);
-    }
-    if (treeModels.length) {
-      for (let z=-135, i=0; z<680; z+=54, i++) {
-        for (const x of [-27,27]) {
-          const source = treeModels[(i + (x>0?1:0)) % treeModels.length];
-          const tree = fitModel(source, 8 + (i%3));
-          tree.position.x = x;
-          tree.position.z = z + (x>0?12:0);
-          scene.add(tree);
-        }
+      return model;
+    };
+
+    // Distinctive Thai residential and commercial landmarks.
+    addFitted('thai-stilt-house.glb',-68,35,11,Math.PI/2);
+    addFitted('thai-shophouse.glb',68,105,13,-Math.PI/2);
+    addFitted('supermarket.glb',-76,245,18,Math.PI/2);
+    addFitted('apartment.glb',76,385,26,-Math.PI/2);
+    addFitted('quaternius/building-large.glb',-78,535,34,Math.PI/2);
+
+    // Roadside transport and street-life props.
+    addFitted('pickup.glb',-11,48,2.7,Math.PI);
+    addFitted('sedan.glb',11,145,2.25,0);
+    addFitted('police-car.glb',-11,300,2.5,Math.PI);
+    addFitted('motorcycle.glb',12,220,1.65,0);
+    addFitted('auto-rickshaw.glb',11,465,2.2,Math.PI/2);
+    addFitted('street-food-cart.glb',-12,92,2.1,0);
+
+    // Pedestrians placed along the sidewalks; separate clones share source geometry.
+    if(assets['pedestrian.glb']){
+      for(let i=0;i<8;i++){
+        const person=fitModel(assets['pedestrian.glb'],1.8);
+        person.position.set(i%2===0?-12.1:12.1,0.02,25+i*67);
+        person.rotation.y=(i%2===0?Math.PI/2:-Math.PI/2);
+        scene.add(person);
       }
     }
-    if (bush) {
-      for (let z=-110; z<660; z+=38) {
-        const shrub = fitModel(bush, 2.2);
-        shrub.position.set(-14.8,0,z);
-        scene.add(shrub);
-        const shrub2 = fitModel(bush, 2.2);
-        shrub2.position.set(14.8,0,z+18);
-        scene.add(shrub2);
+
+    // Palms and varied trees make the residential district feel tropical.
+    const treeFiles=['palm-tree.glb','coconut-palm-tree.glb','quaternius/tree-1.glb','quaternius/tree-3.glb'];
+    for(let i=0,z=-130;z<680;z+=58,i++){
+      const file=treeFiles[i%treeFiles.length];
+      for(const x of [-29,29]){
+        addFitted(file,x,z+(x>0?13:0),i%2===0?9:8,x>0?Math.PI/2:0);
       }
     }
+
+    // Real street furniture models at the larger intersections.
+    addFitted('quaternius/streetlight-double.glb',-15,30,7,0);
+    addFitted('quaternius/streetlight-double.glb',15,210,7,Math.PI);
+    addFitted('quaternius/traffic-light.glb',-12,150,5,0);
+    addFitted('quaternius/traffic-light.glb',12,410,5,Math.PI);
   }
   populateImportedModels();
 
