@@ -963,7 +963,7 @@ export function createFreshWorld(host) {
   const southRoadXs=[-540,-360,-180,0,180,360,540];
   const southRoadZs=[850,980,1110,1240,1370];
   const southRoadLength=520;
-  const southSidewalkMat=mat(0xb8b9b2,0.96);
+  const southSidewalkMat=concrete;
   for(const x of southRoadXs){
     const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
     addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
@@ -1082,7 +1082,7 @@ export function createFreshWorld(host) {
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
-  const sidewalkMat=mat(0xb8b9b2,0.96);
+  const sidewalkMat=concrete;
   // Route 1006 footpaths sit outside both asphalt edges with a narrow verge and curb.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
