@@ -523,8 +523,8 @@ export function createFreshWorld(host) {
     scene.add(group);
     return {group,angle:group.rotation.y,length};
   }
-  // Route 3268 is a diagonal arterial that actually crosses Khlong Bang Pu and joins Route 1006.
-  // The bridge deck overlays the canal footprint; the water remains visible beside and below it.
+  // Route 3268 is now an outer arterial, offset west of the built-up plan.
+  // Short access links reconnect it to Route 1006 and the residential edge without cutting through lots.
   const route3268=addDiagonalRoad(-680,1250,-520,-260,28,asphalt);
   for(let z=-245;z<1240;z+=22){
     const t=(1250-z)/1510,x=-680+160*t;
@@ -551,9 +551,12 @@ export function createFreshWorld(host) {
   const bridgeRailMat=mat(0x59666b,.55,{metalness:.55},false);
   const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
   route3268CanalBridge.position.y=0;
-  // Deck stays close to road grade so vehicles can drive across it without a floating step.
+  // Road-grade bridge deck overlays the canal footprint, with water visible on either side.
   addBox(34,0.2,58,concrete,0,-0.12,0,route3268CanalBridge,false);
   addBox(31,0.05,56,asphalt,0,0.005,0,route3268CanalBridge,false);
+  addBox(.22,.035,56,roadMark,-14.6,.045,0,route3268CanalBridge,false);
+  addBox(.22,.035,56,roadMark,14.6,.045,0,route3268CanalBridge,false);
+  for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.045,z,route3268CanalBridge,false);
   for(const side of [-1,1]){
     addBox(0.42,0.95,58,concrete,side*16.6,0.53,0,route3268CanalBridge,false);
     addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.05,0,route3268CanalBridge,false);
@@ -1463,6 +1466,9 @@ export function createFreshWorld(host) {
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
+  let playerAnimationManifestPromise=null;
+  const playerAnimationGltfCache=new Map();
+  let playerAnimationLoadToken=0;
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
     const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
@@ -1520,6 +1526,7 @@ export function createFreshWorld(host) {
   let activeVehicle=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0;
   const onToggleVehicle=()=>{
+    autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
       player.position.copy(exited.position);
@@ -1555,6 +1562,10 @@ export function createFreshWorld(host) {
     kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
+    const adminProfile=window.__artyProfile||{};
+    if(!(adminProfile.role==='admin'||adminProfile.isAdmin===true)){
+      window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'เฉพาะแอดมินเท่านั้นที่เสกรถได้'}}));return;
+    }
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
     const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-960,960),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
@@ -1638,6 +1649,8 @@ export function createFreshWorld(host) {
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
+    const isTevyAsset=path.startsWith('tevy/people/');
+    const preservePbr=isMintAsset||isTevyAsset;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -1664,7 +1677,7 @@ export function createFreshWorld(host) {
         // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
-        if(!isMintAsset) {
+        if(!preservePbr) {
           let color=palette[index++ % palette.length];
           if(/window|glass|windshield/.test(label)) color=0x31566a;
           else if(/roof|tile/.test(label)) color=path.includes('/vehicles/')?0x30343a:0x56504a;
@@ -1722,7 +1735,7 @@ export function createFreshWorld(host) {
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
       model.userData.lodManaged=true;
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? (mobile?130:190) :
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
         path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
       const maxViewDistance=model.userData.maxViewDistance;
@@ -1730,7 +1743,7 @@ export function createFreshWorld(host) {
       distanceManagedModels.push(model);
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
-      if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
+      if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
@@ -1759,6 +1772,7 @@ export function createFreshWorld(host) {
   }
   function startPlayerRagdoll(impulseX=0,impulseZ=0){
     if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
+    autoWalkActive=false;
     ragdollActive=true;ragdollTimer=1.05;ragdollRecover=0;
     playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
     ragdollRootVelocity.set(impulseZ*.055,-impulseX*.055);
@@ -1845,83 +1859,92 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
   async function loadPlayerAnimationSet(avatar){
+    const token=++playerAnimationLoadToken;
     try{
-      const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
-      if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
-      const manifest=await response.json();
+      if(!playerAnimationManifestPromise){
+        playerAnimationManifestPromise=(async()=>{
+          const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
+          if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
+          return response.json();
+        })();
+      }
+      const manifest=await playerAnimationManifestPromise;
       const files=manifest.files||[];
-      playerMixer=new THREE.AnimationMixer(avatar);
-      const libraryEntries=[];
+      const mixer=new THREE.AnimationMixer(avatar);
+      const actions=Object.create(null),libraryEntries=[];
       let cursor=0;
       const workers=Array.from({length:mobile?2:3},async()=>{
         while(cursor<files.length){
           const file=files[cursor++];
           if(!file?.file)continue;
           try{
-            const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
+            if(!playerAnimationGltfCache.has(file.file)){
+              playerAnimationGltfCache.set(file.file,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file));
+            }
+            const gltf=await playerAnimationGltfCache.get(file.file);
             for(const sourceClip of (gltf.animations||[])){
               const label=sourceClip.name||file.name||'motion';
               const key='library_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
               const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
               if(!clip)continue;
-              playerActions[key]=playerMixer.clipAction(clip);
+              actions[key]=mixer.clipAction(clip);
               libraryEntries.push({name:label,key,duration:sourceClip.duration});
             }
-            gltf.scene.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
         }
       });
       await Promise.all(workers);
-      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?playerActions[entry.key]:null;};
-      playerActions.idle=findAction([/idle.*relax/i,/idle/i]);
-      playerActions.walk=findAction([/walk.*forward/i,/walk/i]);
-      playerActions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
-      playerActions.sprint=findAction([/run.*sprint/i,/sprint/i]);
-      playerActions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
-      playerActions.jumpAir=findAction([/jump.*air/i,/fall/i]);
-      playerActions.jumpLand=findAction([/jump.*land/i,/landing/i]);
-      playerActions.jump=findAction([/jump/i]);
-      playerActions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
-      playerActions.cover=findAction([/block/i,/guard/i,/defend/i]);
-      playerActions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
-      playerActions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
+      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?actions[entry.key]:null;};
+      actions.idle=findAction([/idle.*relax/i,/idle/i]);
+      actions.walk=findAction([/walk.*forward/i,/walk/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
+      actions.sprint=findAction([/run.*sprint/i,/sprint/i]);
+      actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
+      actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
+      actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
+      actions.jump=findAction([/jump/i]);
+      actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      actions.cover=findAction([/block/i,/guard/i,/defend/i]);
+      actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
+      actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      // Tevy character files carry their own native clips on the same 55-bone rig.
+      const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
+      const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
+      const nativeWalk=nativeAction(/walk/i),nativeIdle=nativeAction(/idle/i);
+      if(!actions.walk&&nativeWalk){actions.walk=mixer.clipAction(nativeWalk);libraryEntries.push({name:nativeWalk.name,key:'native_walk',duration:nativeWalk.duration});}
+      if(!actions.idle&&nativeIdle){actions.idle=mixer.clipAction(nativeIdle);libraryEntries.push({name:nativeIdle.name,key:'native_idle',duration:nativeIdle.duration});}
+      if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
+      if(!actions.run)actions.run=actions.walk;
+      if(!actions.sprint)actions.sprint=actions.run;
+      if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
+      if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      const previousMixer=playerMixer;
+      previousMixer?.stopAllAction();
+      playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
-      if(!playerActions.walk)playerActions.walk=findAction([/locomotion/i,/move.*forward/i,/run/i]);
-      if(!playerActions.walk&&libraryEntries.length)playerActions.walk=playerActions[libraryEntries[0].key];
-      if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
-      if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
-      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
-      if(!playerActions.jump&&!playerActions.jumpTakeoff)playerActions.jump=playerActions.jumpAir||playerActions.jumpLand;
-      if(!playerActions.idle)playerActions.idle=playerMixer.clipAction(new THREE.AnimationClip('idle',0,[]));
-      if(playerActions.idle)setPlayerAction('idle',false,0);
-      console.info('[ArtyWorld] CC0 humanoid animation set loaded:',Object.keys(playerActions).join(', '));
+      setPlayerAction('idle',false,0.12);
+      console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
+      if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
-      console.warn('[ArtyWorld] CC0 animation set unavailable; procedural locomotion fallback active:',error);
+      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Tevy avatar clips:',error);
+      const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
+      const mixer=new THREE.AnimationMixer(avatar);
+      const walk=nativeClips.find(clip=>/walk/i.test(clip.name||'')),idle=nativeClips.find(clip=>/idle/i.test(clip.name||''));
+      if(walk)playerActions.walk=mixer.clipAction(walk);
+      if(idle)playerActions.idle=mixer.clipAction(idle);
+      playerActions.run=playerActions.walk;playerMixer=mixer;playerMixerRoot=avatar;
+      if(playerActions.idle)setPlayerAction('idle',false,.12);
     }
   }
   async function populateImportedModels() {
-    // Prioritize the player hero: replace the temporary capsule before loading the city props.
-    const heroFile='mint/pedestrian.glb';
-    const playerSource=await loadModel(heroFile);
+    // Load one rigged, realistic CC0 hero before streaming city assets.
+    const heroFile='tevy/people/casual-walker-lod0.glb';
+    const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
+    if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
-    if (playerSource && modelLoadActive) {
-      const avatar=fitModel(playerSource,1.82);
-      // Use one consistent, rigged CC0 Mint hero mesh for the player; do not mix in Kenney low-poly parts.
-      styleImportedModel(avatar,heroFile);
-      activePlayerAvatar=avatar;
-      player.userData.avatarModel=avatar;
-      applyImportedAvatarProfile(avatar,window.__artyProfile||{});
-      primitiveAvatar.visible=false;
-      player.add(avatar);
-      let avatarBoneCount=0;avatar.traverse(node=>{if(node.isBone)avatarBoneCount++;});
-      if(avatarBoneCount>=6){preparePlayerRagdoll(avatar);loadPlayerAnimationSet(avatar);}
-      else {playerMixer=null;playerActions=Object.create(null);console.info('[ArtyWorld] Mint pedestrian is a static high-detail mesh; using procedural body gait without low-poly limb overlays.');}
-      console.info('[ArtyWorld] Unified realistic CC0 player avatar ready: Mint pedestrian GLB (1.82m)');
-    } else {
-      console.warn('[ArtyWorld] Mint pedestrian avatar unavailable; keeping one grouped startup silhouette instead of mixing low-poly assets.');
-    }
     if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
@@ -2037,28 +2060,28 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const people = [
-      ['mint/pedestrian.glb',-128,-48,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',128,-28,1.9,-Math.PI/2],
-      ['mint/pedestrian.glb',-54,45,1.9,0],
-      ['mint/pedestrian.glb',54,145,1.9,Math.PI],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-54,245,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',54,445,1.85,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-b.glb',-114,545,1.85,0],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',114,645,1.85,Math.PI],
-      ['mint/pedestrian.glb',-126,165,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',126,265,1.9,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-66,365,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',66,465,1.85,-Math.PI/2],
-      ['mint/pedestrian.glb',-126,565,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',126,665,1.9,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-b.glb',-66,85,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',66,585,1.85,-Math.PI/2],
-      ['mint/pedestrian.glb',-492,915,1.9,0],
-      ['mint/pedestrian.glb',-312,1045,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',-132,1175,1.9,Math.PI],
-      ['mint/pedestrian.glb',228,915,1.9,-Math.PI/2],
-      ['mint/pedestrian.glb',408,1175,1.9,0],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',408,1280,1.85,Math.PI]
+      ['tevy/people/casual-walker-lod1.glb',-128,-48,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',128,-28,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-54,45,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',54,145,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',-54,245,1.82,Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',54,445,1.82,-Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',-114,545,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',114,645,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-126,165,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',126,265,1.82,-Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',-66,365,1.82,Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',66,465,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-126,565,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,665,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-66,85,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',66,585,1.82,-Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',-492,915,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',-312,1045,1.82,Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-132,1175,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',228,915,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',408,1175,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -2092,8 +2115,6 @@ export function createFreshWorld(host) {
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
-  populateImportedModels();
-
   // Everyday Bang Phli landmarks and street life. All footprints sit on reserved
   // parcels between the existing sois; no new geometry is placed on the road lanes.
   function makeSignTexture(label,bg,fg='#ffffff',sub=''){
@@ -2569,57 +2590,30 @@ export function createFreshWorld(host) {
   makeThaiSign(-40,490,'เมืองใหม่บางพลี 2','เขตชุมชนและสถานศึกษา',Math.PI/2);
   makeThaiSign(40,610,'เมืองใหม่บางพลี 6','เชื่อมต่อบางเสาธง',-Math.PI/2);
 
-  // Temporary startup silhouette. It is a single grouped fallback and is hidden completely
-  // as soon as the bundled rigged Mint pedestrian GLB is ready (no mixed low-poly limbs).
+  // Player avatar: capsule-like body and head, visible immediately at spawn.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const primitiveAvatar=new THREE.Group();player.add(primitiveAvatar);
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;player.add(fallbackAvatarGroup);
   const avatarClothMat=mat(0x315f78,.72),avatarSkinMat=mat(0xc98f6d,.78),avatarHairMat=mat(0x211b19,.9),avatarPantsMat=mat(0x293746,.82),avatarShoeMat=mat(0x20252b,.7);
   const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,8,16),avatarClothMat);
-  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;primitiveAvatar.add(body);
+  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;fallbackAvatarGroup.add(body);
   const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,24,18),avatarSkinMat);
-  head.position.y=1.95;head.castShadow=true;primitiveAvatar.add(head);
+  head.position.y=1.95;head.castShadow=true;fallbackAvatarGroup.add(head);
   const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,20,14,0,Math.PI*2,0,Math.PI*0.52),avatarHairMat);
-  hair.position.y=2.08;primitiveAvatar.add(hair);
+  hair.position.y=2.08;fallbackAvatarGroup.add(hair);
   const avatarArms=[],avatarLegs=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;primitiveAvatar.add(arm);avatarArms.push(arm);
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);primitiveAvatar.add(hand);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;primitiveAvatar.add(leg);avatarLegs.push(leg);
-    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);primitiveAvatar.add(shoe);
+    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;fallbackAvatarGroup.add(arm);avatarArms.push(arm);
+    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);fallbackAvatarGroup.add(hand);
+    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
+    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);fallbackAvatarGroup.add(shoe);
   }
   const avatarCap=new THREE.Group();
   const capCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.2,16),avatarClothMat);capCrown.position.y=2.28;avatarCap.add(capCrown);
-  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;primitiveAvatar.add(avatarCap);
-  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;primitiveAvatar.add(avatarBadge);
-  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;primitiveAvatar.add(avatarVest);
-  let activePlayerAvatar=null;
-  const applyImportedAvatarProfile=(avatar,profile)=>{
-    if(!avatar||!profile)return;
-    const outfit=String(profile.outfit||'');
-    const customColor=Number(profile.outfitColor);
-    const uniformColor=/ตำรวจ/.test(outfit)?0x233a5a:/นักกีฬา/.test(outfit)?0x286347:/กู้ภัย/.test(outfit)?0xe18a22:/ช่าง/.test(outfit)?0xd2a52e:(Number.isFinite(customColor)?customColor:0x39434d);
-    const clothColor=new THREE.Color(uniformColor);
-    const skinColor=new THREE.Color(Number.isFinite(Number(profile.skinColor))?Number(profile.skinColor):0xc98f6d);
-    const hairColor=new THREE.Color(Number.isFinite(Number(profile.hairColor))?Number(profile.hairColor):0x211b19);
-    avatar.traverse(node=>{
-      if(!node.isMesh||node.userData.contactShadow)return;
-      const materials=Array.isArray(node.material)?node.material:[node.material];
-      materials.forEach(material=>{
-        if(!material?.color)return;
-        if(!material.userData.artyBaseColor)material.userData.artyBaseColor=material.color.clone();
-        const base=material.userData.artyBaseColor;
-        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
-        if(/skin|face|hand|body_skin/.test(label))material.color.copy(skinColor);
-        else if(/hair|brow|beard/.test(label))material.color.copy(hairColor);
-        else if(/cloth|shirt|jacket|coat|pants|trouser|uniform|fabric|sleeve|vest|dress|jean|suit|hoodie|top/.test(label))material.color.copy(base).lerp(clothColor,.72);
-        else if(!/eye|glass|lens|metal|chrome|shoe|boot|sole|teeth/.test(label))material.color.copy(base).lerp(clothColor,.28);
-        material.needsUpdate=true;
-      });
-    });
-  };
+  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;fallbackAvatarGroup.add(avatarCap);
+  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;fallbackAvatarGroup.add(avatarBadge);
+  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;fallbackAvatarGroup.add(avatarVest);
   const applyAvatarProfile=profile=>{
     if(!profile)return;
-    applyImportedAvatarProfile(activePlayerAvatar,profile);
     if(Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
     if(Number.isFinite(Number(profile.skinColor)))avatarSkinMat.color.setHex(Number(profile.skinColor));
     if(Number.isFinite(Number(profile.hairColor)))avatarHairMat.color.setHex(Number(profile.hairColor));
@@ -2630,12 +2624,73 @@ export function createFreshWorld(host) {
     avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x293746);
     avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
   };
-  const onAvatarOutfit=e=>applyAvatarProfile({...(window.__artyProfile||{}),outfit:e.detail?.outfit||window.__artyProfile?.outfit,outfitColor:e.detail?.color??e.detail?.outfitColor??window.__artyProfile?.outfitColor});
-  const onAvatarCharacter=e=>applyAvatarProfile({...window.__artyProfile,...(e.detail||{})});
-  const onAvatarProfile=e=>applyAvatarProfile(e.detail||window.__artyProfile);
+  const playerOutfitAssets={
+    'ชุดพลเมือง':'tevy/people/casual-walker-lod0.glb',
+    'ชุดตำรวจ':'tevy/people/road-worker-lod0.glb',
+    'ชุดช่าง':'tevy/people/pit-crew-lod0.glb',
+    'ชุดสตรีท':'tevy/people/dog-walker-lod0.glb',
+    'ชุดนักกีฬา':'tevy/people/cyclist-lod0.glb',
+    'ชุดกู้ภัย':'tevy/people/road-worker-lod0.glb'
+  };
+  let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null;
+  const applyImportedAvatarProfile=(avatar,profile={})=>{
+    if(!avatar||!profile)return;
+    avatar.traverse(node=>{
+      if(!node.isMesh)return;
+      const materials=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of materials){
+        if(!material?.color)continue;
+        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
+        if(/skin|face|hand|body_skin/.test(label)&&Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
+        else if(/hair|brow/.test(label)&&Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
+        else if(/shirt|jacket|hoodie|coat|trouser|pants|jean|uniform|vest|overall|fabric|clothing/.test(label)&&Number.isFinite(Number(profile.outfitColor)))material.color.setHex(Number(profile.outfitColor));
+      }
+    });
+  };
+  async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
+    const token=++playerAvatarLoadToken;
+    if(!file)file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
+    const source=await loadModel(file);
+    if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
+    if(!source){fallbackAvatarGroup.visible=true;return false;}
+    const avatar=fitModel(source,1.82);
+    styleImportedModel(avatar,file);
+    applyImportedAvatarProfile(avatar,profile);
+    if(activePlayerAvatar){
+      player.remove(activePlayerAvatar);
+      if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
+      playerMixer=null;playerActions=Object.create(null);playerMixerRoot=null;activePlayerAction=null;activePlayerActionName='idle';
+      activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
+    }
+    player.add(avatar);
+    activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;
+    fallbackAvatarGroup.visible=false;
+    preparePlayerRagdoll(avatar);
+    void loadPlayerAnimationSet(avatar);
+    console.info('[ArtyWorld] Active rigged CC0 avatar:',file);
+    return true;
+  }
+  const onAvatarOutfit=e=>{
+    const profile={...(window.__artyProfile||{}),outfit:e.detail?.outfit||window.__artyProfile?.outfit,outfitColor:e.detail?.color??e.detail?.outfitColor??window.__artyProfile?.outfitColor};
+    applyAvatarProfile(profile);
+    void setPlayerAvatar(playerOutfitAssets[profile.outfit],profile);
+  };
+  const onAvatarCharacter=e=>{
+    const profile={...(window.__artyProfile||{}),...(e.detail||{})};
+    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+  };
+  const onAvatarProfile=e=>{
+    const profile=e.detail||window.__artyProfile||{};
+    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+    const file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
+  };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
   player.position.set(-9,-0.1,18);scene.add(player);
+  // Start streaming only after the real player group, fallback group and wardrobe state exist.
+  populateImportedModels();
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
@@ -2648,14 +2703,15 @@ export function createFreshWorld(host) {
     if(action==='cover'){keys.ActionCover=!!down;return;}
     if(action==='crouch'){keys.ActionCrouch=!!down;}
   };
-  // Declare shared touch state before registering listeners: React may dispatch a release event during mount.
-  const touchMove={x:0,y:0};
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
-  const onFreshTouch=e=>{const d=e.detail||{};touchMove.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touchMove.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
+  let autoWalkActive=false;
   const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
-  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;touchMove.x=0;touchMove.y=0;};
+  const onAutoWalk=()=>{if(activeVehicle)return;autoWalkActive=true;};
+  const onStopWalk=()=>{autoWalkActive=false;playerVelocity.set(0,0,0);speed=0;if(!activeVehicle&&!ragdollActive)setPlayerAction('idle',false,.12);};
+  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;autoWalkActive=false;playerVelocity.set(0,0,0);speed=0;};
   window.addEventListener('game-fresh-input',onFreshInput);
-  window.addEventListener('game-fresh-touch',onFreshTouch);
+  window.addEventListener('game-auto-walk',onAutoWalk);
+  window.addEventListener('game-stop-walk',onStopWalk);
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
   window.addEventListener('game-fresh-release',onFreshRelease);
@@ -2782,14 +2838,13 @@ export function createFreshWorld(host) {
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
-    // Third-person auto-walk: W / the dedicated WALK button moves forward along the
-    // camera heading. The camera is rotated only by dragging the view; on-foot steering
-    // buttons and the old analog stick no longer control locomotion.
+    // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
+    // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
-    // The on-foot analog stick is retired. Walk is a steady forward command until STOP;
-    // left/right keys are reserved for vehicle steering only.
-    const forwardInput=THREE.MathUtils.clamp(keyboardForward,-1,1);
-    const strafeInput=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1);
+    // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
+    // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
+    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
+    const strafeInput=activeVehicle?THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1):0;
     const turn=activeVehicle?strafeInput:strafeInput;
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
@@ -2832,18 +2887,16 @@ export function createFreshWorld(host) {
       yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Convert camera-relative input into world-space movement.
-      // Keep locomotion relative to the avatar's facing direction, not the orbit camera.
-      // This prevents camera rotation from unexpectedly changing the joystick's movement axis.
+      // Convert the orbit-camera heading into world-space movement. Turning the camera changes where auto-walk travels.
       const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
-      const walkHeading=forwardInput<0?yaw+Math.PI:yaw;
-      let moveX=cameraForwardX*forwardInput;
-      let moveZ=cameraForwardZ*forwardInput;
+      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
+      let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
+      let moveZ=cameraForwardZ*forwardInput+cameraRightZ*strafeInput;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       if(inputLength>0.001){
-        const targetHeading=walkHeading;
+        const targetHeading=autoWalkActive?yaw:Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
         playerYaw+=headingDelta*(1-Math.exp(-10.5*dt));
       }
@@ -2918,12 +2971,7 @@ export function createFreshWorld(host) {
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }
-    // Small, weighted footfall bounce; the static high-detail hero mesh gets a subtle whole-body gait.
-    if(activePlayerAvatar&&!playerMixer){
-      activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,isWalking?Math.abs(Math.sin(walkPhase*2))*.025:0,9,dt);
-      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,isWalking?Math.sin(walkPhase)*.025:0,8,dt);
-      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,isWalking?Math.sin(walkPhase*2)*.012:0,8,dt);
-    }
+    // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
@@ -3011,7 +3059,8 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
     window.removeEventListener('game-fresh-input',onFreshInput);
-    window.removeEventListener('game-fresh-touch',onFreshTouch);
+    window.removeEventListener('game-auto-walk',onAutoWalk);
+    window.removeEventListener('game-stop-walk',onStopWalk);
     window.removeEventListener('game-fresh-run',onFreshRun);
     window.removeEventListener('game-fresh-action',onFreshAction);
     window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
