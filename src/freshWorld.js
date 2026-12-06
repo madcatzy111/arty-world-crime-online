@@ -596,7 +596,23 @@ export function createFreshWorld(host) {
       trees.push(['mint/palm-tree.glb',-19,z,8.5,0]);
       trees.push(['mint/palm-tree.glb',19,z+54,8.5,Math.PI]);
     }
+    // Full 3D broadleaf tree assets fill the park and residential sois.
+    for(const [x,z] of [[-150,55],[150,155],[-150,255],[150,355],[-150,455],[150,555],[-75,345],[75,345]]){
+      trees.push(['quaternius/tree-1.glb',x,z,10,0]);
+      trees.push(['quaternius/tree-3.glb',x+12,z+12,9,0]);
+    }
     await Promise.all(trees.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+
+    const streetFurniture=[
+      ['quaternius/streetlight-double.glb',-120,-78,7,0],
+      ['quaternius/streetlight-double.glb',120,-78,7,Math.PI],
+      ['quaternius/traffic-light.glb',-120,-78,4.5,0],
+      ['quaternius/traffic-light.glb',120,-78,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-60,-5,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',60,-5,4.5,-Math.PI/2]
+    ];
+    await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const people = [
