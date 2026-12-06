@@ -537,6 +537,16 @@ export function createFreshWorld(host) {
     makeThaiSign(x,755,'สะพานข้ามคลอง','โปรดใช้ความระมัดระวัง',Math.PI);
   }
   // Small public park/school recreation ground in the residential grid.
+  // Shared tree-shadow resources must be initialized before any early park/greenbelt calls to makeTree().
+  const foliageShadowCanvas=document.createElement('canvas');foliageShadowCanvas.width=128;foliageShadowCanvas.height=128;
+  const foliageShadowCtx=foliageShadowCanvas.getContext('2d');
+  const foliageGradient=foliageShadowCtx.createRadialGradient(64,64,8,64,64,62);
+  foliageGradient.addColorStop(0,'rgba(14,20,14,0.36)');foliageGradient.addColorStop(.55,'rgba(14,20,14,0.18)');foliageGradient.addColorStop(1,'rgba(14,20,14,0)');
+  foliageShadowCtx.fillStyle=foliageGradient;foliageShadowCtx.fillRect(0,0,128,128);
+  const foliageShadowTexture=new THREE.CanvasTexture(foliageShadowCanvas);
+  const foliageShadowMaterial=new THREE.MeshBasicMaterial({map:foliageShadowTexture,transparent:true,opacity:.78,depthWrite:false,toneMapped:false});
+  const foliageShadowGeometry=new THREE.CircleGeometry(1,20);
+
   const parkMat=mat(0x719a50,1);
   addBox(38,0.12,48,parkMat,-89,-0.13,345,scene,false);
   for(let x=-102;x<=-76;x+=13)makeTree(x,330,0.68);
@@ -623,14 +633,6 @@ export function createFreshWorld(host) {
   }
   // Industrial estate buildings are the bundled detailed GLB assets placed below.
 
-  const foliageShadowCanvas=document.createElement('canvas');foliageShadowCanvas.width=128;foliageShadowCanvas.height=128;
-  const foliageShadowCtx=foliageShadowCanvas.getContext('2d');
-  const foliageGradient=foliageShadowCtx.createRadialGradient(64,64,8,64,64,62);
-  foliageGradient.addColorStop(0,'rgba(14,20,14,0.36)');foliageGradient.addColorStop(.55,'rgba(14,20,14,0.18)');foliageGradient.addColorStop(1,'rgba(14,20,14,0)');
-  foliageShadowCtx.fillStyle=foliageGradient;foliageShadowCtx.fillRect(0,0,128,128);
-  const foliageShadowTexture=new THREE.CanvasTexture(foliageShadowCanvas);
-  const foliageShadowMaterial=new THREE.MeshBasicMaterial({map:foliageShadowTexture,transparent:true,opacity:.78,depthWrite:false,toneMapped:false});
-  const foliageShadowGeometry=new THREE.CircleGeometry(1,20);
   function makeTree(x,z,scale=1) {
     const tree=new THREE.Group();
     const foliageShadow=new THREE.Mesh(foliageShadowGeometry,foliageShadowMaterial);
