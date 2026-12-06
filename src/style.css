@@ -796,3 +796,50 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 .admin-vehicle-grid button b{font-size:25px;line-height:1.1}
 .admin-vehicle-grid button:active{transform:scale(.96);border-color:#72e4ff;background:#16465a}
 @media(max-width:520px){.admin-vehicle-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+
+/* Admin World Builder: fit the full inspector on screen and make every section scrollable. */
+.builder-panel{
+  left:auto!important;right:max(10px,env(safe-area-inset-right))!important;
+  top:50%!important;bottom:auto!important;transform:translateY(-50%)!important;
+  width:min(440px,46vw)!important;max-height:min(84dvh,760px)!important;
+  overflow:hidden!important;padding:10px!important;
+}
+.builder-panel .builder-content{
+  max-height:calc(min(84dvh,760px) - 20px)!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain;touch-action:pan-y;scrollbar-width:thin;
+  padding-right:4px;
+}
+.builder-panel .builder-catalog,.builder-panel.builder-topdown .builder-catalog{
+  display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;
+  flex:0 0 auto!important;max-height:27dvh!important;overflow-y:auto!important;overflow-x:hidden!important;
+  padding:4px!important;overscroll-behavior:contain;touch-action:pan-y;
+}
+.builder-panel .builder-catalog button,.builder-panel.builder-topdown .builder-catalog button{
+  width:100%!important;min-width:0!important;height:76px!important;min-height:76px!important;
+  flex:initial!important;
+}
+.builder-panel .builder-tools{
+  display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important;
+  overflow:visible!important;max-height:none!important;flex-wrap:initial!important;
+}
+.builder-panel .builder-tools button,.builder-panel .builder-import{
+  width:100%;min-width:0;white-space:normal!important;height:auto!important;min-height:32px!important;
+  line-height:1.25;padding:6px!important;font-size:9px!important;
+}
+.builder-panel .builder-inspector{flex:0 0 auto;margin:4px 0;padding:9px}
+.builder-panel .builder-numeric-grid input{font-size:13px;min-height:38px}
+.builder-panel .builder-selection-help{padding:8px;line-height:1.4}
+.builder-panel .builder-selection-help span{display:block;font-size:10px;line-height:1.45}
+@media(max-width:760px){
+  .builder-panel{right:8px!important;width:min(410px,54vw)!important;max-height:82dvh!important}
+  .builder-panel .builder-content{max-height:calc(82dvh - 20px)!important}
+  .builder-panel .builder-catalog{grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:25dvh!important}
+}
+@media(max-width:520px){
+  .builder-panel{right:5px!important;width:calc(100vw - 10px)!important;top:auto!important;bottom:max(5px,env(safe-area-inset-bottom))!important;transform:none!important;max-height:58dvh!important}
+  .builder-panel .builder-content{max-height:calc(58dvh - 20px)!important}
+  .builder-panel .builder-catalog{grid-template-columns:repeat(3,minmax(0,1fr))!important;max-height:21dvh!important}
+  .builder-panel .builder-catalog button{height:66px!important;min-height:66px!important}
+}
