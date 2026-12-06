@@ -981,7 +981,7 @@ export function createFreshWorld(host) {
     }
     for(let x=-520;x<=520;x+=180){
       for(let stripe=-3;stripe<=3;stripe++){
-        addBox(1.35,0.035,0.72,roadMark,x+stripe*2,0.025,z+5.2,null,false);
+        addBox(1.35,0.035,9,roadMark,x+stripe*2,0.025,z,scene,false);
       }
     }
   }
