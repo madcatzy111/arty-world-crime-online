@@ -605,10 +605,10 @@ export function createFreshWorld(host) {
     {x:652.5,z:345,rx:24,rz:29}                  // taxi / songthaew terminal
   ];
   const housePlots=[];
-  for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [25,72]){
+  for(const x of expansionSoiX)for(const side of [-1,1])for(let block=-5;block<695;block+=100)for(const offset of [18,40,62,84]){
     const z=block+offset,px=x+side*14.2;
     if(amenityParcels.some(p=>Math.abs(px-p.x)<p.rx&&Math.abs(z-p.z)<p.rz))continue;
-    const shop=Math.abs(x)%180===0&&offset===25&&(block+5)%200===0;
+    const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
     housePlots.push({x:px,z,side,shop});
   }
   const houseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(14,5.4,20),mat(0xd2c2a6,0.96),housePlots.length);
