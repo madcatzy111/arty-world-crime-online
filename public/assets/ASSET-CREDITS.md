@@ -1,11 +1,24 @@
 # 3D Asset Credits
 
-The playable world loads optional GLB models from the public asset mirror below. The scene keeps procedural fallbacks so it remains playable if an asset host is unavailable.
+## Bundled CC0 game models
 
-- Models: Quaternius — buildings (small, medium, large), trees (1–3), and bush.
-- Original model license: CC0 1.0 Universal (public-domain dedication); commercial use and modification permitted.
-- Original model credits and license statement: https://github.com/anshaneja5/skyline-run/blob/main/CREDITS.md
-- Model mirror files: https://github.com/anshaneja5/skyline-run/tree/main/public/assets/models
-- Runtime host: https://raw.githubusercontent.com/anshaneja5/skyline-run/main/public/assets/models/
+The game bundles selected GLB models locally from the Shooter Asset Library:
+- Repository: https://github.com/Touhid-HZ/shooter-asset-library
+- Model catalog: https://touhid-hz.github.io/shooter-asset-library/
+- License statement: https://github.com/Touhid-HZ/shooter-asset-library/blob/main/LICENSE
+- Original creators: Kenney (https://kenney.nl) and Quaternius (https://quaternius.com)
+- Asset license: CC0 1.0 Universal, as stated by the asset repository for the included Kenney/Quaternius model packs.
+- Included groups: Kenney City Commercial buildings, City Roads, Nature, Mini Characters, Blocky Characters and Cars.
 
-The external mirror is used as a delivery source; the game does not depend on it for terrain, road collision, player movement, or core scene rendering.
+The build downloads only the curated GLB files used by this game into `public/assets/models/kenney/`. Models are served locally from the game's own deployment; gameplay does not fetch model files from the asset source at runtime.
+
+## Additional environment models
+
+- Quaternius environment models from https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb
+- The selected Quaternius source packs are identified as CC0 in the original pack/source information.
+
+## Notes
+
+- Assets are included as game content, not offered as a standalone stock asset pack.
+- Keep this credit/license record with the project when redistributing the game.
+- Individual source pack pages and license notices should be rechecked before adding further models.
