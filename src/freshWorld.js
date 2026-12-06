@@ -843,9 +843,15 @@ export function createFreshWorld(host) {
   const worldSolidObjects=new Set(),worldCollisionBoxes=[];
   let collisionRefreshTimer=0;
   // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
-  let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierReady=false,rapierLastPosition=null;
+  let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierStaticColliderSignature=null,rapierReady=false,rapierLastPosition=null;
   const syncRapierStaticColliders=()=>{
     if(!rapierWorld||!rapierReady)return;
+    // Avoid destroying and recreating every fixed body when a collision-cache refresh
+    // produces the same bounds. This prevents needless physics-world churn on phones.
+    const signature=worldCollisionBoxes.map(({bounds:b})=>[
+      b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z
+    ].map(value=>Math.round(value*100)/100).join(',')).join(';');
+    if(signature===rapierStaticColliderSignature)return;
     for(const body of rapierStaticBodies)rapierWorld.removeRigidBody(body);
     rapierStaticBodies=[];
     for(const item of worldCollisionBoxes){
@@ -856,6 +862,7 @@ export function createFreshWorld(host) {
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(sx,sy,sz).setFriction(0.82),body);
       rapierStaticBodies.push(body);
     }
+    rapierStaticColliderSignature=signature;
   };
   const initializeRapierPhysics=async()=>{
     try{
@@ -2026,7 +2033,6 @@ export function createFreshWorld(host) {
     const heroFile='tevy/people/casual-walker-lod0.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
-    if (!modelLoadActive) return;
     if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
