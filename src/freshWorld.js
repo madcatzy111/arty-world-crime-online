@@ -8,8 +8,8 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
  */
 export function createFreshWorld(host) {
   const scene = new THREE.Scene();
-  scene.background = new THREE.Color(0x83b5cd);
-  scene.fog = new THREE.Fog(0x83b5cd, 230, 920);
+  scene.background = new THREE.Color(0x9bc8e6);
+  scene.fog = new THREE.Fog(0xa8c9d8, 300, 1250);
 
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 1200);
   const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: 'high-performance' });
@@ -22,7 +22,21 @@ export function createFreshWorld(host) {
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
 
-  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.45));
+  // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
+  const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,32,20),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
+  scene.add(skyDome);
+  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,24,16),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
+  sunDisc.position.set(-360,260,-720);scene.add(sunDisc);
+  const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
+  for(let i=0;i<18;i++){
+    const cloud=new THREE.Group();
+    for(let p=0;p<5;p++){
+      const puff=new THREE.Mesh(new THREE.SphereGeometry(8+((i+p)%3)*2,12,8),cloudMat);
+      puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2)*10,(p%2)*2,0);cloud.add(puff);
+    }
+    cloud.position.set(((i*137)%900)-450,125+(i%4)*18,-240-((i*83)%850));scene.add(cloud);
+  }
+  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.55));
   scene.add(new THREE.AmbientLight(0xffffff, 0.32));
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
@@ -376,6 +390,24 @@ export function createFreshWorld(host) {
   }
   const distanceManagedModels=[];
   const npcControllers=[];
+  const driveableVehicles=[];
+  let activeVehicle=null;
+  let vehicleSpeed=0;
+  const onToggleVehicle=()=>{
+    if(activeVehicle){
+      activeVehicle=null;vehicleSpeed=0;
+      player.visible=true;
+      window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
+      return;
+    }
+    let nearest=null,nearestDistance=7.5;
+    for(const vehicle of driveableVehicles){
+      const d=vehicle.position.distanceTo(player.position);
+      if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
+    }
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true}}));}
+  };
+  window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   function attachNpcController(model,file,x,z,index){
     const clips=modelAnimations.get(file)||[];
     const mixer=clips.length?new THREE.AnimationMixer(model):null;
@@ -395,7 +427,7 @@ export function createFreshWorld(host) {
     const sign=index%2?1:-1;
     npcControllers.push({
       model,mixer,bones,phase:index*1.7,speed:0.72+(index%4)*0.12,
-      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*3.8,0,z+8),new THREE.Vector3(x+sign*3.8,0,z+18),new THREE.Vector3(x,0,z+25)],
+      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.45,0,z+8),new THREE.Vector3(x+sign*0.45,0,z+18),new THREE.Vector3(x,0,z+25)],
       point:0,wait:0,baseY:model.position.y
     });
   }
@@ -468,6 +500,7 @@ export function createFreshWorld(host) {
       distanceManagedModels.push(model);
       scene.add(model);
       if(path.includes('pedestrian')||path.includes('/characters/'))attachNpcController(model,file,x,z,npcControllers.length);
+      if(path.includes('/vehicles/')||path.includes('mint/sedan'))driveableVehicles.push(model);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -532,23 +565,23 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const people = [
-      ['mint/pedestrian.glb',-15,28,1.9,Math.PI/2],
-      ['mint/pedestrian.glb',15,74,1.9,-Math.PI/2],
-      ['mint/pedestrian.glb',-15,150,1.9,0],
-      ['mint/pedestrian.glb',15,235,1.9,Math.PI],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-21,185,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',21,315,1.85,-Math.PI/2]
+      ['mint/pedestrian.glb',-16.4,28,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',16.4,74,1.9,-Math.PI/2],
+      ['mint/pedestrian.glb',-16.4,150,1.9,0],
+      ['mint/pedestrian.glb',16.4,235,1.9,Math.PI],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',-17.2,185,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-male-b.glb',17.2,315,1.85,-Math.PI/2]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
-      ['mint/sedan.glb',-7,45,4.45,Math.PI,true],
-      ['mint/sedan.glb',7,205,4.45,0,true],
-      ['kenney/vehicles/k-car-taxi.glb',8,112,2.35,0],
-      ['kenney/vehicles/k-car-police.glb',-9,320,2.5,Math.PI],
-      ['kenney/vehicles/k-car-suv.glb',10,455,2.5,Math.PI/2],
-      ['kenney/vehicles/k-car-delivery.glb',-12,535,2.5,0]
+      ['mint/sedan.glb',-16.8,45,4.45,Math.PI/2,true],
+      ['mint/sedan.glb',16.8,205,4.45,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-taxi.glb',-16.8,34,2.35,Math.PI/2],
+      ['kenney/vehicles/k-car-police.glb',16.8,320,2.5,-Math.PI/2],
+      ['kenney/vehicles/k-car-suv.glb',-16.8,455,2.5,Math.PI/2],
+      ['kenney/vehicles/k-car-delivery.glb',16.8,535,2.5,-Math.PI/2]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
@@ -654,7 +687,7 @@ export function createFreshWorld(host) {
 
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyDown=e=>{if(e.code==='KeyE'){onToggleVehicle();e.preventDefault();return;}keys[e.code]=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;};
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   const onFreshTouch=e=>{const d=e.detail||{};touchMove.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touchMove.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
@@ -702,32 +735,43 @@ export function createFreshWorld(host) {
     raf=requestAnimationFrame(animate);
     const dt=Math.min(clock.getDelta(),0.04);
     const forward=THREE.MathUtils.clamp((keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0)-touchMove.y,-1,1);
-    const turn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x;
+    const turn=THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)+touchMove.x,-1,1);
     const sprint=keys.ShiftLeft||keys.ShiftRight;
-    const moveSpeed=sprint?15:8;
-    const turnRate=2.35;
-    if(Math.abs(turn)>0.015){
-      playerYaw-=turn*turnRate*dt;
-      yaw=THREE.MathUtils.damp(yaw,playerYaw,7,dt);
+    const moveSpeed=sprint?13:6.2;
+    const turnRate=2.55;
+    if(activeVehicle){
+      vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,forward*(keys.ShiftLeft?22:15),forward===0?3.2:1.8,dt);
+      activeVehicle.rotation.y-=turn*1.45*dt*Math.max(0.35,Math.abs(vehicleSpeed)/8);
+      const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
+      activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-20.2,20.2);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-165,690);
+      player.position.copy(activeVehicle.position);
+      player.position.y=-0.1;
+      playerYaw=activeVehicle.rotation.y;
+      yaw=THREE.MathUtils.damp(yaw,playerYaw,5,dt);
+      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),3,dt);
+    }else{
+      if(Math.abs(turn)>0.015){playerYaw-=turn*turnRate*dt;yaw=THREE.MathUtils.damp(yaw,playerYaw,7,dt);}
+      direction.set(Math.sin(playerYaw)*forward,0,Math.cos(playerYaw)*forward);
+      player.position.addScaledVector(direction,moveSpeed*dt);
+      speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
     }
-    direction.set(Math.sin(playerYaw)*forward,0,Math.cos(playerYaw)*forward);
-    player.position.addScaledVector(direction,moveSpeed*dt);
     // Ground-following safety: keep the avatar on the terrain even if a frame is skipped.
     player.position.y = -0.1;
     player.position.x=THREE.MathUtils.clamp(player.position.x,-95,95);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-165,690);
     player.rotation.y=playerYaw;
-    speed=THREE.MathUtils.damp(speed,direction.length()*moveSpeed,5,dt);
     cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
-    // Animate walking pedestrians with imported clips where present; otherwise drive rigged limbs.
+    // Animate walking pedestrians with imported clips only while moving; use root-motion-safe locomotion.
     for(const npc of npcControllers){
       npc.phase+=dt*npc.speed*5.2;
       if(npc.mixer)npc.mixer.update(dt);
-      else if(npc.bones.length){
+      if(!npc.mixer&&npc.bones.length){
         for(const item of npc.bones){
           const name=(item.bone.name||'').toLowerCase();
           const arm=/arm|forearm/i.test(name);
@@ -738,14 +782,15 @@ export function createFreshWorld(host) {
       const target=npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.35+(npc.point%3)*0.25;}
-      else if(npc.wait>0)npc.wait-=dt;
+      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;}
+      else if(npc.wait>0){npc.wait-=dt;if(npc.mixer)npc.mixer.timeScale=0;}
       else{
         const step=Math.min(distance,npc.speed*dt);
         npc.model.position.x+=dx/distance*step;
         npc.model.position.z+=dz/distance*step;
         npc.model.rotation.y=Math.atan2(dx,dz);
-        npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase*2))*.025;
+        npc.model.position.y=npc.baseY;
+        if(npc.mixer){npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=THREE.MathUtils.clamp(step/Math.max(dt,0.001)/npc.speed,0.65,1.2);}
       }
     }
     // Distance-based visibility limits detailed GLB draw calls on mobile devices.
@@ -772,6 +817,7 @@ export function createFreshWorld(host) {
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
+    window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
     window.removeEventListener('game-fresh-input',onFreshInput);
     window.removeEventListener('game-fresh-touch',onFreshTouch);
     window.removeEventListener('game-fresh-run',onFreshRun);
