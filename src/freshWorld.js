@@ -547,14 +547,15 @@ export function createFreshWorld(host) {
   // Route 3268 crosses Khlong Bang Pu on a raised, driveable bridge.
   // Keep the canal water continuous underneath and visible on both sides of the deck.
   const bridgeCrossZ=735,bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
+  const bridgeRailMat=mat(0x59666b,.55,{metalness:.55},false);
   const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
   route3268CanalBridge.position.y=0.12;
   addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
   addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
   for(const side of [-1,1]){
     addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
-    addBox(0.24,0.2,58,railMetal,side*16.25,1.62,0,route3268CanalBridge,false);
-    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,railMetal,side*16.25,1.05,z,route3268CanalBridge,false);
+    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
+    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,bridgeRailMat,side*16.25,1.05,z,route3268CanalBridge,false);
   }
   for(const z of [-23,23]){
     for(const x of [-11,11])addBox(2.2,3.2,3.2,concrete,x,-1.25,z,route3268CanalBridge,false);
