@@ -425,7 +425,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets,...landmarkCityAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
-  const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;};
+  const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();};
   const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;gizmoRoot.visible=false;drag=null;announceSelection();}};
   const setView=e=>{topDown=!!e.detail?.topDown;};
   const removeSelected=()=>{if(!selected)return;const key=selected.userData.editorKey;if(key){removedKeys.add(key);existingByKey.delete(key);}if(selected.userData.editorSource==='seed')removedBuildIds.add(selected.userData.buildId);if(selected.userData.editorProxy)scene.remove(selected.userData.editorProxy);scene.remove(selected);placed.delete(selected.userData.buildId);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;save();announceSelection();};
@@ -461,7 +461,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
       selected=root;selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();announceSelection();
       drag={id:e.pointerId,mode:'move',offset:{x:root.position.x-point.x,z:root.position.z-point.z},origin:{x:root.position.x,z:root.position.z}};return;
     }
-    if(preview){preview.position.set(snap(point.x),0,snap(point.z));if(overlaps(preview)){tint(preview,false);return;}const item={id:nextId++,type:preview.userData.type,x:preview.position.x,y:preview.position.y,z:preview.position.z,rotation:preview.rotation.y,scale:preview.scale.x};const object=add(item);selected=object;removePreview();selectionBox.visible=true;selectionBox.box.setFromObject(selected);save();announceSelection();}
+    if(preview){preview.position.set(snap(point.x),0,snap(point.z));if(overlaps(preview)){tint(preview,false);return;}const item={id:nextId++,type:preview.userData.type,x:preview.position.x,y:preview.position.y,z:preview.position.z,rotation:preview.rotation.y,scale:preview.scale.x};const object=add(item);selected=object;removePreview();selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}
   };
   const move=e=>{
     if(!active||!drag||drag.id!==e.pointerId)return;
