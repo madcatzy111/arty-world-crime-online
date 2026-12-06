@@ -247,18 +247,45 @@ export function createFreshWorld(host) {
   }
 
   function makeTree(x,z,scale=1) {
-    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.24*scale,0.42*scale,4.2*scale,8),mat(0x765036));
-    trunk.position.set(x,2.1*scale,z); trunk.castShadow=true; scene.add(trunk);
-    const crown = new THREE.Group();
-    for(let i=0;i<5;i++){
-      const leaf = new THREE.Mesh(new THREE.SphereGeometry((2.1+(i%2)*0.35)*scale,9,7),mat([0x397448,0x4b8950,0x639a55][i%3]));
-      const a=i*Math.PI*2/5;
-      leaf.position.set(Math.cos(a)*1.15*scale,4.7*scale+(i%2)*0.45*scale,Math.sin(a)*1.15*scale);
-      leaf.castShadow=true; crown.add(leaf);
+    const tree=new THREE.Group();
+    const bark=mat(0x62422e,0.96);
+    const trunk=new THREE.Mesh(new THREE.CylinderGeometry(0.22*scale,0.38*scale,5.1*scale,14),bark);
+    trunk.position.y=2.55*scale;
+    trunk.castShadow=true;
+    tree.add(trunk);
+    const branchMat=mat(0x674830,0.94);
+    for(let i=0;i<4;i++){
+      const angle=i*Math.PI/2+0.25;
+      const branch=new THREE.Mesh(new THREE.CylinderGeometry(0.07*scale,0.15*scale,2.1*scale,9),branchMat);
+      branch.position.set(Math.cos(angle)*0.78*scale,4.35*scale,Math.sin(angle)*0.78*scale);
+      branch.rotation.z=-Math.cos(angle)*0.48;
+      branch.rotation.x=Math.sin(angle)*0.48;
+      tree.add(branch);
     }
-    crown.position.set(x,0,z); scene.add(crown);
+    const leafColors=[0x2e673c,0x397b43,0x4a8a4a,0x5b9552,0x326d3b];
+    for(let i=0;i<10;i++){
+      const angle=i*Math.PI*2/10;
+      const radius=(0.9+(i%3)*0.42)*scale;
+      const leaf=new THREE.Mesh(new THREE.SphereGeometry((1.5+(i%2)*0.24)*scale,18,13),mat(leafColors[i%leafColors.length],0.94));
+      leaf.scale.set(1.18,0.76,0.96);
+      leaf.position.set(Math.cos(angle)*radius,5.5*scale+(i%3)*0.32*scale,Math.sin(angle)*radius);
+      leaf.castShadow=true;
+      tree.add(leaf);
+    }
+    const top=new THREE.Mesh(new THREE.SphereGeometry(1.55*scale,20,14),mat(0x407e43,0.95));
+    top.scale.set(1.18,0.86,1.1);
+    top.position.y=6.3*scale;
+    top.castShadow=true;
+    tree.add(top);
+    tree.position.set(x,0,z);
+    scene.add(tree);
+    return tree;
   }
-  if (false) for(let z=-150;z<700;z+=22){makeTree(-19,z,0.85+(z%3)*0.04);makeTree(19,z+8,0.9);}
+  // Restore the street-tree canopy; alternate sides to leave entrances and bus stops clear.
+  for(let z=-115;z<680;z+=92){
+    makeTree(-19,z,0.9);
+    makeTree(19,z+42,0.94);
+  }
 
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
@@ -293,8 +320,11 @@ export function createFreshWorld(host) {
     });
     return object;
   }
+  const distanceManagedModels=[];
+
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
+    const isMintAsset=path.startsWith('mint/');
     let palette;
     if(path.includes('/buildings/')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -306,7 +336,9 @@ export function createFreshWorld(host) {
       else palette=[0xc43b32,0x8f2928,0x292d32,0x31566a];
     }
     else if(path.includes('/characters/')) palette=[0x24558c,0xb64c35,0x3b7952,0xd0a16b,0x393a42,0xdec09b];
+    else if(isMintAsset) palette=[0xc9bca8];
     else palette=[0x777777];
+
     let index=0;
     object.traverse(node=>{
       if(!node.isMesh)return;
@@ -315,36 +347,47 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        // Tint the base color even when a GLB includes a white/neutral texture.
-        // The original map remains attached, so detailed source textures are preserved.
-        let color=palette[index++ % palette.length];
-        if(/window|glass|windshield/.test(label)) color=0x31566a;
-        else if(/roof|tile/.test(label)) color=path.includes('/vehicles/')?0x30343a:0x56504a;
-        else if(/trunk|wood|bark/.test(label)) color=0x765033;
-        else if(/leaf|foliage|crown/.test(label)) color=0x397b3b;
-        else if(/road|asphalt|pavement/.test(label)) color=0x343a3d;
-        else if(/line|marking/.test(label)) color=0xe8dfbf;
-        else if(/wheel|tire|rubber/.test(label)) color=0x202326;
-        else if(/skin|face|hand/.test(label)) color=0xc99068;
-        else if(/metal|chrome|bumper/.test(label)) color=0x858d91;
-        if(material.color) material.color.setHex(color);
-        if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
+
+        // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
+        // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
+        // so a white vertex-color channel cannot wash out the material palette.
+        if(!isMintAsset) {
+          let color=palette[index++ % palette.length];
+          if(/window|glass|windshield/.test(label)) color=0x31566a;
+          else if(/roof|tile/.test(label)) color=path.includes('/vehicles/')?0x30343a:0x56504a;
+          else if(/trunk|wood|bark/.test(label)) color=0x765033;
+          else if(/leaf|foliage|crown/.test(label)) color=0x397b3b;
+          else if(/road|asphalt|pavement/.test(label)) color=0x343a3d;
+          else if(/line|marking/.test(label)) color=0xe8dfbf;
+          else if(/wheel|tire|rubber/.test(label)) color=0x202326;
+          else if(/skin|face|hand/.test(label)) color=0xc99068;
+          else if(/metal|chrome|bumper/.test(label)) color=0x858d91;
+          material.color.setHex(color);
+          if(path.includes('/characters/') && node.geometry?.getAttribute('color')) material.vertexColors=false;
+          if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
+        }
         material.needsUpdate=true;
         return material;
       });
       node.material=Array.isArray(node.material)?styled:styled[0];
-      node.castShadow=!mobile;
+      node.castShadow=renderer.shadowMap.enabled;
       node.receiveShadow=true;
     });
   }
+
   function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
-      const model = fitModel(source,height,fitLongest);
+      const model=fitModel(source,height,fitLongest);
       styleImportedModel(model,file);
       model.position.x=x;
       model.position.z=z;
       model.rotation.y=rotation;
+      const path=file.toLowerCase();
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') ? 165 :
+        path.includes('palm') || path.includes('/nature/') ? 255 :
+        path.includes('/vehicles/') || path.includes('sedan') ? 310 : 560;
+      distanceManagedModels.push(model);
       scene.add(model);
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
@@ -357,17 +400,23 @@ export function createFreshWorld(host) {
   async function populateImportedModels() {
     // All visual assets below are bundled from verified CC0 Kenney/Quaternius packs.
     // Prioritize the spawn district, then stream the rest of the Thai town.
+    // Realistic storefronts face the main road; the higher towers and Thai homes form the backdrop.
     const buildings = [
-      ['kenney/buildings/k-city-commercial-building-a.glb',-38,34,17,Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-b.glb',38,52,19,-Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-c.glb',-48,112,21,Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-d.glb',48,142,22,-Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-e.glb',-48,205,24,Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-f.glb',48,235,26,-Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-g.glb',-50,305,28,Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-h.glb',50,335,30,-Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-i.glb',-48,405,22,Math.PI/2],
-      ['kenney/buildings/k-city-commercial-building-j.glb',48,435,24,-Math.PI/2]
+      ['mint/storefront-row.glb',-30,22,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',30,22,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-30,135,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',30,135,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-30,248,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',30,248,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-30,361,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',30,361,8.8,-Math.PI/2],
+      ['mint/storefront-row.glb',-30,474,8.8,Math.PI/2],
+      ['mint/storefront-row.glb',30,474,8.8,-Math.PI/2],
+      ['mint/supermarket.glb',-67,570,12,Math.PI/2],
+      ['mint/apartment.glb',69,185,28,-Math.PI/2],
+      ['mint/apartment.glb',-69,390,28,Math.PI/2],
+      ['mint/thai-stilt-house.glb',57,615,8.2,-Math.PI/2],
+      ['mint/thai-stilt-house.glb',-57,660,8.2,Math.PI/2]
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
@@ -383,44 +432,48 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const trees = [];
-    for (let z=-90;z<650;z+=42) {
-      trees.push(['kenney/nature/k-nature-tree-palmdetailedtall.glb',-24,z,11,0]);
-      trees.push(['kenney/nature/k-nature-tree-detailed.glb',24,z+18,12,0]);
+    for (const z of [-82,42,166,290,414,538]) {
+      trees.push(['mint/palm-tree.glb',-19,z,8.5,0]);
+      trees.push(['mint/palm-tree.glb',19,z+54,8.5,Math.PI]);
     }
-    trees.push(['kenney/nature/k-nature-tree-palm.glb',-38,75,10,0]);
-    trees.push(['kenney/nature/k-nature-tree-palm.glb',38,255,10,Math.PI/2]);
     await Promise.all(trees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const people = [
-      ['kenney/characters/k-mini-characters-character-male-a.glb',-12,28,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-male-c.glb',12,44,1.85,-Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-a.glb',-16,66,1.85,0],
-      ['kenney/characters/k-mini-characters-character-female-c.glb',16,92,1.85,Math.PI],
-      ['kenney/characters/k-mini-characters-character-male-b.glb',-22,145,1.85,Math.PI/2],
-      ['kenney/characters/k-mini-characters-character-female-b.glb',22,178,1.85,-Math.PI/2]
+      ['mint/pedestrian.glb',-15,28,1.9,Math.PI/2],
+      ['mint/pedestrian.glb',15,74,1.9,-Math.PI/2],
+      ['mint/pedestrian.glb',-15,150,1.9,0],
+      ['mint/pedestrian.glb',15,235,1.9,Math.PI],
+      ['kenney/characters/k-mini-characters-character-female-a.glb',-21,185,1.85,Math.PI/2],
+      ['kenney/characters/k-mini-characters-character-male-b.glb',21,315,1.85,-Math.PI/2]
     ];
     await Promise.all(people.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
-      ['kenney/vehicles/k-car-sedan.glb',-8,22,2.3,Math.PI],
-      ['kenney/vehicles/k-car-taxi.glb',8,72,2.35,0],
-      ['kenney/vehicles/k-car-police.glb',-9,230,2.5,Math.PI],
-      ['kenney/vehicles/k-car-suv.glb',10,345,2.5,Math.PI/2],
-      ['kenney/vehicles/k-car-delivery.glb',-12,92,2.5,0]
+      ['mint/sedan.glb',-7,45,4.45,Math.PI,true],
+      ['mint/sedan.glb',7,205,4.45,0,true],
+      ['kenney/vehicles/k-car-taxi.glb',8,112,2.35,0],
+      ['kenney/vehicles/k-car-police.glb',-9,320,2.5,Math.PI],
+      ['kenney/vehicles/k-car-suv.glb',10,455,2.5,Math.PI/2],
+      ['kenney/vehicles/k-car-delivery.glb',-12,535,2.5,0]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
-    // Replace the temporary capsule with a CC0 character model while keeping
-    // the same player root, camera follow and movement controller.
-    const playerSource = await loadModel('kenney/characters/k-blocky-characters-character-a.glb');
+    // Use a realistic pedestrian with embedded PBR textures for the player.
+    // Keep the old model as a tinted fallback if the CC0 source cannot be fetched in the build.
+    const heroFile='mint/pedestrian.glb';
+    const fallbackFile='kenney/characters/k-blocky-characters-character-a.glb';
+    const preferredHero=await loadModel(heroFile);
+    const playerSource=preferredHero || await loadModel(fallbackFile);
     if (playerSource && modelLoadActive) {
-      const avatar = fitModel(playerSource,1.9);
-      // The player used to skip this step, leaving the imported GLB in its white default state.
-      styleImportedModel(avatar,'kenney/characters/k-blocky-characters-character-a.glb');
-      body.visible=false;head.visible=false;hair.visible=false;
+      const avatar=fitModel(playerSource,1.9);
+      styleImportedModel(avatar,preferredHero?heroFile:fallbackFile);
+      body.visible=false;
+      head.visible=false;
+      hair.visible=false;
       player.add(avatar);
+      console.info('[ArtyWorld] Player avatar ready:',preferredHero?'realistic textured pedestrian':'colored Kenney fallback');
     }
   }
   populateImportedModels();
@@ -588,8 +641,20 @@ export function createFreshWorld(host) {
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.35,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
     camera.lookAt(lookAt);
-    // Simple cloud drift gives the skyline subtle life without external assets.
+    // Distance-based visibility limits detailed GLB draw calls on mobile devices.
     frame+=dt;
+    if(frame>=0.35) {
+      frame=0;
+      const limits=new Map();
+      for(const model of distanceManagedModels) {
+        const limit=model.userData.maxViewDistance||300;
+        let limitSq=limits.get(limit);
+        if(!limitSq){limitSq=limit*limit;limits.set(limit,limitSq);}
+        const dx=model.position.x-player.position.x;
+        const dz=model.position.z-player.position.z;
+        model.visible=(dx*dx+dz*dz)<=limitSq;
+      }
+    }
     renderer.render(scene,camera);
   };
   animate();
