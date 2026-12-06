@@ -3126,17 +3126,25 @@ export function createFreshWorld(host) {
         model.visible=(dx*dx+dz*dz)<=limitSq;
       }
     }
-    if(rapierReady&&rapierWorld&&rapierController&&rapierPlayerBody&&rapierPlayerCollider&&!activeVehicle&&!ragdollActive){
-      const previous=rapierLastPosition||{x:player.position.x,z:player.position.z};
-      const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
-      rapierController.computeColliderMovement(rapierPlayerCollider,desired);
-      const movement=rapierController.computedMovement();
-      rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
-      rapierWorld.step();
-      const physicsPosition=rapierPlayerBody.translation();
-      player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
-      rapierLastPosition={x:physicsPosition.x,z:physicsPosition.z};
-    }else if(rapierReady){rapierLastPosition={x:player.position.x,z:player.position.z};}
+    if(rapierReady&&rapierWorld&&rapierController&&rapierPlayerBody&&rapierPlayerCollider){
+      if(activeVehicle||ragdollActive){
+        // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
+        // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.8,z:player.position.z});
+        rapierWorld.step();
+        rapierLastPosition={x:player.position.x,z:player.position.z};
+      }else{
+        const previous=rapierLastPosition||{x:player.position.x,z:player.position.z};
+        const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
+        rapierController.computeColliderMovement(rapierPlayerCollider,desired);
+        const movement=rapierController.computedMovement();
+        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
+        rapierWorld.step();
+        const physicsPosition=rapierPlayerBody.translation();
+        player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
+        rapierLastPosition={x:physicsPosition.x,z:physicsPosition.z};
+      }
+    }
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
     }catch(error){
