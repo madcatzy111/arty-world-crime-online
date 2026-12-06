@@ -112,7 +112,7 @@ jobs:
         run: npm install
       - name: Build
         working-directory: source
-        run: npm run build -- --base=/arty-world-crime-online/
+        run: npm run build
       - name: Verify bundled 3D model files
         working-directory: source
         run: |
