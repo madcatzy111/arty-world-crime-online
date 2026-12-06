@@ -11,7 +11,9 @@ on:
     branches: [main]
 
 permissions:
-  contents: write
+  contents: read
+  pages: write
+  id-token: write
 
 jobs:
   build:
@@ -74,28 +76,37 @@ jobs:
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Configure GitHub Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: actions/configure-pages@v5
       - name: Install dependencies
         working-directory: source
         run: npm install
       - name: Build
         working-directory: source
-        run: npm run build
+        run: npm run build -- --base=/arty-world-crime-online/
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
           name: arty-world-crime-online-web
           path: source/dist
-      - name: Publish preview files branch
+      - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          cd source/dist
-          git init
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add .
-          git commit -m "Publish game preview build"
-          git branch -M preview-dist
-          git remote add origin https://x-access-token:${GH_TOKEN}@github.com/madcatzy111/arty-world-crime-online.git
-          git push --force origin preview-dist
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: source/dist
+
+  deploy-pages:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Deploy game preview to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4
