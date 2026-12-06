@@ -1431,31 +1431,43 @@ export function createFreshWorld(host) {
       if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
       const manifest=await response.json();
       const files=manifest.files||[];
-      const specs=[
-        ['idle',[/^Idle_relaxed$/i,/idle/i]],
-        ['walk',[/^Walk_forwards$/i,/walk/i]],
-        ['run',[/^Run_jog_forwards$/i,/run|sprint/i]],
-        ['sprint',[/^Run_sprint$/i,/sprint|run/i]],
-        ['jumpTakeoff',[/^Jump_take_off$/i,/jump.*take.?off/i]],
-        ['jumpAir',[/^Jump_in_the_air$/i,/jump.*air/i]],
-        ['jumpLand',[/^Jump_landing$/i,/jump.*land/i]],
-        ['jump',[/^Jump_take_off$/i,/jump/i]],
-        ['punch',[/^Punch_jab_left_2$/i,/punch|jab|cross|hook/i]],
-        ['cover',[/^Block_with_the_sword$/i,/block|guard/i]],
-        ['crouch',[/^Idle_crouching$/i,/idle.*crouch|crouch.*idle/i]],
-        ['crouchWalk',[/^Walk_crouched$/i,/walk.*crouch|crouch.*walk/i]]
-      ];
       playerMixer=new THREE.AnimationMixer(avatar);
-      const loaded=await Promise.all(specs.map(async([key,patterns])=>{
-        const file=patterns.map(pattern=>files.find(entry=>pattern.test(entry.name)&&!/mannequin|character/i.test(entry.name))).find(Boolean);
-        if(!file)return [key,null];
-        const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
-        const sourceClip=(gltf.animations||[]).find(clip=>patterns.some(pattern=>pattern.test(clip.name)))||(gltf.animations||[])[0];
-        if(!sourceClip)return [key,null];
-        const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
-        return [key,clip];
-      }));
-      for(const [key,clip] of loaded)if(clip)playerActions[key]=playerMixer.clipAction(clip);
+      const libraryEntries=[];
+      let cursor=0;
+      const workers=Array.from({length:mobile?2:3},async()=>{
+        while(cursor<files.length){
+          const file=files[cursor++];
+          if(!file?.file)continue;
+          try{
+            const gltf=await modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file);
+            for(const sourceClip of (gltf.animations||[])){
+              const label=sourceClip.name||file.name||'motion';
+              const key='library_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+              const clip=retargetPlayerClip(sourceClip,gltf.scene,avatar,key);
+              if(!clip)continue;
+              playerActions[key]=playerMixer.clipAction(clip);
+              libraryEntries.push({name:label,key});
+            }
+            // Animation source rigs are not part of the live scene; release their meshes.
+            gltf.scene.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material])material.dispose();});
+          }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
+        }
+      });
+      await Promise.all(workers);
+      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?playerActions[entry.key]:null;};
+      playerActions.idle=findAction([/idle.*relax/i,/idle/i]);
+      playerActions.walk=findAction([/walk.*forward/i,/walk/i]);
+      playerActions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
+      playerActions.sprint=findAction([/run.*sprint/i,/sprint/i]);
+      playerActions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
+      playerActions.jumpAir=findAction([/jump.*air/i,/fall/i]);
+      playerActions.jumpLand=findAction([/jump.*land/i,/landing/i]);
+      playerActions.jump=findAction([/jump/i]);
+      playerActions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      playerActions.cover=findAction([/block/i,/guard/i,/defend/i]);
+      playerActions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
+      playerActions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      window.__artyAnimationLibrary=libraryEntries.map(item=>item.name);
       if(!playerActions.walk&&playerActions.run)playerActions.walk=playerActions.run;
       if(!playerActions.walk){playerMixer=null;playerActions=Object.create(null);return;}
       if(!playerActions.run&&playerActions.walk)playerActions.run=playerActions.walk;
