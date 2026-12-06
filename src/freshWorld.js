@@ -1154,10 +1154,10 @@ export function createFreshWorld(host) {
   makeParkingBay(-382.5,582,7,3.5);
   // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
   addBox(30,0.2,54,concrete,562.5,-0.02,245,scene,false);
-  addBox(31,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
-  for(const x of [551,562.5,574])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
-  for(let row=0;row<2;row++)for(let i=0;i<4;i++){
-    const sx=549+i*8.5,sz=232+row*26;
+  addBox(30,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
+  for(const x of [552.5,562.5,572.5])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
+  for(let row=0;row<2;row++)for(let i=0;i<3;i++){
+    const sx=552.5+i*10,sz=232+row*26;
     addBox(7.5,1.8,7.5,mat([0x9b7045,0x8c9e63,0xb65e50,0xd1ae64][i],0.82),sx,0.95,sz,scene,false);
     addBox(8,0.2,8,mat([0xc94e43,0x4e9a67,0xe1c45b,0x4d7fa1][i],0.55),sx,2.1,sz,scene,false);
     addBox(8.2,0.2,8.2,mat(0xddd1b7,0.88),sx,4.25,sz,scene,false);
@@ -1194,7 +1194,7 @@ export function createFreshWorld(host) {
   // Taxi and songthaew waiting area: covered passenger shelter, marked bays and local vehicles.
   addBox(30,0.18,52,concrete,652.5,-0.03,345,scene,false);
   addBox(30,0.35,11,mat(0x4d626a,0.82),652.5,4.1,332,scene,false);
-  for(const x of [640,665])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
+  for(const x of [642,663])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
   for(let i=0;i<4;i++)addBox(0.14,0.04,13,roadMark,638+i*9,0.08,361,scene,false);
   makeCitySign(652.5,5.1,338,29,2.1,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
   // Local songthaew pickup and taxi queue parked inside the terminal lay-by.
@@ -1210,8 +1210,8 @@ export function createFreshWorld(host) {
   const terminalTaxi=makeCar(640,352,0xe3bd38);terminalTaxi.rotation.y=Math.PI/2;
   makeSongthaew(661,352);
   // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
-  makeSidecarVendor(547.5,258,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
-  makeSidecarVendor(547.5,268,'ผลไม้สด','#4d8d4e',Math.PI/2);
+  makeSidecarVendor(607.5,258,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
+  makeSidecarVendor(607.5,268,'ผลไม้สด','#4d8d4e',Math.PI/2);
   makeSidecarVendor(547.5,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
   makeSidecarVendor(202.5,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
   // Extra orderly motorbike bays at busy shopfronts and the transit stop.
@@ -1310,7 +1310,7 @@ export function createFreshWorld(host) {
   // This leaves automatic doors, vendor lay-bys and pedestrian approaches unobstructed.
   for(const [x,z,count] of [
     [-157.5,269,6],[607.5,569,6],[-517.5,669,6],[427.5,169,6],
-    [-337.5,278,6],[247.5,578,6],[427.5,286,5],[517.5,572,5],
+    [-337.5,278,6],[247.5,578,6],[427.5,215,5],[517.5,572,5],
     [-607.5,378,5],[697.5,278,5]
   ])makeParkingBay(x,z,count,3.1);
 
