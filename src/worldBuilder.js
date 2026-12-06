@@ -30,7 +30,18 @@ const CATALOG = {
   sport:{label:'สนามกีฬา',w:38,d:26,h:.4,kind:'green'},
   pool:{label:'สระว่ายน้ำ',w:22,d:12,h:1,kind:'water'},
   canal:{label:'คลอง/แหล่งน้ำ',w:40,d:16,h:.2,kind:'water'},
-  streetlight:{label:'เสาไฟถนน',w:1,d:1,h:8,kind:'light'}
+  streetlight:{label:'เสาไฟถนน',w:1,d:1,h:8,kind:'light'},
+  clothing:{label:'ร้านขายเสื้อผ้า',w:16,d:13,h:7,kind:'shop'},
+  barber:{label:'ร้านตัดผม',w:12,d:11,h:7,kind:'shop'},
+  gunshop:{label:'ร้านขายอุปกรณ์ป้องกันตัว (เกม)',w:14,d:12,h:7,kind:'shop'},
+  autoshop:{label:'อู่ซ่อมรถ',w:28,d:22,h:9,kind:'service'},
+  spraybooth:{label:'ศูนย์พ่นสีรถ',w:30,d:24,h:9,kind:'service'},
+  dealer:{label:'โชว์รูมขายรถ',w:34,d:26,h:9,kind:'service'},
+  freshmarket:{label:'ตลาดสด',w:32,d:28,h:8,kind:'market'},
+  foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
+  school:{label:'โรงเรียน',w:42,d:34,h:13,kind:'service'},
+  carwash:{label:'ศูนย์ล้างรถ',w:28,d:22,h:8,kind:'service'},
+  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:48,d:38,h:1,kind:'green'}
 };
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
@@ -39,7 +50,7 @@ const box=(group,w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new RoundedBo
 
 function makeAsset(type,ghost=false){
   const def=CATALOG[type]||CATALOG.shop,group=new THREE.Group();
-  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d};
+  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:true,walkIn:['shop','market','service'].includes(def.kind)};
   const fade=ghost?.48:1;
   const wall=mat(ghost?0x9bd7ed:COLORS.wall,.82),roof=mat(ghost?0x6fb5d0:COLORS.roof,.9),glass=mat(ghost?0xb5f2ff:COLORS.glass,.24,.15),trim=mat(ghost?0xcaf6ff:COLORS.trim,.6),dark=mat(0x26343a),neon=new THREE.MeshStandardMaterial({color:ghost?0xc9f5ff:COLORS.neon,emissive:ghost?0x55bde0:0xd51b83,emissiveIntensity:ghost?.5:1.4,roughness:.35});
   [wall,roof,glass,trim,dark,neon].forEach(m=>{if(ghost){m.transparent=true;m.opacity=fade;m.depthWrite=false;}});
@@ -55,6 +66,19 @@ function makeAsset(type,ghost=false){
     if(type==='sport'){box(group,def.w*.7,.04,def.d*.55,trim,0,.27,0);for(const x of [-def.w*.34,def.w*.34])box(group,.12,.08,def.d*.55,trim,x,.3,0);}
     else for(const [x,z] of [[-5,-4],[5,-4],[-5,4],[5,4]]){box(group,.35,2,.35,mat(0x76533a),x,1,z);const crown=new THREE.Mesh(new THREE.SphereGeometry(2.1,8,6),mat(0x4b9657));crown.position.set(x,3,z);group.add(crown);}
     if(type==='playground'){box(group,5,.3,.5,mat(0xe8b64f),0,1.5,0);for(const x of [-2,2])box(group,.16,3,.16,trim,x,1.6,0);}
+  } else if(type==='foodcart'){
+    const rubber=mat(0x1c2023,.96),steel=mat(0xb8c2c1,.38,.62),awning=mat(0xd9a34b,.72);
+    box(group,2.5,1.1,1.7,wall,0,1.0,0);box(group,2.7,.16,1.9,steel,0,1.62,0);
+    for(const x of [-.95,.95]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.13,8,16),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(x,.48,-.45);group.add(wheel);}
+    for(const x of [-1.18,1.18])for(const z of [-.86,.86])box(group,.07,2.25,.07,steel,x,1.2,z);
+    box(group,2.9,.18,2.1,awning,0,2.55,0);
+    box(group,2.65,.12,.08,neon,0,2.35,.98);
+    for(let i=0;i<3;i++){const tray=new THREE.Mesh(new THREE.CylinderGeometry(.32,.36,.09,18),steel);tray.position.set(-.7+i*.7,1.76,.12);group.add(tray);const food=new THREE.Mesh(new THREE.SphereGeometry(.2,14,10),mat([0xd68b38,0x9c4b35,0x6f9a45][i]));food.scale.y=.45;food.position.set(-.7+i*.7,1.88,.12);group.add(food);}
+  } else if(type==='sportsfield'){
+    box(group,def.w,.22,def.d,mat(0x367b52,.96),0,.11,0);
+    box(group,def.w*.72,.035,def.d*.62,trim,0,.25,0);
+    for(const x of [-def.w*.36,def.w*.36])for(const z of [-def.d*.31,def.d*.31])box(group,.15,2,.15,trim,x,1,z);
+    for(const side of [-1,1]){box(group,def.w*.72,1.8,.3,mat(0x6c7478),0,.9,side*def.d*.42);for(let row=0;row<3;row++)box(group,def.w*.68,.35,.5,mat(0x386b9a),0,2+row*.45,side*(def.d*.42+row*.42));}
   } else if(type==='streetlight'){
     box(group,.24,def.h,.24,dark,0,def.h/2,0);box(group,2,.16,.2,trim,.85,def.h-.2,0);box(group,.75,.18,.5,mat(0xffe3a1,.3),1.4,def.h-.28,0);
   } else if(type==='gasstation'){
@@ -80,6 +104,40 @@ function makeAsset(type,ghost=false){
       box(group,def.w*.96,.55,.45,neon,0,h-.75,frontZ+.12);
       const signCanvas=document.createElement('canvas');signCanvas.width=512;signCanvas.height=96;const signCtx=signCanvas.getContext('2d');signCtx.fillStyle=type==='seven'?'#168b4b':type==='bigc'?'#1558a6':type==='lotus'?'#a52a79':'#203744';signCtx.fillRect(0,0,512,96);signCtx.fillStyle='#ffffff';signCtx.font='bold 54px sans-serif';signCtx.textAlign='center';signCtx.textBaseline='middle';signCtx.fillText(type==='seven'?'24 HOURS':type==='bigc'?'HYPERMARKET':type==='lotus'?'SUPERMARKET':type==='goldshop'?'GOLD':type==='laundry'?'24H LAUNDRY':type==='phone'?'PHONE SERVICE':type==='restaurant'?'THAI FOOD':def.label.toUpperCase(),256,48);const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;const sign=new THREE.Mesh(new THREE.PlaneGeometry(def.w*.78,.36),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));sign.position.set(0,h-.72,frontZ+.37);group.add(sign);
       if(type==='seven'){box(group,def.w*.9,.18,.18,mat(0x159b59),0,h-1.05,frontZ+.16);box(group,def.w*.9,.18,.18,mat(0xd9483e),0,h-1.28,frontZ+.16);}
+      // Detailed interior furniture is attached to the same walk-in shell, not floating props.
+      const shelfMat=mat(0x9b8062,.72),productMat=mat(0xd1a34f,.58),coolerMat=mat(0x9bc8d2,.28,.18);
+      if(['seven','bigc','lotus','freshmarket'].includes(type)){
+        const rows=type==='seven'?2:3;
+        for(let row=0;row<rows;row++){
+          const z=-def.d*.22+row*2.15;
+          box(group,def.w*.56,.12,.72,shelfMat,0,1.05,z);
+          box(group,def.w*.56,.12,.72,shelfMat,0,2.05,z);
+          for(let col=0;col<5;col++)for(let level=0;level<2;level++)box(group,.48,.62,.42,mat([0xd75a47,0x4d8c63,0xd7b34e,0x527fa8][(col+level+row)%4],.65),-def.w*.24+col*def.w*.12,1.42+level*.95,z);
+        }
+        if(type==='seven')for(let i=0;i<3;i++)box(group,1.45,2.7,.62,coolerMat,def.w*.32,1.45,-def.d*.22+i*1.7);
+        for(let i=0;i<2;i++)box(group,1.8,1.0,1.1,mat(0x6b5947),-def.w*.22+i*def.w*.44,.55,def.d*.3);
+      }
+      if(type==='clothing'){
+        for(let row=0;row<2;row++){box(group,def.w*.58,.12,.12,steel,0,2.8,-def.d*.2+row*def.d*.35);for(let i=0;i<6;i++)box(group,.55,1.15,.18,mat([0x3d72a0,0xb64d50,0x54835c,0xd2a64d][i%4]),-def.w*.25+i*def.w*.1,2.15,-def.d*.2+row*def.d*.35);}
+        box(group,def.w*.28,1.0,1.0,shelfMat,0,.5,def.d*.3);
+      }
+      if(type==='barber'){
+        for(const x of [-2.8,2.8]){box(group,1.5,2.0,.12,coolerMat,x,2.3,-def.d*.34);box(group,.9,.85,.9,mat(0x30373b),x,.95,0);box(group,.25,1.6,.25,mat(0x31363a),x,1.7,0);}
+        box(group,def.w*.5,.18,1.0,shelfMat,0,1.1,def.d*.28);
+      }
+      if(type==='gunshop'){
+        for(const x of [-def.w*.28,0,def.w*.28]){box(group,2.0,1.15,.75,coolerMat,x,1.0,def.d*.24);box(group,2.0,.08,.75,trim,x,1.62,def.d*.24);}
+        // Generic locked display props only; no functional weapon handling or mechanics.
+        for(let i=0;i<4;i++)box(group,.22,.18,1.1,mat(0x626d72,.4,.55),-def.w*.28+i*def.w*.18,1.85,def.d*.24);
+      }
+      if(['autoshop','spraybooth','carwash','dealer'].includes(type)){
+        for(const x of [-def.w*.28,def.w*.28]){box(group,.38,3.2,.38,mat(0x48545a),x,1.6,-def.d*.2);box(group,1.1,.2,1.2,mat(0x69777b),x,3.25,-def.d*.2);}
+        if(type==='dealer'){box(group,def.w*.52,.5,def.d*.24,glass,0,1.1,-def.d*.12);box(group,def.w*.62,.2,.35,neon,0,h-.65,frontZ);}
+        else {for(let i=0;i<4;i++){const tire=new THREE.Mesh(new THREE.TorusGeometry(.58,.2,10,18),dark);tire.rotation.y=Math.PI/2;tire.position.set(-def.w*.34+i*def.w*.22,.62,-def.d*.32);group.add(tire);}box(group,def.w*.62,.16,2.0,mat(0x777e80),0,.9,def.d*.22);}
+      }
+      if(type==='freshmarket'){
+        for(let row=0;row<2;row++)for(let i=0;i<3;i++){const x=-def.w*.28+i*def.w*.28,z=-def.d*.2+row*def.d*.38;box(group,def.w*.2,1.15,def.d*.18,mat([0x9d6843,0x718c54,0xb34c3c][i]),x,.65,z);for(let j=0;j<4;j++){const produce=new THREE.Mesh(new THREE.SphereGeometry(.22,10,8),mat([0xd5a83e,0x6b9a4b,0xc54e3e][(i+j)%3]));produce.position.set(x-.6+j*.4,1.38,z);group.add(produce);}}
+      }
       if(type==='goldshop'){box(group,def.w*.5,.22,.12,mat(0xd6a92d,.25,.7),0,2.3,frontZ+.2);}
       if(type==='phone'||type==='laundry'||type==='restaurant'){for(let x=-2;x<=2;x+=2)box(group,.8,.8,.3,trim,x,1.3,frontZ+.2);}
     } else {
@@ -110,7 +168,7 @@ function makeAsset(type,ghost=false){
     if(type==='hospital'||type==='police'){box(group,def.w*.35,1.1,.2,neon,0,h-.9,frontZ+.1);}
     if(type==='apartment'||type==='tower'){for(let floor=0;floor<Math.floor(h/4);floor++)box(group,def.w*.92,.12,.18,neon,0,floor*4+2,frontZ+.12);}
   }
-  group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;}});
+  group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
   return group;
 }
 
@@ -131,7 +189,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const overlaps=(object,exclude=null)=>{const a=new THREE.Box3().setFromObject(object);for(const other of placed.values()){if(other===exclude||other===object)continue;const b=new THREE.Box3().setFromObject(other);if(a.intersectsBox(b))return true;}return false;};
   const record=o=>({id:o.userData.buildId,type:o.userData.type||'shop',x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y,scale:o.scale.x,source:o.userData.editorSource||'custom',editorKey:o.userData.editorKey||null});
   const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({version:3,items:[...placed.values()].map(record),removed:[...removedKeys]}));}catch{}};
-  const add=(item)=>{if(!CATALOG[item.type])return;const object=makeAsset(item.type);object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));object.userData.buildId=Number(item.id)||nextId++;object.userData.editorSource='custom';nextId=Math.max(nextId,object.userData.buildId+1);scene.add(object);placed.set(object.userData.buildId,object);return object;};
+  const add=(item)=>{if(!CATALOG[item.type])return;const object=makeAsset(item.type);object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));object.userData.buildId=Number(item.id)||nextId++;object.userData.editorSource=item.source||'custom';nextId=Math.max(nextId,object.userData.buildId+1);scene.add(object);window.dispatchEvent(new CustomEvent('game-world-collider-register',{detail:{object}}));placed.set(object.userData.buildId,object);return object;};
   // Register the buildings already generated by the city. Their low-detail proxy is linked
   // to the same editable root so both representations move, rotate, scale and delete together.
   let saved=null;
