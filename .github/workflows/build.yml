@@ -1,7 +1,7 @@
 name: Build game client
 
 concurrency:
-  group: game-preview-publish
+  group: game-preview-publish-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 on:
