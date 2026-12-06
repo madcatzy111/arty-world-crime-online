@@ -3136,7 +3136,7 @@ export function createFreshWorld(host) {
       const physicsPosition=rapierPlayerBody.translation();
       player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
       rapierLastPosition={x:physicsPosition.x,z:physicsPosition.z};
-    }else if(rapierReady&&activeVehicle){rapierLastPosition={x:player.position.x,z:player.position.z};}
+    }else if(rapierReady){rapierLastPosition={x:player.position.x,z:player.position.z};}
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
     }catch(error){
