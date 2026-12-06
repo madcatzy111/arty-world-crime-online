@@ -555,6 +555,12 @@ export function createFreshWorld(host) {
   addBox(.22,.035,56,roadMark,-14.6,.69,0,route3268CanalBridge,false);
   addBox(.22,.035,56,roadMark,14.6,.69,0,route3268CanalBridge,false);
   for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.69,z,route3268CanalBridge,false);
+  // Smooth 14 m approach ramps tie the raised bridge deck back into the ground-level arterial.
+  for(const side of [-1,1]){
+    const ramp=new THREE.Group();ramp.position.set(0,.27,side*35);ramp.rotation.x=side>0?.057:-.057;
+    route3268CanalBridge.add(ramp);addBox(31,.22,14,asphalt,0,0,0,ramp,false);
+    addBox(.2,.03,14,roadMark,-14.4,.12,0,ramp,false);addBox(.2,.03,14,roadMark,14.4,.12,0,ramp,false);
+  }
   for(const side of [-1,1]){
     addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
     addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
@@ -2836,9 +2842,8 @@ export function createFreshWorld(host) {
       if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
       else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
     }
-    // GTA-style third-person locomotion: WASD / the left stick moves relative to the
-    // camera heading. The avatar turns smoothly toward its travel direction instead of
-    // using the old limited-turn/auto-walk controller. Camera orbit stays independent.
+    // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
+    // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
@@ -2886,9 +2891,7 @@ export function createFreshWorld(host) {
       yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Convert camera-relative input into world-space movement.
-      // Keep locomotion relative to the avatar's facing direction, not the orbit camera.
-      // This prevents camera rotation from unexpectedly changing the joystick's movement axis.
+      // Convert the orbit-camera heading into world-space movement. Turning the camera changes where auto-walk travels.
       const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
       const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
       let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
