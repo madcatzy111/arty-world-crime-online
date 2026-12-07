@@ -256,7 +256,7 @@ function Game() {
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -2330,7 +2330,7 @@ renderer.render(scene,camera);
     <div className="minimap-steering-controls">{driving&&<><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀</button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶</button></>}</div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
-      {cashHudVisible&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
+      {cashHudVisible&&selectedWeapon!=='unarmed'&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
       {selectedWeapon!=='unarmed'&&<button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
         <WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>
         <small>{activeWeapon.name}</small>
@@ -2365,6 +2365,7 @@ renderer.render(scene,camera);
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''}`}>
       <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
       <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
         <button className={panel==='map'?'active':''} onClick={()=>setPanel('map')}>MAP</button>
         <button className={panel==='brief'?'active':''} onClick={()=>setPanel('brief')}>BRIEF</button>
@@ -2383,6 +2384,8 @@ renderer.render(scene,camera);
           <div className="stat-meter"><span>การขับขี่ / DRIVING</span><b>{Math.min(100,Math.round(profile.drivingSkill||0))}%</b><i><em style={{width:Math.min(100,profile.drivingSkill||0)+'%'}}/></i></div>
           <div className="stat-meter"><span>การบิน / FLYING</span><b>{Math.min(100,Math.round(profile.flyingSkill||0))}%</b><i><em style={{width:Math.min(100,profile.flyingSkill||0)+'%'}}/></i></div>
           <div className="stat-meter"><span>กลั้นหายใจใต้น้ำ / LUNG CAPACITY</span><b>{Math.min(100,Math.round(profile.lungCapacity||0))}%</b><i><em style={{width:Math.min(100,profile.lungCapacity||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความฟิต / FITNESS</span><b>{Math.min(100,Math.round(profile.fitness||0))}%</b><i><em style={{width:Math.min(100,profile.fitness||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความอึด / ENDURANCE</span><b>{Math.min(100,Math.round(profile.endurance||combatSkills.endurance||0))}%</b><i><em style={{width:Math.min(100,profile.endurance||combatSkills.endurance||0)+'%'}}/></i></div>
           <div className="stat-meter"><span>ความเคารพ / RESPECT</span><b>{Number(profile.respect||0).toLocaleString('th-TH')}</b><i><em style={{width:Math.min(100,Number(profile.respect||0)%101)+'%'}}/></i></div>
         </div>
         <div className="stats-facts"><div><small>อาชีพ</small><b>{profile.job||'อิสระ'}</b></div><div><small>บ้าน</small><b>{profile.home||'ยังไม่มีบ้าน'}</b></div><div><small>ภารกิจสำเร็จ</small><b>{profile.completed||0}</b></div><div><small>ทักษะต่อย</small><b>{meleeStyle==='boxing'?'นักมวย':meleeStyle==='trained'?'ฝึกแล้ว':'พื้นฐาน'}</b></div><div><small>ทักษะยิง</small><b>{skillStyle==='dual'?'ปืนคู่':skillStyle==='military'?'ท่าทหาร':'ปกติ'}</b></div><div><small>ทักษะเตะ</small><b>{kickStyle==='taekwondo'?'เทควันโด้':'พื้นฐาน'}</b></div></div>
