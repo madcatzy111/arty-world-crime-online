@@ -1568,7 +1568,7 @@ function Game() {
         ['idle',/idle|stand|breath/],['walk',/walk|locomotion/],['run',/run|sprint/],
         ['jump',/jump|land/],['ride',/ride|motorcycle|drive/],['crouch',/crouch|squat/],
         ['draw',/draw|weapon.?draw|unholster/],['aim',/aim|target/],['fire',/fire|shoot/],
-        ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],
+        ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],['melee',/punch|melee|kick|combat/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/]
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
@@ -1740,7 +1740,7 @@ function Game() {
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
         bind('jump',/jump|land/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
         bind('draw',/drawweapon|draw_weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
-        bind('reload',/reload/i);bind('holster',/holster|weaponstore/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
+        bind('reload',/reload/i);bind('holster',/holster|weaponstore/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{if(event.action===playerAnimation.active){playerAnimation.oneShot=false;playerAnimation.active=null;}});
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
