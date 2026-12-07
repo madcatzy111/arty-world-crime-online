@@ -1375,7 +1375,7 @@ export function createFreshWorld(host) {
     houseRoofMesh.setColorAt(i,new THREE.Color(roofColor));
     // Two sloped roof planes form a recognisable gable instead of a flat slab.
     for(const side of [-1,1]){
-      houseDummy.position.set(p.x+side*3.15,5.98,p.z);houseDummy.rotation.set(0,0,side===-1?-0.22:0.22);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+      houseDummy.position.set(p.x+side*3.15,5.98,p.z);houseDummy.rotation.set(0,0,side===-1?0.22:-0.22);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
       houseRoofWingMesh.setMatrixAt(roofWingIndex,houseDummy.matrix);houseRoofWingMesh.setColorAt(roofWingIndex,new THREE.Color(roofColor));roofWingIndex++;
     }
     houseDummy.position.set(p.x,6.72,p.z);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseRoofRidgeMesh.setMatrixAt(i,houseDummy.matrix);houseRoofRidgeMesh.setColorAt(i,new THREE.Color(roofColor));
