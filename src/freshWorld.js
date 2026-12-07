@@ -2993,11 +2993,13 @@ export function createFreshWorld(host) {
     if(action==='crouch'){keys.ActionCrouch=!!down;}
   };
   const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
-  let autoWalkActive=false;
+  let autoWalkActive=false,analogMoveX=0,analogMoveY=0;
+  const onAnalogMove=e=>{const d=e.detail||{};analogMoveX=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);analogMoveY=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);if(Math.hypot(analogMoveX,analogMoveY)>.06)autoWalkActive=false;};
   const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
   const onAutoWalk=()=>{if(activeVehicle)return;autoWalkActive=true;};
-  const onStopWalk=()=>{autoWalkActive=false;playerVelocity.set(0,0,0);speed=0;if(!activeVehicle&&!ragdollActive)setPlayerAction('idle',false,.12);};
-  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;autoWalkActive=false;playerVelocity.set(0,0,0);speed=0;};
+  const onStopWalk=()=>{autoWalkActive=false;analogMoveX=0;analogMoveY=0;playerVelocity.set(0,0,0);speed=0;if(!activeVehicle&&!ragdollActive)setPlayerAction('idle',false,.12);};
+  const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;autoWalkActive=false;analogMoveX=0;analogMoveY=0;playerVelocity.set(0,0,0);speed=0;};
+  window.addEventListener('game-analog-move',onAnalogMove);
   window.addEventListener('game-fresh-input',onFreshInput);
   window.addEventListener('game-auto-walk',onAutoWalk);
   window.addEventListener('game-stop-walk',onStopWalk);
@@ -3138,8 +3140,8 @@ export function createFreshWorld(host) {
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
     const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
-    const strafeInput=activeVehicle?THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1):0;
-    const turn=activeVehicle?((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)):((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0));
+    const keyboardTurn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+    const turn=activeVehicle?THREE.MathUtils.clamp(keyboardTurn+analogMoveX,-1,1):0;
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
@@ -3185,20 +3187,21 @@ export function createFreshWorld(host) {
       // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Convert the orbit-camera heading into world-space movement. Turning the camera changes where auto-walk travels.
-      // Left/right rotate the avatar in place; forward/reverse follow the avatar's facing direction.
-      if(Math.abs(turn)>0.001)playerYaw+=turn*2.55*dt;
-      const walkHeading=autoWalkActive?yaw:playerYaw;
-      if(autoWalkActive){const delta=THREE.MathUtils.euclideanModulo(walkHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;playerYaw+=delta*(1-Math.exp(-7*dt));}
-      let moveX=Math.sin(walkHeading)*forwardInput;
-      let moveZ=Math.cos(walkHeading)*forwardInput;
+      // Camera-relative movement: signed stick X/Y always means left/right/forward/back
+      // from the camera's current view. Avatar faces the travel vector instead of spinning in place.
+      const stickMagnitude=Math.hypot(analogMoveX,analogMoveY),hasStickInput=stickMagnitude>.055;
+      const keyboardStrafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+      const localStrafe=autoWalkActive?0:hasStickInput?analogMoveX:keyboardStrafe;
+      const localForward=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
+      let moveX=Math.sin(yaw)*localForward+Math.cos(yaw)*localStrafe;
+      let moveZ=Math.cos(yaw)*localForward-Math.sin(yaw)*localStrafe;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
-      if(inputLength>0.001&&!autoWalkActive&&Math.abs(turn)<0.001){
+      if(inputLength>0.045){
         const targetHeading=Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-6.5*dt));
+        playerYaw+=headingDelta*(1-Math.exp(-12*dt));
       }
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
@@ -3397,6 +3400,7 @@ export function createFreshWorld(host) {
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
+    window.removeEventListener('game-analog-move',onAnalogMove);
     window.removeEventListener('game-fresh-input',onFreshInput);
     window.removeEventListener('game-auto-walk',onAutoWalk);
     window.removeEventListener('game-stop-walk',onStopWalk);
