@@ -3120,7 +3120,10 @@ export function createFreshWorld(host) {
         const step=Math.min(distance,npc.speed*dt);
         npc.model.position.x+=dx/distance*step;
         npc.model.position.z+=dz/distance*step;
-        npc.model.rotation.y=Math.atan2(dx,dz);
+        // Ease the body toward the walking direction instead of snapping at each waypoint.
+        const desiredYaw=Math.atan2(dx,dz);
+        const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
+        npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
         npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
         if(npc.mixer){npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=THREE.MathUtils.clamp(step/Math.max(dt,0.001)/npc.speed,0.65,1.2);}
         else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
