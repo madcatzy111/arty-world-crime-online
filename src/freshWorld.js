@@ -4118,6 +4118,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         avatarForearms[i].rotation.z=(i===0?-.018:.018)+Math.sin(phase)*.025*gaitWeight;
         pelvisBob+=lift*.009*gaitWeight;
       }
+      // Procedural two-hand weapon stance: blend the shoulders, elbows and wrists into an aiming pose.
+      const weaponPose=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload'].includes(activePlayerActionName));
+      if(weaponPose){
+        const poseBlend=keys.ActionAim||activePlayerActionName==='aim'?1:.82;
+        avatarArms[0].rotation.x=THREE.MathUtils.lerp(avatarArms[0].rotation.x,-1.08,poseBlend);
+        avatarArms[0].rotation.z=THREE.MathUtils.lerp(avatarArms[0].rotation.z,-.22,poseBlend);
+        avatarForearms[0].rotation.x=THREE.MathUtils.lerp(avatarForearms[0].rotation.x,-.72,poseBlend);
+        avatarForearms[0].rotation.z=THREE.MathUtils.lerp(avatarForearms[0].rotation.z,-.12,poseBlend);
+        avatarArms[1].rotation.x=THREE.MathUtils.lerp(avatarArms[1].rotation.x,-.94,poseBlend);
+        avatarArms[1].rotation.z=THREE.MathUtils.lerp(avatarArms[1].rotation.z,.34,poseBlend);
+        avatarForearms[1].rotation.x=THREE.MathUtils.lerp(avatarForearms[1].rotation.x,-.88,poseBlend);
+        avatarForearms[1].rotation.z=THREE.MathUtils.lerp(avatarForearms[1].rotation.z,.18,poseBlend);
+        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.075,8,dt);
+      }
       const breathing=1+Math.sin(worldElapsed*2.05)*.004*(1-gaitBlend);
       torso.scale.y=breathing;torso.position.y=1.05+pelvisBob;
       torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.045:Math.sin(worldElapsed*1.2)*.006,7,dt);
