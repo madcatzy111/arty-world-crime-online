@@ -3702,7 +3702,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'procedural-arty-hero':(profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero');
+    const file=profile.characterAsset==='mint/pedestrian.glb'?'characters/ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb');
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
