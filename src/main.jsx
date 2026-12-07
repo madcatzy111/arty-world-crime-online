@@ -367,7 +367,39 @@ function Game() {
   useEffect(()=>{try{localStorage.setItem('arty-survival-state',JSON.stringify(survival));}catch{}const movementMultiplier=(survival.hunger<12||survival.thirst<12||survival.energy<10)?0.68:(survival.hunger<28||survival.thirst<25||survival.energy<25)?0.84:1;window.__artySurvival={...survival,movementMultiplier};window.dispatchEvent(new CustomEvent('game-survival-effects',{detail:window.__artySurvival}));},[survival]);
   useEffect(()=>{let previous=identityChangeRef.current;const now=Date.now();const outfit=profile.outfit||'ชุดพลเมือง',hat=profile.avatarParts?.hat||'none',vehicle=vehicleIdentity||'เดินเท้า';if(previous.outfit!==null&&previous.outfit!==outfit)previous.times.outfit=now;if(previous.hat!==null&&previous.hat!==hat)previous.times.hat=now;if(previous.vehicle!==null&&previous.vehicle!==vehicle)previous.times.vehicle=now;previous.outfit=outfit;previous.hat=hat;previous.vehicle=vehicle;const score=Object.values(previous.times).filter(t=>now-t<120000).length*34;setIdentityMask(Math.min(100,score));window.__artyDisguise={score:Math.min(100,score),outfit,hat,vehicle,changedAt:{...previous.times}};},[profile.outfit,profile.avatarParts?.hat,vehicleIdentity]);
   useEffect(()=>{const id=window.setInterval(()=>{const now=Date.now(),times=identityChangeRef.current.times,score=Object.values(times).filter(t=>now-t<120000).length*34;setIdentityMask(Math.min(100,score));window.__artyDisguise={...(window.__artyDisguise||{}),score:Math.min(100,score)};},5000);return()=>window.clearInterval(id);},[]);
-  useEffect(()=>{let last=Date.now();const id=window.setInterval(()=>{const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;setSurvival(v=>{const exertion=staminaRef.current<96;const hunger=Math.max(0,v.hunger-dt*.012);const thirst=Math.max(0,v.thirst-dt*.019);const energy=Math.max(0,Math.min(100,v.energy+(exertion?-dt*.12:dt*.035)));const starvation=(hunger<=0||thirst<=0)?dt*.22:0;const health=Math.max(0,Math.min(100,v.health-starvation+(hunger>15&&thirst>15&&energy>35?dt*.008:0)));return {hunger,thirst,energy,health};});},1000);return()=>window.clearInterval(id);},[]);
+  useEffect(()=>{
+    const clampStat=(value,fallback=100)=>Math.max(0,Math.min(100,Number.isFinite(Number(value))?Number(value):fallback));
+    const onConsume=e=>{
+      const d=e.detail||{},kind=String(d.kind||d.type||'').toLowerCase(),amount=clampStat(d.amount,0);
+      if(!amount)return;
+      setSurvival(v=>{
+        if(kind==='food'||kind==='meal')return {...v,hunger:clampStat(v.hunger+amount),energy:clampStat(v.energy+clampStat(d.energy,8))};
+        if(kind==='drink'||kind==='water')return {...v,thirst:clampStat(v.thirst+amount)};
+        if(kind==='energy'||kind==='rest')return {...v,energy:clampStat(v.energy+amount)};
+        if(kind==='medkit'||kind==='heal')return {...v,health:clampStat(v.health+amount)};
+        return v;
+      });
+    };
+    const onDamage=e=>{const amount=Math.max(0,Math.min(100,Number(e.detail?.amount)||0));if(amount)setSurvival(v=>({...v,health:Math.max(0,v.health-amount)}));};
+    const onRest=()=>{setSurvival(v=>({...v,energy:clampStat(v.energy+24)}));setStamina(100);staminaRef.current=100;};
+    window.addEventListener('game-survival-consume',onConsume);
+    window.addEventListener('game-player-damage',onDamage);
+    window.addEventListener('game-player-rest',onRest);
+    let last=Date.now();
+    const id=window.setInterval(()=>{
+      const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;
+      setSurvival(v=>{
+        const exertion=staminaRef.current<96;
+        const hunger=Math.max(0,v.hunger-dt*(exertion?.018:.012));
+        const thirst=Math.max(0,v.thirst-dt*(exertion?.032:.019));
+        const energy=Math.max(0,Math.min(100,v.energy+(exertion?-dt*.16:dt*.045)));
+        const starvation=(hunger<=0||thirst<=0)?dt*.22:0;
+        const recovery=hunger>15&&thirst>15&&energy>35?dt*.008:0;
+        return {hunger,thirst,energy,health:Math.max(0,Math.min(100,v.health-starvation+recovery))};
+      });
+    },1000);
+    return()=>{window.clearInterval(id);window.removeEventListener('game-survival-consume',onConsume);window.removeEventListener('game-player-damage',onDamage);window.removeEventListener('game-player-rest',onRest);};
+  },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   const previousCash=useRef(profile.cash);
   useEffect(()=>{if(previousCash.current!==profile.cash){previousCash.current=profile.cash;setCashHudVisible(true);if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);cashHudTimer.current=window.setTimeout(()=>setCashHudVisible(false),4200);}return()=>{if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);};},[profile.cash]);
@@ -2459,7 +2491,7 @@ renderer.render(scene,camera);
           <div className="stat-meter"><span>ความเคารพ / RESPECT</span><b>{Number(profile.respect||0).toLocaleString('th-TH')}</b><i><em style={{width:Math.min(100,Number(profile.respect||0)%101)+'%'}}/></i></div>
         </div>
         <div className="survival-stats-grid"><div><span>ความหิว</span><b>{Math.round(survival.hunger)}%</b><i><em style={{width:survival.hunger+'%'}}/></i></div><div><span>กระหายน้ำ</span><b>{Math.round(survival.thirst)}%</b><i><em style={{width:survival.thirst+'%'}}/></i></div><div><span>พลังงาน</span><b>{Math.round(survival.energy)}%</b><i><em style={{width:survival.energy+'%'}}/></i></div><div><span>สุขภาพ</span><b>{Math.round(survival.health)}%</b><i><em style={{width:survival.health+'%'}}/></i></div></div>
-        <div className="survival-consumables"><button onClick={()=>{if(profile.cash<60){setNotice("เงินไม่พอซื้ออาหาร");return;}changeProfile({cash:profile.cash-60});setSurvival(v=>({...v,hunger:Math.min(100,v.hunger+38),energy:Math.min(100,v.energy+8)}));setNotice("รับประทานอาหารแล้ว • ความหิวลดลง");}}>🍛 ซื้ออาหาร ฿60</button><button onClick={()=>{if(profile.cash<25){setNotice("เงินไม่พอซื้อน้ำ");return;}changeProfile({cash:profile.cash-25});setSurvival(v=>({...v,thirst:Math.min(100,v.thirst+45)}));setNotice("ดื่มน้ำแล้ว • ความกระหายลดลง");}}>🥤 ซื้อน้ำ ฿25</button></div>
+        <div className="survival-consumables"><button onClick={()=>{if(profile.cash<60){setNotice("เงินไม่พอซื้ออาหาร");return;}changeProfile({cash:profile.cash-60});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'food',amount:38,energy:8}}));setNotice("รับประทานอาหารแล้ว • ความหิวลดลง");}}>🍛 ซื้ออาหาร ฿60</button><button onClick={()=>{if(profile.cash<25){setNotice("เงินไม่พอซื้อน้ำ");return;}changeProfile({cash:profile.cash-25});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'drink',amount:45}}));setNotice("ดื่มน้ำแล้ว • ความกระหายลดลง");}}>🥤 ซื้อน้ำ ฿25</button></div>
         <div className="stats-facts"><div><small>อาชีพ</small><b>{profile.job||'อิสระ'}</b></div><div><small>บ้าน</small><b>{profile.home||'ยังไม่มีบ้าน'}</b></div><div><small>ภารกิจสำเร็จ</small><b>{profile.completed||0}</b></div><div><small>ทักษะต่อย</small><b>{meleeStyle==='boxing'?'นักมวย':meleeStyle==='trained'?'ฝึกแล้ว':'พื้นฐาน'}</b></div><div><small>ทักษะยิง</small><b>{skillStyle==='dual'?'ปืนคู่':skillStyle==='military'?'ท่าทหาร':'ปกติ'}</b></div><div><small>ทักษะเตะ</small><b>{kickStyle==='taekwondo'?'เทควันโด้':'พื้นฐาน'}</b></div><div><small>ยานพาหนะล่าสุด</small><b>{vehicleIdentity}</b></div><div><small>การพรางตัว</small><b>{identityMask}%</b></div></div>
         <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
       </div>}
