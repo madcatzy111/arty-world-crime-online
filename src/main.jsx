@@ -66,7 +66,21 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     {x:562.5,z:245,label:'M',name:'ตลาดสด',kind:'civic'},
     {x:-202.5,z:545,label:'M',name:'ตลาดสด',kind:'civic'},
     {x:-562.5,z:345,label:'P',name:'สถานีตำรวจ',kind:'civic'},
-    {x:-517.5,z:545,label:'S',name:'โรงเรียน',kind:'civic'}
+    {x:-517.5,z:545,label:'S',name:'โรงเรียน',kind:'civic'},
+    {x:500,z:345,label:'H',name:'โรงพยาบาล',kind:'medical'},
+    {x:650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
+    {x:-650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
+    {x:650,z:645,label:'W',name:'ร้านซักอบรีด',kind:'service'},
+    {x:-150,z:845,label:'HM',name:'หมู่บ้านและบ้านพัก',kind:'home'},
+    {x:350,z:945,label:'HM',name:'ชุมชนบ้านพัก',kind:'home'},
+    {x:-350,z:945,label:'RM',name:'ห้องเช่า',kind:'home'},
+    {x:50,z:445,label:'FIX',name:'อู่ซ่อมรถ',kind:'service'},
+    {x:750,z:445,label:'TX',name:'จุดจอดแท็กซี่',kind:'transport'},
+    {x:-750,z:445,label:'TX',name:'จุดจอดรถสองแถว',kind:'transport'},
+    {x:250,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
+    {x:-550,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
+    {x:50,z:145,label:'AU',name:'ร้านทองและร้านค้า',kind:'retail'},
+    {x:-50,z:345,label:'PH',name:'ร้านซ่อมโทรศัพท์',kind:'retail'}
   ];
   const district=position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
   return <div className="district-plan">
@@ -77,35 +91,35 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
     <svg className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
       <defs>
-        <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#536e50"/><path d="M0 8L26 2M3 26L19 0" stroke="#6f895f" strokeWidth="1" opacity=".34"/></pattern>
-        <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#747d78"/><path d="M0 4H18M0 12H18" stroke="#aeb5a9" strokeWidth="2"/></pattern>
+        <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#777b7e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
+        <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#62676b"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
         <filter id="live-player-glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <rect width="1000" height="1200" fill="url(#live-map-ground)"/>
-      <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#4e6250" opacity=".28"/>
+      <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#aeb2b4" opacity=".16"/>
       <rect x="0" y={mapY(-910)} width="1000" height={mapY(-650)-mapY(-910)} fill="url(#live-map-industrial)" opacity=".76"/>
-      {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#aeb3a7" stroke="#e1d7c3" strokeWidth="1.5"/>))}
+      {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#9da2a5" stroke="#d9dcdd" strokeWidth="1.5"/>))}
       {horizontalRoads.map((z,i)=><g key={'hr-'+i}><rect x="0" y={mapY(z)-3.4} width="1000" height="6.8" fill="#343d40"/><path d={'M0 '+mapY(z)+'H1000'} stroke="#c9c9b9" strokeWidth=".8" strokeDasharray="12 12"/></g>)}
       {verticalRoads.map((x,i)=><g key={'vr-'+i}><rect x={mapX(x)-2.8} y="0" width="5.6" height="1200" fill="#343d40"/><path d={'M'+mapX(x)+' 0V1200'} stroke="#b9b9aa" strokeWidth=".7" strokeDasharray="9 12"/></g>)}
       {[-600,-300,0,300,600].map((x,i)=><rect key={'factory-road-'+i} x={mapX(x)-4.5} y={mapY(-910)} width="9" height={mapY(-650)-mapY(-910)} fill="#333c40"/>)}
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e5c64d" strokeWidth="23" fill="none"/>
+      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#c7cbce" strokeWidth="23" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
       <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e0c84f" strokeWidth="23" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9dcdd" strokeWidth="23" fill="none"/>
       <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
       <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
       {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
       <path d={'M'+mapX(route3268X(-78))+' '+mapY(-78)+'L'+mapX(route3268X(-78)+34)+' '+mapY(-78)} stroke="#343b40" strokeWidth="9" fill="none"/>
       <text x={mapX(route3268X(520))+18} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลัก</text>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#258ca0" strokeWidth="18" fill="none"/>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#9bd7df" strokeWidth="1.8" fill="none"/>
+      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#858d92" strokeWidth="18" fill="none"/>
+      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#c4c9cb" strokeWidth="1.8" fill="none"/>
       <text x="500" y={mapY(-245)-10} fill="#e7ffff" fontSize="14" fontWeight="bold" textAnchor="middle">คลองหัวเกลือ • คลองด้านเหนือ</text>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#16849a" strokeWidth="24" fill="none"/>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#a8dce1" strokeWidth="2" fill="none"/>
+      <path d={'M0 '+mapY(735)+'H1000'} stroke="#858d92" strokeWidth="24" fill="none"/>
+      <path d={'M0 '+mapY(735)+'H1000'} stroke="#c4c9cb" strokeWidth="2" fill="none"/>
       <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู</text>
       {/* Draw Route 3268 after the canal so the map clearly shows the road crossing over it. */}
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d7bd68" strokeWidth="29" fill="none"/>
+      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d5d8da" strokeWidth="29" fill="none"/>
       <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#303a40" strokeWidth="23" fill="none"/>
       <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e8dfc2" strokeWidth="1.5" strokeDasharray="18 14" fill="none"/>
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
@@ -117,11 +131,11 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
         {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
       </g>
       <g opacity=".34">
-        {Array.from({length:7},(_,row)=>Array.from({length:20},(_,col)=><rect key={'house-'+row+'-'+col} x={mapX(-690+col*70)} y={mapY(45+row*100)-13} width="21" height="24" rx="2" fill="#c5b69a" stroke="#e9d7b7" strokeWidth="1"/>))}
+        {Array.from({length:7},(_,row)=>Array.from({length:20},(_,col)=><rect key={'house-'+row+'-'+col} x={mapX(-690+col*70)} y={mapY(45+row*100)-13} width="21" height="24" rx="2" fill="#b5b9bb" stroke="#e5e7e8" strokeWidth="1"/>))}
         {Array.from({length:4},(_,row)=>Array.from({length:12},(_,col)=><rect key={'south-'+row+'-'+col} x={mapX(-450+col*82)} y={mapY(915+row*130)-11} width="20" height="20" rx="2" fill="#c5b69a" stroke="#e9d7b7" strokeWidth="1"/>))}
       </g>
-      {landmarks.map((item,i)=><g key={'landmark-'+i} transform={'translate('+mapX(item.x)+' '+mapY(item.z)+')'}>
-        <circle r="10" fill={item.kind==='retail'?'#1d8e63':'#b27a32'} stroke="#fff4d2" strokeWidth="2"/>
+      {landmarks.map((item,i)=><g key={'landmark-'+i} className={'district-map-poi poi-'+item.kind} transform={'translate('+mapX(item.x)+' '+mapY(item.z)+')'}>
+        <circle r="10.5" fill={item.kind==='retail'?'#555b60':item.kind==='medical'?'#777d81':item.kind==='home'?'#9a9fa2':item.kind==='service'?'#686e72':item.kind==='transport'?'#858b8e':item.kind==='industrial'?'#484e52':'#747a7e'} stroke="#f0f1f1" strokeWidth="1.7"/>
         <text y="3.5" fill="#fff" fontSize={item.label.length>1?7.5:10} fontWeight="900" textAnchor="middle" stroke="none">{item.label}</text>
         <title>{item.name}</title>
       </g>)}
@@ -133,10 +147,38 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <g transform="translate(945 48)"><circle r="25" fill="#0c1c23" stroke="#e7f5e6" strokeWidth="2"/><path d="M0 -18L7 7L0 3L-7 7Z" fill="#fff"/><text x="0" y="-29" fill="#fff" fontSize="12" textAnchor="middle" fontWeight="bold">N</text></g>
       <text x="18" y="28" fill="#fff" fontSize="12" fontWeight="bold">NORTH • BANG PHLI</text>
     </svg>
-    <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น</span><span>🟢 7-Eleven / Big C / Lotus’s</span><span>🟠 สนามกีฬา / โรงเรียน / ตลาด / สถานีตำรวจ</span><span>🟦 คลองและสะพาน</span><span>⬛ ถนนหลักและถนนซอย</span></div>
+    <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
-function WeaponGlyph({type='pistol'}){const common={fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round'};return <svg className={'weapon-glyph weapon-glyph-'+type} viewBox="0 0 120 54" aria-hidden="true">{type==='fist'?<g {...common}><path d="M26 32 30 18q2-6 7-2l3 8 2-14q1-6 7-4l2 18 3-13q2-5 7-2l1 17 4-8q4-5 8 0l-2 18q-2 14-16 17H45q-13-2-19-13Z" fill="#d8a47c" stroke="#f1d1b1"/><path d="M31 31h33"/></g>:type==='bat'?<g {...common}><path d="M20 40 82 10q7-3 11 4l-62 31q-7 3-11-5Z" fill="#b98550" stroke="#e5c08d"/><path d="m18 39-7 4 5 8 8-4" fill="#333"/></g>:<g {...common}><path d="M12 22h73l8 7H50l-5 8H33l3-8H12Z" fill="#34414a" stroke="#b7c2c6"/><path d="M45 37h17l-5 13H43Z" fill="#6a4935" stroke="#b7a08a"/><path d="M81 22V15h10v7M18 22v-5h9v5"/><path d="M54 20h19" stroke="#d8b46b"/> {type==='rifle'||type==='smg'?<><path d="M85 25h25v4H85M94 29v7h-8v-7"/><path d="M25 17h48"/></>:type==='shotgun'?<><path d="M84 21h29v5H84M92 26v10h-7V26"/><path d="M20 19h62"/></>:<path d="M81 23h21v4H81"/>}</g>}</svg>;}
+function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
+  const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
+  const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
+  const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
+  const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
+  return <svg className="minimap-live-svg" viewBox="0 0 1000 1200" preserveAspectRatio="none" aria-hidden="true">
+    <rect width="1000" height="1200" fill="#777b7e"/>
+    <g stroke="#aeb2b5" strokeWidth="1" opacity=".24">{Array.from({length:36},(_,i)=><path key={'gridx'+i} d={'M'+(i*30)+' 0V1200'}/>)}{Array.from({length:42},(_,i)=><path key={'gridy'+i} d={'M0 '+(i*30)+'H1000'}/>)}</g>
+    {horizontal.map((z,i)=><path key={'mh'+i} d={'M0 '+y(z)+'H1000'} stroke={Math.abs(z+78)<1?'#e6e7e7':'#e2e4e5'} strokeWidth={Math.abs(z+78)<1?16:6} opacity=".95"/>)}
+    {vertical.map((v,i)=><path key={'mv'+i} d={'M'+x(v)+' 0V1200'} stroke="#e0e2e3" strokeWidth="5" opacity=".94"/>)}
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#f0f1f1" strokeWidth="22" fill="none"/>
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#686d71" strokeWidth="17" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#8c969b" strokeWidth="17" fill="none"/>
+    {Array.from({length:8},(_,row)=>Array.from({length:18},(_,col)=><rect key={'mb'+row+'-'+col} x={x(-680+col*78)} y={y(25+row*118)} width="23" height="30" fill="#50565a" stroke="#bfc3c5" strokeWidth="2"/>))}
+    {pois.map(([px,pz,label],i)=><g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}><circle r="17" fill="#555b60" stroke="#f5f5f5" strokeWidth="4"/><text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text></g>)}
+    {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".18" stroke="#ff3030" strokeWidth="7" strokeDasharray="16 10"/>}
+    {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#d92e39" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
+    <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}><circle r="22" fill="#fff" fillOpacity=".25"/><path d="M0 -25L15 16L0 9L-15 16Z" fill="#fff" stroke="#202326" strokeWidth="5"/></g>
+  </svg>;
+}
+function WeaponGlyph({type='pistol'}){
+  if(type==='fist')return <svg className="weapon-glyph weapon-glyph-fist" viewBox="0 0 120 72" aria-hidden="true"><path d="M23 38 27 20Q29 11 37 14L42 29 44 10Q46 2 54 5L57 29 61 11Q65 4 72 10L72 30 79 19Q85 13 91 20L89 43Q86 60 68 64L47 65Q30 62 23 49Z" fill="#d9a27b" stroke="#f2c9a6" strokeWidth="2.5"/><path d="M30 40Q47 36 67 40M37 51Q54 56 72 50" fill="none" stroke="#9d654d" strokeWidth="2.2" strokeLinecap="round"/><path d="M25 48 18 55 26 63 35 56" fill="#bd825f" stroke="#f2c9a6" strokeWidth="2"/></svg>;
+  if(type==='bat')return <svg className="weapon-glyph weapon-glyph-bat" viewBox="0 0 120 72" aria-hidden="true"><path d="M14 55 25 43 89 8Q98 4 103 12L108 20Q110 25 102 30L36 61Q23 68 14 55Z" fill="#b8793d" stroke="#f0c48a" strokeWidth="2.5"/><path d="m17 54 10-12 10 16-12 9Z" fill="#34383c" stroke="#aeb4b6" strokeWidth="2"/><path d="M87 10 102 30M77 15 91 35" stroke="#e6b77a" strokeWidth="2" opacity=".8"/></svg>;
+  const rifle=type==='rifle',smg=type==='smg',shotgun=type==='shotgun';
+  return <svg className={'weapon-glyph weapon-glyph-'+type} viewBox="0 0 150 72" aria-hidden="true">
+    {rifle?<g fill="#343a3e" stroke="#b9c0c3" strokeWidth="2"><path d="M8 24 28 17 45 21 51 27 140 27 140 35 51 35 43 42 24 42 22 34 8 34Z"/><path d="M10 24 4 19 4 39 10 34Z" fill="#6a7175"/><path d="M49 35 64 35 61 60 47 60Z" fill="#4b4035"/><path d="M77 35 91 35 88 50 78 50Z" fill="#7a5a3d"/><path d="M53 20 67 13 98 13 98 20Z" fill="#252a2d"/><path d="M122 23 145 23 145 29 122 29Z" fill="#171b1e"/></g>:smg?<g fill="#343a3e" stroke="#b9c0c3" strokeWidth="2"><path d="M12 24 28 18 49 21 55 26 136 26 136 35 54 35 46 41 28 41 26 34 12 34Z"/><path d="M12 24 5 20 5 38 12 34Z" fill="#687176"/><path d="M47 35 61 35 59 58 45 58Z" fill="#514233"/><path d="M68 35 82 35 80 50 69 50Z" fill="#6b5139"/><path d="M85 18 111 18 111 24 85 24Z" fill="#22282c"/></g>:shotgun?<g fill="#343a3e" stroke="#b9c0c3" strokeWidth="2"><path d="M8 24 29 18 48 22 53 28 143 28 143 35 52 35 43 42 25 42 23 34 8 34Z"/><path d="M8 24 4 20 4 38 9 34Z" fill="#687176"/><path d="M45 35 62 35 59 60 44 60Z" fill="#77553a"/><path d="M53 21H144" stroke="#171b1e" strokeWidth="5"/></g>:<g fill="#343a3e" stroke="#c2c8ca" strokeWidth="2"><path d="M20 25 36 18 48 21 55 28 123 28 130 33 55 36 45 43 31 43 30 35 20 35Z"/><path d="M20 25 15 21 15 38 21 35Z" fill="#687176"/><path d="M42 36 58 36 55 57 42 57Z" fill="#6d4e35"/><path d="M73 35 85 35 82 47 72 47Z" fill="#22282c"/><path d="M91 24H126V29H91Z" fill="#171b1e"/></g>}
+    <path d="M48 19H101" stroke="#d9dddf" strokeWidth="1.4" opacity=".65"/><path d="M52 27v-7M59 27v-7" stroke="#11171b" strokeWidth="1.6"/>
+  </svg>;
+}
 function Game() {
   const mountRef = useRef(null);
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
@@ -2144,9 +2186,9 @@ renderer.render(scene,camera);
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-top-right">
-      <button className="weapon-hud" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label="เลือกอาวุธ">
-        <b className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon}/></b>
-        <span><strong>{activeWeapon.name}</strong><small>{activeWeapon.id==='unarmed'?'UNARMED':activeWeapon.ammo}</small></span>
+      <button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
+        <WeaponGlyph type={activeWeapon.icon}/>
+        <small>{activeWeapon.id==='unarmed'?'FIST':activeWeapon.id==='bat'?'MELEE':'WEAPON'}</small>
       </button>
       <div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:5},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{wantedState.level>0&&<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>}</div>
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
@@ -2154,10 +2196,7 @@ renderer.render(scene,camera);
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
       <div className="map-health-edge" aria-label="พลังชีวิต"><i style={{width:'100%'}}/></div>
       <div className="map-armor-edge" aria-label="เกราะ"><i style={{height:'50%'}}/></div>
-      <div className="map-grid"><i className="map-block map-block-a"/><i className="map-block map-block-b"/><i className="map-block map-block-c"/><i className="map-block map-block-d"/></div>
-       {wantedState.level>0&&wantedState.zone&&<div className="wanted-map-zone" style={{left:((wantedState.zone.x+1300)/2600*100)+"%",top:((wantedState.zone.z+1300)/2600*100)+"%",width:(wantedState.zone.radius*2/2600*100)+"%",height:(wantedState.zone.radius*2/2600*100)+"%"}}/>}
-       {wantedState.police.map((p,i)=><i key={i} className="police-map-blip" style={{left:((p.x+1300)/2600*100)+"%",top:((p.z+1300)/2600*100)+"%"}} title="ตำรวจ"/>) }
-      <i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i>
+      <DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/>
       <b>N</b><small>KEHA DISTRICT</small>
     </button>
     {driving&&<div className="gta-speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>}
@@ -2167,17 +2206,24 @@ renderer.render(scene,camera);
           <div className="analog-ring"><i className="analog-knob" style={{transform:`translate(calc(-50% + ${analogStick.x*34}px),calc(-50% + ${analogStick.y*34}px))`}}/></div><small>MOVE</small>
         </div>
       </div>
-      <div className="action-zone">
-        {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>}
+      <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
+        {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<>
+          <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)}><span>{activeWeapon.id==='unarmed'?<WeaponGlyph type="fist"/>:activeWeapon.id==='bat'?<WeaponGlyph type="bat"/>:<WeaponGlyph type={activeWeapon.icon}/>}</span><small>{activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'ATTACK':'FIRE'}</small></button>
+          <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
+          <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
+          <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
+          <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
+        </>}
       </div>
     </div>
     {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b className="weapon-wheel-model"><WeaponGlyph type={w.icon}/></b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
-    {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
-      <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+    {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''}`}>
+      <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
-        <div className="map-toolbar"><b>เคหะบางพลี • สมุทรปราการ</b><small>ผังถนนและเขตเมืองภายในเกม</small></div>
+        <div className="map-toolbar gta-map-toolbar"><div><b>KEHA BANG PHLI • SAN PHRAPHANAKHON</b><small>แผนที่เมือง • แสดงถนน ซอย อาคาร และสถานที่จากพิกัดโลกเดียวกับเกม</small></div><span className="map-live-pill">● LIVE GPS</span></div>
         <DistrictPlanMap position={playerMapPosition}/>
+        <div className="gta-map-footer"><span>▲ ผู้เล่น</span><span>▰ ถนนหลัก</span><span>━ ถนนซอย</span><span>⌂ บ้าน</span><span>✚ โรงพยาบาล</span><span>▣ ร้านค้า</span><span>✦ ตำรวจ</span></div>
       </div>}
       {panel==='animations' && <div className="panel-content animation-library-panel">
         <div className="info-card"><b>🎭 คลังท่าทางจาก CC0 ภายนอก</b><p>โหลดท่าทางจาก KinemIQ Free Game Animations (CC0-1.0) และแปลงให้เข้ากับโครงกระดูกตัวละครในเกม</p><small>โหลดและเข้ากันได้แล้ว {animationLibrary.length} ท่า • ใช้คลิปจากคลังภายนอก</small></div>
