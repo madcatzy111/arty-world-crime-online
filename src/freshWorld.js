@@ -3103,6 +3103,16 @@ export function createFreshWorld(host) {
   const avatarLipMat=new THREE.MeshStandardMaterial({color:0x754c46,roughness:.86});
   const heroMesh=(geo,material,parent,x,y,z)=>{const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;};
   const torso=new THREE.Group();torso.position.y=1.05;fallbackAvatarGroup.add(torso);
+  // Layered anatomical base under the outfit: chest, rib cage, waist and pelvis.
+  const ribCage=heroMesh(new THREE.SphereGeometry(.31,28,22),avatarShirtMat,torso,0,.39,.025);ribCage.scale.set(1.16,.82,.72);
+  for(const side of [-1,1]){
+    const pectoral=heroMesh(new THREE.SphereGeometry(.19,24,18),avatarShirtMat,torso,side*.155,.43,.145);pectoral.scale.set(1.05,.66,.42);
+    const oblique=heroMesh(new THREE.CapsuleGeometry(.065,.23,7,14),avatarShirtMat,torso,side*.245,.16,.105);oblique.rotation.z=side*.16;
+    const deltoid=heroMesh(new THREE.SphereGeometry(.145,22,18),avatarShirtMat,torso,side*.345,.49,.005);deltoid.scale.set(1,.92,.88);
+  }
+  const abdomen=heroMesh(new THREE.CapsuleGeometry(.205,.31,8,18),avatarShirtMat,torso,0,.105,.09);abdomen.scale.set(1,.95,.68);
+  const pelvis=heroMesh(new THREE.SphereGeometry(.27,24,18),avatarPantsMat,torso,0,-.035,0);pelvis.scale.set(1.12,.5,.76);
+  const trapezius=heroMesh(new THREE.CapsuleGeometry(.105,.22,7,16),avatarShirtMat,torso,0,.61,-.005);trapezius.rotation.z=Math.PI/2;trapezius.scale.set(1.1,.9,.9);
   heroMesh(new THREE.CapsuleGeometry(.34,.42,8,20),avatarClothMat,torso,0,.29,0);
   heroMesh(new THREE.BoxGeometry(.76,.12,.42),avatarClothMat,torso,0,.43,0);
   heroMesh(new THREE.BoxGeometry(.055,.62,.018),avatarDetailMat,torso,0,.28,.213);
@@ -3160,7 +3170,7 @@ export function createFreshWorld(host) {
   const avatarArms=[],avatarLegs=[],avatarForearms=[],avatarShins=[],avatarShoes=[];
   for(const side of [-1,1]){
     const shoulder=new THREE.Group();shoulder.position.set(side*.43,1.48,0);fallbackAvatarGroup.add(shoulder);avatarArms.push(shoulder);
-    heroMesh(new THREE.SphereGeometry(.16,16,12),avatarClothMat,shoulder,0,0,0);
+    const shoulderCap=heroMesh(new THREE.SphereGeometry(.16,24,18),avatarClothMat,shoulder,0,0,0);shoulderCap.scale.set(1.08,1.02,.98);
     const upperArm=heroMesh(new THREE.CapsuleGeometry(.115,.34,8,20),avatarClothMat,shoulder,0,-.22,0);upperArm.scale.set(1.12,1,.98);
     const sleeveCap=heroMesh(new THREE.SphereGeometry(.12,20,16),avatarClothMat,shoulder,0,-.06,.012);sleeveCap.scale.set(1.12,.68,1.02);
     const elbow=new THREE.Group();elbow.position.set(0,-.43,.005);shoulder.add(elbow);avatarForearms.push(elbow);
