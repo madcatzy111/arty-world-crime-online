@@ -1867,7 +1867,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -2316,12 +2316,25 @@ export function createFreshWorld(host) {
       actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i]);
-      // Tevy character files carry their own native clips on the same 55-bone rig.
+      // Prefer clips embedded in the imported player GLB when the external CC0
+      // animation pack is absent. Arty Bentley's GLB ships its own named clips.
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
-      const nativeWalk=nativeAction(/walk/i),nativeIdle=nativeAction(/idle/i);
-      if(!actions.walk&&nativeWalk){actions.walk=mixer.clipAction(nativeWalk);libraryEntries.push({name:nativeWalk.name,key:'native_walk',duration:nativeWalk.duration});}
-      if(!actions.idle&&nativeIdle){actions.idle=mixer.clipAction(nativeIdle);libraryEntries.push({name:nativeIdle.name,key:'native_idle',duration:nativeIdle.duration});}
+      const bindNative=(key,pattern)=>{
+        if(actions[key])return actions[key];
+        const clip=nativeAction(pattern);
+        if(!clip)return null;
+        actions[key]=mixer.clipAction(clip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        return actions[key];
+      };
+      bindNative('idle',/arty[_ -]?idle|idle/i);
+      bindNative('walk',/arty[_ -]?walk|walk/i);
+      bindNative('run',/arty[_ -]?run|run/i);
+      bindNative('jump',/arty[_ -]?jump|jump/i);
+      bindNative('crouch',/arty[_ -]?crouch|crouch/i);
+      bindNative('aim',/arty[_ -]?aim|aim/i);
+      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
       if(!actions.run)actions.run=actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
@@ -2340,16 +2353,33 @@ export function createFreshWorld(host) {
       console.warn('[ArtyWorld] CC0 animation set unavailable; using native Tevy avatar clips:',error);
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const mixer=new THREE.AnimationMixer(avatar);
-      const walk=nativeClips.find(clip=>/walk/i.test(clip.name||'')),idle=nativeClips.find(clip=>/idle/i.test(clip.name||''));
-      if(walk)playerActions.walk=mixer.clipAction(walk);
-      if(idle)playerActions.idle=mixer.clipAction(idle);
-      playerActions.run=playerActions.walk;playerMixer=mixer;playerMixerRoot=avatar;
-      if(playerActions.idle)setPlayerAction('idle',false,.12);
+      const bindFallback=(key,pattern)=>{
+        const clip=nativeClips.find(item=>pattern.test(item.name||''));
+        if(clip)playerActions[key]=mixer.clipAction(clip);
+      };
+      bindFallback('idle',/arty[_ -]?idle|idle/i);
+      bindFallback('walk',/arty[_ -]?walk|walk/i);
+      bindFallback('run',/arty[_ -]?run|run/i);
+      bindFallback('jump',/arty[_ -]?jump|jump/i);
+      bindFallback('crouch',/arty[_ -]?crouch|crouch/i);
+      bindFallback('aim',/arty[_ -]?aim|aim/i);
+      bindFallback('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      if(!playerActions.idle)playerActions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      if(!playerActions.walk)playerActions.walk=playerActions.idle;
+      if(!playerActions.run)playerActions.run=playerActions.walk;
+      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      if(!playerActions.jump)playerActions.jump=playerActions.idle;
+      playerMixer=mixer;playerMixerRoot=avatar;
+      if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
+      else setPlayerAction('idle',false,.12);
+      console.info('[ArtyWorld] Native Arty Bentley animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
   async function populateImportedModels() {
-    // Activate the custom Arty reference hero before streaming city assets.
-    const heroFile='procedural-arty-hero';
+    // Honor a saved custom character asset on first boot. Place custom GLBs under
+    // public/assets/models/ and store their relative path in profile.characterAsset.
+    // Keep the procedural hero as a safe first-frame fallback when no asset is configured.
+    const heroFile=window.__artyProfile?.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -3103,6 +3133,16 @@ export function createFreshWorld(host) {
   const avatarLipMat=new THREE.MeshStandardMaterial({color:0x754c46,roughness:.86});
   const heroMesh=(geo,material,parent,x,y,z)=>{const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;};
   const torso=new THREE.Group();torso.position.y=1.05;fallbackAvatarGroup.add(torso);
+  // Layered anatomical base under the outfit: chest, rib cage, waist and pelvis.
+  const ribCage=heroMesh(new THREE.SphereGeometry(.31,28,22),avatarShirtMat,torso,0,.39,.025);ribCage.scale.set(1.16,.82,.72);
+  for(const side of [-1,1]){
+    const pectoral=heroMesh(new THREE.SphereGeometry(.19,24,18),avatarShirtMat,torso,side*.155,.43,.145);pectoral.scale.set(1.05,.66,.42);
+    const oblique=heroMesh(new THREE.CapsuleGeometry(.065,.23,7,14),avatarShirtMat,torso,side*.245,.16,.105);oblique.rotation.z=side*.16;
+    const deltoid=heroMesh(new THREE.SphereGeometry(.145,22,18),avatarShirtMat,torso,side*.345,.49,.005);deltoid.scale.set(1,.92,.88);
+  }
+  const abdomen=heroMesh(new THREE.CapsuleGeometry(.205,.31,8,18),avatarShirtMat,torso,0,.105,.09);abdomen.scale.set(1,.95,.68);
+  const pelvis=heroMesh(new THREE.SphereGeometry(.27,24,18),avatarPantsMat,torso,0,-.035,0);pelvis.scale.set(1.12,.5,.76);
+  const trapezius=heroMesh(new THREE.CapsuleGeometry(.105,.22,7,16),avatarShirtMat,torso,0,.61,-.005);trapezius.rotation.z=Math.PI/2;trapezius.scale.set(1.1,.9,.9);
   heroMesh(new THREE.CapsuleGeometry(.34,.42,8,20),avatarClothMat,torso,0,.29,0);
   heroMesh(new THREE.BoxGeometry(.76,.12,.42),avatarClothMat,torso,0,.43,0);
   heroMesh(new THREE.BoxGeometry(.055,.62,.018),avatarDetailMat,torso,0,.28,.213);
@@ -3113,6 +3153,11 @@ export function createFreshWorld(host) {
   const jacketLeft=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,-.19,.29,.235);jacketLeft.rotation.z=-.035;
   const jacketRight=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,.19,.29,.235);jacketRight.rotation.z=.035;
   heroMesh(new THREE.BoxGeometry(.018,.58,.012),avatarGoldMat,torso,0,.29,.278);
+  // Tailored bomber collar, shoulder yoke and ribbed hem.
+  const collarL=heroMesh(new RoundedBoxGeometry(.13,.17,.07,3,.025),avatarClothMat,torso,-.105,.59,.19);collarL.rotation.z=-.32;
+  const collarR=heroMesh(new RoundedBoxGeometry(.13,.17,.07,3,.025),avatarClothMat,torso,.105,.59,.19);collarR.rotation.z=.32;
+  heroMesh(new THREE.BoxGeometry(.58,.035,.025),avatarStitchMat,torso,0,-.035,.24);
+  heroMesh(new THREE.BoxGeometry(.68,.025,.025),avatarStitchMat,torso,0,.58,-.015);
   for(const side of [-1,1]){
     const pocket=heroMesh(new RoundedBoxGeometry(.13,.19,.025,3,.018),avatarDetailMat,torso,side*.22,.13,.284);pocket.rotation.z=side*.08;
     heroMesh(new THREE.BoxGeometry(.14,.018,.018),avatarStitchMat,torso,side*.22,.235,.298);
@@ -3124,10 +3169,21 @@ export function createFreshWorld(host) {
   // A subtle raised collar, seams and shoulder yoke make the jacket read as clothing rather than a block.
   const neck=heroMesh(new THREE.CylinderGeometry(.105,.12,.16,14),avatarSkinMat,fallbackAvatarGroup,0,1.78,0);
   const headGroup=new THREE.Group();headGroup.position.set(0,1.98,0);fallbackAvatarGroup.add(headGroup);
-  heroMesh(new THREE.SphereGeometry(.235,28,22),avatarSkinMat,headGroup,0,0,0);
-  heroMesh(new THREE.SphereGeometry(.238,24,18,0,Math.PI*2,0,Math.PI*.56),avatarHairMat,headGroup,0,.095,-.015);
+  const faceShell=heroMesh(new THREE.SphereGeometry(.235,40,32),avatarSkinMat,headGroup,0,0,0);faceShell.scale.set(.91,1.08,.91);
+  // Sculpted facial planes: jaw, cheek volume, ears and a softer nose bridge.
+  const jaw=heroMesh(new THREE.SphereGeometry(.16,28,20),avatarSkinMat,headGroup,0,-.105,.045);jaw.scale.set(1.12,.62,.88);
+  for(const side of [-1,1]){
+    const ear=heroMesh(new THREE.SphereGeometry(.052,18,14),avatarSkinMat,headGroup,side*.218,-.005,0);ear.scale.set(.62,1.18,.72);
+    const cheek=heroMesh(new THREE.SphereGeometry(.075,20,16),avatarSkinMat,headGroup,side*.13,-.055,.145);cheek.scale.set(1,.72,.55);
+  }
+  heroMesh(new THREE.SphereGeometry(.238,32,24,0,Math.PI*2,0,Math.PI*.56),avatarHairMat,headGroup,0,.095,-.015);
   const fringe=heroMesh(new THREE.SphereGeometry(.18,20,14),avatarHairMat,headGroup,-.095,.12,.12);fringe.scale.set(1.25,.48,.82);fringe.rotation.z=-.26;
-  const swept=heroMesh(new THREE.SphereGeometry(.13,18,12),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
+  const swept=heroMesh(new THREE.SphereGeometry(.13,24,16),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
+  // Layered tapered locks create a sculpted side-swept mint hairstyle silhouette.
+  for(let strand=0;strand<4;strand++){
+    const lock=heroMesh(new THREE.SphereGeometry(.105,20,14),avatarHairMat,headGroup,-.16+strand*.085,.16+strand*.018,.095-strand*.012);
+    lock.scale.set(.52,1.45,.58);lock.rotation.z=-.38+strand*.13;lock.rotation.x=-.18;
+  }
   heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,-.085,-.015,.205);
   heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,.085,-.015,.205);
   // Face details, eyebrows, nose, lips and stubble give the hero a recognizable adult face.
@@ -3144,12 +3200,24 @@ export function createFreshWorld(host) {
   const avatarArms=[],avatarLegs=[],avatarForearms=[],avatarShins=[],avatarShoes=[];
   for(const side of [-1,1]){
     const shoulder=new THREE.Group();shoulder.position.set(side*.43,1.48,0);fallbackAvatarGroup.add(shoulder);avatarArms.push(shoulder);
-    heroMesh(new THREE.SphereGeometry(.16,16,12),avatarClothMat,shoulder,0,0,0);
-    heroMesh(new THREE.CapsuleGeometry(.115,.34,6,14),avatarClothMat,shoulder,0,-.22,0);
+    const shoulderCap=heroMesh(new THREE.SphereGeometry(.16,24,18),avatarClothMat,shoulder,0,0,0);shoulderCap.scale.set(1.08,1.02,.98);
+    const upperArm=heroMesh(new THREE.CapsuleGeometry(.115,.34,8,20),avatarClothMat,shoulder,0,-.22,0);upperArm.scale.set(1.12,1,.98);
+    const sleeveCap=heroMesh(new THREE.SphereGeometry(.12,20,16),avatarClothMat,shoulder,0,-.06,.012);sleeveCap.scale.set(1.12,.68,1.02);
     const elbow=new THREE.Group();elbow.position.set(0,-.43,.005);shoulder.add(elbow);avatarForearms.push(elbow);
-    heroMesh(new THREE.CapsuleGeometry(.095,.31,6,14),avatarSkinMat,elbow,0,-.18,0);
+    const forearm=heroMesh(new THREE.CapsuleGeometry(.095,.31,8,18),avatarSkinMat,elbow,0,-.18,0);forearm.scale.set(1.08,1,.98);
+    const forearmVolume=heroMesh(new THREE.SphereGeometry(.092,20,16),avatarSkinMat,elbow,0,-.24,.018);forearmVolume.scale.set(.92,1.55,.92);
     const rolledCuff=heroMesh(new THREE.CylinderGeometry(.108,.108,.075,18),avatarClothMat,elbow,0,-.015,0);rolledCuff.rotation.z=0;
     heroMesh(new THREE.SphereGeometry(.09,14,10),avatarSkinMat,elbow,0,-.39,.01);
+    // Individually modeled fingers and thumbs follow the wrist pivot for grip poses.
+    for(let finger=0;finger<4;finger++){
+      const fx=(finger-1.5)*.038, length=.105-Math.abs(finger-1.5)*.009;
+      const digit=heroMesh(new THREE.CapsuleGeometry(.018,length*.42,5,10),avatarSkinMat,elbow,fx,-.455-length*.25,.045);
+      digit.rotation.z=(1.5-finger)*.035;
+      heroMesh(new THREE.SphereGeometry(.018,10,8),avatarSkinMat,elbow,fx,-.455-length*.49,.045);
+      heroMesh(new THREE.SphereGeometry(.019,10,8),avatarSkinMat,elbow,fx,-.43,.045);
+    }
+    const thumb=heroMesh(new THREE.CapsuleGeometry(.02,.075,5,10),avatarSkinMat,elbow,-.09,-.425,.012);thumb.rotation.z=-.72;
+    heroMesh(new THREE.SphereGeometry(.021,10,8),avatarSkinMat,elbow,-.12,-.45,.038);
     // Fine tattoo bands and linework are attached to the exposed forearms.
     for(let mark=0;mark<4;mark++){
       const tattoo=heroMesh(new THREE.TorusGeometry(.098-mark*.008,.004,5,22),avatarTattooMat,elbow,0,-.13-mark*.055,.002);tattoo.rotation.x=Math.PI/2;
@@ -3158,11 +3226,14 @@ export function createFreshWorld(host) {
     const leg=new THREE.Group();leg.position.set(side*.205,1.0,0);fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
     heroMesh(new THREE.CapsuleGeometry(.145,.36,7,16),avatarPantsMat,leg,0,-.22,0);
     const knee=new THREE.Group();knee.position.set(0,-.43,0);leg.add(knee);avatarShins.push(knee);
-    heroMesh(new THREE.CapsuleGeometry(.115,.34,7,14),avatarPantsMat,knee,0,-.19,0);
+    heroMesh(new THREE.CapsuleGeometry(.115,.34,8,18),avatarPantsMat,knee,0,-.19,0);
+    const shinPanel=heroMesh(new RoundedBoxGeometry(.17,.28,.025,4,.02),avatarDetailMat,knee,0,-.19,.103);shinPanel.rotation.z=side*.025;
+    heroMesh(new THREE.BoxGeometry(.13,.012,.012),avatarStitchMat,knee,0,-.08,.12);
     const cargo=heroMesh(new RoundedBoxGeometry(.23,.24,.07,3,.025),avatarPantsMat,leg,side*.13,-.25,.105);cargo.rotation.z=side*.04;
     heroMesh(new THREE.BoxGeometry(.18,.018,.012),avatarStitchMat,leg,side*.13,-.17,.145);
     const shoe=heroMesh(new RoundedBoxGeometry(.27,.15,.43,5,.045),avatarShoeMat,knee,0,-.39,.075);avatarShoes.push(shoe);
     heroMesh(new RoundedBoxGeometry(.275,.035,.44,4,.012),avatarSoleMat,knee,0,-.46,.075);
+    heroMesh(new RoundedBoxGeometry(.19,.055,.018,3,.008),avatarDetailMat,knee,0,-.36,.295);
     for(let lace=0;lace<4;lace++)heroMesh(new THREE.BoxGeometry(.09,.009,.012),avatarStitchMat,knee,0,-.35+lace*.022,.272);
   }
   // Gold watch, bracelet and rings are attached to the moving wrist/hand pivots.
@@ -3591,6 +3662,30 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
     const avatar=fitModel(source,1.92);
+    // A real player character must contain a weighted SkinnedMesh and a usable
+    // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
+    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
+    avatar.traverse(node=>{
+      if(!node.isSkinnedMesh||!node.skeleton)return;
+      const bones=node.skeleton.bones?.length||0;
+      if(bones>largestSkeleton)largestSkeleton=bones;
+      const attrs=node.geometry?.attributes||{};
+      if(bones>=20&&attrs.skinIndex&&attrs.skinWeight){
+        riggedMeshCount++;
+        hasSkinWeights=true;
+      }
+    });
+    if(!riggedMeshCount||!hasSkinWeights){
+      console.warn('[ArtyWorld] Rejected player GLB: expected weighted SkinnedMesh with at least 20 bones.',file,{riggedMeshCount,largestSkeleton});
+      avatar.traverse(node=>{
+        if(node.isMesh){
+          for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();
+          node.geometry?.dispose?.();
+        }
+      });
+      if(!activePlayerAvatar)fallbackAvatarGroup.visible=true;
+      return false;
+    }
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
     applyRiggedAvatarDetails(avatar);
@@ -3622,7 +3717,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'procedural-arty-hero':(profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero');
+    const file=profile.characterAsset==='mint/pedestrian.glb'?'characters/ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb');
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -3978,7 +4073,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Ground-following safety: preserve a natural foot contact point on every frame.
     const ragdollPoseActive=updatePlayerRagdoll(dt);
-    player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+    if(activeVehicle){
+      const mountedMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
+      // Keep the rider attached to the vehicle's suspension height; ground-following
+      // must not overwrite the seat position after the vehicle controller updates it.
+      player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+    }else{
+      player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+    }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
@@ -4026,7 +4128,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
     }
     if(playerMixer&&!ragdollActive&&ragdollRecover<=0){
-      if(isGrounded){
+      if(ridingMotorcycle&&activeVehicle){
+        setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
+      }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
@@ -4060,28 +4164,49 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const gaitBlend=THREE.MathUtils.damp(fallbackAvatarGroup.userData.gaitBlend||0,gaitAmount,10,dt);
       fallbackAvatarGroup.userData.gaitBlend=gaitBlend;
       const crouchBlend=isCrouching?.38:1;
+      const gaitWeight=gaitBlend*crouchBlend;
+      let pelvisBob=0;
       for(let i=0;i<2;i++){
         const phase=walkPhase+(i===0?0:Math.PI);
-        const swing=Math.sin(phase)*.48*gaitBlend*crouchBlend;
-        const kneeFlex=Math.max(0,Math.cos(phase))*.62*gaitBlend;
-        avatarLegs[i].rotation.x=swing;avatarShins[i].rotation.x=-kneeFlex;
-        avatarShoes[i].rotation.x=-swing*.22+kneeFlex*.12;
+        const stride=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
+        const swing=stride*.48*gaitWeight,kneeFlex=lift*.72*gaitWeight;
+        avatarLegs[i].rotation.x=swing;
+        avatarLegs[i].rotation.z=(i===0?-.012:.012)+stride*.018*gaitWeight;
+        avatarShins[i].rotation.x=-kneeFlex;
+        avatarShoes[i].rotation.x=-lift*.16*gaitWeight-swing*.12;
         const idleSway=1-gaitBlend;
-        avatarArms[i].rotation.x=-swing*.58+Math.sin(worldElapsed*1.35+i*.7)*.018*idleSway;
-        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitBlend+Math.sin(worldElapsed*1.1+i)*.012*idleSway;
-        avatarForearms[i].rotation.x=-.12+Math.max(0,Math.sin(phase+Math.PI))*.16*gaitBlend+Math.sin(worldElapsed*1.6+i)*.012*idleSway;
+        avatarArms[i].rotation.x=-swing*.66+Math.sin(worldElapsed*1.35+i*.7)*.018*idleSway;
+        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitWeight+Math.sin(worldElapsed*1.1+i)*.012*idleSway;
+        avatarForearms[i].rotation.x=-.16+Math.max(0,Math.sin(phase+Math.PI))*.24*gaitWeight+Math.sin(worldElapsed*1.6+i)*.012*idleSway;
+        avatarForearms[i].rotation.z=(i===0?-.018:.018)+Math.sin(phase)*.025*gaitWeight;
+        pelvisBob+=lift*.009*gaitWeight;
+      }
+      // Procedural two-hand weapon stance: blend the shoulders, elbows and wrists into an aiming pose.
+      const weaponPose=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload'].includes(activePlayerActionName));
+      if(weaponPose){
+        const poseBlend=keys.ActionAim||activePlayerActionName==='aim'?1:.82;
+        avatarArms[0].rotation.x=THREE.MathUtils.lerp(avatarArms[0].rotation.x,-1.08,poseBlend);
+        avatarArms[0].rotation.z=THREE.MathUtils.lerp(avatarArms[0].rotation.z,-.22,poseBlend);
+        avatarForearms[0].rotation.x=THREE.MathUtils.lerp(avatarForearms[0].rotation.x,-.72,poseBlend);
+        avatarForearms[0].rotation.z=THREE.MathUtils.lerp(avatarForearms[0].rotation.z,-.12,poseBlend);
+        avatarArms[1].rotation.x=THREE.MathUtils.lerp(avatarArms[1].rotation.x,-.94,poseBlend);
+        avatarArms[1].rotation.z=THREE.MathUtils.lerp(avatarArms[1].rotation.z,.34,poseBlend);
+        avatarForearms[1].rotation.x=THREE.MathUtils.lerp(avatarForearms[1].rotation.x,-.88,poseBlend);
+        avatarForearms[1].rotation.z=THREE.MathUtils.lerp(avatarForearms[1].rotation.z,.18,poseBlend);
+        torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,-.075,8,dt);
       }
       const breathing=1+Math.sin(worldElapsed*2.05)*.004*(1-gaitBlend);
-      torso.scale.y=breathing;
-      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.035:Math.sin(worldElapsed*1.2)*.006,7,dt);
-      torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,Math.sin(worldElapsed*.72)*.012*(1-gaitBlend),5,dt);
-      torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-movementLean*.45,7,dt);
-      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.018:Math.sin(worldElapsed*1.7)*.004,6,dt);
+      torso.scale.y=breathing;torso.position.y=1.05+pelvisBob;
+      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.045:Math.sin(worldElapsed*1.2)*.006,7,dt);
+      torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,Math.sin(walkPhase*.5)*.018*gaitWeight+Math.sin(worldElapsed*.72)*.012*(1-gaitBlend),5,dt);
+      torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-movementLean*.45+Math.sin(walkPhase)*.012*gaitWeight,7,dt);
+      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.022:Math.sin(worldElapsed*1.7)*.004,6,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(worldElapsed*.55)*.018*(1-gaitBlend),5,dt);
+      headGroup.rotation.z=THREE.MathUtils.damp(headGroup.rotation.z,Math.sin(walkPhase*.5)*.012*gaitWeight,5,dt);
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:6.2),3.65+pitch*2.5,-Math.cos(yaw)*(activeVehicle?7.4:6.2));
     if(vehicleDoorMotion){
