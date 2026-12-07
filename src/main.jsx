@@ -171,30 +171,57 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
 }
 function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
   const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
+  // The radar follows the player and shows a readable neighbourhood window,
+  // rather than shrinking the entire district into an indistinguishable grey disc.
+  const viewSize=420;
+  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
+  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <svg className="minimap-live-svg" viewBox="0 0 1000 1200" preserveAspectRatio="none" aria-hidden="true">
-    <rect width="1000" height="1200" fill="#777b7e"/>
-
-    {horizontal.map((z,i)=><path key={'mh'+i} d={'M0 '+y(z)+'H1000'} stroke={Math.abs(z+78)<1?'#e6e7e7':'#e2e4e5'} strokeWidth={Math.abs(z+78)<1?16:6} opacity=".95"/>)}
-    {vertical.map((v,i)=><path key={'mv'+i} d={'M'+x(v)+' 0V1200'} stroke="#e0e2e3" strokeWidth="5" opacity=".94"/>)}
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#f0f1f1" strokeWidth="22" fill="none"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#686d71" strokeWidth="17" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#8c969b" strokeWidth="17" fill="none"/>
+  return <svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
+    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
+    {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#1b3030" strokeWidth="11" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#d4d0bf" strokeWidth="6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#f1eee2" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
+    </g>)}
+    {vertical.map((v,i)=><g key={'mv'+i}>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#1b3030" strokeWidth="10" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#d4d0bf" strokeWidth="5.5" fill="none"/>
+    </g>)}
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#493a25" strokeWidth="20" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#f0bd55" strokeWidth="14" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#fff0bb" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#1b3030" strokeWidth="24" fill="none"/>
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#e9c36e" strokeWidth="15" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#123f54" strokeWidth="26" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#2795ad" strokeWidth="17" fill="none"/>
     {vertical.slice(0,-1).map((vx,i)=>horizontal.slice(0,-1).map((hz,j)=>{
       const nx=vertical[i+1],nz=horizontal[j+1],gx=nx-vx,gz=nz-hz,cx=(vx+nx)/2,cz=(hz+nz)/2;
-      if(gx<24||gz<26||Math.abs(cz+245)<28||Math.abs(cz-735)<30||Math.abs(cz+78)<22||Math.abs(cx-(-980+160*((1250-cz)/1510)))<24)return null;
+      if(gx<24||gz<26||Math.abs(cz+245)<34||Math.abs(cz-735)<36||Math.abs(cz+78)<28||Math.abs(cx-(-980+160*((1250-cz)/1510)))<28)return null;
       const w=Math.min(14,gx*.54),h=Math.min(15,gz*.54);
+      const palette=['#263d35','#405447','#665b48','#4d6250','#75634d'];
+      const fill=palette[(i*3+j*7)%palette.length];
       return <g key={'mini-lot-'+i+'-'+j}>
-        <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.1" fill={(i*3+j*7)%3===0?'#41474b':(i*3+j*7)%3===1?'#50575b':'#62696d'} stroke="#d5d9db" strokeWidth="1.25"/>
-        <path d={'M'+(x(cx-w/2)+1)+' '+(y(cz-h/2)+1.5)+'h'+Math.max(1,w*.5-2)} stroke="#9ba2a5" strokeWidth=".65"/>
+        <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.5" fill={fill} stroke="#c4c5a9" strokeWidth="1.5"/>
+        <path d={'M'+(x(cx-w/2)+1)+' '+(y(cz-h/2)+1.5)+'h'+Math.max(1,w*.5-2)} stroke="#d5c69a" strokeWidth="1" opacity=".9"/>
       </g>;
     }))}
-    {pois.map(([px,pz,label],i)=><g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}><circle r="17" fill="#555b60" stroke="#f5f5f5" strokeWidth="4"/><text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text></g>)}
-    {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".18" stroke="#ff3030" strokeWidth="7" strokeDasharray="16 10"/>}
-    {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#d92e39" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
-    <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}><circle r="22" fill="#fff" fillOpacity=".25"/><path d="M0 -25L15 16L0 9L-15 16Z" fill="#fff" stroke="#202326" strokeWidth="5"/></g>
+    {pois.map(([px,pz,label],i)=>{
+      const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
+      return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
+        <circle r="17" fill={color} stroke="#fff7dc" strokeWidth="4"/>
+        <text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text>
+      </g>;
+    })}
+    {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".2" stroke="#ff4b48" strokeWidth="7" strokeDasharray="16 10"/>}
+    {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#e04a4a" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
+    <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}>
+      <circle r="25" fill="#35d9ff" fillOpacity=".24" stroke="#b7f5ff" strokeWidth="2"/>
+      <path d="M0 -25L15 16L0 9L-15 16Z" fill="#f7fbff" stroke="#087b9d" strokeWidth="4"/>
+    </g>
   </svg>;
 }
 function WeaponGlyph({type='pistol'}){
