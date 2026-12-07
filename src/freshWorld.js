@@ -2344,7 +2344,7 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Load one rigged, realistic CC0 hero before streaming city assets.
-    const heroFile='tevy/people/arty-hero-lod0.glb';
+    const heroFile='mint/pedestrian.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -3139,12 +3139,12 @@ export function createFreshWorld(host) {
     avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
-    'ชุดตำรวจ':'tevy/people/road-worker-lod0.glb',
-    'ชุดช่าง':'tevy/people/pit-crew-lod0.glb',
-    'ชุดสตรีท':'tevy/people/dog-walker-lod0.glb',
-    'ชุดนักกีฬา':'tevy/people/cyclist-lod0.glb',
-    'ชุดกู้ภัย':'tevy/people/road-worker-lod0.glb'
+    'ชุดพลเมือง':'mint/pedestrian.glb',
+    'ชุดตำรวจ':'mint/pedestrian.glb',
+    'ชุดช่าง':'mint/pedestrian.glb',
+    'ชุดสตรีท':'mint/pedestrian.glb',
+    'ชุดนักกีฬา':'mint/pedestrian.glb',
+    'ชุดกู้ภัย':'mint/pedestrian.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -3403,7 +3403,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'mint/pedestrian.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -3418,6 +3418,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       playerMixer=null;playerActions=Object.create(null);playerMixerRoot=null;activePlayerAction=null;activePlayerActionName='idle';
       activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
     }
+    avatar.userData.artyBaseY=avatar.position.y;
+    avatar.userData.artyBaseScaleY=avatar.scale.y;
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
@@ -3438,7 +3440,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
+    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'mint/pedestrian.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -3784,6 +3786,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
+    }
+    // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
+    // until a custom weighted version of this exact hero is exported with a skeleton.
+    if(activePlayerAvatar&&activePlayerAvatarFile==='mint/pedestrian.glb'&&!activeVehicle){
+      const moving=THREE.MathUtils.smoothstep(speed,.18,4.8);
+      const bob=Math.abs(Math.sin(walkPhase*2))*.035*moving;
+      activePlayerAvatar.position.y=(activePlayerAvatar.userData.artyBaseY||0)+bob;
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,-movementLean*.7,8,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,moving?-.025:0,7,dt);
+      const breath=1+Math.sin(worldElapsed*2.2)*.002;
+      activePlayerAvatar.scale.y=activePlayerAvatar.userData.artyBaseScaleY?activePlayerAvatar.userData.artyBaseScaleY*breath:activePlayerAvatar.scale.y;
     }
     if(fallbackAvatarGroup.visible&&!riderPoseActive&&!ragdollActive&&ragdollRecover<=0){
       const gaitBlend=THREE.MathUtils.damp(fallbackAvatarGroup.userData.gaitBlend||0,gaitAmount,10,dt);
