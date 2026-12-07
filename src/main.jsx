@@ -267,6 +267,8 @@ function Game() {
   const [stamina,setStamina]=useState(100);
   const [staminaVisible,setStaminaVisible]=useState(false);
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
+  const [weaponInventory,setWeaponInventory]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('arty-weapon-inventory')||'null');return Array.isArray(v?.items)?v:{items:[{id:'unarmed',ammo:null}],bag:false};}catch{return {items:[{id:'unarmed',ammo:null}],bag:false};}});
+  const [weaponShopOpen,setWeaponShopOpen]=useState(false);
   const [weaponPage,setWeaponPage]=useState(0);
   const [trainingOpen,setTrainingOpen]=useState(false);
   const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"sidearm":0,"melee":0,"kick":0}');}catch{return {fire:0,sidearm:0,melee:0,kick:0};}});
@@ -295,12 +297,28 @@ function Game() {
     {id:'eagle',name:'Desert Eagle',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
     {id:'minigun',name:'Minigun',icon:'minigun',ammo:'200 / 600',kind:'heavy'}
   ];
+  const weaponPrices={knife:250,bat:180,katana:1800,knuckles:350,colt:950,glock17:1250,revolver38:850,uzi:2200,mp5:3200,mini_uzi:1900,ak47:4200,m4a1:4800,m16:4500,shotgun:1900,combat_shotgun:2600,sniper:6500,rpg:12000,grenade:300,flashbang:350,molotov:250,eagle:2800,minigun:18000};
+  const weaponCapacity=weaponInventory.bag?8:4;
+  const ownedWeapons=weaponInventory.items||[{id:'unarmed',ammo:null}];
   const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
-  const weaponPageItems=weaponCatalog.slice(weaponPage*8,weaponPage*8+8);
+  const weaponPageItems=Array.from({length:weaponCapacity},(_,i)=>ownedWeapons[i]||null);
+  const inventoryAmmo=Object.fromEntries(ownedWeapons.filter(x=>x.id!=='unarmed').map(x=>[x.id,x.ammo]));
   const skillStyle=(combatSkills.sidearm||0)>=200?'dual':combatSkills.fire>=100?'military':'normal';
   const meleeStyle=combatSkills.melee>=120?'boxing':combatSkills.melee>=60?'trained':'normal';
   const kickStyle=combatSkills.kick>=100?'taekwondo':'normal';
   useEffect(()=>{try{localStorage.setItem('arty-combat-skills',JSON.stringify(combatSkills));}catch{}},[combatSkills]);
+  useEffect(()=>{
+    try{localStorage.setItem('arty-weapon-inventory',JSON.stringify(weaponInventory));}catch{}
+    window.__artyWeaponInventory={items:weaponInventory.items.map(x=>x.id),ammo:Object.fromEntries(weaponInventory.items.filter(x=>x.id!=='unarmed').map(x=>[x.id,x.ammo])),selected:selectedWeapon};
+  },[weaponInventory,selectedWeapon]);
+  useEffect(()=>{
+    const onPickup=e=>{const id=String(e.detail?.weapon||'');if(!weaponCatalog.some(w=>w.id===id)||id==='unarmed')return;setWeaponInventory(v=>{if(v.items.some(x=>x.id===id)||v.items.length>=(v.bag?8:4)){setHint(v.items.some(x=>x.id===id)?'มีอาวุธชนิดนี้อยู่แล้ว':'ช่องเก็บอาวุธเต็ม ต้องทิ้งอาวุธหรือซื้อกระเป๋า');return v;}const def=weaponCatalog.find(w=>w.id===id);const ammo=Number(e.detail?.ammo)||({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1);setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setHint('เก็บ '+def.name+' แล้ว');return {...v,items:[...v.items,{id,ammo}]};});};
+    const onEmpty=e=>{const id=e.detail?.weapon;setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==id)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('กระสุนหมด • ทิ้ง '+(weaponCatalog.find(w=>w.id===id)?.name||'อาวุธ')+' แล้ว');};
+    const onAmmo=e=>{const d=e.detail||{};if(!d.weapon)return;setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===d.weapon?{...x,ammo:Math.max(0,Number(d.ammo)||0)}:x)}));};
+    window.addEventListener('game-weapon-pickup',onPickup);window.addEventListener('game-weapon-empty',onEmpty);window.addEventListener('game-weapon-ammo',onAmmo);
+    return()=>{window.removeEventListener('game-weapon-pickup',onPickup);window.removeEventListener('game-weapon-empty',onEmpty);window.removeEventListener('game-weapon-ammo',onAmmo);};
+  },[]);
+
   useEffect(()=>{const onProgress=e=>{const d=e.detail||{};setCombatSkills(v=>({...v,[d.kind]:Math.min(300,(v[d.kind]||0)+(Number(d.amount)||1)),...(d.kind==='fire'&&['colt','glock17','revolver38','eagle'].includes(d.weapon)?{sidearm:Math.min(300,(v.sidearm||0)+(Number(d.amount)||1))}:{})}));};window.addEventListener('game-combat-progress',onProgress);return()=>window.removeEventListener('game-combat-progress',onProgress);},[]);
   useEffect(()=>{window.__artyCombatStyle={fire:skillStyle,melee:meleeStyle,kick:kickStyle};window.dispatchEvent(new CustomEvent('game-combat-style',{detail:window.__artyCombatStyle}));},[skillStyle,meleeStyle,kickStyle]);
 
@@ -2259,7 +2277,10 @@ renderer.render(scene,camera);
   const startAnalog=e=>{e.preventDefault();e.stopPropagation();analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
-  const chooseWeapon=id=>{setSelectedWeapon(id);setWeaponWheelOpen(false);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));};
+  const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);};
+  const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo={sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1;changeProfile({cash:profile.cash-cost});setWeaponInventory(v=>({...v,items:[...v.items,{id,ammo}]}));setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setHint('ซื้อ '+def.name+' แล้ว • ฿'+cost.toLocaleString('th-TH'));};
+  const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
+  const dropWeapon=()=>{if(selectedWeapon==='unarmed'){setHint('เลือกอาวุธที่ต้องการทิ้งก่อน');return;}const item=ownedWeapons.find(x=>x.id===selectedWeapon);if(!item)return;window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:item.id,ammo:item.ammo}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==selectedWeapon)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('ทิ้ง '+(weaponCatalog.find(w=>w.id===item.id)?.name||'อาวุธ')+' แล้ว');};
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
   const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
