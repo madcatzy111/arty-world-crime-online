@@ -1541,6 +1541,68 @@ export function createFreshWorld(host) {
   houseRoofWingMesh.count=0;houseRoofRidgeMesh.count=0;
   [houseBodyMesh,houseRoofMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,laundryLineMesh,...laundryClothMeshes,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
+  // Living Thai streetscape pass: warm occupied windows, pink shopfront neon,
+  // practical porch lamps and small roadside food carts. Instancing keeps the
+  // added neighbourhood detail inexpensive on mobile GPUs.
+  const warmHomeGlow=makeNeonMaterial(0xffbd78,1.18);
+  const shopPinkGlow=makeNeonMaterial(0xff45bd,2.25);
+  const homeWindowPlots=housePlots.filter((p,i)=>i%3!==1);
+  const homeWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.075,.82,1.18),warmHomeGlow,homeWindowPlots.length*2);
+  const shopNeonPlots=housePlots.filter(p=>p.shop);
+  const shopNeonMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.08,.13,6.6),shopPinkGlow,Math.max(1,shopNeonPlots.length));
+  const porchLampMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.24,.32),warmHomeGlow,homeWindowPlots.length);
+  let homeWindowIndex=0;
+  homeWindowPlots.forEach((p,i)=>{
+    for(const dz of [-5.2,5.2]){
+      houseDummy.position.set(p.x-p.side*7.13,3.35,p.z+dz);
+      houseDummy.rotation.set(0,p.side>0?Math.PI/2:-Math.PI/2,0);
+      houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+      homeWindowMesh.setMatrixAt(homeWindowIndex++,houseDummy.matrix);
+    }
+    houseDummy.position.set(p.x-p.side*7.2,4.68,p.z-5.8);
+    houseDummy.rotation.set(0,p.side>0?Math.PI/2:-Math.PI/2,0);
+    houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+    porchLampMesh.setMatrixAt(i,houseDummy.matrix);
+  });
+  shopNeonPlots.forEach((p,i)=>{
+    houseDummy.position.set(p.x-p.side*7.3,4.92,p.z);
+    houseDummy.rotation.set(0,p.side>0?Math.PI/2:-Math.PI/2,0);
+    houseDummy.updateMatrix();shopNeonMesh.setMatrixAt(i,houseDummy.matrix);
+  });
+  [homeWindowMesh,shopNeonMesh,porchLampMesh].forEach(mesh=>{
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=false;scene.add(mesh);
+  });
+  // Food sidecars are placed on widened pedestrian aprons, not in vehicle lanes.
+  const foodCartMetal=mat(0x4b565a,.52,{metalness:.58});
+  const foodCartBody=mat(0xe7e0d1,.72,{metalness:.08});
+  const foodCartGlass=mat(0x9bc8ce,.2,{metalness:.12,transparent:true,opacity:.58});
+  const foodCartCanopies=[mat(0xc94b43,.74),mat(0x2d7891,.72),mat(0xe0b44f,.72)];
+  const foodCartWheel=mat(0x242a2d,.9);
+  const foodCartPositions=[[-142,312],[-142,452],[142,192],[142,592],[-322,312],[322,512],[-502,112],[502,412],[-682,612],[682,212]];
+  for(let i=0;i<foodCartPositions.length;i++){
+    const [x,z]=foodCartPositions[i],cart=new THREE.Group();
+    cart.name='รถพ่วงข้างขายอาหารไทย '+(i+1);
+    cart.userData={editorSelectable:true,editorKind:'foodcart',editorLabel:'รถพ่วงข้างขายอาหาร',editorKey:'street-food-cart:'+i,worldSolid:false};
+    const body=new THREE.Mesh(new THREE.BoxGeometry(2.15,.82,1.25),foodCartBody);body.position.y=1.05;body.castShadow=!mobile;cart.add(body);
+    const counter=new THREE.Mesh(new THREE.BoxGeometry(2.3,.12,1.42),foodCartMetal);counter.position.y=1.52;cart.add(counter);
+    const canopy=new THREE.Mesh(new THREE.BoxGeometry(2.45,.12,1.58),foodCartCanopies[i%foodCartCanopies.length]);canopy.position.y=2.42;cart.add(canopy);
+    for(const dx of [-.98,.98])for(const dz of [-.52,.52]){
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.86,8),foodCartMetal);leg.position.set(dx,1.98,dz);cart.add(leg);
+    }
+    const glass=new THREE.Mesh(new THREE.BoxGeometry(1.82,.56,.055),foodCartGlass);glass.position.set(0,1.9,.62);cart.add(glass);
+    for(let k=0;k<3;k++){
+      const tray=new THREE.Mesh(new THREE.CylinderGeometry(.22,.22,.06,16),mat([0xd6a04d,0x9b5437,0x6e9a53][k],.88));
+      tray.position.set(-.62+k*.62,1.63,.15);cart.add(tray);
+    }
+    for(const dx of [-.82,.82]){
+      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.24,.24,.14,18),foodCartWheel);
+      wheel.rotation.z=Math.PI/2;wheel.position.set(dx,.32,-.72);cart.add(wheel);
+    }
+    const lamp=new THREE.Mesh(new THREE.SphereGeometry(.085,10,8),warmHomeGlow);lamp.position.set(0,2.18,.72);cart.add(lamp);
+    cart.position.set(x,0,z);cart.rotation.y=(i%2?Math.PI:0);scene.add(cart);
+  }
+
+
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
     addBox(1500,0.22,12,asphalt,0,-0.13,z,scene,false);
