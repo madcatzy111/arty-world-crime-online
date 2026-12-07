@@ -4206,7 +4206,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:6.2),3.65+pitch*2.5,-Math.cos(yaw)*(activeVehicle?7.4:6.2));
     if(vehicleDoorMotion){
