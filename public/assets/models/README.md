@@ -33,3 +33,19 @@ The runtime now applies device-aware asset handling when these GLBs are present:
 See `asset-manifest.json` for target dimensions and quality profiles.
 
 **Important:** the model slots are still empty until licensed GLB files are supplied. The runtime optimizations make those assets phone-friendly; they do not manufacture photorealistic source models or replace missing GLBs. Keep mobile models lightweight (ideally under 8 MB each, 20–60k triangles for vehicles, 15–35k for characters, and 1–2K textures on desktop source files).
+
+## Custom Arty Bentley hero GLB (manual asset install)
+
+The runtime accepts a custom rigged player GLB at this path:
+
+`public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`
+
+The matching saved profile value is relative to `public/assets/models/`:
+
+`characters/ArtyBentley_Hero_Complete_Animations.glb`
+
+Set `characterAsset` in the saved `arty-world-profile` object (or the in-game profile state) to that exact relative path. Do not include `public/`, `assets/models/`, or a leading slash in the profile value. The loader prepends the Vite base URL and `assets/models/` automatically.
+
+Requirements: GLB 2.0, at least one weighted `SkinnedMesh`, `skinIndex` and `skinWeight` attributes, and a skeleton with at least 20 bones. Native animation clip names recognized by the Arty player are `Arty_Idle`, `Arty_Walk`, `Arty_Run`, `Arty_Jump`, `Arty_Crouch`, `Arty_Aim`, and `Arty_Ride`.
+
+The file is not bundled in this repository yet. The procedural hero remains the startup fallback until the binary GLB is added to this exact path and the game is rebuilt.
