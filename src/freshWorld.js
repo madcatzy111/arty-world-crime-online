@@ -2206,6 +2206,16 @@ export function createFreshWorld(host) {
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i,/crouch.*right/i]);
+      actions.walkBackward=findAction([/walk.*backward/i,/backpedal/i,/walk.*back/i]);
+      actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
+      actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
+      actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
+      actions.turnRight=findAction([/turn.*right/i,/rotate.*right/i]);
+      actions.hitReact=findAction([/hit.*react/i,/take.*damage/i,/flinch/i]);
+      actions.getUp=findAction([/get.*up/i,/stand.*up/i,/recover.*stand/i]);
+      actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
+      actions.sit=findAction([/sit.*idle/i,/sitting/i]);
+      actions.drive=findAction([/drive.*idle/i,/driving/i,/motorcycle.*idle/i]);
       actions.aim=findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i]);
       actions.shoot=findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i]);
       actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
@@ -3559,7 +3569,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
-        else if(isWalking)setPlayerAction(speed>5.5?'run':'walk');
+        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
