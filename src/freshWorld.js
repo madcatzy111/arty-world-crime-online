@@ -2316,12 +2316,25 @@ export function createFreshWorld(host) {
       actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i]);
-      // Tevy character files carry their own native clips on the same 55-bone rig.
+      // Prefer clips embedded in the imported player GLB when the external CC0
+      // animation pack is absent. Arty Bentley's GLB ships its own named clips.
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
-      const nativeWalk=nativeAction(/walk/i),nativeIdle=nativeAction(/idle/i);
-      if(!actions.walk&&nativeWalk){actions.walk=mixer.clipAction(nativeWalk);libraryEntries.push({name:nativeWalk.name,key:'native_walk',duration:nativeWalk.duration});}
-      if(!actions.idle&&nativeIdle){actions.idle=mixer.clipAction(nativeIdle);libraryEntries.push({name:nativeIdle.name,key:'native_idle',duration:nativeIdle.duration});}
+      const bindNative=(key,pattern)=>{
+        if(actions[key])return actions[key];
+        const clip=nativeAction(pattern);
+        if(!clip)return null;
+        actions[key]=mixer.clipAction(clip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        return actions[key];
+      };
+      bindNative('idle',/arty[_ -]?idle|idle/i);
+      bindNative('walk',/arty[_ -]?walk|walk/i);
+      bindNative('run',/arty[_ -]?run|run/i);
+      bindNative('jump',/arty[_ -]?jump|jump/i);
+      bindNative('crouch',/arty[_ -]?crouch|crouch/i);
+      bindNative('aim',/arty[_ -]?aim|aim/i);
+      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
       if(!actions.run)actions.run=actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
