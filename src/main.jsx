@@ -130,7 +130,7 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       {/* Detailed street blocks: sidewalks, narrow alleys and varied building footprints. */}
       <g className="map-block-detail">
         {Array.from({length:8},(_,row)=>Array.from({length:15},(_,col)=>{
-          const bx=-675+col*92, bz=35+row*88, variant=(row*7+col*11)%5;
+          const bx=-667.5+col*90, bz=35+row*88, variant=(row*7+col*11)%5;
           const w=variant===0?34:variant===1?26:30, h=variant===2?25:34;
           return <g key={'block-detail-'+row+'-'+col}>
             <rect x={mapX(bx)} y={mapY(bz)} width={w*.5} height={h*.5} rx="1.5" fill={variant===0?'#c2c6c7':variant===1?'#a9afb2':'#b7bbbd'} stroke="#e5e8e9" strokeWidth="1.1"/>
@@ -179,10 +179,10 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
     <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#8c969b" strokeWidth="17" fill="none"/>
     {/* Individual footprints and dashed alleys keep the grayscale minimap readable at phone size. */}
     {Array.from({length:10},(_,row)=>Array.from({length:16},(_,col)=>{
-      const bx=-690+col*88,bz=18+row*105,variant=(row*5+col*3)%4;
+      const bx=-660+col*90,bz=18+row*105,variant=(row*5+col*3)%4;
       return <g key={'mini-building-'+row+'-'+col}>
         <rect x={x(bx)} y={y(bz)} width={variant===0?18:14} height={variant===1?19:14} rx="1.2" fill={variant===0?'#41474b':'#555c60'} stroke="#d4d7d9" strokeWidth="1.6"/>
-        <rect x={x(bx+31)} y={y(bz+23)} width="9" height="10" rx="1" fill="#62696d" stroke="#c7cbcd" strokeWidth="1"/>
+        <rect x={x(bx+48)} y={y(bz+23)} width="9" height="10" rx="1" fill="#62696d" stroke="#c7cbcd" strokeWidth="1"/>
       </g>;
     }))}
     {Array.from({length:9},(_,row)=><path key={'mini-alley-h-'+row} d={'M'+x(-720)+' '+y(66+row*105)+'H'+x(720)} stroke="#f0f1f1" strokeWidth="2.8" strokeDasharray="5 5" opacity=".9"/>)}
