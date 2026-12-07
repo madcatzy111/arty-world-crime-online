@@ -2199,12 +2199,12 @@ export function createFreshWorld(host) {
       ['mint/motorcycle.glb',495,1345,2.1,-Math.PI/2,true],
       ['mint/sedan.glb',630,270,4.45,Math.PI/2,true],
       ['mint/motorcycle.glb',630,285,2.1,Math.PI/2,true],
-      // Load the full bundled Kenney vehicle set as visible city traffic/parked cars.
-      ['kenney/vehicles/k-car-sedan.glb',-34,58,4.1,Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',0,68,4.1,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-police.glb',34,58,4.1,Math.PI/2,true],
-      ['kenney/vehicles/k-car-suv.glb',-34,88,4.4,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',34,88,4.2,Math.PI/2,true]
+      // Keep the immediate player area on full PBR Mint vehicles, not brightly tinted low-detail stand-ins.
+      ['mint/sedan.glb',-34,58,4.45,Math.PI/2,true],
+      ['mint/pickup.glb',0,68,5.1,-Math.PI/2,true],
+      ['mint/police-car.glb',34,58,4.45,Math.PI/2,true],
+      ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
+      ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
