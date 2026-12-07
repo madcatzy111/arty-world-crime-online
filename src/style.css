@@ -1303,3 +1303,22 @@ transform:rotate(-9deg);opacity:.96}
 @media(max-width:760px){.gta-map-panel .panel-content.map-panel-content{padding:7px 7px calc(8px + env(safe-area-inset-bottom))!important}.gta-map-panel .district-plan{padding:6px!important}.gta-map-panel .district-plan-svg{aspect-ratio:5/7!important}.gta-map-panel .map-live-readout{flex-wrap:wrap!important;gap:5px 8px!important}.gta-map-panel .map-live-readout small{margin-left:0!important;width:100%!important}.gta-map-panel .gta-map-footer{gap:7px 10px!important;font-size:9px!important}}
 
 .vehicle-steering-controls{display:flex;align-items:center;justify-content:center;gap:12px;min-width:clamp(150px,21vw,210px);height:100%;pointer-events:auto}.vehicle-steering-controls .dir-btn{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:58px;height:58px;border:1.5px solid #c7f1ffb8;border-radius:50%;background:linear-gradient(145deg,#174b67ed,#071b2bef);color:#fff;font-size:25px;font-weight:1000;box-shadow:0 5px 18px #0009,inset 0 1px 4px #ffffff40;touch-action:none;user-select:none;-webkit-user-select:none}.vehicle-steering-controls .dir-btn small{font-size:9px;letter-spacing:.3px}.vehicle-steering-controls .dir-btn:active{transform:scale(.93);border-color:#8ef0ff}
+
+/* GTA-style live schematic minimap, shared with the full-screen map panel */
+.minimap-gta{position:absolute!important;z-index:24!important;left:max(16px,env(safe-area-inset-left))!important;right:auto!important;top:auto!important;bottom:max(16px,env(safe-area-inset-bottom))!important;width:clamp(190px,24vw,285px)!important;height:clamp(132px,19vh,178px)!important;border:2px solid #d9d9d4!important;border-radius:3px!important;background:#303638!important;overflow:hidden!important;box-shadow:0 3px 14px #000c!important;clip-path:none!important}
+.minimap-gta .minimap-live-svg{position:absolute;inset:0;width:100%;height:100%;display:block;opacity:1}
+.minimap-gta:after{content:"";position:absolute;inset:0;pointer-events:none;border:1px solid #ffffff33;background:linear-gradient(180deg,#0003,transparent 24%,transparent 80%,#0005)}
+.minimap-north{position:absolute;z-index:3;top:5px;left:8px;font-size:10px;font-weight:1000;color:#fff;text-shadow:0 1px 3px #000}
+.minimap-distance{position:absolute;z-index:3;left:8px;bottom:5px;font-size:8px;letter-spacing:1px;color:#fff;text-shadow:0 1px 4px #000}
+.district-map-large{width:100%;height:min(65vh,650px);min-height:320px;overflow:hidden;background:#343a3b;border:1px solid #9ba3a5;position:relative}
+.district-map-large .minimap-live-svg{width:100%;height:100%;display:block}
+.stamina-hud{position:absolute;z-index:25;top:max(16px,env(safe-area-inset-top));left:max(18px,env(safe-area-inset-left));width:clamp(130px,18vw,205px);padding:6px 8px;background:#090e12b8;border-left:3px solid #c5e6a1;backdrop-filter:blur(5px);pointer-events:none;text-shadow:0 1px 3px #000}
+.stamina-hud span{display:block;font-size:8px;font-weight:900;letter-spacing:1.6px;color:#e9f1e1;margin-bottom:4px}
+.stamina-hud>div{height:7px;background:#20272a;border:1px solid #ffffff55;overflow:hidden}
+.stamina-hud i{display:block;height:100%;background:linear-gradient(90deg,#b8e77a,#e6f6b3);box-shadow:0 0 9px #c7ed83;transition:width .12s linear}
+.weapon-wheel{width:min(78vw,460px)!important;background:radial-gradient(circle,#222c32e8 0 24%,#1b252bd9 25% 67%,#0b1219d9 68%)!important;border-color:#d7d9d8a8!important}
+.weapon-slot{background:linear-gradient(145deg,#d7d9d6bd,#747d80b8)!important;border:1px solid #f4f4f0a8!important;color:#171d20!important;text-shadow:0 1px 1px #fff9!important;box-shadow:0 3px 12px #0009!important}
+.weapon-slot.selected{background:linear-gradient(145deg,#fff1d9,#c8d4d5)!important;border:2px solid #fff!important;box-shadow:0 0 18px #f8d7a8!important}
+.weapon-wheel-model{display:grid;place-items:center;width:74%;height:58%;background:#ffffff30;border-radius:2px}
+.weapon-wheel-model .weapon-glyph{width:90%;height:90%;max-height:64px;filter:drop-shadow(0 2px 2px #0007)}
+@media(max-width:760px){.minimap-gta{width:clamp(156px,40vw,220px)!important;height:clamp(108px,20vh,142px)!important;left:8px!important;bottom:max(8px,env(safe-area-inset-bottom))!important}.stamina-hud{top:8px;left:8px;width:132px}.district-map-large{min-height:260px}}
