@@ -48,8 +48,8 @@ Target file: `public/assets/models/player.glb`
 
 
 ## Runtime integration status — 2026-12-08
-- The Three.js runtime now requests `public/assets/models/player.glb` as the Arty Bentley hero asset.
+- The Three.js runtime requests `public/assets/models/tevy/people/arty-hero-lod0.glb`, which the existing build workflow creates from a CC0 Tevy rigged humanoid base.
 - The loader validates that the GLB contains a real `SkinnedMesh` with a non-empty skeleton before hiding the existing procedural character.
 - If the file is missing, invalid, or not rigged, the procedural player remains visible; city, traffic, vehicle controls, survival, inventory, and wanted systems are not replaced.
 - Animation clips are mapped by name for locomotion, crouch, jump, riding, weapon draw/aim/fire/reload/holster, melee, Zippo, and smoking. Existing gameplay events are bridged to these clips when matching clips exist.
-- `player.glb` is still **not included** in this repository. The concept turnaround is a visual modeling reference, not a mesh or a rigged export. A licensed high-quality model must be created/exported and tested before the GLB milestone can be marked complete.
+- The CC0 base GLB is generated during the existing build workflow, not committed as a binary in Git. The concept turnaround is a visual modeling reference, not a mesh or a rigged export. A custom high-quality Arty Bentley sculpt/GLB is still pending and must be created/exported and tested before the final custom-character milestone can be marked complete.
