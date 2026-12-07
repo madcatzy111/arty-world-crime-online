@@ -1597,7 +1597,7 @@ function Game() {
       }
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
-    loadOptionalModel(modelAsset('assets/models/tevy/people/casual-walker-lod0.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/tevy/people/arty-hero-lod0.glb'),gltf=>{
       const model=prepareModel(gltf.scene,{height:1.84});
       model.name='ArtyMintRiggedHero';
       model.traverse(node=>{
