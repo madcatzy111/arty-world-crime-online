@@ -3124,10 +3124,21 @@ export function createFreshWorld(host) {
   // A subtle raised collar, seams and shoulder yoke make the jacket read as clothing rather than a block.
   const neck=heroMesh(new THREE.CylinderGeometry(.105,.12,.16,14),avatarSkinMat,fallbackAvatarGroup,0,1.78,0);
   const headGroup=new THREE.Group();headGroup.position.set(0,1.98,0);fallbackAvatarGroup.add(headGroup);
-  heroMesh(new THREE.SphereGeometry(.235,28,22),avatarSkinMat,headGroup,0,0,0);
-  heroMesh(new THREE.SphereGeometry(.238,24,18,0,Math.PI*2,0,Math.PI*.56),avatarHairMat,headGroup,0,.095,-.015);
+  const faceShell=heroMesh(new THREE.SphereGeometry(.235,40,32),avatarSkinMat,headGroup,0,0,0);faceShell.scale.set(.91,1.08,.91);
+  // Sculpted facial planes: jaw, cheek volume, ears and a softer nose bridge.
+  const jaw=heroMesh(new THREE.SphereGeometry(.16,28,20),avatarSkinMat,headGroup,0,-.105,.045);jaw.scale.set(1.12,.62,.88);
+  for(const side of [-1,1]){
+    const ear=heroMesh(new THREE.SphereGeometry(.052,18,14),avatarSkinMat,headGroup,side*.218,-.005,0);ear.scale.set(.62,1.18,.72);
+    const cheek=heroMesh(new THREE.SphereGeometry(.075,20,16),avatarSkinMat,headGroup,side*.13,-.055,.145);cheek.scale.set(1,.72,.55);
+  }
+  heroMesh(new THREE.SphereGeometry(.238,32,24,0,Math.PI*2,0,Math.PI*.56),avatarHairMat,headGroup,0,.095,-.015);
   const fringe=heroMesh(new THREE.SphereGeometry(.18,20,14),avatarHairMat,headGroup,-.095,.12,.12);fringe.scale.set(1.25,.48,.82);fringe.rotation.z=-.26;
-  const swept=heroMesh(new THREE.SphereGeometry(.13,18,12),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
+  const swept=heroMesh(new THREE.SphereGeometry(.13,24,16),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
+  // Layered tapered locks create a sculpted side-swept mint hairstyle silhouette.
+  for(let strand=0;strand<4;strand++){
+    const lock=heroMesh(new THREE.SphereGeometry(.105,20,14),avatarHairMat,headGroup,-.16+strand*.085,.16+strand*.018,.095-strand*.012);
+    lock.scale.set(.52,1.45,.58);lock.rotation.z=-.38+strand*.13;lock.rotation.x=-.18;
+  }
   heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,-.085,-.015,.205);
   heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,.085,-.015,.205);
   // Face details, eyebrows, nose, lips and stubble give the hero a recognizable adult face.
@@ -3145,9 +3156,11 @@ export function createFreshWorld(host) {
   for(const side of [-1,1]){
     const shoulder=new THREE.Group();shoulder.position.set(side*.43,1.48,0);fallbackAvatarGroup.add(shoulder);avatarArms.push(shoulder);
     heroMesh(new THREE.SphereGeometry(.16,16,12),avatarClothMat,shoulder,0,0,0);
-    heroMesh(new THREE.CapsuleGeometry(.115,.34,6,14),avatarClothMat,shoulder,0,-.22,0);
+    const upperArm=heroMesh(new THREE.CapsuleGeometry(.115,.34,8,20),avatarClothMat,shoulder,0,-.22,0);upperArm.scale.set(1.12,1,.98);
+    const sleeveCap=heroMesh(new THREE.SphereGeometry(.12,20,16),avatarClothMat,shoulder,0,-.06,.012);sleeveCap.scale.set(1.12,.68,1.02);
     const elbow=new THREE.Group();elbow.position.set(0,-.43,.005);shoulder.add(elbow);avatarForearms.push(elbow);
-    heroMesh(new THREE.CapsuleGeometry(.095,.31,6,14),avatarSkinMat,elbow,0,-.18,0);
+    const forearm=heroMesh(new THREE.CapsuleGeometry(.095,.31,8,18),avatarSkinMat,elbow,0,-.18,0);forearm.scale.set(1.08,1,.98);
+    const forearmVolume=heroMesh(new THREE.SphereGeometry(.092,20,16),avatarSkinMat,elbow,0,-.24,.018);forearmVolume.scale.set(.92,1.55,.92);
     const rolledCuff=heroMesh(new THREE.CylinderGeometry(.108,.108,.075,18),avatarClothMat,elbow,0,-.015,0);rolledCuff.rotation.z=0;
     heroMesh(new THREE.SphereGeometry(.09,14,10),avatarSkinMat,elbow,0,-.39,.01);
     // Fine tattoo bands and linework are attached to the exposed forearms.
