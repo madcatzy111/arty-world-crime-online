@@ -1400,6 +1400,13 @@ export function createFreshWorld(host) {
   const houseAwningMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,0.16,9.4),mat(0xffffff,0.68),housePlots.length);
   const houseBalconyDeckMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,8.8),mat(0xffffff,0.72),housePlots.length);
   const houseBalconyRailMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.82,8.8),mat(0xffffff,0.48,{metalness:0.42}),housePlots.length);
+  // Everyday Thai neighbourhood detail: small laundry lines on a portion of balconies.
+  // Instanced geometry keeps the added domestic street life inexpensive on mobile GPUs.
+  const laundryPlots=housePlots.filter((p,i)=>i%4===0);
+  const laundryLineMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.055,0.045,5.2),mat(0x626d70,0.62,{metalness:0.48}),laundryPlots.length);
+  const laundryClothPalette=[0xe9e2d1,0x4779a8,0xc45a4e,0x6c9a6a,0xd5b45c,0x8b6d98];
+  const laundryClothMaterials=laundryClothPalette.map(color=>mat(color,0.94));
+  const laundryClothMeshes=laundryClothMaterials.map(material=>new THREE.InstancedMesh(new THREE.BoxGeometry(0.68,0.86,0.055),material,laundryPlots.length*3));
   const shopPlotCount=housePlots.filter(p=>p.shop).length;
   const shopSignCanvas=document.createElement('canvas');shopSignCanvas.width=768;shopSignCanvas.height=160;
   const shopSignCtx=shopSignCanvas.getContext('2d');
@@ -1414,6 +1421,7 @@ export function createFreshWorld(host) {
   const shopShutterMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,2.15,4.8),mat(0x8d999a,0.78,{metalness:0.28}),shopPlotCount);
   const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
   let windowIndex=0,tankIndex=0,roofWingIndex=0,shopIndex=0;
+  let laundryLineIndex=0,laundryClothIndex=0;
   housePlots.forEach((p,i)=>{
     houseDummy.position.set(p.x,2.7,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
     houseBodyMesh.setMatrixAt(i,houseDummy.matrix);houseBodyMesh.setColorAt(i,new THREE.Color(p.shop?0xd3b98d:wallPalette[i%wallPalette.length]));
@@ -1448,8 +1456,20 @@ export function createFreshWorld(host) {
       houseDummy.position.set(p.x+3.7,6.76,p.z-4.2);houseDummy.updateMatrix();
       houseTankMesh.setMatrixAt(tankIndex++,houseDummy.matrix);
     }
+    if(i%4===0){
+      // A thin clothesline and three varied garments sit just outside the balcony rail.
+      houseDummy.position.set(p.x-p.side*8.72,4.05,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+      laundryLineMesh.setMatrixAt(laundryLineIndex,houseDummy.matrix);
+      for(let garment=0;garment<3;garment++){
+        houseDummy.position.set(p.x-p.side*8.74,3.53,p.z+(garment-1)*1.55);
+        houseDummy.rotation.set(0,0,(garment-1)*0.025);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+        const paletteIndex=(i+garment*2)%laundryClothMeshes.length;
+        laundryClothMeshes[paletteIndex].setMatrixAt(laundryClothIndex,houseDummy.matrix);
+      }
+      laundryLineIndex++;laundryClothIndex++;
+    }
   });
-  [houseBodyMesh,houseRoofMesh,houseRoofWingMesh,houseRoofRidgeMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+  [houseBodyMesh,houseRoofMesh,houseRoofWingMesh,houseRoofRidgeMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,laundryLineMesh,...laundryClothMeshes,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
