@@ -3063,18 +3063,79 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const layer=new THREE.Group();layer.name='ArtyAvatarDetailLayer';avatar.add(layer);
     const bones=[];avatar.traverse(node=>{if(node.isBone)bones.push(node);});
     const findBone=pattern=>bones.find(node=>pattern.test((node.name||'').toLowerCase()));
-    const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.9,roughness:.22});
-    const ink=new THREE.MeshStandardMaterial({color:0x253b42,roughness:.92,transparent:true,opacity:.76,depthWrite:false});
-    const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.9,transparent:true,opacity:.42,depthWrite:false});
+    const head=findBone(/head|headtop/),neck=findBone(/neck/),chest=findBone(/chest|spine2|upperchest/),spine=findBone(/spine1|spine|hips|pelvis/);
+    const leftUpper=findBone(/left.*(upperarm|arm)|upperarm_l|armupper_l/),rightUpper=findBone(/right.*(upperarm|arm)|upperarm_r|armupper_r/);
+    const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.94,roughness:.2});
+    const ink=new THREE.MeshStandardMaterial({color:0x233b40,roughness:.9,transparent:true,opacity:.8,depthWrite:false});
+    const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.88,transparent:true,opacity:.48,depthWrite:false});
+    const hairMat=new THREE.MeshPhysicalMaterial({color:0x58c6bd,roughness:.34,metalness:.02,clearcoat:.28,clearcoatRoughness:.3});
+    const hairLight=new THREE.MeshStandardMaterial({color:0x83ddd1,roughness:.4});
+    const jacketMat=new THREE.MeshStandardMaterial({color:0x111518,roughness:.76});
+    const trimMat=new THREE.MeshStandardMaterial({color:0x323a3d,roughness:.62,metalness:.12});
+    // Give named source materials a coherent custom hero palette while preserving their PBR maps.
+    avatar.traverse(node=>{
+      if(!node.isMesh)return;
+      const mats=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of mats){
+        if(!material?.color)continue;
+        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
+        if(/hair|hairstyle|headhair/.test(label)){material.color.setHex(0x58c6bd);if('roughness' in material)material.roughness=.38;}
+        else if(/jacket|coat|outerwear|hoodie/.test(label)){material.color.setHex(0x111518);if('roughness' in material)material.roughness=.78;}
+        else if(/undershirt|t.?shirt|tee/.test(label)){material.color.setHex(0xe8e8e2);}
+        else if(/trouser|pants|cargo/.test(label)){material.color.setHex(0x35402b);}
+        else if(/sneaker|shoe|trainer/.test(label)){material.color.setHex(0xe9e9e4);}
+        else if(/skin|face|hand|body_skin|head_skin/.test(label)){if('roughness' in material)material.roughness=.72;}
+      }
+    });
+    // Swept mint hair is attached to the head joint and follows every animation.
+    if(head){
+      const cap=new THREE.Mesh(new THREE.SphereGeometry(.108,24,16,0,Math.PI*2,0,Math.PI*.68),hairMat);
+      cap.name='ArtyMintHairCap';cap.position.set(0,.035,0);cap.scale.set(1.12,.9,1.02);cap.castShadow=true;head.add(cap);
+      const locks=[
+        [[-.075,.075,.005],[-.035,.12,.018],[.025,.118,.025],[.075,.082,.018]],
+        [[-.045,.105,.025],[.005,.145,.035],[.065,.13,.026],[.105,.075,.005]],
+        [[-.095,.055,.012],[-.055,.092,.03],[.005,.11,.035],[.055,.095,.025]],
+        [[-.025,.12,-.025],[.025,.15,-.018],[.075,.12,-.02],[.12,.055,-.025]]
+      ];
+      for(let i=0;i<locks.length;i++){
+        const curve=new THREE.CatmullRomCurve3(locks[i].map(p=>new THREE.Vector3(...p)));
+        const strand=new THREE.Mesh(new THREE.TubeGeometry(curve,20,.012-i*.0013,7,false),i%2?hairLight:hairMat);
+        strand.name='ArtySweptHairStrand';strand.castShadow=true;head.add(strand);
+      }
+    }
+    // Rolled-sleeve jacket seams and a fine zipper add readable close-up clothing detail.
+    if(chest){
+      const zipper=new THREE.Mesh(new THREE.BoxGeometry(.004,.17,.004),trimMat);
+      zipper.position.set(0,-.005,.087);chest.add(zipper);
+      for(const side of [-1,1]){
+        const lapel=new THREE.Mesh(new THREE.BoxGeometry(.035,.13,.009),jacketMat);
+        lapel.position.set(side*.035,.025,.084);lapel.rotation.z=side*.22;chest.add(lapel);
+        const stitch=new THREE.Mesh(new THREE.BoxGeometry(.002,.105,.002),new THREE.MeshStandardMaterial({color:0x697174,roughness:.9}));
+        stitch.position.set(side*.052,.02,.09);stitch.rotation.z=side*.22;chest.add(stitch);
+      }
+    }
+    // Compact backpack sits behind the torso, with raised seams and shoulder straps.
+    if(spine){
+      const pack=new THREE.Group();pack.name='ArtyBlackBackpack';
+      const shell=new THREE.Mesh(new THREE.BoxGeometry(.19,.23,.085),jacketMat);shell.position.set(0,-.005,-.105);pack.add(shell);
+      const pocket=new THREE.Mesh(new THREE.BoxGeometry(.145,.075,.012),trimMat);pocket.position.set(0,-.065,-.057);pack.add(pocket);
+      for(const side of [-1,1]){
+        const strap=new THREE.Mesh(new THREE.BoxGeometry(.025,.19,.018),trimMat);
+        strap.position.set(side*.075,.04,-.035);strap.rotation.z=side*.13;pack.add(strap);
+      }
+      spine.add(pack);
+    }
     const addCuff=(bone,watch=false)=>{
       if(!bone)return;
-      const cuff=new THREE.Mesh(new THREE.TorusGeometry(.052,.008,7,24),gold);
+      const cuff=new THREE.Mesh(new THREE.TorusGeometry(.052,.008,8,28),gold);
       cuff.rotation.x=Math.PI/2;cuff.position.set(0,0,0);bone.add(cuff);
       if(watch){
-        const face=new THREE.Mesh(new THREE.BoxGeometry(.052,.044,.014),gold);
-        face.position.set(0,.006,.054);bone.add(face);
-        const dial=new THREE.Mesh(new THREE.CircleGeometry(.014,16),new THREE.MeshBasicMaterial({color:0x18232a}));
-        dial.position.set(0,.006,.063);bone.add(dial);
+        const body=new THREE.Mesh(new THREE.BoxGeometry(.064,.052,.018),gold);
+        body.position.set(0,.006,.052);bone.add(body);
+        const dial=new THREE.Mesh(new THREE.CircleGeometry(.019,24),new THREE.MeshBasicMaterial({color:0x17232a}));
+        dial.position.set(0,.006,.062);bone.add(dial);
+        const hand=new THREE.Mesh(new THREE.BoxGeometry(.002,.014,.002),new THREE.MeshBasicMaterial({color:0xe6d4a6}));
+        hand.position.set(0,.012,.064);bone.add(hand);
       }
     };
     const leftWrist=findBone(/left.*(hand|wrist)|hand.*left|wrist.*l|hand_l/);
@@ -3082,27 +3143,56 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     addCuff(leftWrist,true);addCuff(rightWrist,false);
     const forearms=[findBone(/left.*forearm|forearm.*left|lowerarm_l|arm_lower_l/),findBone(/right.*forearm|forearm.*right|lowerarm_r|arm_lower_r/)].filter(Boolean);
     forearms.forEach((bone,index)=>{
-      const decal=new THREE.Group();decal.name='ArtyForearmInk';bone.add(decal);
+      const decal=new THREE.Group();decal.name='ArtyForearmTattooAndVeins';bone.add(decal);
       const curve=new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-.025,-.075,.025),new THREE.Vector3(.018,-.04,.034),
-        new THREE.Vector3(-.018,.005,.04),new THREE.Vector3(.026,.045,.03),
-        new THREE.Vector3(-.012,.078,.02)
+        new THREE.Vector3(-.032,-.082,.024),new THREE.Vector3(.02,-.052,.035),
+        new THREE.Vector3(-.022,-.012,.042),new THREE.Vector3(.03,.025,.038),
+        new THREE.Vector3(-.014,.061,.032),new THREE.Vector3(.022,.087,.02)
       ]);
-      decal.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.0038,5,false),ink));
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(curve,32,.0045,6,false),ink));
+      const branches=[
+        [[.018,-.045,.035],[.045,-.018,.03],[.026,.008,.041]],
+        [[-.02,.005,.04],[-.048,.028,.028],[-.035,.052,.03]],
+        [[.025,.03,.035],[.052,.05,.025],[.04,.073,.022]]
+      ];
+      for(const points of branches){
+        const branch=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+        decal.add(new THREE.Mesh(new THREE.TubeGeometry(branch,12,.0028,5,false),ink));
+      }
       const veinCurve=new THREE.CatmullRomCurve3([
-        new THREE.Vector3(.032,-.08,.018),new THREE.Vector3(.015,-.025,.03),
-        new THREE.Vector3(-.006,.025,.034),new THREE.Vector3(.012,.08,.02)
+        new THREE.Vector3(.036,-.09,.018),new THREE.Vector3(.015,-.04,.031),
+        new THREE.Vector3(-.006,.008,.038),new THREE.Vector3(.014,.052,.032),new THREE.Vector3(.028,.09,.018)
       ]);
-      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinCurve,20,.0018,4,false),vein));
-      const arc=new THREE.Mesh(new THREE.TorusGeometry(.027,.0035,5,20,Math.PI*1.65),ink);
-      arc.position.set(0,.018,.034);arc.rotation.z=index?.7:-.7;decal.add(arc);
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinCurve,28,.0022,5,false),vein));
+      const veinBranch=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-.006,.008,.038),new THREE.Vector3(-.032,.027,.029),new THREE.Vector3(-.045,.045,.02)
+      ]);
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinBranch,12,.0015,4,false),vein));
+      const arc=new THREE.Mesh(new THREE.TorusGeometry(.029,.0038,6,24,Math.PI*1.7),ink);
+      arc.position.set(0,.018,.035);arc.rotation.z=index?.7:-.7;decal.add(arc);
     });
-    const chest=findBone(/chest|spine2|upperchest/);
-    const chain=new THREE.Mesh(new THREE.TorusGeometry(.105,.006,6,36),gold);
+    // Small upper-arm ink bands and a neck tattoo stay parented to the animated rig.
+    for(const [bone,index] of [[leftUpper,0],[rightUpper,1]]){
+      if(!bone)continue;
+      const line=new THREE.Mesh(new THREE.TorusGeometry(.055,.0038,5,24,Math.PI*1.45),ink);
+      line.position.set(0,-.015,.015);line.rotation.x=Math.PI/2;bone.add(line);
+      const motif=new THREE.Mesh(new THREE.TorusGeometry(.021,.003,5,18,Math.PI*1.8),ink);
+      motif.position.set(index?-.012:.012,.035,.027);motif.rotation.z=index?.8:-.8;bone.add(motif);
+    }
+    if(neck){
+      const neckInk=new THREE.Mesh(new THREE.TorusGeometry(.038,.0035,5,24,Math.PI*1.3),ink);
+      neckInk.rotation.x=Math.PI/2;neckInk.position.set(0,.005,.02);neck.add(neckInk);
+    }
+    const chain=new THREE.Mesh(new THREE.TorusGeometry(.105,.006,7,40),gold);
     chain.rotation.x=Math.PI/2;chain.position.set(0,.035,.06);
     (chest||layer).add(chain);
-    const pendant=new THREE.Mesh(new THREE.OctahedronGeometry(.018,0),gold);
+    const pendant=new THREE.Mesh(new THREE.OctahedronGeometry(.018,1),gold);
     pendant.position.set(0,-.045,.12);(chest||layer).add(pendant);
+    const ringBone=rightWrist;
+    if(ringBone){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.014,.003,6,18),gold);
+      ring.position.set(.018,-.025,.04);ring.rotation.x=Math.PI/2;ringBone.add(ring);
+    }
     avatar.userData.artyDetailLayer=layer;
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
