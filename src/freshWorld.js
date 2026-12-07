@@ -2361,8 +2361,10 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
-    // Activate the custom Arty reference hero before streaming city assets.
-    const heroFile='procedural-arty-hero';
+    // Honor a saved custom character asset on first boot. Place custom GLBs under
+    // public/assets/models/ and store their relative path in profile.characterAsset.
+    // Keep the procedural hero as a safe first-frame fallback when no asset is configured.
+    const heroFile=window.__artyProfile?.characterAsset||'procedural-arty-hero';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
