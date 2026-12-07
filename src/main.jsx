@@ -2195,9 +2195,6 @@ renderer.render(scene,camera);
       <div className="map-health-edge" aria-label="พลังชีวิต"><i style={{width:'100%'}}/></div>
       <div className="map-armor-edge" aria-label="เกราะ"><i style={{height:'50%'}}/></div>
       <DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/>
-       {wantedState.level>0&&wantedState.zone&&<div className="wanted-map-zone" style={{left:((wantedState.zone.x+1300)/2600*100)+"%",top:((wantedState.zone.z+1300)/2600*100)+"%",width:(wantedState.zone.radius*2/2600*100)+"%",height:(wantedState.zone.radius*2/2600*100)+"%"}}/>}
-       {wantedState.police.map((p,i)=><i key={i} className="police-map-blip" style={{left:((p.x+1300)/2600*100)+"%",top:((p.z+1300)/2600*100)+"%"}} title="ตำรวจ"/>) }
-      <i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i>
       <b>N</b><small>KEHA DISTRICT</small>
     </button>
     {driving&&<div className="gta-speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>}
