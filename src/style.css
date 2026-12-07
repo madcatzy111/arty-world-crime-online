@@ -1524,3 +1524,7 @@ transform:rotate(-9deg);opacity:.96}
  .wanted-disguise{font-size:7px}
  .gta-top-right .weapon-hud{padding:4px 5px}
 }
+
+.survival-consumables{display:flex;gap:8px;margin:8px 0 12px}
+.survival-consumables button{flex:1;min-height:40px;border:1px solid #d6a6ff55;border-radius:5px;background:linear-gradient(120deg,#342044,#18222b);color:#fff;font-size:11px;font-weight:800}
+.survival-consumables button:active{transform:translateY(1px);filter:brightness(1.2)}
