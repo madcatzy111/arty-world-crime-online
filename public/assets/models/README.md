@@ -2,7 +2,7 @@
 
 Place licensed glTF 2.0 binary models (.glb) in this folder using these exact names:
 
-- `player.glb` — humanoid character, recommended 1.6–2.1 m tall, with skeletal walk/idle/run animations.
+- `player.glb` — optional override only. The current default player is `procedural-arty-hero`, an articulated Three.js character built at runtime to match the Arty reference outfit. It has procedural idle breathing, walk/run, crouch and combat poses; no `player.glb` file is currently bundled.
 - `sedan.glb` — sedan or pickup vehicle, forward direction should be local +Z or -Z; the runtime normalizes its horizontal length to about 4.45 m.
 - `motorcycle.glb` — motorcycle, runtime normalizes its horizontal length to about 2.25 m.
 - `pickup.glb` — Thai-style pickup truck, runtime normalizes its horizontal length to about 5.25 m.
