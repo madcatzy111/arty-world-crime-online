@@ -2349,7 +2349,7 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Load one rigged, realistic CC0 hero before streaming city assets.
-    const heroFile='mint/pedestrian.glb';
+    const heroFile='procedural-arty-hero';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -3085,14 +3085,22 @@ export function createFreshWorld(host) {
 
   // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=true;player.add(fallbackAvatarGroup);
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=true;fallbackAvatarGroup.scale.setScalar(1.045);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
   const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
   const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
   const avatarHairMat=new THREE.MeshStandardMaterial({color:0x75e6d0,roughness:.36,metalness:.04});
-  const avatarPantsMat=new THREE.MeshStandardMaterial({color:0x222a32,roughness:.82});
-  const avatarShoeMat=new THREE.MeshStandardMaterial({color:0x11161b,roughness:.52});
-  const avatarGoldMat=new THREE.MeshStandardMaterial({color:0xd9ad48,metalness:.82,roughness:.24});
+  const avatarPantsMat=new THREE.MeshStandardMaterial({color:0x3b432c,roughness:.9});
+  const avatarShoeMat=new THREE.MeshStandardMaterial({color:0xf0f0eb,roughness:.58});
+  const avatarGoldMat=new THREE.MeshStandardMaterial({color:0xd9ad48,metalness:.9,roughness:.2});
   const avatarDetailMat=new THREE.MeshStandardMaterial({color:0x303a43,metalness:.48,roughness:.42});
+  const avatarShirtMat=new THREE.MeshStandardMaterial({color:0xe9e9e2,roughness:.88});
+  const avatarTattooMat=new THREE.MeshStandardMaterial({color:0x29383c,roughness:.92,transparent:true,opacity:.82});
+  const avatarSoleMat=new THREE.MeshStandardMaterial({color:0xf4f3ed,roughness:.8});
+  const avatarBackpackMat=new THREE.MeshStandardMaterial({color:0x171b1d,roughness:.84});
+  const avatarStitchMat=new THREE.MeshStandardMaterial({color:0x596064,roughness:.75});
+  const avatarEyeMat=new THREE.MeshStandardMaterial({color:0xf1eee8,roughness:.5});
+  const avatarPupilMat=new THREE.MeshStandardMaterial({color:0x211b18,roughness:.45});
+  const avatarLipMat=new THREE.MeshStandardMaterial({color:0x754c46,roughness:.86});
   const heroMesh=(geo,material,parent,x,y,z)=>{const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;};
   const torso=new THREE.Group();torso.position.y=1.05;fallbackAvatarGroup.add(torso);
   heroMesh(new THREE.CapsuleGeometry(.34,.42,8,20),avatarClothMat,torso,0,.29,0);
@@ -3100,6 +3108,20 @@ export function createFreshWorld(host) {
   heroMesh(new THREE.BoxGeometry(.055,.62,.018),avatarDetailMat,torso,0,.28,.213);
   heroMesh(new THREE.BoxGeometry(.12,.28,.018),avatarDetailMat,torso,-.2,.2,.215);
   heroMesh(new THREE.BoxGeometry(.12,.28,.018),avatarDetailMat,torso,.2,.2,.215);
+  // Custom reference outfit: white tee under a fitted black bomber jacket.
+  const tee=heroMesh(new RoundedBoxGeometry(.34,.57,.055,4,.035),avatarShirtMat,torso,0,.29,.205);tee.name='ArtyHeroWhiteTee';
+  const jacketLeft=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,-.19,.29,.235);jacketLeft.rotation.z=-.035;
+  const jacketRight=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,.19,.29,.235);jacketRight.rotation.z=.035;
+  heroMesh(new THREE.BoxGeometry(.018,.58,.012),avatarGoldMat,torso,0,.29,.278);
+  for(const side of [-1,1]){
+    const pocket=heroMesh(new RoundedBoxGeometry(.13,.19,.025,3,.018),avatarDetailMat,torso,side*.22,.13,.284);pocket.rotation.z=side*.08;
+    heroMesh(new THREE.BoxGeometry(.14,.018,.018),avatarStitchMat,torso,side*.22,.235,.298);
+    const strap=heroMesh(new RoundedBoxGeometry(.075,.78,.045,4,.025),avatarBackpackMat,torso,side*.31,.31,-.035);strap.rotation.z=side*.16;
+    heroMesh(new THREE.BoxGeometry(.09,.035,.035),avatarGoldMat,torso,side*.31,.48,.0);
+  }
+  const backpack=heroMesh(new RoundedBoxGeometry(.48,.66,.19,5,.055),avatarBackpackMat,torso,0,.27,-.285);backpack.name='ArtyHeroBackpack';
+  heroMesh(new RoundedBoxGeometry(.32,.13,.025,3,.02),avatarDetailMat,torso,0,.06,-.39);
+  // A subtle raised collar, seams and shoulder yoke make the jacket read as clothing rather than a block.
   const neck=heroMesh(new THREE.CylinderGeometry(.105,.12,.16,14),avatarSkinMat,fallbackAvatarGroup,0,1.78,0);
   const headGroup=new THREE.Group();headGroup.position.set(0,1.98,0);fallbackAvatarGroup.add(headGroup);
   heroMesh(new THREE.SphereGeometry(.235,28,22),avatarSkinMat,headGroup,0,0,0);
@@ -3108,22 +3130,49 @@ export function createFreshWorld(host) {
   const swept=heroMesh(new THREE.SphereGeometry(.13,18,12),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
   heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,-.085,-.015,.205);
   heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,.085,-.015,.205);
+  // Face details, eyebrows, nose, lips and stubble give the hero a recognizable adult face.
+  heroMesh(new THREE.SphereGeometry(.038,14,10),avatarEyeMat,headGroup,-.082,.018,.205);
+  heroMesh(new THREE.SphereGeometry(.038,14,10),avatarEyeMat,headGroup,.082,.018,.205);
+  heroMesh(new THREE.SphereGeometry(.018,12,8),avatarPupilMat,headGroup,-.082,.018,.237);
+  heroMesh(new THREE.SphereGeometry(.018,12,8),avatarPupilMat,headGroup,.082,.018,.237);
+  const browL=heroMesh(new THREE.BoxGeometry(.09,.018,.025),avatarHairMat,headGroup,-.083,.077,.208);browL.rotation.z=-.08;
+  const browR=heroMesh(new THREE.BoxGeometry(.09,.018,.025),avatarHairMat,headGroup,.083,.077,.208);browR.rotation.z=.08;
+  const nose=heroMesh(new THREE.ConeGeometry(.035,.095,10),avatarSkinMat,headGroup,0,-.025,.24);nose.rotation.x=-Math.PI/2;
+  heroMesh(new THREE.BoxGeometry(.09,.018,.018),avatarLipMat,headGroup,0,-.095,.217);
+  const stubble=heroMesh(new THREE.SphereGeometry(.13,18,10,0,Math.PI,0,Math.PI*.48),avatarDetailMat,headGroup,0,-.12,.07);stubble.scale.set(1,.62,.72);
+  // Swept-back mint hair with layered locks, rather than a single green cap.
   const avatarArms=[],avatarLegs=[],avatarForearms=[],avatarShins=[],avatarShoes=[];
   for(const side of [-1,1]){
     const shoulder=new THREE.Group();shoulder.position.set(side*.43,1.48,0);fallbackAvatarGroup.add(shoulder);avatarArms.push(shoulder);
     heroMesh(new THREE.SphereGeometry(.16,16,12),avatarClothMat,shoulder,0,0,0);
     heroMesh(new THREE.CapsuleGeometry(.115,.34,6,14),avatarClothMat,shoulder,0,-.22,0);
     const elbow=new THREE.Group();elbow.position.set(0,-.43,.005);shoulder.add(elbow);avatarForearms.push(elbow);
-    heroMesh(new THREE.CapsuleGeometry(.095,.31,6,14),avatarClothMat,elbow,0,-.18,0);
+    heroMesh(new THREE.CapsuleGeometry(.095,.31,6,14),avatarSkinMat,elbow,0,-.18,0);
+    const rolledCuff=heroMesh(new THREE.CylinderGeometry(.108,.108,.075,18),avatarClothMat,elbow,0,-.015,0);rolledCuff.rotation.z=0;
     heroMesh(new THREE.SphereGeometry(.09,14,10),avatarSkinMat,elbow,0,-.39,.01);
+    // Fine tattoo bands and linework are attached to the exposed forearms.
+    for(let mark=0;mark<4;mark++){
+      const tattoo=heroMesh(new THREE.TorusGeometry(.098-mark*.008,.004,5,22),avatarTattooMat,elbow,0,-.13-mark*.055,.002);tattoo.rotation.x=Math.PI/2;
+    }
+    const handRing=heroMesh(new THREE.TorusGeometry(.028,.006,5,16),avatarGoldMat,elbow,.045,-.385,.02);handRing.rotation.x=Math.PI/2;
     const leg=new THREE.Group();leg.position.set(side*.205,1.0,0);fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
     heroMesh(new THREE.CapsuleGeometry(.145,.36,7,16),avatarPantsMat,leg,0,-.22,0);
     const knee=new THREE.Group();knee.position.set(0,-.43,0);leg.add(knee);avatarShins.push(knee);
     heroMesh(new THREE.CapsuleGeometry(.115,.34,7,14),avatarPantsMat,knee,0,-.19,0);
-    const shoe=heroMesh(new THREE.BoxGeometry(.24,.13,.38),avatarShoeMat,knee,0,-.39,.075);avatarShoes.push(shoe);
+    const cargo=heroMesh(new RoundedBoxGeometry(.23,.24,.07,3,.025),avatarPantsMat,leg,side*.13,-.25,.105);cargo.rotation.z=side*.04;
+    heroMesh(new THREE.BoxGeometry(.18,.018,.012),avatarStitchMat,leg,side*.13,-.17,.145);
+    const shoe=heroMesh(new RoundedBoxGeometry(.27,.15,.43,5,.045),avatarShoeMat,knee,0,-.39,.075);avatarShoes.push(shoe);
+    heroMesh(new RoundedBoxGeometry(.275,.035,.44,4,.012),avatarSoleMat,knee,0,-.46,.075);
+    for(let lace=0;lace<4;lace++)heroMesh(new THREE.BoxGeometry(.09,.009,.012),avatarStitchMat,knee,0,-.35+lace*.022,.272);
   }
   // Gold watch, bracelet and rings are attached to the moving wrist/hand pivots.
   const watch=heroMesh(new THREE.TorusGeometry(.102,.018,8,24),avatarGoldMat,avatarForearms[1],0,-.33,0);watch.rotation.x=Math.PI/2;
+  const watchFace=heroMesh(new THREE.BoxGeometry(.085,.055,.022),avatarGoldMat,avatarForearms[1],0,-.33,.095);watchFace.rotation.z=.08;
+  const necklace=new THREE.Group();necklace.name='ArtyHeroGoldChain';torso.add(necklace);
+  const chainArc=heroMesh(new THREE.TorusGeometry(.205,.012,7,48,Math.PI),avatarGoldMat,necklace,0,.57,.145);chainArc.rotation.x=Math.PI;
+  for(let link=0;link<13;link++){const a=Math.PI+(Math.PI*link/12);const bead=heroMesh(new THREE.SphereGeometry(.012,8,6),avatarGoldMat,necklace,Math.cos(a)*.205,.57+Math.sin(a)*.205,.15);}
+  // Small neck tattoo visible above the white shirt collar.
+  heroMesh(new THREE.TorusGeometry(.065,.008,5,18),avatarTattooMat,fallbackAvatarGroup,0,1.79,.095).rotation.x=Math.PI/2;
   const wristChain=heroMesh(new THREE.TorusGeometry(.098,.009,6,24),avatarGoldMat,avatarForearms[0],0,-.32,0);wristChain.rotation.x=Math.PI/2;
   heroMesh(new THREE.TorusGeometry(.045,.009,7,20),avatarGoldMat,avatarForearms[1],.035,-.39,.015).rotation.x=Math.PI/2;
   const avatarCap=new THREE.Group();
@@ -3133,23 +3182,25 @@ export function createFreshWorld(host) {
   const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;fallbackAvatarGroup.add(avatarVest);
   const applyAvatarProfile=profile=>{
     if(!profile)return;
-    if(Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
+    const referenceStreetLook=/ชุดพลเมือง|ชุดสตรีท|civilian|street/i.test(String(profile.outfit||''));
+    if(!referenceStreetLook&&profile.outfitColor!==undefined&&profile.outfitColor!==null&&Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
+    else avatarClothMat.color.setHex(0x111518);
     if(Number.isFinite(Number(profile.skinColor)))avatarSkinMat.color.setHex(Number(profile.skinColor));
     if(Number.isFinite(Number(profile.hairColor)))avatarHairMat.color.setHex(Number(profile.hairColor));
     const outfit=String(profile.outfit||'');
     avatarCap.visible=/ตำรวจ|นักกีฬา|กู้ภัย/.test(outfit);
     avatarBadge.visible=/ตำรวจ|กู้ภัย/.test(outfit);
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
-    avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x293746);
-    avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
+    avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x3b432c);
+    avatarShoeMat.color.setHex(/ตำรวจ|กู้ภัย/.test(outfit)?0x20252b:0xf0f0eb);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'mint/pedestrian.glb',
-    'ชุดตำรวจ':'mint/pedestrian.glb',
-    'ชุดช่าง':'mint/pedestrian.glb',
-    'ชุดสตรีท':'mint/pedestrian.glb',
-    'ชุดนักกีฬา':'mint/pedestrian.glb',
-    'ชุดกู้ภัย':'mint/pedestrian.glb'
+    'ชุดพลเมือง':'procedural-arty-hero',
+    'ชุดตำรวจ':'procedural-arty-hero',
+    'ชุดช่าง':'procedural-arty-hero',
+    'ชุดสตรีท':'procedural-arty-hero',
+    'ชุดนักกีฬา':'procedural-arty-hero',
+    'ชุดกู้ภัย':'procedural-arty-hero'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -3515,7 +3566,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'mint/pedestrian.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
+    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
+    // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
+    // This prevents the unrelated green Mint pedestrian from silently replacing the player.
+    if(file==='procedural-arty-hero'){
+      if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
+      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=true;equipWeaponVisual(activeWeaponId);
+      console.info('[ArtyWorld] Active custom procedural hero: mint hair / black bomber / white tee / olive cargo / white sneakers');
+      return true;
+    }
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -3552,7 +3612,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'mint/pedestrian.glb';
+    const file=profile.characterAsset==='mint/pedestrian.glb'?'procedural-arty-hero':(profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero');
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);

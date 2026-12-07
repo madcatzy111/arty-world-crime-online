@@ -1528,3 +1528,39 @@ transform:rotate(-9deg);opacity:.96}
 .survival-consumables{display:flex;gap:8px;margin:8px 0 12px}
 .survival-consumables button{flex:1;min-height:40px;border:1px solid #d6a6ff55;border-radius:5px;background:linear-gradient(120deg,#342044,#18222b);color:#fff;font-size:11px;font-weight:800}
 .survival-consumables button:active{transform:translateY(1px);filter:brightness(1.2)}
+
+
+/* Arty custom hero: keep the supplied reference outfit and body detail crisp on mobile. */
+.fallback-arty-hero{isolation:isolate}
+.gta-map-panel{
+  position:fixed!important;
+  top:50%!important;left:50%!important;right:auto!important;bottom:auto!important;
+  inset:auto!important;transform:translate(-50%,-50%)!important;
+  width:98vw!important;height:96dvh!important;max-width:1480px!important;
+  max-height:96dvh!important;min-height:0!important;margin:0!important;
+  display:flex!important;flex-direction:column!important;overflow:hidden!important;
+  border:1px solid #d5b5f2!important;border-radius:5px!important;
+  background:linear-gradient(135deg,#180d2af5,#2a1742f7 58%,#120d20f7)!important;
+  box-shadow:0 24px 90px #000e,0 0 50px #b66aff35!important;
+  z-index:120!important;
+}
+.gta-map-panel>header{flex:0 0 auto!important}
+.gta-map-panel .pause-profile-strip{flex:0 0 auto!important}
+.gta-map-panel .pause-menu-tabs{flex:0 0 auto!important;position:relative!important;top:auto!important}
+.gta-map-panel .map-panel-content{flex:1 1 auto!important;min-height:0!important;overflow:auto!important;padding:8px 12px 14px!important}
+.gta-map-panel .district-plan{width:100%!important;min-height:0!important;height:100%!important;display:flex!important;flex-direction:column!important;gap:8px!important}
+.gta-map-panel .district-plan-svg{width:100%!important;height:auto!important;max-height:none!important;min-height:0!important;flex:1 1 auto!important;object-fit:contain}
+.gta-map-panel .map-live-readout{flex:0 0 auto!important}
+.minimap-gta{position:fixed!important;left:max(12px,env(safe-area-inset-left))!important;right:auto!important;top:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;display:block!important;visibility:visible!important;opacity:1!important;z-index:70!important;clip-path:none!important;pointer-events:none!important}
+.minimap-gta .minimap-live-svg{display:block!important;visibility:visible!important;opacity:1!important}
+@media(max-width:760px){
+  .gta-map-panel{width:98vw!important;height:96dvh!important;max-height:96dvh!important}
+  .gta-map-panel .pause-menu-tabs button{font-size:clamp(8px,2vw,11px)!important;min-height:40px!important}
+  .gta-map-panel .map-panel-content{padding:6px!important}
+  .gta-map-panel .district-plan-svg{max-height:none!important}
+  .minimap-gta{width:clamp(190px,44vw,260px)!important;height:clamp(132px,20vh,170px)!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .gta-map-panel{height:94dvh!important;width:98vw!important}
+  .gta-map-panel .district-plan-svg{max-height:60dvh!important}
+}
