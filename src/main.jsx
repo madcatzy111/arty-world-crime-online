@@ -434,6 +434,31 @@ function Game() {
     return()=>{window.clearInterval(id);window.removeEventListener('game-survival-consume',onConsume);window.removeEventListener('game-player-damage',onDamage);window.removeEventListener('game-player-rest',onRest);};
   },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  const roleplayXpAwardAt=useRef(0);
+  useEffect(()=>{
+    const award=e=>{
+      const now=performance.now(),d=e.detail||{};
+      if(now-roleplayXpAwardAt.current<1800)return;
+      const kind=String(d.kind||'');
+      const xp=kind==='fire'?1:kind==='melee'||kind==='kick'?1.5:kind==='driving'?1:kind==='endurance'?1:0;
+      if(!xp)return;
+      roleplayXpAwardAt.current=now;
+      setProfile(p=>{
+        let level=Math.max(1,Number(p.level)||1),totalXp=Math.max(0,Number(p.xp)||0)+xp;
+        let required=level*100;
+        while(totalXp>=required&&level<100){totalXp-=required;level++;required=level*100;}
+        return {...p,xp:totalXp,level};
+      });
+    };
+    window.addEventListener('game-combat-progress',award);
+    window.addEventListener('game-driving-progress',award);
+    window.addEventListener('game-endurance-progress',award);
+    return()=>{
+      window.removeEventListener('game-combat-progress',award);
+      window.removeEventListener('game-driving-progress',award);
+      window.removeEventListener('game-endurance-progress',award);
+    };
+  },[]);
   const previousCash=useRef(profile.cash);
   useEffect(()=>{if(previousCash.current!==profile.cash){previousCash.current=profile.cash;setCashHudVisible(true);if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);cashHudTimer.current=window.setTimeout(()=>setCashHudVisible(false),4200);}return()=>{if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);};},[profile.cash]);
 
