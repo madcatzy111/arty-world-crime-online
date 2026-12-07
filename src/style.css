@@ -1375,3 +1375,7 @@ transform:rotate(-9deg);opacity:.96}
 .weapon-shop-grid button b{font-size:10px;color:#dce9b9}
 .weapon-shop-grid button:disabled{opacity:.35}
 @media(max-width:760px){.weapon-inventory-wheel{min-height:340px!important;max-height:92dvh;overflow:auto}.weapon-inventory-wheel .weapon-slot{height:76px}.weapon-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.inventory-slots.four-slots{grid-template-columns:repeat(2,minmax(0,1fr));max-width:270px}.weapon-inventory-wheel .weapon-wheel-model{height:40%;}.weapon-inventory-wheel .weapon-wheel-model .weapon-glyph{max-height:34px}}
+
+.gta-action-pickup{border-color:#b8d39a!important;background:linear-gradient(145deg,#293a2cdd,#121d19e8)!important}
+.gta-action-pickup span{font-size:25px!important;color:#d9edbf}
+.weapon-object-glyph{font-size:28px;line-height:1;filter:drop-shadow(0 2px 3px #0008)}
