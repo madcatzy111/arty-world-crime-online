@@ -3209,7 +3209,7 @@ export function createFreshWorld(host) {
     if(wantedWorldRing&&wantedZone){wantedWorldRing.disk.position.set(wantedZone.x,.045,wantedZone.z);wantedWorldRing.edge.position.set(wantedZone.x,.055,wantedZone.z);wantedWorldRing.disk.scale.setScalar(wantedZone.radius);wantedWorldRing.edge.scale.setScalar(wantedZone.radius);}
     if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
   };
-let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null;
+let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0;
   const equipWeaponVisual=id=>{
     if(!activePlayerAvatar)return;
     if(equippedWeaponVisual){equippedWeaponVisual.parent?.remove(equippedWeaponVisual);equippedWeaponVisual.traverse(n=>{n.geometry?.dispose?.();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());}});equippedWeaponVisual=null;}
@@ -3220,19 +3220,81 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const grip=new THREE.MeshStandardMaterial({color:0x35302b,metalness:.12,roughness:.78});
     const wood=new THREE.MeshStandardMaterial({color:0x875a35,metalness:.08,roughness:.72});
     const part=(geometry,material,x,y,z)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;};
+    // Distinct, non-functional game-prop silhouettes. Each item is a separate 3D mesh
+    // assembly with its own proportions and visible parts (not a generic gun placeholder).
+    const cyl=(r1,r2,len,material,x,y,z,segments=16)=>{const m=part(new THREE.CylinderGeometry(r1,r2,len,segments),material,x,y,z);m.rotation.x=Math.PI/2;return m;};
+    const box=(sx,sy,sz,material,x,y,z)=>part(new THREE.BoxGeometry(sx,sy,sz),material,x,y,z);
+    const blade=(length,width,material)=>{const shape=new THREE.Shape();shape.moveTo(-width*.16,-length*.5);shape.lineTo(width*.16,-length*.5);shape.lineTo(width*.5,length*.36);shape.lineTo(0,length*.5);shape.lineTo(-width*.5,length*.36);shape.closePath();const geo=new THREE.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.006,bevelThickness:.006});return part(geo,material,0,0,0);};
     if(id==='bat'){
-      const barrel=part(new THREE.CylinderGeometry(.052,.035,.82,18),wood,0,0,0);barrel.rotation.x=Math.PI/2;
-      const gripMesh=part(new THREE.CylinderGeometry(.026,.026,.19,14),grip,0,0,-.48);gripMesh.rotation.x=Math.PI/2;
-      part(new THREE.TorusGeometry(.038,.008,6,16),steel,0,0,-.36);
+      const barrel=part(new THREE.CylinderGeometry(.052,.028,.88,20),wood,0,0,0);barrel.rotation.x=Math.PI/2;
+      const gripMesh=part(new THREE.CylinderGeometry(.026,.026,.2,14),grip,0,0,-.52);gripMesh.rotation.x=Math.PI/2;
+      part(new THREE.TorusGeometry(.034,.008,6,16),steel,0,0,-.39);
+    }else if(id==='knife'||id==='katana'){
+      const len=id==='katana'?1.02:.48,wid=id==='katana'?.095:.13;
+      const b=blade(len,wid,steel);b.rotation.x=-Math.PI/2;b.position.z=.02;
+      const h=cyl(.035,.035,id==='katana'?.24:.17,grip,0,0,-len*.53);h.position.z=-len*.53;
+      box(id==='katana'?.18:.16,.025,.035,steel,0,0,-len*.42);
+      if(id==='katana')for(let n=0;n<5;n++)box(.075,.012,.012,wood,0,-.04+n*.018,-len*.52);
+    }else if(id==='knuckles'){
+      for(let n=0;n<4;n++)part(new THREE.TorusGeometry(.045,.018,8,18),steel,-.12+n*.08,.025,0);
+      box(.38,.08,.045,steel,0,-.055,0);
+    }else if(id==='grenade'||id==='flashbang'||id==='molotov'){
+      if(id==='molotov'){
+        part(new THREE.CylinderGeometry(.09,.13,.36,18),new THREE.MeshStandardMaterial({color:0x5b8750,roughness:.45}),0,0,0);
+        part(new THREE.CylinderGeometry(.035,.045,.13,12),grip,0,.22,0);
+        part(new THREE.CylinderGeometry(.045,.045,.045,12),wood,0,.3,0);
+        const rag=part(new THREE.ConeGeometry(.045,.16,10),new THREE.MeshStandardMaterial({color:0xc66a29,roughness:.8}),0,.39,0);rag.rotation.z=Math.PI;
+      }else{
+        const matBody=id==='grenade'?new THREE.MeshStandardMaterial({color:0x52634a,roughness:.82}):new THREE.MeshStandardMaterial({color:0x9ca9ad,metalness:.62,roughness:.34});
+        part(new THREE.SphereGeometry(.115,16,12),matBody,0,0,0);
+        for(let n=-2;n<=2;n++)box(.205,.018,.018,matBody,0,n*.035,0);
+        box(.075,.09,.07,steel,0,.14,0);box(.055,.13,.055,grip,0,.23,0);
+      }
     }else{
-      const long=id==='rifle'||id==='shotgun',barrelLength=id==='rifle'?.66:id==='shotgun'?.58:id==='smg'?.34:.22;
-      part(new THREE.BoxGeometry(long?.78:.36,.13,.16),dark,0,0,0);
-      const barrel=part(new THREE.CylinderGeometry(.025,.025,barrelLength,12),steel,0,.012,barrelLength*.58);barrel.rotation.x=Math.PI/2;
-      part(new THREE.BoxGeometry(.13,.23,.14),grip, long?-.12:.04,-.16,-.035).rotation.z=-.18;
-      part(new THREE.BoxGeometry(.12,.2,.11),dark,0,-.17,.02);
-      part(new THREE.BoxGeometry(.08,.06,.2),steel,0,.095,-.02);
-      if(long){part(new THREE.BoxGeometry(.24,.12,.14),grip,-.25,-.02,-.02);part(new THREE.BoxGeometry(.12,.18,.12),dark,.16,-.12,.02);}
-      part(new THREE.BoxGeometry(.055,.035,.05),steel,0,.095,.015);
+      const pistol=['colt','glock17','revolver38','eagle'].includes(id);
+      const smg=['uzi','mp5','mini_uzi'].includes(id);
+      const shotgun=['shotgun','combat_shotgun'].includes(id);
+      const sniper=id==='sniper',launcher=id==='rpg',heavy=id==='minigun';
+      const rifle=['ak47','m4a1','m16'].includes(id);
+      const length=launcher?1.12:heavy?1.02:sniper?1.08:shotgun?.88:rifle?.92:smg?.56:.43;
+      const bodyMat=id==='ak47'?wood:dark;
+      box(length,.13,.14,bodyMat,0,0,0);
+      if(pistol){
+        box(.34,.105,.105,dark,.035,.035,0);
+        box(.14,.22,.105,id==='colt'?steel:dark,-.04,-.13,0).rotation.z=-.16;
+        box(.035,.17,.04,grip,.035,-.145,.015);
+        cyl(.018,.018,id==='revolver38'?.18:.24,steel,.22,.045,0,12);
+        if(id==='revolver38'){
+          part(new THREE.CylinderGeometry(.075,.075,.13,12),steel,.02,.01,-.035);
+          for(let n=0;n<6;n++){const a=n*Math.PI/3;part(new THREE.CircleGeometry(.014,10),dark,.02+Math.cos(a)*.045,.01+Math.sin(a)*.045,.04);}
+        }else{
+          box(.075,.16,.075,grip,-.015,-.17,.02);
+          box(.13,.025,.055,steel,.07,.105,0);
+        }
+        box(.11,.025,.04,steel,.23,.08,0);
+      }else if(launcher){
+        cyl(.09,.09,1.02,steel,.04,.02,0,20);box(.22,.16,.18,grip,-.27,-.13,0);box(.12,.16,.16,dark,.26,-.08,0);cyl(.12,.12,.12,dark,.57,.02,0,20);
+      }else if(heavy){
+        box(.34,.19,.18,dark,-.25,-.02,0);box(.22,.22,.16,grip,-.18,-.18,0);
+        for(let n=0;n<6;n++){const a=n*Math.PI/3;const m=part(new THREE.CylinderGeometry(.022,.022,.72,10),steel,.25+Math.cos(a)*.065,.02+Math.sin(a)*.065,0);m.rotation.x=Math.PI/2;}
+        box(.18,.08,.12,dark,-.43,.02,0);
+      }else{
+        const barrelLen=sniper?.82:shotgun?.7:rifle?.65:smg?.34:.48;
+        cyl(.022,.022,barrelLen,steel,length*.5,.015,0,14);
+        box(.18,.18,.13,grip,-.13,-.13,0).rotation.z=-.12;
+        if(sniper){box(.34,.08,.09,dark,.04,.14,0);cyl(.045,.045,.22,steel,.04,.23,0,12);box(.13,.13,.12,grip,-.39,0,0);}
+        else if(shotgun){cyl(.045,.045,.68,wood,.08,-.105,.055);box(.12,.08,.12,grip,-.32,-.03,0);if(id==='combat_shotgun')box(.12,.2,.08,dark,.12,-.19,0);}
+        else if(smg){box(.11,.21,.09,grip,.03,-.17,0);box(.16,.06,.12,dark,-.25,.05,0);if(id==='uzi'||id==='mini_uzi')box(.08,.22,.07,dark,.08,-.2,.035);}
+        else{
+          box(.25,.12,.14,id==='ak47'?wood:grip,-.35,-.015,0);
+          box(.12,.24,.1,dark,-.02,-.19,.02);
+          box(.22,.16,.12,grip,.02,.0,.08);
+          box(.16,.025,.08,steel,.05,.105,0);
+          if(id==='m16'||id==='m4a1')box(.28,.07,.12,dark,.12,.095,0);
+          if(id==='ak47')box(.16,.14,.12,wood,-.02,-.18,0);
+        }
+      }
+      box(.055,.04,.05,steel,-.04,.1,.02);
     }
     group.scale.setScalar(id==='bat'?.82:.72);
     const hand=activePlayerAvatar.getObjectByName('mixamorig:RightHand')||activePlayerAvatar.getObjectByName('RightHand')||activePlayerAvatar.getObjectByName('hand_r')||activePlayerAvatar.getObjectByName('Hand_R')||activePlayerAvatar.getObjectByName('rightHand');
@@ -3459,6 +3521,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(action==='jump'){keys.Space=!!down;return;}
     if(action==='fire'){keys.ActionFire=!!down;return;}
     if(action==='punch'){keys.ActionPunch=!!down;return;}
+    if(action==='kick'){keys.ActionKick=!!down;return;}
     if(action==='cover'){keys.ActionCover=!!down;return;}
     if(action==='crouch'){keys.ActionCrouch=!!down;}
   };
@@ -3476,6 +3539,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
   const onGameWeaponChange=e=>{activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
+  const onCombatStyle=e=>{const d=e.detail||{};activeFireStyle=d.fire||'normal';activeMeleeStyle=d.melee||'normal';activeKickStyle=d.kick||'normal';};
+  window.addEventListener('game-combat-style',onCombatStyle);
   window.addEventListener('game-weapon-change',onGameWeaponChange);
 
   window.addEventListener('game-fresh-release',onFreshRelease);
@@ -3758,14 +3823,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
     }
     if(keys.ActionFire&&fireCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'&&!keys.ActionReload){
-      keys.ActionFire=false;setPlayerAction('shoot',true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,position:player.position.toArray(),yaw:playerYaw}}));raiseWanted('weapon-discharge');
+      keys.ActionFire=false;const shootPose=activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));raiseWanted('weapon-discharge');
     }
     if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     punchCooldown=Math.max(0,punchCooldown-dt);
+    kickCooldown=Math.max(0,kickCooldown-dt);
+    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){keys.ActionKick=false;const kickPose=activeKickStyle==='taekwondo'&&playerActions.taekwondoKick?'taekwondoKick':playerActions.kick?'kick':'punch';setPlayerAction(kickPose,true,.07);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);}
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      setPlayerAction('punch',true,0.07);
-      punchCooldown=Math.max(0.58,playerActions.punch?.getClip().duration||0.72);
+      const punchPose=activeMeleeStyle==='boxing'&&playerActions.punchBoxing?'punchBoxing':'punch';
+      setPlayerAction(punchPose,true,0.07);
+      window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'melee',amount:1}}));
+      punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
     }
     if(playerMixer&&!ragdollActive&&ragdollRecover<=0){
       if(isGrounded){
