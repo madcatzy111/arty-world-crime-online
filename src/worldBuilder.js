@@ -51,6 +51,96 @@ const CATALOG = {
 };
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
+
+const sharedProceduralTextures=new Set();
+let sharedFacadePbrMaps=null;
+
+// Small shared texture set: adds real surface response without creating a unique
+// 512px texture for every building. These maps are generated locally and need no network.
+function getFacadePbrMaps(){
+  if(sharedFacadePbrMaps)return sharedFacadePbrMaps;
+  const size=512;
+  const makeCanvas=()=>{const canvas=document.createElement('canvas');canvas.width=canvas.height=size;return canvas;};
+  const wallCanvas=makeCanvas(),wallCtx=wallCanvas.getContext('2d');
+  wallCtx.fillStyle='#d9d1c4';wallCtx.fillRect(0,0,size,size);
+  let seed=173;
+  const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<24000;i++){
+    const shade=Math.floor(random()*34)-17;
+    wallCtx.fillStyle='rgba('+[shade+128,shade+123,shade+112].join(',')+','+(0.025+random()*.07)+')';
+    const x=random()*size,y=random()*size;
+    wallCtx.fillRect(x,y,.5+random()*2,.5+random()*2);
+  }
+  // Very subtle rain streaks and plaster variation, avoiding a noisy tiled look.
+  for(let i=0;i<85;i++){
+    const x=random()*size,w=.5+random()*2;
+    const gradient=wallCtx.createLinearGradient(x,0,x, size);
+    gradient.addColorStop(0,'rgba(70,65,57,0)');
+    gradient.addColorStop(.25,'rgba(70,65,57,'+(0.015+random()*.025)+')');
+    gradient.addColorStop(1,'rgba(70,65,57,0)');
+    wallCtx.fillStyle=gradient;wallCtx.fillRect(x,0,w,size);
+  }
+  const roofCanvas=makeCanvas(),roofCtx=roofCanvas.getContext('2d');
+  roofCtx.fillStyle='#966052';roofCtx.fillRect(0,0,size,size);
+  for(let row=0;row<32;row++){
+    const y=row*16;
+    roofCtx.fillStyle=row%2?'rgba(45,28,24,.16)':'rgba(255,207,166,.13)';
+    roofCtx.fillRect(0,y,size,2);
+    for(let col=-1;col<17;col++){
+      const x=col*32+(row%2)*16;
+      roofCtx.strokeStyle='rgba(48,30,26,.2)';roofCtx.lineWidth=1;
+      roofCtx.beginPath();roofCtx.moveTo(x,y);roofCtx.lineTo(x,y+16);roofCtx.stroke();
+      roofCtx.fillStyle='rgba(255,221,190,'+(0.025+random()*.045)+')';
+      roofCtx.fillRect(x+2,y+3,27,9);
+    }
+  }
+  const makeRoughness=(base,variation)=>{
+    const canvas=makeCanvas(),ctx=canvas.getContext('2d');
+    ctx.fillStyle='rgb('+base+','+base+','+base+')';ctx.fillRect(0,0,size,size);
+    for(let i=0;i<11000;i++){
+      const v=Math.max(0,Math.min(255,base+(random()-.5)*variation*2));
+      ctx.fillStyle='rgba('+Math.round(v)+','+Math.round(v)+','+Math.round(v)+',.22)';
+      ctx.fillRect(random()*size,random()*size,1+random()*3,1+random()*3);
+    }
+    return canvas;
+  };
+  const makeNormal=(strength)=>{
+    const canvas=makeCanvas(),ctx=canvas.getContext('2d');
+    const image=ctx.createImageData(size,size),heightAt=(x,y)=>{
+      const a=Math.sin(x*.115)*Math.cos(y*.091);
+      const b=Math.sin((x+y)*.43)*.18;
+      const c=Math.cos(x*.79+y*.61)*.07;
+      return a*.35+b+c;
+    };
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const dx=(heightAt((x+1)%size,y)-heightAt((x+size-1)%size,y))*strength;
+      const dy=(heightAt(x,(y+1)%size)-heightAt(x,(y+size-1)%size))*strength;
+      const i=(y*size+x)*4;
+      const nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz)||1;
+      image.data[i]=Math.round((nx/len*.5+.5)*255);
+      image.data[i+1]=Math.round((ny/len*.5+.5)*255);
+      image.data[i+2]=Math.round((nz/len*.5+.5)*255);
+      image.data[i+3]=255;
+    }
+    ctx.putImageData(image,0,0);return canvas;
+  };
+  const texture=(canvas,colorSpace=false)=>{
+    const map=new THREE.CanvasTexture(canvas);
+    map.wrapS=map.wrapT=THREE.RepeatWrapping;
+    map.repeat.set(2,2);map.anisotropy=8;
+    if(colorSpace)map.colorSpace=THREE.SRGBColorSpace;
+    sharedProceduralTextures.add(map);return map;
+  };
+  sharedFacadePbrMaps={
+    wallColor:texture(wallCanvas,true),
+    wallRoughness:texture(makeRoughness(218,24)),
+    wallNormal:texture(makeNormal(2.2)),
+    roofColor:texture(roofCanvas,true),
+    roofRoughness:texture(makeRoughness(226,18)),
+    roofNormal:texture(makeNormal(1.15))
+  };
+  return sharedFacadePbrMaps;
+}
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const box=(group,w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new RoundedBoxGeometry(Math.max(.04,w),Math.max(.04,h),Math.max(.04,d),3,.075),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;};
 
@@ -59,6 +149,11 @@ function makeAsset(type,ghost=false){
   group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:['shop','market','service','home','tower','factory'].includes(def.kind)||['foodcart','streetlight','fence'].includes(type),walkIn:['shop','market','service','home','tower','factory'].includes(def.kind)};
   const fade=ghost?.48:1;
   const wall=mat(ghost?0x9bd7ed:COLORS.wall,.82),roof=mat(ghost?0x6fb5d0:COLORS.roof,.9),glass=mat(ghost?0xb5f2ff:COLORS.glass,.24,.15),trim=mat(ghost?0xcaf6ff:COLORS.trim,.6),dark=mat(0x26343a),neon=new THREE.MeshStandardMaterial({color:ghost?0xc9f5ff:COLORS.neon,emissive:ghost?0x55bde0:0xd51b83,emissiveIntensity:ghost?.5:1.4,roughness:.35});
+  if(!ghost){
+    const pbr=getFacadePbrMaps();
+    wall.map=pbr.wallColor;wall.roughnessMap=pbr.wallRoughness;wall.normalMap=pbr.wallNormal;wall.normalScale.set(.2,.2);
+    roof.map=pbr.roofColor;roof.roughnessMap=pbr.roofRoughness;roof.normalMap=pbr.roofNormal;roof.normalScale.set(.12,.12);
+  }
   [wall,roof,glass,trim,dark,neon].forEach(m=>{if(ghost){m.transparent=true;m.opacity=fade;m.depthWrite=false;}});
   if(type==='sidewalk'){
     const concrete=mat(0xb9b8af,.94),curb=mat(0x858b89,.9),tactile=mat(0xd2b66e,.9);
@@ -412,7 +507,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   };
 
   const getPoint=e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*2-1;pointer.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(pointer,camera);return raycaster.ray.intersectPlane(ground,hit)?hit.clone():null;};
-  const disposeObject=object=>{object.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){if(material.map)material.map.dispose();material.dispose();}});};
+  const disposeObject=object=>{object.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap']){const map=material[key];if(map&&!sharedProceduralTextures.has(map))map.dispose();}material.dispose();}});};
   const removePreview=()=>{if(preview){scene.remove(preview);disposeObject(preview);preview=null;}};
   const tint=(object,valid)=>{object.traverse(o=>{if(o.isMesh&&o.material?.emissive){o.material.emissive.set(valid?0x123d24:0x5a1010);}});};
   const syncProxy=object=>{const proxy=object?.userData?.editorProxy;if(!proxy)return;proxy.position.set(object.position.x,object.position.y+(object.userData.editorHeight||0)*object.scale.y/2,object.position.z);proxy.rotation.y=object.rotation.y;proxy.scale.copy(object.scale);};
