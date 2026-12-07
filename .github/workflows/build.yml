@@ -91,6 +91,28 @@ jobs:
           download_weapon q-guns50-sniperrifle-1.glb sniper-rifle.glb
           curl -fL "$base/LICENSE" -o "$root/CC0-LICENSE.txt"
           curl -fL "$base/ATTRIBUTION.md" -o "$root/ASSET-SOURCES.txt"
+          mkdir -p "$root/previews"
+          download_preview() {
+            src="$1"; dest="$2"
+            curl -fL --retry 3 --retry-delay 2 "$base/previews/weapons/$src" -o "$root/previews/$dest"
+            test -s "$root/previews/$dest"
+            test "$(od -An -tx1 -N4 "$root/previews/$dest" | tr -d '[:space:]')" = "89504e47"
+          }
+          download_preview k-weapon-pistol.png pistol.png
+          download_preview q-guns50-revolver-1.png revolver.png
+          download_preview k-weapon-uzi.png uzi.png
+          download_preview k-weapon-uzilong.png uzi-long.png
+          download_preview q-guns50-submachinegun-1.png submachinegun.png
+          download_preview q-guns50-assaultrifle-1.png assault-rifle-a.png
+          download_preview q-guns50-assaultrifle-2.png assault-rifle-b.png
+          download_preview k-weapon-shotgun.png shotgun.png
+          download_preview q-guns50-shotgun-1.png combat-shotgun.png
+          download_preview q-guns50-sniperrifle-1.png sniper-rifle.png
+          download_preview k-weapon-rocketlauncher.png rocket-launcher.png
+          download_preview k-weapon-grenade.png grenade.png
+          download_preview k-weapon-grenadeflash.png flashbang.png
+          download_preview k-weapon-knife-sharp.png knife.png
+          download_preview k-weapon-machinegun.png machinegun.png
       - name: Download verified Quaternius CC0 environment models
         run: |
           set -euo pipefail
@@ -275,6 +297,11 @@ jobs:
           test -s dist/assets/models/weapons/submachinegun.glb
           test -s dist/assets/models/weapons/combat-shotgun.glb
           test -s dist/assets/models/weapons/sniper-rifle.glb
+          test -s dist/assets/models/weapons/previews/pistol.png
+          test -s dist/assets/models/weapons/previews/revolver.png
+          test -s dist/assets/models/weapons/previews/assault-rifle-a.png
+          test -s dist/assets/models/weapons/previews/sniper-rifle.png
+          test -s dist/assets/models/weapons/previews/machinegun.png
           test -s dist/assets/models/weapons/CC0-LICENSE.txt
           test -s dist/assets/models/kenney/vehicles/k-car-delivery.glb
           test -s dist/assets/models/kenney/nature/k-nature-tree-detailed.glb
