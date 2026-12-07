@@ -102,22 +102,22 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
   const district=position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
   return <div className="district-plan">
     <div className="district-plan-header">
-      <b>แผนที่เมืองเชื่อมต่อ • เคหะบางพลี – บางเสาธง</b>
+      <b>ARTY WORLD • KEHA BANG PHLI / CONNECTED CITY</b>
       <small>แผนที่อ้างอิงพิกัดโลกในเกมเดียวกัน • ทิศเหนืออยู่ด้านบน • แสดงตำแหน่งผู้เล่นแบบเรียลไทม์</small>
     </div>
     <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
     <svg className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
       <defs>
-        <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#777b7e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
-        <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#62676b"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
+        <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54734e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
+        <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#586e5c"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
         <filter id="live-player-glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <rect width="1000" height="1200" fill="url(#live-map-ground)"/>
-      <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#aeb2b4" opacity=".16"/>
+      <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#a8bd82" opacity=".24"/>
       <rect x="0" y={mapY(-910)} width="1000" height={mapY(-650)-mapY(-910)} fill="url(#live-map-industrial)" opacity=".76"/>
-      {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#9da2a5" stroke="#d9dcdd" strokeWidth="1.5"/>))}
-      {horizontalRoads.map((z,i)=><g key={'hr-'+i}><rect x="0" y={mapY(z)-3.4} width="1000" height="6.8" fill="#343d40"/><path d={'M0 '+mapY(z)+'H1000'} stroke="#c9c9b9" strokeWidth=".8" strokeDasharray="12 12"/></g>)}
-      {verticalRoads.map((x,i)=><g key={'vr-'+i}><rect x={mapX(x)-2.8} y="0" width="5.6" height="1200" fill="#343d40"/><path d={'M'+mapX(x)+' 0V1200'} stroke="#b9b9aa" strokeWidth=".7" strokeDasharray="9 12"/></g>)}
+      {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#71816d" stroke="#c7d0b1" strokeWidth="1.5"/>))}
+      {horizontalRoads.map((z,i)=><g key={'hr-'+i}><rect x="0" y={mapY(z)-3.4} width="1000" height="6.8" fill="#30383b"/><path d={'M0 '+mapY(z)+'H1000'} stroke="#c9c9b9" strokeWidth=".8" strokeDasharray="12 12"/></g>)}
+      {verticalRoads.map((x,i)=><g key={'vr-'+i}><rect x={mapX(x)-2.8} y="0" width="5.6" height="1200" fill="#30383b"/><path d={'M'+mapX(x)+' 0V1200'} stroke="#b9b9aa" strokeWidth=".7" strokeDasharray="9 12"/></g>)}
       {[-600,-300,0,300,600].map((x,i)=><rect key={'factory-road-'+i} x={mapX(x)-4.5} y={mapY(-910)} width="9" height={mapY(-650)-mapY(-910)} fill="#333c40"/>)}
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#c7cbce" strokeWidth="23" fill="none"/>
       <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
@@ -129,11 +129,11 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
       <path d={'M'+mapX(route3268X(-78))+' '+mapY(-78)+'L'+mapX(route3268X(-78)+34)+' '+mapY(-78)} stroke="#343b40" strokeWidth="9" fill="none"/>
       <text x={mapX(route3268X(520))+18} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลัก</text>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#858d92" strokeWidth="18" fill="none"/>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#c4c9cb" strokeWidth="1.8" fill="none"/>
+      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#153f54" strokeWidth="26" fill="none"/>
+      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#2588a5" strokeWidth="18" fill="none"/>
       <text x="500" y={mapY(-245)-10} fill="#e7ffff" fontSize="14" fontWeight="bold" textAnchor="middle">คลองหัวเกลือ • คลองด้านเหนือ</text>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#858d92" strokeWidth="24" fill="none"/>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#c4c9cb" strokeWidth="2" fill="none"/>
+      <path d={'M0 '+mapY(735)+'H1000'} stroke="#153f54" strokeWidth="32" fill="none"/>
+      <path d={'M0 '+mapY(735)+'H1000'} stroke="#2588a5" strokeWidth="22" fill="none"/>
       <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู</text>
       {/* Draw Route 3268 after the canal so the map clearly shows the road crossing over it. */}
       <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d5d8da" strokeWidth="29" fill="none"/>
@@ -146,7 +146,7 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <text x={mapX(route3268X(520))+18} y={mapY(520)-8} fill="#fff3bb" fontSize="12" fontWeight="bold">ถนน 3268</text>
       <g className="map-building-lots">
         {buildingLots.map((lot,i)=><g key={'lot-'+i}>
-          <rect x={mapX(lot.x)} y={mapY(lot.z)} width={lot.w*.5} height={lot.h*.5} rx="1.2" fill={['#c5c9cb','#aeb4b7','#d0d2d3','#969ea2','#b9bec0'][lot.tone]} stroke="#eef0f1" strokeWidth=".85"/>
+          <rect x={mapX(lot.x)} y={mapY(lot.z)} width={lot.w*.5} height={lot.h*.5} rx="1.2" fill={['#d7c39e','#b6c9bd','#d7d0bf','#aebfc2','#c7b6a3'][lot.tone]} stroke="#eef0f1" strokeWidth=".85"/>
           <path d={'M'+(mapX(lot.x)+1.4)+' '+(mapY(lot.z)+1.7)+'h'+Math.max(1,lot.w*.5-3)} stroke="#7e878c" strokeWidth=".65" opacity=".8"/>
         </g>)}
       </g>
@@ -2247,12 +2247,6 @@ renderer.render(scene,camera);
       <div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}{wantedState.level>0&&<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>}</div>
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
-    <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
-      <div className="map-health-edge" aria-label="พลังชีวิต"><i style={{width:'100%'}}/></div>
-      <div className="map-armor-edge" aria-label="เกราะ"><i style={{height:'50%'}}/></div>
-      <DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/>
-      <b>N</b><small>KEHA DISTRICT</small>
-    </button>
     {driving&&<div className="gta-speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>}
     <div className="mobile-controls gta-controls">
       <div className="direction-pad">
@@ -2275,7 +2269,7 @@ renderer.render(scene,camera);
       <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
-        <div className="map-toolbar gta-map-toolbar"><div><b>KEHA BANG PHLI • SAN PHRAPHANAKHON</b><small>แผนที่เมือง • แสดงถนน ซอย อาคาร และสถานที่จากพิกัดโลกเดียวกับเกม</small></div><span className="map-live-pill">● LIVE GPS</span></div>
+        <div className="map-toolbar gta-map-toolbar"><div><b>KEHA BANG PHLI • THAILAND</b><small>LIVE CITY GRID • ถนน คลอง สะพาน ย่านชุมชน และจุดหมาย GPS</small></div><span className="map-live-pill">● LIVE GPS</span></div>
         <DistrictPlanMap position={playerMapPosition}/>
         <div className="gta-map-footer"><span>▲ ผู้เล่น</span><span>▰ ถนนหลัก</span><span>━ ถนนซอย</span><span>⌂ บ้าน</span><span>✚ โรงพยาบาล</span><span>▣ ร้านค้า</span><span>✦ ตำรวจ</span></div>
       </div>}
