@@ -227,6 +227,10 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='d
 function WeaponGlyph({type='pistol',weaponId=''}){
   const previewMap={colt:'pistol.png',glock17:'pistol.png',eagle:'pistol.png',revolver38:'revolver.png',uzi:'uzi.png',mini_uzi:'uzi-long.png',mp5:'submachinegun.png',ak47:'assault-rifle-a.png',m4a1:'assault-rifle-b.png',m16:'assault-rifle-a.png',shotgun:'shotgun.png',combat_shotgun:'combat-shotgun.png',sniper:'sniper-rifle.png',rpg:'rocket-launcher.png',grenade:'grenade.png',flashbang:'flashbang.png',knife:'knife.png',minigun:'machinegun.png'};
   if(previewMap[weaponId])return <img className="weapon-glyph weapon-glyph-preview" src={import.meta.env.BASE_URL+'assets/models/weapons/previews/'+previewMap[weaponId]} alt={weaponId} loading="lazy"/>;
+  if(type==='chair')return <span className="weapon-object-glyph">🪑</span>;
+  if(type==='bottle')return <span className="weapon-object-glyph">🍾</span>;
+  if(type==='rock')return <span className="weapon-object-glyph">🪨</span>;
+  if(type==='plank')return <span className="weapon-object-glyph">🪵</span>;
   if(type==='knife'||type==='katana')return <svg className="weapon-glyph weapon-glyph-blade" viewBox="0 0 150 72" aria-hidden="true"><path d={type==='katana'?"M12 54 125 9 139 14 25 60Z":"M18 53 78 15 115 12 85 34 28 61Z"} fill="#cbd4d8" stroke="#f4f7f8" strokeWidth="2"/><path d="M13 50 28 62 20 68 5 56Z" fill="#6e4832" stroke="#d2a27a" strokeWidth="2"/><path d="M24 46 32 57" stroke="#e7c08d" strokeWidth="3"/></svg>;
   if(type==='knuckles')return <svg className="weapon-glyph" viewBox="0 0 120 72" aria-hidden="true"><path d="M17 27H103V49H17Z" fill="#aeb8bd" stroke="#edf1f2" strokeWidth="3"/>{[0,1,2,3].map(i=><circle key={i} cx={28+i*21} cy="26" r="10" fill="#77838a" stroke="#e6ecee" strokeWidth="3"/>)}<path d="M23 50H97L88 62H32Z" fill="#58636a"/></svg>;
   if(type==='grenade'||type==='flash')return <svg className="weapon-glyph" viewBox="0 0 120 72" aria-hidden="true"><rect x="35" y="15" width="50" height="46" rx="15" fill={type==='grenade'?"#586d4b":"#aeb9bd"} stroke="#eef3f4" strokeWidth="3"/>{Array.from({length:5},(_,i)=><path key={i} d={'M'+(37+i*11)+' 18v40'} stroke="#28343a" strokeWidth="3" opacity=".65"/>)}<path d="M48 14V7H73V14M73 7 84 2" fill="none" stroke="#c5ced2" strokeWidth="5"/></svg>;
@@ -276,6 +280,10 @@ function Game() {
     {id:'unarmed',name:'หมัดเปล่า',icon:'fist',ammo:'∞',kind:'melee'},
     {id:'knife',name:'มีด',icon:'knife',ammo:'-',kind:'melee'},
     {id:'bat',name:'ไม้เบสบอล',icon:'bat',ammo:'-',kind:'melee'},
+    {id:'folding_chair',name:'เก้าอี้พับ',icon:'chair',ammo:'-',kind:'melee'},
+    {id:'plank',name:'ไม้หน้าสาม',icon:'plank',ammo:'-',kind:'melee'},
+    {id:'bottle',name:'ขวดแก้ว',icon:'bottle',ammo:'1',kind:'throwable'},
+    {id:'rock',name:'ก้อนหิน',icon:'rock',ammo:'1',kind:'throwable'},
     {id:'katana',name:'มีดซามูไร',icon:'katana',ammo:'-',kind:'melee'},
     {id:'knuckles',name:'สนับมือ',icon:'knuckles',ammo:'-',kind:'melee'},
     {id:'colt',name:'Colt',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
@@ -297,7 +305,7 @@ function Game() {
     {id:'eagle',name:'Desert Eagle',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
     {id:'minigun',name:'Minigun',icon:'minigun',ammo:'200 / 600',kind:'heavy'}
   ];
-  const weaponPrices={knife:250,bat:180,katana:1800,knuckles:350,colt:950,glock17:1250,revolver38:850,uzi:2200,mp5:3200,mini_uzi:1900,ak47:4200,m4a1:4800,m16:4500,shotgun:1900,combat_shotgun:2600,sniper:6500,rpg:12000,grenade:300,flashbang:350,molotov:250,eagle:2800,minigun:18000};
+  const weaponPrices={knife:250,bat:180,folding_chair:220,plank:80,bottle:20,rock:0,katana:1800,knuckles:350,colt:950,glock17:1250,revolver38:850,uzi:2200,mp5:3200,mini_uzi:1900,ak47:4200,m4a1:4800,m16:4500,shotgun:1900,combat_shotgun:2600,sniper:6500,rpg:12000,grenade:300,flashbang:350,molotov:250,eagle:2800,minigun:18000};
   const weaponCapacity=weaponInventory.bag?8:4;
   const ownedWeapons=weaponInventory.items||[{id:'unarmed',ammo:null}];
   const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
@@ -2279,7 +2287,7 @@ renderer.render(scene,camera);
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
   const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);};
-  const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo={sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1;changeProfile({cash:profile.cash-cost});setWeaponInventory(v=>({...v,items:[...v.items,{id,ammo}]}));setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setHint('ซื้อ '+def.name+' แล้ว • ฿'+cost.toLocaleString('th-TH'));};
+  const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo={sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1;changeProfile({cash:profile.cash-cost});setWeaponInventory(v=>({...v,items:[...v.items,{id,ammo}]}));setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setHint('ซื้อ '+def.name+' แล้ว • ฿'+cost.toLocaleString('th-TH'));};
   const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
   const dropWeapon=()=>{if(selectedWeapon==='unarmed'){setHint('เลือกอาวุธที่ต้องการทิ้งก่อน');return;}const item=ownedWeapons.find(x=>x.id===selectedWeapon);if(!item)return;window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:item.id,ammo:item.ammo}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==selectedWeapon)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('ทิ้ง '+(weaponCatalog.find(w=>w.id===item.id)?.name||'อาวุธ')+' แล้ว');};
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,false);};
