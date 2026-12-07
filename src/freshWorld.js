@@ -278,7 +278,7 @@ export function createFreshWorld(host) {
     ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
     const texture=new THREE.CanvasTexture(canvas);
     texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
     facadeTextureCache.set(key,texture);
     return texture;
   }
