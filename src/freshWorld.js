@@ -2344,7 +2344,7 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Load one rigged, realistic CC0 hero before streaming city assets.
-    const heroFile='tevy/people/arty-hero-lod0.glb';
+    const heroFile='mint/pedestrian.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -3139,12 +3139,12 @@ export function createFreshWorld(host) {
     avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
-    'ชุดตำรวจ':'tevy/people/road-worker-lod0.glb',
-    'ชุดช่าง':'tevy/people/pit-crew-lod0.glb',
-    'ชุดสตรีท':'tevy/people/dog-walker-lod0.glb',
-    'ชุดนักกีฬา':'tevy/people/cyclist-lod0.glb',
-    'ชุดกู้ภัย':'tevy/people/road-worker-lod0.glb'
+    'ชุดพลเมือง':'mint/pedestrian.glb',
+    'ชุดตำรวจ':'mint/pedestrian.glb',
+    'ชุดช่าง':'mint/pedestrian.glb',
+    'ชุดสตรีท':'mint/pedestrian.glb',
+    'ชุดนักกีฬา':'mint/pedestrian.glb',
+    'ชุดกู้ภัย':'mint/pedestrian.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -3403,7 +3403,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'mint/pedestrian.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -3438,7 +3438,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
+    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'mint/pedestrian.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
