@@ -24,7 +24,7 @@ export function createFreshWorld(host) {
   const cpuThreads = navigator.hardwareConcurrency || 4;
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile,
+    antialias: !mobile || !mobilePerformanceTier,
     alpha: false,
     powerPreference: mobile ? 'high-performance' : 'high-performance',
     precision: 'highp',
@@ -34,10 +34,10 @@ export function createFreshWorld(host) {
   });
   // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.0:1.22):Math.min(window.devicePixelRatio||1,1.6),
-    balanced:mobile?0.92:1.3,
-    low:mobile?0.76:1.0,
-    auto:mobile?(mobilePerformanceTier?0.9:1.12):1.4
+    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.0),
+    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.5,
+    low:mobile?0.72:1.0,
+    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.65
   };
   let activeGraphicsMode=window.__artyGraphicsMode||'high';
   const getGraphicsPixelRatio=()=>graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high;
@@ -51,14 +51,14 @@ export function createFreshWorld(host) {
   let hdriEnvironmentTarget=null;
   let worldDisposed=false;
   const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
-  scene.environmentIntensity=mobile?0.58:0.9;
+  scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
   new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
     if(worldDisposed){texture.dispose();return;}
     try{
       texture.mapping=THREE.EquirectangularReflectionMapping;
       hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
       scene.environment=hdriEnvironmentTarget.texture;
-      scene.environmentIntensity=mobile?0.58:0.9;
+      scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
       scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
       console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
     }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
@@ -96,7 +96,7 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? 768 : 2048, mobile ? 768 : 2048);
+  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : 3072, mobile ? (mobilePerformanceTier?512:1536) : 3072);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -168,7 +168,7 @@ export function createFreshWorld(host) {
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
   grassTexture.repeat.set(90,110);
-  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
+  grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   grass.map=grassTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -213,7 +213,7 @@ export function createFreshWorld(host) {
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
-  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
+  asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   asphalt.map=asphaltTexture;
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
@@ -238,7 +238,7 @@ export function createFreshWorld(host) {
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
   concreteTexture.repeat.set(1,10);
-  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 4 : 16);
+  concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   concrete.map=concreteTexture;
   const concreteReliefTexture=concreteTexture.clone();concreteReliefTexture.colorSpace=THREE.NoColorSpace;concreteReliefTexture.needsUpdate=true;
   concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
@@ -729,7 +729,7 @@ export function createFreshWorld(host) {
   waterTexture.colorSpace=THREE.SRGBColorSpace;
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
-  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? 2 : 8);
+  waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?2:4) : 8);
   const canalMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
   canalMat.map=waterTexture;
   for(const z of [-245,735]){
@@ -2870,8 +2870,9 @@ export function createFreshWorld(host) {
   const onGraphicsChange=e=>{
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
-    renderer.shadowMap.enabled=!mobile&&activeGraphicsMode==='high';
+    renderer.shadowMap.enabled=activeGraphicsMode==='high'&&(!mobile||!mobilePerformanceTier);
     sun.castShadow=renderer.shadowMap.enabled;
+    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1536):3072,mobile?(mobilePerformanceTier?512:1536):3072);
     renderer.shadowMap.needsUpdate=true;
     resize();
   };
