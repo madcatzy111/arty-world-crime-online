@@ -3573,6 +3573,23 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const long=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','bat','katana','plank','folding_chair'].includes(id);
     const body=new THREE.Mesh(new THREE.BoxGeometry(long?.62:.34,.075,.095),id==='bat'||id==='plank'?wood:metal);body.castShadow=true;root.add(body);
     const grip=new THREE.Mesh(new THREE.BoxGeometry(.13,.13,.13),wood);grip.position.set(-.12,-.045,0);root.add(grip);
+    if(id==='folding_chair'){
+      body.visible=false;grip.visible=false;
+      const seat=new THREE.Mesh(new THREE.BoxGeometry(.42,.045,.4),wood);seat.position.y=.13;seat.castShadow=true;root.add(seat);
+      const back=new THREE.Mesh(new THREE.BoxGeometry(.42,.38,.045),wood);back.position.set(0,.34,-.17);back.castShadow=true;root.add(back);
+      for(const x of [-.17,.17])for(const z of [-.15,.15]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.012,.016,.34,8),metal);leg.position.set(x,-.04,z);leg.castShadow=true;root.add(leg);}
+      for(const x of [-.19,.19]){const support=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,.52,8),metal);support.position.set(x,.12,-.12);support.rotation.z=x*.6;root.add(support);}
+    }else if(id==='bottle'){
+      body.visible=false;grip.visible=false;
+      const glass=new THREE.MeshPhysicalMaterial({color:0x477b61,roughness:.18,transparent:true,opacity:.86});
+      const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.065,.085,.25,14),glass);bottle.rotation.z=Math.PI/2;bottle.castShadow=true;root.add(bottle);
+      const neck=new THREE.Mesh(new THREE.CylinderGeometry(.027,.035,.1,12),glass);neck.rotation.z=Math.PI/2;neck.position.x=.16;root.add(neck);
+    }else if(id==='rock'){
+      body.visible=false;grip.visible=false;
+      const stone=new THREE.Mesh(new THREE.DodecahedronGeometry(.14,1),new THREE.MeshStandardMaterial({color:0x777b77,roughness:.96}));stone.scale.set(1.2,.8,.95);stone.castShadow=true;root.add(stone);
+    }else if(id==='plank'){
+      body.scale.set(1.5,.55,.75);body.material=wood;grip.visible=false;
+    }
     const marker=new THREE.Mesh(new THREE.TorusGeometry(.32,.025,6,24),glow);marker.rotation.x=Math.PI/2;marker.position.y=-.12;root.add(marker);
     root.position.copy(spawnPosition||new THREE.Vector3(player.position.x+.8,player.position.y+.14,player.position.z+.5));root.rotation.y=player.rotation.y;scene.add(root);
     const record={id,ammo:Number(ammo)||0,mesh:root,created:performance.now()};weaponPickups.push(record);
