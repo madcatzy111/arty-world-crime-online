@@ -152,6 +152,7 @@ function Game() {
   const [notice, setNotice] = useState('');
   const [rainMode, setRainMode] = useState(false);
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
+  const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
   const [cameraHeading,setCameraHeading]=useState(0);
   const [cameraTurnDirection,setCameraTurnDirection]=useState('none');
   const [analogStick,setAnalogStick]=useState({x:0,y:0});
@@ -163,9 +164,11 @@ function Game() {
   useEffect(()=>{
     const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
+    const onWanted=e=>{const d=e.detail||{};setWantedState({level:Math.max(0,Math.min(5,Number(d.level)||0)),zone:d.zone||null,police:Array.isArray(d.police)?d.police:[],escaped:!!d.escaped});};
     window.addEventListener('game-map-position',onMap);
+    window.addEventListener('game-wanted-state',onWanted);
     window.addEventListener('game-camera-heading',onHeading);
-    return()=>{window.removeEventListener('game-map-position',onMap);window.removeEventListener('game-camera-heading',onHeading);};
+    return()=>{window.removeEventListener('game-wanted-state',onWanted);window.removeEventListener('game-map-position',onMap);window.removeEventListener('game-camera-heading',onHeading);};
   },[]);
   const [builderType,setBuilderType]=useState('shop');
   const [builderTopDown,setBuilderTopDown]=useState(false);
@@ -2065,13 +2068,15 @@ renderer.render(scene,camera);
         <b className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon}/></b>
         <span><strong>{activeWeapon.name}</strong><small>{activeWeapon.id==='unarmed'?'UNARMED':activeWeapon.ammo}</small></span>
       </button>
-      <div className="gta-wanted-stars" aria-label="ระดับการไล่ล่า">☆☆☆☆☆</div>
+      <div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:5},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{wantedState.level>0&&<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>}</div>
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
       <div className="map-health-edge" aria-label="พลังชีวิต"><i style={{width:'100%'}}/></div>
       <div className="map-armor-edge" aria-label="เกราะ"><i style={{height:'50%'}}/></div>
       <div className="map-grid"><i className="map-block map-block-a"/><i className="map-block map-block-b"/><i className="map-block map-block-c"/><i className="map-block map-block-d"/></div>
+       {wantedState.level>0&&wantedState.zone&&<div className="wanted-map-zone" style={{left:((wantedState.zone.x+1300)/2600*100)+"%",top:((wantedState.zone.z+1300)/2600*100)+"%",width:(wantedState.zone.radius*2/2600*100)+"%",height:(wantedState.zone.radius*2/2600*100)+"%"}}/>}
+       {wantedState.police.map((p,i)=><i key={i} className="police-map-blip" style={{left:((p.x+1300)/2600*100)+"%",top:((p.z+1300)/2600*100)+"%"}} title="ตำรวจ"/>) }
       <i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i>
       <b>N</b><small>KEHA DISTRICT</small>
     </button>
