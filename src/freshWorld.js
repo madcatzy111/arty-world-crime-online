@@ -1809,7 +1809,7 @@ export function createFreshWorld(host) {
   const npcControllers=[];
   const driveableVehicles=[];
   let activeVehicle=null;
-  let vehicleSpeed=0,vehicleLateralSpeed=0;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,lastVehicleCollisionAt=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
@@ -3114,7 +3114,7 @@ export function createFreshWorld(host) {
     const now=performance.now();lastCrimeAt=now;escapedElapsed=0;
     const previousLevel=wantedLevel;
     // Crimes accumulate heat; a single warning shot does not instantly create a full wanted star.
-    const severity=reason==='weapon-discharge'?5:reason==='assault'?12:20;
+    const severity=reason==='weapon-discharge'?5:reason==='assault'?12:reason==='police-vehicle-collision'?100:20;
     wantedHeat=Math.min(600,wantedHeat+severity);
     wantedLevel=Math.min(6,Math.floor(wantedHeat/100));
     if(wantedLevel>0){
@@ -3587,19 +3587,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const brakeHeld=!!(keys.Space||keys.KeyS);
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
-      const maxForward=12.5; // Moderate city speed, about 45 km/h at 1 unit = 1 m/s.
+      const maxForward=11.5; // Controlled urban acceleration; speed display is intentionally omitted.
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
       const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
       const changingToForward=wantsForward&&vehicleSpeed<-.35;
-      const targetSpeed=handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-5.2):wantsForward?(changingToForward?0:maxForward):0;
-      const accel=handbrake?42:brakeHeld?24:reverseRequested?(changingToReverse?20:6.2):wantsForward?(changingToForward?20:6.8):2.8;
+      const targetSpeed=handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
+      const accel=handbrake?38:brakeHeld?22:reverseRequested?(changingToReverse?17:3.6):wantsForward?(changingToForward?17:4.8):2.4;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
       const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
-      const steering=turn*(isMotorcycle?1.18:0.82)*(0.18+0.82*speedFactor)*(vehicleSpeed<-.15?-1:1);
+      const steering=turn*(isMotorcycle?1.12:0.78)*(0.2+0.8*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
@@ -3609,7 +3609,23 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
-      if(vehicleHit){vehicleSpeed=0;vehicleLateralSpeed=0;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;}
+      let trafficImpact=null;
+      if(!vehicleHit&&Math.abs(vehicleSpeed)>0.55){
+        for(const other of driveableVehicles){
+          if(!other||other===activeVehicle||!other.visible)continue;
+          const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;
+          const minimumGap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);
+          const distance=Math.hypot(dx,dz);
+          if(distance<minimumGap){trafficImpact=other;const nx=dx/(distance||1),nz=dz/(distance||1);activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;other.position.x-=nx*.22;other.position.z-=nz*.22;break;}
+        }
+      }
+      if(vehicleHit||trafficImpact){
+        const impactSpeed=Math.abs(vehicleSpeed);vehicleSpeed=impactSpeed>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impactSpeed*.12):0;vehicleLateralSpeed*=.18;
+        activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
+        if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){
+          lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');
+        }
+      }
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
       activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
       activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028,3.5,dt);
