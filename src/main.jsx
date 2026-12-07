@@ -331,7 +331,7 @@ function Game() {
     const onAmmo=e=>{const d=e.detail||{};if(!d.weapon)return;setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===d.weapon?{...x,ammo:Math.max(0,Number(d.ammo)||0)}:x)}));};
     const onPickupBlocked=e=>setHint(e.detail?.reason==='duplicate'?'มีอาวุธชนิดนี้อยู่แล้ว':'ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธหรือซื้อกระเป๋าก่อน');
     const onPickupNone=()=>setHint('ไม่มีอาวุธหรือสิ่งของอยู่ใกล้พอให้หยิบ');
-    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
+    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:id,amount:1}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
     window.addEventListener('game-weapon-pickup',onPickup);window.addEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.addEventListener('game-pickup-none',onPickupNone);window.addEventListener('game-weapon-empty',onEmpty);window.addEventListener('game-weapon-ammo',onAmmo);window.addEventListener('game-player-fire',onFire);
     return()=>{window.removeEventListener('game-weapon-pickup',onPickup);window.removeEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.removeEventListener('game-pickup-none',onPickupNone);window.removeEventListener('game-weapon-empty',onEmpty);window.removeEventListener('game-weapon-ammo',onAmmo);window.removeEventListener('game-player-fire',onFire);};
   },[]);
@@ -380,7 +380,7 @@ function Game() {
         return v;
       });
     };
-    const onDamage=e=>{const amount=Math.max(0,Math.min(100,Number(e.detail?.amount)||0));if(amount)setSurvival(v=>({...v,health:Math.max(0,v.health-amount)}));};
+    const onDamage=e=>{const amount=Math.max(0,Math.min(100,Number(e.detail?.amount)||0));if(amount){setSurvival(v=>({...v,health:Math.max(0,v.health-amount)}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{key:'hit',once:true}}));}};
     const onRest=()=>{setSurvival(v=>({...v,energy:clampStat(v.energy+24)}));setStamina(100);staminaRef.current=100;};
     window.addEventListener('game-survival-consume',onConsume);
     window.addEventListener('game-player-damage',onDamage);
@@ -1765,8 +1765,9 @@ function Game() {
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};if(d.down===false)return;
       const action=String(d.action||'').toLowerCase();
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke'};
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit'};
       if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
+      if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
     };
     const onHeroWeaponChange=e=>playHeroAction(e.detail?.weapon&&e.detail.weapon!=='unarmed'?'draw':'holster',true);
     const onHeroFire=()=>playHeroAction('fire',true);
