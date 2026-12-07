@@ -340,6 +340,17 @@ function Game() {
   useEffect(()=>{window.__artyCombatStyle={fire:skillStyle,melee:meleeStyle,kick:kickStyle};window.dispatchEvent(new CustomEvent('game-combat-style',{detail:window.__artyCombatStyle}));},[skillStyle,meleeStyle,kickStyle]);
 
   const staminaRef=useRef(stamina),staminaHideAt=useRef(0);
+  const enduranceAwardAt=useRef(0);
+  useEffect(()=>{
+    const id=window.setInterval(()=>{
+      const now=performance.now(),activelyTraining=!!(input.current?.sprint&&speedRef.current&&!drivingRef.current);
+      if(!activelyTraining||now-enduranceAwardAt.current<12000)return;
+      enduranceAwardAt.current=now;
+      setCombatSkills(v=>({...v,endurance:Math.min(300,(Number(v.endurance)||0)+.5)}));
+      window.dispatchEvent(new CustomEvent('game-endurance-progress',{detail:{amount:.5}}));
+    },1000);
+    return()=>window.clearInterval(id);
+  },[]);
   useEffect(()=>{staminaRef.current=stamina;},[stamina]);
   useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23);setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{staminaRef.current=Math.min(100,staminaRef.current+dt*13);setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
   const driveTrainingRef=useRef({x:null,z:null,at:0});
