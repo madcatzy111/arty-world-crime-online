@@ -256,7 +256,7 @@ function Game() {
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -2365,10 +2365,34 @@ renderer.render(scene,camera);
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''}`}>
       <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
+        <button className={panel==='map'?'active':''} onClick={()=>setPanel('map')}>MAP</button>
+        <button className={panel==='brief'?'active':''} onClick={()=>setPanel('brief')}>BRIEF</button>
+        <button className={panel==='stats'?'active':''} onClick={()=>setPanel('stats')}>STATS</button>
+        <button className={panel==='graphics'?'active':''} onClick={()=>setPanel('graphics')}>SETTINGS</button>
+        <button className={panel==='main'?'active':''} onClick={()=>setPanel('main')}>GAME</button>
+        <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
+      </nav>
+      {panel==='stats' && <div className="panel-content gta-stats-panel">
+        <div className="stats-profile-banner"><div className="stats-avatar">AW</div><div><small>CHARACTER STATUS</small><h3>{profile.characterName||'Arty Citizen'}</h3><span>LEVEL {profile.level||1} • {profile.job||'อิสระ'}</span></div><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>
+        <div className="stats-bars-grid">
+          <div className="stat-meter"><span>ความแข็งแรง / STAMINA</span><b>{Math.round(stamina)}%</b><i><em style={{width:stamina+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความอดทน / ENDURANCE</span><b>{Math.min(100,Math.round(combatSkills.endurance||0))}%</b><i><em style={{width:Math.min(100,combatSkills.endurance||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การยิง / SHOOTING</span><b>{Math.min(100,Math.round((combatSkills.fire||0)/2))}%</b><i><em style={{width:Math.min(100,(combatSkills.fire||0)/2)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การต่อสู้ / STRENGTH</span><b>{Math.min(100,Math.round((combatSkills.melee||0)/2))}%</b><i><em style={{width:Math.min(100,(combatSkills.melee||0)/2)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การขับขี่ / DRIVING</span><b>{Math.min(100,Math.round(profile.drivingSkill||0))}%</b><i><em style={{width:Math.min(100,profile.drivingSkill||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การบิน / FLYING</span><b>{Math.min(100,Math.round(profile.flyingSkill||0))}%</b><i><em style={{width:Math.min(100,profile.flyingSkill||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>กลั้นหายใจใต้น้ำ / LUNG CAPACITY</span><b>{Math.min(100,Math.round(profile.lungCapacity||0))}%</b><i><em style={{width:Math.min(100,profile.lungCapacity||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความเคารพ / RESPECT</span><b>{Number(profile.respect||0).toLocaleString('th-TH')}</b><i><em style={{width:Math.min(100,Number(profile.respect||0)%101)+'%'}}/></i></div>
+        </div>
+        <div className="stats-facts"><div><small>อาชีพ</small><b>{profile.job||'อิสระ'}</b></div><div><small>บ้าน</small><b>{profile.home||'ยังไม่มีบ้าน'}</b></div><div><small>ภารกิจสำเร็จ</small><b>{profile.completed||0}</b></div><div><small>ทักษะต่อย</small><b>{meleeStyle==='boxing'?'นักมวย':meleeStyle==='trained'?'ฝึกแล้ว':'พื้นฐาน'}</b></div><div><small>ทักษะยิง</small><b>{skillStyle==='dual'?'ปืนคู่':skillStyle==='military'?'ท่าทหาร':'ปกติ'}</b></div><div><small>ทักษะเตะ</small><b>{kickStyle==='taekwondo'?'เทควันโด้':'พื้นฐาน'}</b></div></div>
+        <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
+      </div>}
+      {panel==='brief' && <div className="panel-content"><div className="info-card"><b>BRIEF • บันทึกภารกิจ</b><p>{activeMission?'ภารกิจปัจจุบัน: '+activeMission:'ยังไม่มีภารกิจที่กำลังดำเนินการ'}</p><small>ภารกิจสำเร็จแล้ว {profile.completed||0} รายการ • เขตปัจจุบัน เคหะบางพลี</small></div><div className="panel-grid"><button onClick={()=>setPanel('missions')}>📋 ภารกิจทั้งหมด</button><button onClick={()=>setPanel('stats')}>📊 สถานะตัวละคร</button></div></div>}
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
         <div className="map-toolbar gta-map-toolbar"><div><b>KEHA BANG PHLI • THAILAND</b><small>LIVE CITY GRID • ถนน คลอง สะพาน ย่านชุมชน และจุดหมาย GPS</small></div><span className="map-live-pill">● LIVE GPS</span></div>
-        <DistrictMiniMap position={playerMapPosition} className="district-plan district-map-large"/>
+        <DistrictPlanMap position={playerMapPosition}/>
         <div className="gta-map-footer"><span>▲ ผู้เล่น</span><span>▰ ถนนหลัก</span><span>━ ถนนซอย</span><span>⌂ บ้าน</span><span>✚ โรงพยาบาล</span><span>▣ ร้านค้า</span><span>✦ ตำรวจ</span></div>
       </div>}
       {panel==='animations' && <div className="panel-content animation-library-panel">
