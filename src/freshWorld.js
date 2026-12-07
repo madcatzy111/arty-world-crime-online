@@ -3418,6 +3418,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       playerMixer=null;playerActions=Object.create(null);playerMixerRoot=null;activePlayerAction=null;activePlayerActionName='idle';
       activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
     }
+    avatar.userData.artyBaseY=avatar.position.y;
+    avatar.userData.artyBaseScaleY=avatar.scale.y;
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
@@ -3784,6 +3786,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
+    }
+    // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
+    // until a custom weighted version of this exact hero is exported with a skeleton.
+    if(activePlayerAvatar&&activePlayerAvatarFile==='mint/pedestrian.glb'&&!activeVehicle){
+      const moving=THREE.MathUtils.smoothstep(speed,.18,4.8);
+      const bob=Math.abs(Math.sin(walkPhase*2))*.035*moving;
+      activePlayerAvatar.position.y=(activePlayerAvatar.userData.artyBaseY||0)+bob;
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,-movementLean*.7,8,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,moving?-.025:0,7,dt);
+      const breath=1+Math.sin(worldElapsed*2.2)*.002;
+      activePlayerAvatar.scale.y=activePlayerAvatar.userData.artyBaseScaleY?activePlayerAvatar.userData.artyBaseScaleY*breath:activePlayerAvatar.scale.y;
     }
     if(fallbackAvatarGroup.visible&&!riderPoseActive&&!ragdollActive&&ragdollRecover<=0){
       const gaitBlend=THREE.MathUtils.damp(fallbackAvatarGroup.userData.gaitBlend||0,gaitAmount,10,dt);
