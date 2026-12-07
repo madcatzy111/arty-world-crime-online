@@ -136,6 +136,7 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น</span><span>🟢 7-Eleven / Big C / Lotus’s</span><span>🟠 สนามกีฬา / โรงเรียน / ตลาด / สถานีตำรวจ</span><span>🟦 คลองและสะพาน</span><span>⬛ ถนนหลักและถนนซอย</span></div>
   </div>;
 }
+function WeaponGlyph({type='pistol'}){const common={fill:'none',stroke:'currentColor',strokeWidth:2.4,strokeLinecap:'round',strokeLinejoin:'round'};return <svg className={'weapon-glyph weapon-glyph-'+type} viewBox="0 0 120 54" aria-hidden="true">{type==='fist'?<g {...common}><path d="M26 32 30 18q2-6 7-2l3 8 2-14q1-6 7-4l2 18 3-13q2-5 7-2l1 17 4-8q4-5 8 0l-2 18q-2 14-16 17H45q-13-2-19-13Z" fill="#d8a47c" stroke="#f1d1b1"/><path d="M31 31h33"/></g>:type==='bat'?<g {...common}><path d="M20 40 82 10q7-3 11 4l-62 31q-7 3-11-5Z" fill="#b98550" stroke="#e5c08d"/><path d="m18 39-7 4 5 8 8-4" fill="#333"/></g>:<g {...common}><path d="M12 22h73l8 7H50l-5 8H33l3-8H12Z" fill="#34414a" stroke="#b7c2c6"/><path d="M45 37h17l-5 13H43Z" fill="#6a4935" stroke="#b7a08a"/><path d="M81 22V15h10v7M18 22v-5h9v5"/><path d="M54 20h19" stroke="#d8b46b"/> {type==='rifle'||type==='smg'?<><path d="M85 25h25v4H85M94 29v7h-8v-7"/><path d="M25 17h48"/></>:type==='shotgun'?<><path d="M84 21h29v5H84M92 26v10h-7V26"/><path d="M20 19h62"/></>:<path d="M81 23h21v4H81"/>}</g>}</svg>;}
 function Game() {
   const mountRef = useRef(null);
   const [hint, setHint] = useState('ยินดีต้อนรับสู่ประเทศไทย');
@@ -157,7 +158,7 @@ function Game() {
   const analogPointer=useRef(null);
   const [weaponWheelOpen,setWeaponWheelOpen]=useState(false);
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
-  const weaponCatalog=[{id:'unarmed',name:'มือเปล่า',icon:'✊',ammo:'-'},{id:'pistol',name:'ปืนพก',icon:'🔫',ammo:'20 / 80'},{id:'smg',name:'ปืนกลมือ',icon:'▰',ammo:'30 / 120'},{id:'rifle',name:'ปืนไรเฟิล',icon:'🎯',ammo:'30 / 180'},{id:'shotgun',name:'ลูกซอง',icon:'▤',ammo:'8 / 32'}];
+  const weaponCatalog=[{id:'unarmed',name:'มือเปล่า',icon:'fist',ammo:'-'},{id:'pistol',name:'ปืนพก',icon:'pistol',ammo:'20 / 80'},{id:'smg',name:'ปืนกลมือ',icon:'smg',ammo:'30 / 120'},{id:'rifle',name:'ปืนไรเฟิล',icon:'rifle',ammo:'30 / 180'},{id:'shotgun',name:'ลูกซอง',icon:'shotgun',ammo:'8 / 32'},{id:'bat',name:'ไม้เบสบอล',icon:'bat',ammo:'-'}];
   const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
   useEffect(()=>{
     const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
@@ -2060,17 +2061,17 @@ renderer.render(scene,camera);
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
     <div className="gta-top-right">
-      <div className="gta-wanted-stars" aria-label="ระดับการไล่ล่า">☆☆☆☆☆</div>
       <button className="weapon-hud" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label="เลือกอาวุธ">
-        <b>{activeWeapon.icon}</b>
+        <b className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon}/></b>
         <span><strong>{activeWeapon.name}</strong><small>{activeWeapon.id==='unarmed'?'UNARMED':activeWeapon.ammo}</small></span>
       </button>
+      <div className="gta-wanted-stars" aria-label="ระดับการไล่ล่า">☆☆☆☆☆</div>
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
       <div className="map-health-edge" aria-label="พลังชีวิต"><i style={{width:'100%'}}/></div>
       <div className="map-armor-edge" aria-label="เกราะ"><i style={{height:'50%'}}/></div>
-      <div className="map-grid"/>
+      <div className="map-grid"><i className="map-block map-block-a"/><i className="map-block map-block-b"/><i className="map-block map-block-c"/><i className="map-block map-block-d"/></div>
       <i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i>
       <b>N</b><small>KEHA DISTRICT</small>
     </button>
@@ -2085,7 +2086,7 @@ renderer.render(scene,camera);
         {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>}
       </div>
     </div>
-    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b>{w.icon}</b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
+    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b className="weapon-wheel-model"><WeaponGlyph type={w.icon}/></b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
