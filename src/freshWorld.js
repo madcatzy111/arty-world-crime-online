@@ -44,7 +44,7 @@ export function createFreshWorld(host) {
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.04; // Preserve highlight detail while keeping a cinematic, less washed-out image.
   // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
   const pmremGenerator=new THREE.PMREMGenerator(renderer);
   pmremGenerator.compileEquirectangularShader();
@@ -91,9 +91,9 @@ export function createFreshWorld(host) {
     cloud.userData.drift=1.1+(i%4)*0.22;
     scene.add(cloud);cloudGroups.push(cloud);
   }
-  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.55));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.32));
-  const sun = new THREE.DirectionalLight(0xfff0d9, 2.05);
+  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.34));
+  scene.add(new THREE.AmbientLight(0xffffff, 0.22));
+  const sun = new THREE.DirectionalLight(0xfff0d9, 2.18);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
   sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : 3072, mobile ? (mobilePerformanceTier?512:1536) : 3072);
