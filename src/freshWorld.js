@@ -2364,7 +2364,7 @@ export function createFreshWorld(host) {
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Keep the procedural hero as a safe first-frame fallback when no asset is configured.
-    const heroFile=window.__artyProfile?.characterAsset||'procedural-arty-hero';
+    const heroFile=window.__artyProfile?.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
