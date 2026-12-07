@@ -169,7 +169,7 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
+function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
   const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
@@ -179,7 +179,7 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
     <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
     <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
     {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
@@ -222,9 +222,23 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
       <circle r="25" fill="#35d9ff" fillOpacity=".24" stroke="#b7f5ff" strokeWidth="2"/>
       <path d="M0 -25L15 16L0 9L-15 16Z" fill="#f7fbff" stroke="#087b9d" strokeWidth="4"/>
     </g>
-  </svg>;
+  </svg></div>;
 }
-function WeaponGlyph({type='pistol'}){
+function WeaponGlyph({type='pistol',weaponId=''}){
+  const previewMap={colt:'pistol.png',glock17:'pistol.png',eagle:'pistol.png',revolver38:'revolver.png',uzi:'uzi.png',mini_uzi:'uzi-long.png',mp5:'submachinegun.png',ak47:'assault-rifle-a.png',m4a1:'assault-rifle-b.png',m16:'assault-rifle-a.png',shotgun:'shotgun.png',combat_shotgun:'combat-shotgun.png',sniper:'sniper-rifle.png',rpg:'rocket-launcher.png',grenade:'grenade.png',flashbang:'flashbang.png',knife:'knife.png',minigun:'machinegun.png'};
+  if(previewMap[weaponId])return <img className="weapon-glyph weapon-glyph-preview" src={import.meta.env.BASE_URL+'assets/models/weapons/previews/'+previewMap[weaponId]} alt={weaponId} loading="lazy"/>;
+  if(type==='chair')return <span className="weapon-object-glyph">🪑</span>;
+  if(type==='bottle')return <span className="weapon-object-glyph">🍾</span>;
+  if(type==='rock')return <span className="weapon-object-glyph">🪨</span>;
+  if(type==='plank')return <span className="weapon-object-glyph">🪵</span>;
+  if(type==='knife'||type==='katana')return <svg className="weapon-glyph weapon-glyph-blade" viewBox="0 0 150 72" aria-hidden="true"><path d={type==='katana'?"M12 54 125 9 139 14 25 60Z":"M18 53 78 15 115 12 85 34 28 61Z"} fill="#cbd4d8" stroke="#f4f7f8" strokeWidth="2"/><path d="M13 50 28 62 20 68 5 56Z" fill="#6e4832" stroke="#d2a27a" strokeWidth="2"/><path d="M24 46 32 57" stroke="#e7c08d" strokeWidth="3"/></svg>;
+  if(type==='knuckles')return <svg className="weapon-glyph" viewBox="0 0 120 72" aria-hidden="true"><path d="M17 27H103V49H17Z" fill="#aeb8bd" stroke="#edf1f2" strokeWidth="3"/>{[0,1,2,3].map(i=><circle key={i} cx={28+i*21} cy="26" r="10" fill="#77838a" stroke="#e6ecee" strokeWidth="3"/>)}<path d="M23 50H97L88 62H32Z" fill="#58636a"/></svg>;
+  if(type==='grenade'||type==='flash')return <svg className="weapon-glyph" viewBox="0 0 120 72" aria-hidden="true"><rect x="35" y="15" width="50" height="46" rx="15" fill={type==='grenade'?"#586d4b":"#aeb9bd"} stroke="#eef3f4" strokeWidth="3"/>{Array.from({length:5},(_,i)=><path key={i} d={'M'+(37+i*11)+' 18v40'} stroke="#28343a" strokeWidth="3" opacity=".65"/>)}<path d="M48 14V7H73V14M73 7 84 2" fill="none" stroke="#c5ced2" strokeWidth="5"/></svg>;
+  if(type==='molotov')return <svg className="weapon-glyph" viewBox="0 0 120 72" aria-hidden="true"><path d="M42 22H78L83 59Q60 68 37 59Z" fill="#64824e" stroke="#d7e3d1" strokeWidth="3"/><path d="M48 22V11H72V22" fill="#98633c" stroke="#d4b28c" strokeWidth="3"/><path d="M60 9Q47 -2 58 -9Q65 2 60 9" fill="#ffb34b" stroke="#ffdf87" strokeWidth="2"/></svg>;
+  if(type==='revolver')return <svg className="weapon-glyph" viewBox="0 0 150 72" aria-hidden="true"><path d="M20 24H89L107 31 89 41H20Z" fill="#6f777c" stroke="#dce2e5" strokeWidth="3"/><circle cx="66" cy="31" r="13" fill="#343c42" stroke="#cbd4d8" strokeWidth="3"/><path d="M37 40 55 43 49 65 29 61Z" fill="#5b4635" stroke="#c9a47e" strokeWidth="2"/><path d="M105 27H140V33H105Z" fill="#aeb9bd"/></svg>;
+  if(type==='sniper')return <svg className="weapon-glyph" viewBox="0 0 150 72" aria-hidden="true"><path d="M6 27H142V35H6Z" fill="#41494d" stroke="#c6d0d3" strokeWidth="2"/><path d="M32 35 48 35 44 59 29 59Z" fill="#6b5239"/><path d="M61 18H98V27H61Z" fill="#252c31" stroke="#c3cdd0" strokeWidth="2"/><path d="M72 10H87V18H72Z" fill="#667278" stroke="#d4dcdf" strokeWidth="2"/><path d="M122 24H149V29H122Z" fill="#c0c9cc"/></svg>;
+  if(type==='launcher')return <svg className="weapon-glyph" viewBox="0 0 150 72" aria-hidden="true"><path d="M9 22H128V48H9Z" fill="#6d7775" stroke="#d4dcda" strokeWidth="3"/><path d="M22 22 8 11H39L51 22M32 48 22 65H44L57 48" fill="#3e4948" stroke="#aeb9b6" strokeWidth="2"/><path d="M119 18 145 35 119 52Z" fill="#343c3d" stroke="#c8d1d0" strokeWidth="2"/></svg>;
+  if(type==='minigun')return <svg className="weapon-glyph" viewBox="0 0 150 72" aria-hidden="true"><path d="M20 24H91V47H20Z" fill="#343c42" stroke="#cbd3d7" strokeWidth="2"/>{[0,1,2,3,4,5].map(i=><path key={i} d={'M'+(88+Math.cos(i*Math.PI/3)*9)+' '+(34+Math.sin(i*Math.PI/3)*9)+'L145 '+(34+Math.sin(i*Math.PI/3)*9)} stroke="#aeb8bd" strokeWidth="4" strokeLinecap="round"/>)}<path d="M38 47 31 65H51L59 47" fill="#6a5039"/></svg>;
   if(type==='fist')return <svg className="weapon-glyph weapon-glyph-fist" viewBox="0 0 120 72" aria-hidden="true"><path d="M23 38 27 20Q29 11 37 14L42 29 44 10Q46 2 54 5L57 29 61 11Q65 4 72 10L72 30 79 19Q85 13 91 20L89 43Q86 60 68 64L47 65Q30 62 23 49Z" fill="#d9a27b" stroke="#f2c9a6" strokeWidth="2.5"/><path d="M30 40Q47 36 67 40M37 51Q54 56 72 50" fill="none" stroke="#9d654d" strokeWidth="2.2" strokeLinecap="round"/><path d="M25 48 18 55 26 63 35 56" fill="#bd825f" stroke="#f2c9a6" strokeWidth="2"/></svg>;
   if(type==='bat')return <svg className="weapon-glyph weapon-glyph-bat" viewBox="0 0 120 72" aria-hidden="true"><path d="M14 55 25 43 89 8Q98 4 103 12L108 20Q110 25 102 30L36 61Q23 68 14 55Z" fill="#b8793d" stroke="#f0c48a" strokeWidth="2.5"/><path d="m17 54 10-12 10 16-12 9Z" fill="#34383c" stroke="#aeb4b6" strokeWidth="2"/><path d="M87 10 102 30M77 15 91 35" stroke="#e6b77a" strokeWidth="2" opacity=".8"/></svg>;
   const rifle=type==='rifle',smg=type==='smg',shotgun=type==='shotgun';
@@ -239,8 +253,10 @@ function Game() {
   const [speed, setSpeed] = useState(false);
   const [driving, setDriving] = useState(false);
   const [panel, setPanel] = useState('');
+  const [cashHudVisible,setCashHudVisible]=useState(false);
+  const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -254,9 +270,74 @@ function Game() {
   const [analogStick,setAnalogStick]=useState({x:0,y:0});
   const analogPointer=useRef(null);
   const [weaponWheelOpen,setWeaponWheelOpen]=useState(false);
+  const [stamina,setStamina]=useState(100);
+  const [staminaVisible,setStaminaVisible]=useState(false);
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
-  const weaponCatalog=[{id:'unarmed',name:'มือเปล่า',icon:'fist',ammo:'-'},{id:'pistol',name:'ปืนพก',icon:'pistol',ammo:'20 / 80'},{id:'smg',name:'ปืนกลมือ',icon:'smg',ammo:'30 / 120'},{id:'rifle',name:'ปืนไรเฟิล',icon:'rifle',ammo:'30 / 180'},{id:'shotgun',name:'ลูกซอง',icon:'shotgun',ammo:'8 / 32'},{id:'bat',name:'ไม้เบสบอล',icon:'bat',ammo:'-'}];
+  const [weaponInventory,setWeaponInventory]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('arty-weapon-inventory')||'null');return Array.isArray(v?.items)?v:{items:[{id:'unarmed',ammo:null}],bag:false};}catch{return {items:[{id:'unarmed',ammo:null}],bag:false};}});
+  const [weaponShopOpen,setWeaponShopOpen]=useState(false);
+  const [weaponPage,setWeaponPage]=useState(0);
+  const [trainingOpen,setTrainingOpen]=useState(false);
+  const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"sidearm":0,"melee":0,"kick":0}');}catch{return {fire:0,sidearm:0,melee:0,kick:0};}});
+  const weaponCatalog=[
+    {id:'unarmed',name:'หมัดเปล่า',icon:'fist',ammo:'∞',kind:'melee'},
+    {id:'knife',name:'มีด',icon:'knife',ammo:'-',kind:'melee'},
+    {id:'bat',name:'ไม้เบสบอล',icon:'bat',ammo:'-',kind:'melee'},
+    {id:'folding_chair',name:'เก้าอี้พับ',icon:'chair',ammo:'-',kind:'melee'},
+    {id:'plank',name:'ไม้หน้าสาม',icon:'plank',ammo:'-',kind:'melee'},
+    {id:'bottle',name:'ขวดแก้ว',icon:'bottle',ammo:'1',kind:'throwable'},
+    {id:'rock',name:'ก้อนหิน',icon:'rock',ammo:'1',kind:'throwable'},
+    {id:'katana',name:'มีดซามูไร',icon:'katana',ammo:'-',kind:'melee'},
+    {id:'knuckles',name:'สนับมือ',icon:'knuckles',ammo:'-',kind:'melee'},
+    {id:'colt',name:'Colt',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
+    {id:'glock17',name:'Glock 17',icon:'pistol',ammo:'17 / 85',kind:'sidearm'},
+    {id:'revolver38',name:'ลูกโม่ .38',icon:'revolver',ammo:'6 / 36',kind:'sidearm'},
+    {id:'uzi',name:'Uzi',icon:'smg',ammo:'32 / 128',kind:'smg'},
+    {id:'mp5',name:'MP5',icon:'smg',ammo:'30 / 150',kind:'smg'},
+    {id:'mini_uzi',name:'Mini Uzi',icon:'smg',ammo:'20 / 120',kind:'smg'},
+    {id:'ak47',name:'AK-47',icon:'rifle',ammo:'30 / 180',kind:'rifle'},
+    {id:'m4a1',name:'M4A1',icon:'rifle',ammo:'30 / 180',kind:'rifle'},
+    {id:'m16',name:'M16',icon:'rifle',ammo:'30 / 180',kind:'rifle'},
+    {id:'shotgun',name:'Shotgun',icon:'shotgun',ammo:'8 / 40',kind:'shotgun'},
+    {id:'combat_shotgun',name:'Combat Shotgun',icon:'shotgun',ammo:'10 / 50',kind:'shotgun'},
+    {id:'sniper',name:'Sniper',icon:'sniper',ammo:'5 / 25',kind:'rifle'},
+    {id:'rpg',name:'RPG',icon:'launcher',ammo:'1 / 5',kind:'heavy'},
+    {id:'grenade',name:'ระเบิดมือ',icon:'grenade',ammo:'3',kind:'throwable'},
+    {id:'flashbang',name:'ระเบิดแฟลช',icon:'flash',ammo:'3',kind:'throwable'},
+    {id:'molotov',name:'ระเบิดขวด',icon:'molotov',ammo:'3',kind:'throwable'},
+    {id:'eagle',name:'Desert Eagle',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
+    {id:'minigun',name:'Minigun',icon:'minigun',ammo:'200 / 600',kind:'heavy'}
+  ];
+  const weaponPrices={knife:250,bat:180,folding_chair:220,plank:80,bottle:20,rock:50,katana:1800,knuckles:350,colt:950,glock17:1250,revolver38:850,uzi:2200,mp5:3200,mini_uzi:1900,ak47:4200,m4a1:4800,m16:4500,shotgun:1900,combat_shotgun:2600,sniper:6500,rpg:12000,grenade:300,flashbang:350,molotov:250,eagle:2800,minigun:18000};
+  const weaponCapacity=weaponInventory.bag?8:4;
+  const ownedWeapons=weaponInventory.items||[{id:'unarmed',ammo:null}];
   const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
+  const weaponPageItems=Array.from({length:weaponCapacity},(_,i)=>ownedWeapons[i]||null);
+  const inventoryAmmo=Object.fromEntries(ownedWeapons.filter(x=>x.id!=='unarmed').map(x=>[x.id,x.ammo]));
+  const skillStyle=(combatSkills.sidearm||0)>=200?'dual':combatSkills.fire>=100?'military':'normal';
+  const meleeStyle=combatSkills.melee>=120?'boxing':combatSkills.melee>=60?'trained':'normal';
+  const kickStyle=combatSkills.kick>=100?'taekwondo':'normal';
+  useEffect(()=>{try{localStorage.setItem('arty-combat-skills',JSON.stringify(combatSkills));}catch{}},[combatSkills]);
+  useEffect(()=>{
+    try{localStorage.setItem('arty-weapon-inventory',JSON.stringify(weaponInventory));}catch{}
+    window.__artyWeaponInventory={items:weaponInventory.items.map(x=>x.id),ammo:Object.fromEntries(weaponInventory.items.filter(x=>x.id!=='unarmed').map(x=>[x.id,x.ammo])),selected:selectedWeapon,bag:!!weaponInventory.bag};
+  },[weaponInventory,selectedWeapon]);
+  useEffect(()=>{
+    const onPickup=e=>{const id=String(e.detail?.weapon||'');const def=weaponCatalog.find(w=>w.id===id);if(!def||id==='unarmed')return;const inv=window.__artyWeaponInventory||{};if((inv.items||[]).includes(id)){setHint('มีอาวุธชนิดนี้อยู่แล้ว');return;}if((inv.items||[]).length>=(inv.bag?8:4)){setHint('ช่องเก็บอาวุธเต็ม ต้องทิ้งอาวุธหรือซื้อกระเป๋า');return;}const ammo=def.kind==='melee'?null:Object.prototype.hasOwnProperty.call(e.detail||{},'ammo')?Math.max(0,Number(e.detail.ammo)||0):({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1);setWeaponInventory(v=>v.items.some(x=>x.id===id)||v.items.length>=(v.bag?8:4)?v:{...v,items:[...v.items,{id,ammo}]});setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setHint('เก็บ '+def.name+' แล้ว');};
+    const onEmpty=e=>{const id=e.detail?.weapon;const item=(window.__artyWeaponInventory?.items||[]).includes(id);if(item)window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo:0}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==id)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('กระสุนหมด • ทิ้ง '+(weaponCatalog.find(w=>w.id===id)?.name||'อาวุธ')+' แล้ว');};
+    const onAmmo=e=>{const d=e.detail||{};if(!d.weapon)return;setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===d.weapon?{...x,ammo:Math.max(0,Number(d.ammo)||0)}:x)}));};
+    const onPickupBlocked=e=>setHint(e.detail?.reason==='duplicate'?'มีอาวุธชนิดนี้อยู่แล้ว':'ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธหรือซื้อกระเป๋าก่อน');
+    const onPickupNone=()=>setHint('ไม่มีอาวุธหรือสิ่งของอยู่ใกล้พอให้หยิบ');
+    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
+    window.addEventListener('game-weapon-pickup',onPickup);window.addEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.addEventListener('game-pickup-none',onPickupNone);window.addEventListener('game-weapon-empty',onEmpty);window.addEventListener('game-weapon-ammo',onAmmo);window.addEventListener('game-player-fire',onFire);
+    return()=>{window.removeEventListener('game-weapon-pickup',onPickup);window.removeEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.removeEventListener('game-pickup-none',onPickupNone);window.removeEventListener('game-weapon-empty',onEmpty);window.removeEventListener('game-weapon-ammo',onAmmo);window.removeEventListener('game-player-fire',onFire);};
+  },[]);
+
+  useEffect(()=>{const onProgress=e=>{const d=e.detail||{};setCombatSkills(v=>({...v,[d.kind]:Math.min(300,(v[d.kind]||0)+(Number(d.amount)||1)),...(d.kind==='fire'&&['colt','glock17','revolver38','eagle'].includes(d.weapon)?{sidearm:Math.min(300,(v.sidearm||0)+(Number(d.amount)||1))}:{})}));};window.addEventListener('game-combat-progress',onProgress);return()=>window.removeEventListener('game-combat-progress',onProgress);},[]);
+  useEffect(()=>{window.__artyCombatStyle={fire:skillStyle,melee:meleeStyle,kick:kickStyle};window.dispatchEvent(new CustomEvent('game-combat-style',{detail:window.__artyCombatStyle}));},[skillStyle,meleeStyle,kickStyle]);
+
+  const staminaRef=useRef(stamina),staminaHideAt=useRef(0);
+  useEffect(()=>{staminaRef.current=stamina;},[stamina]);
+  useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23);setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{staminaRef.current=Math.min(100,staminaRef.current+dt*13);setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
   useEffect(()=>{
     const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
@@ -280,6 +361,9 @@ function Game() {
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.__artyGraphicsMode=graphicsMode;window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} window.__artyProfile=profile; window.dispatchEvent(new CustomEvent('game-profile-change',{detail:profile})); }, [profile]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  const previousCash=useRef(profile.cash);
+  useEffect(()=>{if(previousCash.current!==profile.cash){previousCash.current=profile.cash;setCashHudVisible(true);if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);cashHudTimer.current=window.setTimeout(()=>setCashHudVisible(false),4200);}return()=>{if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);};},[profile.cash]);
+
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
   const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
   const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color,characterAsset:''});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
@@ -2201,7 +2285,7 @@ renderer.render(scene,camera);
   // Pointer capture keeps each mobile control active during multi-touch gestures.
   const emitFreshInput=(key,down)=>window.dispatchEvent(new CustomEvent('game-fresh-input',{detail:{key,down}}));
   const emitFreshAction=(action,down=true)=>window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action,down}}));
-  const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);emitFreshAction(action,true);};
+  const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,true);};
@@ -2209,11 +2293,14 @@ renderer.render(scene,camera);
   const startAnalog=e=>{e.preventDefault();e.stopPropagation();analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
-  const chooseWeapon=id=>{setSelectedWeapon(id);setWeaponWheelOpen(false);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));};
+  const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);};
+  const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
+  const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
+  const dropWeapon=()=>{if(selectedWeapon==='unarmed'){setHint('เลือกอาวุธที่ต้องการทิ้งก่อน');return;}const item=ownedWeapons.find(x=>x.id===selectedWeapon);if(!item)return;window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:item.id,ammo:item.ammo}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==selectedWeapon)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('ทิ้ง '+(weaponCatalog.find(w=>w.id===item.id)?.name||'อาวุธ')+' แล้ว');};
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
   const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
-  const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
+  const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);window.dispatchEvent(new Event('game-stamina-use'));setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
   const releaseRun=e=>{e.preventDefault();e.stopPropagation();setSpeed(false);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:false}}));};
   // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
   useEffect(()=>{
@@ -2239,33 +2326,72 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
+    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น"><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
+    <div className="minimap-steering-controls">{driving&&<><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀</button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶</button></>}</div>
+    {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
-      <button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
-        <WeaponGlyph type={activeWeapon.icon}/>
-        <small>{activeWeapon.id==='unarmed'?'FIST':activeWeapon.id==='bat'?'MELEE':'WEAPON'}</small>
-      </button>
+      {cashHudVisible&&selectedWeapon!=='unarmed'&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
+      {selectedWeapon!=='unarmed'&&<button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
+        <WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>
+        <small>{activeWeapon.name}</small>
+      </button>}
       <div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}{wantedState.level>0&&<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>}</div>
-      <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
+      <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
     </div>
     <div className="mobile-controls gta-controls">
-      {driving?<div className="direction-pad vehicle-steering-controls"><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀<small>LEFT</small></button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶<small>RIGHT</small></button></div>:<div className="direction-pad">
+      {!driving&&<div className="direction-pad">
         <div className="analog-pad" onPointerDown={startAnalog} onPointerMove={moveAnalog} onPointerUp={stopAnalog} onPointerCancel={stopAnalog} onLostPointerCapture={stopAnalog} aria-label="Move: ลากนิ้วตามทิศที่ต้องการเดิน">
           <div className="analog-ring"><i className="analog-knob" style={{transform:`translate(calc(-50% + ${analogStick.x*34}px),calc(-50% + ${analogStick.y*34}px))`}}/></div><small>MOVE</small>
         </div>
       </div>}
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
         {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<>
-          <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'punch':'fire',e)}><span>{activeWeapon.id==='unarmed'?<WeaponGlyph type="fist"/>:activeWeapon.id==='bat'?<WeaponGlyph type="bat"/>:<WeaponGlyph type={activeWeapon.icon}/>}</span><small>{activeWeapon.id==='unarmed'||activeWeapon.id==='bat'?'ATTACK':'FIRE'}</small></button>
+          <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>
           <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
+          <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
+          <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
           <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
         </>}
       </div>
     </div>
-    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b className="weapon-wheel-model"><WeaponGlyph type={w.icon}/></b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
+    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}><section className="weapon-wheel weapon-wheel-expanded weapon-inventory-wheel" onClick={e=>e.stopPropagation()}>
+      <header className="weapon-wheel-head"><b>WEAPON WHEEL • {ownedWeapons.length}/{weaponCapacity}</b><span>{weaponInventory.bag?'BAG EQUIPPED':'NO WEAPON BAG'}</span></header>
+      <nav className="inventory-tabs"><button className={!weaponShopOpen&&!trainingOpen?'active':''} onClick={()=>{setWeaponShopOpen(false);setTrainingOpen(false);}}>คลังอาวุธ</button><button className={weaponShopOpen?'active':''} onClick={()=>{setWeaponShopOpen(true);setTrainingOpen(false);}}>ร้านค้า</button><button className={trainingOpen?'active':''} onClick={()=>{setTrainingOpen(true);setWeaponShopOpen(false);}}>ฝึกทักษะ</button></nav>
+      {trainingOpen?<div className="combat-training"><h3>COMBAT TRAINING</h3><p>ฝึกจากการใช้งานจริงเพื่อปลดล็อกท่าทางใหม่</p><div><b>การยิง</b><span>ยิงรวม {combatSkills.fire}/100 • ปืนพก {combatSkills.sidearm||0}/200 • {skillStyle==='dual'?'ยิงคู่ปลดล็อกแล้ว':skillStyle==='military'?'ท่ายิงทหารปลดล็อกแล้ว':'ฝึกต่อเพื่อปลดล็อกท่ายิงทหาร'}</span><i><em style={{width:Math.min(100,combatSkills.fire)+'%'}}/></i></div><div><b>การต่อย</b><span>{combatSkills.melee}/120 • {meleeStyle==='boxing'?'ท่านักมวยปลดล็อกแล้ว':meleeStyle==='trained'?'พื้นฐานนักมวยผ่านแล้ว':'ฝึกต่อยเพื่อพัฒนาทักษะ'}</span><i><em style={{width:Math.min(100,combatSkills.melee/1.2)+'%'}}/></i></div><div><b>การเตะ</b><span>{combatSkills.kick}/100 • {kickStyle==='taekwondo'?'ท่าเทควันโดปลดล็อกแล้ว':'ฝึกเตะเพื่อปลดล็อกเทควันโด'}</span><i><em style={{width:combatSkills.kick+'%'}}/></i></div><small>ท่ายิง: ปกติ → ทหารเมื่อฝึกครบ 100 → ยิงคู่เมื่อครบ 200 (ปืนพก) • ท่าต่อย: นักมวย 60 • เทควันโด 100</small></div>
+      :weaponShopOpen?<div className="weapon-shop-list"><div className="weapon-bag-offer"><div><b>กระเป๋าเก็บอาวุธ</b><small>เพิ่มความจุจาก 4 เป็น 8 ช่อง</small></div><button disabled={weaponInventory.bag||profile.cash<2500} onClick={buyWeaponBag}>{weaponInventory.bag?'ซื้อแล้ว':'ซื้อ ฿2,500'}</button></div><div className="weapon-shop-grid">{weaponCatalog.filter(w=>w.id!=='unarmed'&&!ownedWeapons.some(x=>x.id===w.id)).map(w=><button key={w.id} onClick={()=>buyWeapon(w.id)} disabled={ownedWeapons.length>=weaponCapacity||profile.cash<(weaponPrices[w.id]||500)}><WeaponGlyph type={w.icon} weaponId={w.id}/><span>{w.name}</span><b>฿{(weaponPrices[w.id]||500).toLocaleString('th-TH')}</b></button>)}</div></div>
+      :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
+      <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''}`}>
       <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
+      <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
+        <button className={panel==='map'?'active':''} onClick={()=>setPanel('map')}>MAP</button>
+        <button className={panel==='brief'?'active':''} onClick={()=>setPanel('brief')}>BRIEF</button>
+        <button className={panel==='stats'?'active':''} onClick={()=>setPanel('stats')}>STATS</button>
+        <button className={panel==='graphics'?'active':''} onClick={()=>setPanel('graphics')}>SETTINGS</button>
+        <button className={panel==='main'?'active':''} onClick={()=>setPanel('main')}>GAME</button>
+        <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
+      </nav>
+      {panel==='stats' && <div className="panel-content gta-stats-panel">
+        <div className="stats-profile-banner"><div className="stats-avatar">AW</div><div><small>CHARACTER STATUS</small><h3>{profile.characterName||'Arty Citizen'}</h3><span>LEVEL {profile.level||1} • {profile.job||'อิสระ'}</span></div><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>
+        <div className="stats-bars-grid">
+          <div className="stat-meter"><span>ความแข็งแรง / STAMINA</span><b>{Math.round(stamina)}%</b><i><em style={{width:stamina+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความอดทน / ENDURANCE</span><b>{Math.min(100,Math.round(combatSkills.endurance||0))}%</b><i><em style={{width:Math.min(100,combatSkills.endurance||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การยิง / SHOOTING</span><b>{Math.min(100,Math.round((combatSkills.fire||0)/2))}%</b><i><em style={{width:Math.min(100,(combatSkills.fire||0)/2)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การต่อสู้ / STRENGTH</span><b>{Math.min(100,Math.round((combatSkills.melee||0)/2))}%</b><i><em style={{width:Math.min(100,(combatSkills.melee||0)/2)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การขับขี่ / DRIVING</span><b>{Math.min(100,Math.round(profile.drivingSkill||0))}%</b><i><em style={{width:Math.min(100,profile.drivingSkill||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>การบิน / FLYING</span><b>{Math.min(100,Math.round(profile.flyingSkill||0))}%</b><i><em style={{width:Math.min(100,profile.flyingSkill||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>กลั้นหายใจใต้น้ำ / LUNG CAPACITY</span><b>{Math.min(100,Math.round(profile.lungCapacity||0))}%</b><i><em style={{width:Math.min(100,profile.lungCapacity||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความฟิต / FITNESS</span><b>{Math.min(100,Math.round(profile.fitness||0))}%</b><i><em style={{width:Math.min(100,profile.fitness||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความอึด / ENDURANCE</span><b>{Math.min(100,Math.round(profile.endurance||combatSkills.endurance||0))}%</b><i><em style={{width:Math.min(100,profile.endurance||combatSkills.endurance||0)+'%'}}/></i></div>
+          <div className="stat-meter"><span>ความเคารพ / RESPECT</span><b>{Number(profile.respect||0).toLocaleString('th-TH')}</b><i><em style={{width:Math.min(100,Number(profile.respect||0)%101)+'%'}}/></i></div>
+        </div>
+        <div className="stats-facts"><div><small>อาชีพ</small><b>{profile.job||'อิสระ'}</b></div><div><small>บ้าน</small><b>{profile.home||'ยังไม่มีบ้าน'}</b></div><div><small>ภารกิจสำเร็จ</small><b>{profile.completed||0}</b></div><div><small>ทักษะต่อย</small><b>{meleeStyle==='boxing'?'นักมวย':meleeStyle==='trained'?'ฝึกแล้ว':'พื้นฐาน'}</b></div><div><small>ทักษะยิง</small><b>{skillStyle==='dual'?'ปืนคู่':skillStyle==='military'?'ท่าทหาร':'ปกติ'}</b></div><div><small>ทักษะเตะ</small><b>{kickStyle==='taekwondo'?'เทควันโด้':'พื้นฐาน'}</b></div></div>
+        <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
+      </div>}
+      {panel==='brief' && <div className="panel-content"><div className="info-card"><b>BRIEF • บันทึกภารกิจ</b><p>{activeMission?'ภารกิจปัจจุบัน: '+activeMission:'ยังไม่มีภารกิจที่กำลังดำเนินการ'}</p><small>ภารกิจสำเร็จแล้ว {profile.completed||0} รายการ • เขตปัจจุบัน เคหะบางพลี</small></div><div className="panel-grid"><button onClick={()=>setPanel('missions')}>📋 ภารกิจทั้งหมด</button><button onClick={()=>setPanel('stats')}>📊 สถานะตัวละคร</button></div></div>}
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
         <div className="map-toolbar gta-map-toolbar"><div><b>KEHA BANG PHLI • THAILAND</b><small>LIVE CITY GRID • ถนน คลอง สะพาน ย่านชุมชน และจุดหมาย GPS</small></div><span className="map-live-pill">● LIVE GPS</span></div>

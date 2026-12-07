@@ -1,7 +1,7 @@
 name: Build game client
 
 concurrency:
-  group: game-preview-publish-${{ github.event.pull_request.number || github.ref }}
+  group: game-preview-publish-${{ github.event.pull_request.number || github.sha }}
   cancel-in-progress: true
 
 on:
@@ -58,6 +58,61 @@ jobs:
           for name in k-car-sedan k-car-taxi k-car-police k-car-suv k-car-delivery; do
             download_cc0 "assets/vehicles/$name.glb" "vehicles/$name.glb"
           done
+      - name: Download verified CC0 3D weapon GLB assets
+        run: |
+          set -euo pipefail
+          base="https://raw.githubusercontent.com/Touhid-HZ/shooter-asset-library/main"
+          root="source/public/assets/models/weapons"
+          mkdir -p "$root"
+          download_weapon() {
+            src="$1"; dest="$2"
+            curl -fL --retry 3 --retry-delay 2 "$base/assets/weapons/$src" -o "$root/$dest"
+            test -s "$root/$dest"
+            test "$(od -An -tx1 -N4 "$root/$dest" | tr -d '[:space:]')" = "676c5446"
+            echo "Verified CC0 weapon GLB: $dest ($(stat -c%s "$root/$dest") bytes)"
+          }
+          download_weapon k-weapon-pistol.glb pistol.glb
+          download_weapon k-weapon-uzi.glb uzi.glb
+          download_weapon k-weapon-uzilong.glb uzi-long.glb
+          download_weapon k-weapon-shotgun.glb shotgun.glb
+          download_weapon k-weapon-sniper.glb sniper.glb
+          download_weapon k-weapon-machinegun.glb machinegun.glb
+          download_weapon k-weapon-grenade.glb grenade.glb
+          download_weapon k-weapon-grenadeflash.glb flashbang.glb
+          download_weapon k-weapon-knife-sharp.glb knife.glb
+          download_weapon k-weapon-rocketlauncher.glb rocket-launcher.glb
+          download_weapon k-weapon-flamethrower-long.glb flamethrower.glb
+          download_weapon k-weapon-grenadevintage.glb vintage-grenade.glb
+          download_weapon q-guns50-revolver-1.glb revolver.glb
+          download_weapon q-guns50-assaultrifle-1.glb assault-rifle-a.glb
+          download_weapon q-guns50-assaultrifle-2.glb assault-rifle-b.glb
+          download_weapon q-guns50-submachinegun-1.glb submachinegun.glb
+          download_weapon q-guns50-shotgun-1.glb combat-shotgun.glb
+          download_weapon q-guns50-sniperrifle-1.glb sniper-rifle.glb
+          curl -fL "$base/LICENSE" -o "$root/CC0-LICENSE.txt"
+          curl -fL "$base/ATTRIBUTION.md" -o "$root/ASSET-SOURCES.txt"
+          mkdir -p "$root/previews"
+          download_preview() {
+            src="$1"; dest="$2"
+            curl -fL --retry 3 --retry-delay 2 "$base/previews/weapons/$src" -o "$root/previews/$dest"
+            test -s "$root/previews/$dest"
+            test "$(od -An -tx1 -N4 "$root/previews/$dest" | tr -d '[:space:]')" = "89504e47"
+          }
+          download_preview k-weapon-pistol.png pistol.png
+          download_preview q-guns50-revolver-1.png revolver.png
+          download_preview k-weapon-uzi.png uzi.png
+          download_preview k-weapon-uzilong.png uzi-long.png
+          download_preview q-guns50-submachinegun-1.png submachinegun.png
+          download_preview q-guns50-assaultrifle-1.png assault-rifle-a.png
+          download_preview q-guns50-assaultrifle-2.png assault-rifle-b.png
+          download_preview k-weapon-shotgun.png shotgun.png
+          download_preview q-guns50-shotgun-1.png combat-shotgun.png
+          download_preview q-guns50-sniperrifle-1.png sniper-rifle.png
+          download_preview k-weapon-rocketlauncher.png rocket-launcher.png
+          download_preview k-weapon-grenade.png grenade.png
+          download_preview k-weapon-grenadeflash.png flashbang.png
+          download_preview k-weapon-knife-sharp.png knife.png
+          download_preview k-weapon-machinegun.png machinegun.png
       - name: Download verified Quaternius CC0 environment models
         run: |
           set -euo pipefail
@@ -227,6 +282,27 @@ jobs:
           test -s dist/assets/models/kenney/vehicles/k-car-taxi.glb
           test -s dist/assets/models/kenney/vehicles/k-car-police.glb
           test -s dist/assets/models/kenney/vehicles/k-car-suv.glb
+          test -s dist/assets/models/weapons/pistol.glb
+          test -s dist/assets/models/weapons/uzi.glb
+          test -s dist/assets/models/weapons/shotgun.glb
+          test -s dist/assets/models/weapons/sniper.glb
+          test -s dist/assets/models/weapons/machinegun.glb
+          test -s dist/assets/models/weapons/grenade.glb
+          test -s dist/assets/models/weapons/flashbang.glb
+          test -s dist/assets/models/weapons/knife.glb
+          test -s dist/assets/models/weapons/rocket-launcher.glb
+          test -s dist/assets/models/weapons/revolver.glb
+          test -s dist/assets/models/weapons/assault-rifle-a.glb
+          test -s dist/assets/models/weapons/assault-rifle-b.glb
+          test -s dist/assets/models/weapons/submachinegun.glb
+          test -s dist/assets/models/weapons/combat-shotgun.glb
+          test -s dist/assets/models/weapons/sniper-rifle.glb
+          test -s dist/assets/models/weapons/previews/pistol.png
+          test -s dist/assets/models/weapons/previews/revolver.png
+          test -s dist/assets/models/weapons/previews/assault-rifle-a.png
+          test -s dist/assets/models/weapons/previews/sniper-rifle.png
+          test -s dist/assets/models/weapons/previews/machinegun.png
+          test -s dist/assets/models/weapons/CC0-LICENSE.txt
           test -s dist/assets/models/kenney/vehicles/k-car-delivery.glb
           test -s dist/assets/models/kenney/nature/k-nature-tree-detailed.glb
           test -s dist/assets/models/kenney/nature/k-nature-tree-palm.glb
@@ -264,3 +340,5 @@ jobs:
       - name: Deploy game preview to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+# Validate the limited 4/8 weapon inventory, pickup and throw gameplay pass.
