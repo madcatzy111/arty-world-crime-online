@@ -1224,10 +1224,10 @@ function Game() {
       const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,18,14),skinMat);hand.position.set(x,1.04,.02);player.add(hand);
       // Defined forearm volume, subtle tendon/vein paths and old-school ink.
       const forearmMuscle=new THREE.Mesh(new THREE.SphereGeometry(.092,18,14),skinMat);
-      forearmMuscle.scale.set(.9,1.52,.92);forearmMuscle.position.set(x,1.19,.008);player.add(forearmMuscle);
+      forearmMuscle.scale.set(.9,1.52,.92);forearmMuscle.position.set(0,-.16,.008);arm.add(forearmMuscle);
       const tattooMat=new THREE.MeshStandardMaterial({color:0x263d43,roughness:.92,transparent:true,opacity:.82});
       const veinMat=new THREE.MeshStandardMaterial({color:0x8b5c58,roughness:.9,transparent:true,opacity:.42});
-      const forearmInk=new THREE.Group();forearmInk.position.set(x,1.35,.087);forearmInk.rotation.z=x<0?-.12:.12;player.add(forearmInk);
+      const forearmInk=new THREE.Group();forearmInk.position.set(0,-.12,.087);forearmInk.rotation.z=0;arm.add(forearmInk);
       const tattooPath=new THREE.CatmullRomCurve3([
         new THREE.Vector3(-.045,-.19,.005),new THREE.Vector3(.035,-.12,.012),
         new THREE.Vector3(-.025,-.045,.015),new THREE.Vector3(.04,.035,.012),
@@ -1244,16 +1244,16 @@ function Game() {
       forearmInk.add(new THREE.Mesh(new THREE.TubeGeometry(veinPath,24,.0024,4,false),veinMat));
       // Rolled cuff, gold watch and a separate bracelet.
       const cuff=new THREE.Mesh(new THREE.TorusGeometry(.103,.018,8,24),mat(0x111418,.72));
-      cuff.rotation.x=Math.PI/2;cuff.position.set(x,1.12,.01);player.add(cuff);
+      cuff.rotation.x=Math.PI/2;cuff.position.set(0,-.25,.01);arm.add(cuff);
       const goldMat=new THREE.MeshStandardMaterial({color:0xd5ae55,metalness:.88,roughness:.22});
       const watchBand=new THREE.Mesh(new THREE.TorusGeometry(.104,.012,8,24),goldMat);
-      watchBand.rotation.x=Math.PI/2;watchBand.position.set(x,1.09,.01);player.add(watchBand);
+      watchBand.rotation.x=Math.PI/2;watchBand.position.set(0,-.28,.01);arm.add(watchBand);
       const watchFace=new THREE.Mesh(new RoundedBoxGeometry(.105,.075,.025,4,.018),goldMat);
-      watchFace.position.set(x,1.09,.105);player.add(watchFace);
+      watchFace.position.set(0,-.28,.105);arm.add(watchFace);
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,6,18),goldMat);
-      ring.position.set(x,1.035,.085);ring.rotation.x=Math.PI/2;player.add(ring);
+      ring.position.set(0,-.31,.085);ring.rotation.x=Math.PI/2;arm.add(ring);
       const upperMuscle=new THREE.Mesh(new THREE.SphereGeometry(.115,18,14),skinMat);
-      upperMuscle.scale.set(1.02,1.42,.94);upperMuscle.position.set(x*.98,1.48,.005);player.add(upperMuscle);
+      upperMuscle.scale.set(1.02,1.42,.94);upperMuscle.position.set(0,.13,.005);arm.add(upperMuscle);
     }
     // Gold chain and pendant catch the light without looking oversized.
     const chainMat=new THREE.MeshStandardMaterial({color:0xd6b35f,metalness:.9,roughness:.24});
@@ -1999,7 +1999,7 @@ function Game() {
           p.mesh.position.x+=awayX/playerGap*push;p.mesh.position.z+=awayZ/playerGap*push;
         }
         let crowdX=0,crowdZ=0;
-        for(let j=0;j<pedestrians.length;j++){
+        for(let j=Math.max(0,index-7);j<Math.min(pedestrians.length,index+8);j++){
           if(j===index)continue;
           const other=pedestrians[j],cx=p.mesh.position.x-other.mesh.position.x,cz=p.mesh.position.z-other.mesh.position.z,gap=Math.hypot(cx,cz);
           if(gap>0.001&&gap<.9){const force=(.9-gap)*Math.min(1,dt*3.2);crowdX+=cx/gap*force;crowdZ+=cz/gap*force;}
