@@ -4101,24 +4101,31 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const gaitBlend=THREE.MathUtils.damp(fallbackAvatarGroup.userData.gaitBlend||0,gaitAmount,10,dt);
       fallbackAvatarGroup.userData.gaitBlend=gaitBlend;
       const crouchBlend=isCrouching?.38:1;
+      const gaitWeight=gaitBlend*crouchBlend;
+      let pelvisBob=0;
       for(let i=0;i<2;i++){
         const phase=walkPhase+(i===0?0:Math.PI);
-        const swing=Math.sin(phase)*.48*gaitBlend*crouchBlend;
-        const kneeFlex=Math.max(0,Math.cos(phase))*.62*gaitBlend;
-        avatarLegs[i].rotation.x=swing;avatarShins[i].rotation.x=-kneeFlex;
-        avatarShoes[i].rotation.x=-swing*.22+kneeFlex*.12;
+        const stride=Math.sin(phase),lift=Math.max(0,Math.cos(phase));
+        const swing=stride*.48*gaitWeight,kneeFlex=lift*.72*gaitWeight;
+        avatarLegs[i].rotation.x=swing;
+        avatarLegs[i].rotation.z=(i===0?-.012:.012)+stride*.018*gaitWeight;
+        avatarShins[i].rotation.x=-kneeFlex;
+        avatarShoes[i].rotation.x=-lift*.16*gaitWeight-swing*.12;
         const idleSway=1-gaitBlend;
-        avatarArms[i].rotation.x=-swing*.58+Math.sin(worldElapsed*1.35+i*.7)*.018*idleSway;
-        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitBlend+Math.sin(worldElapsed*1.1+i)*.012*idleSway;
-        avatarForearms[i].rotation.x=-.12+Math.max(0,Math.sin(phase+Math.PI))*.16*gaitBlend+Math.sin(worldElapsed*1.6+i)*.012*idleSway;
+        avatarArms[i].rotation.x=-swing*.66+Math.sin(worldElapsed*1.35+i*.7)*.018*idleSway;
+        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitWeight+Math.sin(worldElapsed*1.1+i)*.012*idleSway;
+        avatarForearms[i].rotation.x=-.16+Math.max(0,Math.sin(phase+Math.PI))*.24*gaitWeight+Math.sin(worldElapsed*1.6+i)*.012*idleSway;
+        avatarForearms[i].rotation.z=(i===0?-.018:.018)+Math.sin(phase)*.025*gaitWeight;
+        pelvisBob+=lift*.009*gaitWeight;
       }
       const breathing=1+Math.sin(worldElapsed*2.05)*.004*(1-gaitBlend);
-      torso.scale.y=breathing;
-      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.035:Math.sin(worldElapsed*1.2)*.006,7,dt);
-      torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,Math.sin(worldElapsed*.72)*.012*(1-gaitBlend),5,dt);
-      torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-movementLean*.45,7,dt);
-      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.018:Math.sin(worldElapsed*1.7)*.004,6,dt);
+      torso.scale.y=breathing;torso.position.y=1.05+pelvisBob;
+      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.045:Math.sin(worldElapsed*1.2)*.006,7,dt);
+      torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,Math.sin(walkPhase*.5)*.018*gaitWeight+Math.sin(worldElapsed*.72)*.012*(1-gaitBlend),5,dt);
+      torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-movementLean*.45+Math.sin(walkPhase)*.012*gaitWeight,7,dt);
+      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.022:Math.sin(worldElapsed*1.7)*.004,6,dt);
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(worldElapsed*.55)*.018*(1-gaitBlend),5,dt);
+      headGroup.rotation.z=THREE.MathUtils.damp(headGroup.rotation.z,Math.sin(walkPhase*.5)*.012*gaitWeight,5,dt);
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
