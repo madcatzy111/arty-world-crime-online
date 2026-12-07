@@ -153,6 +153,12 @@ function Game() {
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
   const [cameraHeading,setCameraHeading]=useState(0);
   const [cameraTurnDirection,setCameraTurnDirection]=useState('none');
+  const [analogStick,setAnalogStick]=useState({x:0,y:0});
+  const analogPointer=useRef(null);
+  const [weaponWheelOpen,setWeaponWheelOpen]=useState(false);
+  const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
+  const weaponCatalog=[{id:'unarmed',name:'มือเปล่า',icon:'✊',ammo:'-'},{id:'pistol',name:'ปืนพก',icon:'🔫',ammo:'20 / 80'},{id:'smg',name:'ปืนกลมือ',icon:'▰',ammo:'30 / 120'},{id:'rifle',name:'ปืนไรเฟิล',icon:'🎯',ammo:'30 / 180'},{id:'shotgun',name:'ลูกซอง',icon:'▤',ammo:'8 / 32'}];
+  const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
   useEffect(()=>{
     const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
@@ -1923,6 +1929,11 @@ renderer.render(scene,camera);
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,true);};
+  const updateAnalog=e=>{const r=e.currentTarget.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.38),dy=(e.clientY-r.top-r.height/2)/(r.height*.38),len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});const a=x<-.16,b=x>.16,f=y<-.16,back=y>.55;input.current.left=a;input.current.right=b;input.current.forward=f;input.current.back=back;emitFreshInput('KeyA',a);emitFreshInput('KeyD',b);emitFreshInput('KeyW',f);emitFreshInput('KeyS',back);};
+  const startAnalog=e=>{if(driving)return;e.preventDefault();e.stopPropagation();analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e);};
+  const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
+  const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});input.current.left=input.current.right=input.current.forward=input.current.back=false;['KeyA','KeyD','KeyW','KeyS'].forEach(k=>emitFreshInput(k,false));};
+  const chooseWeapon=id=>{setSelectedWeapon(id);setWeaponWheelOpen(false);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));};
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',jump:'Space'})[key]||key,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
   const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
@@ -1958,7 +1969,6 @@ renderer.render(scene,camera);
         <div className="player-info">
           <b>ARTY WORLD</b>
           <small>KEHA BANG PHLI • LEVEL {String(profile.level).padStart(2,'0')}</small>
-          <div className="player-bars"><span>HP</span><i><em/></i><strong>100</strong></div>
         </div>
       </div>
       <div className="hud-location"><i/> <span>สมุทรปราการ</span><b>•</b><span>ประเทศไทย</span></div>
@@ -1978,11 +1988,10 @@ renderer.render(scene,camera);
       <div className="status-level"><small>RANK</small><b>{String(profile.level).padStart(2,'0')}</b></div>
       <div className="status-xp"><div><small>EXPERIENCE</small><strong>{profile.xp.toLocaleString('th-TH')} XP</strong></div><i><em style={{width:(profile.xp%500)/5+'%'}}/></i></div>
       <div className="status-divider"/>
-      <div className="status-health"><small>HEALTH</small><b><i/> 100%</b></div>
       <div className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>
     </div>
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
-      <div className="map-grid"/><i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i><b>N</b><small>KEHA DISTRICT</small>
+      <div className="map-health-edge"><i/><b>HP 100</b></div><div className="map-armor-edge"><i/><b>50</b></div><div className="map-grid"/><i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i><b>N</b><small>KEHA DISTRICT</small>
     </button>
     <button className="admin-spawn-fab" onClick={()=>setPanel('admin-vehicles')}><b>🚘</b><span>เสกรถ</span></button>
     <div className="camera-turn-indicator" aria-live="polite">
@@ -1991,9 +2000,10 @@ renderer.render(scene,camera);
     </div>
     <div className="mobile-controls">
       <div className="direction-pad">
-        {!driving?<div className="walking-controls directional-walk-controls"><button className="dir-btn forward" onPointerDown={e=>pressMove('forward',e)} onPointerUp={e=>releaseMove('forward',e)} onPointerCancel={e=>releaseMove('forward',e)}>▲<small>ขึ้น</small></button><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀<small>ซ้าย</small></button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶<small>ขวา</small></button><button className="dir-btn reverse" onPointerDown={e=>pressMove('back',e)} onPointerUp={e=>releaseMove('back',e)} onPointerCancel={e=>releaseMove('back',e)}>▼<small>ลง</small></button></div>:<div className="walking-controls vehicle-steering-controls"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀<small>ซ้าย</small></button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶<small>ขวา</small></button></div>}
+        {!driving?<div className="analog-pad" onPointerDown={startAnalog} onPointerMove={moveAnalog} onPointerUp={stopAnalog} onPointerCancel={stopAnalog} onLostPointerCapture={stopAnalog} aria-label="Analog เดินและหมุนทิศทาง"><div className="analog-ring"><i className="analog-knob" style={{transform:`translate(calc(-50% + ${analogStick.x*34}px),calc(-50% + ${analogStick.y*34}px))`}}/></div><small>MOVE</small></div>:<div className="walking-controls vehicle-steering-controls"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀<small>ซ้าย</small></button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶<small>ขวา</small></button></div>}
       </div>
       <div className="action-zone">
+        {!driving&&<button className="weapon-open-btn" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label="เลือกอาวุธ">{activeWeapon.icon}<small>{activeWeapon.name}</small></button>}
         {!driving&&<div className="combat-actions">
           <button className="combat-action-btn punch" onClick={()=>tapAction('punch')} aria-label="ต่อย">✊<small>PUNCH</small></button>
           <button className="combat-action-btn cover" onPointerDown={e=>pressAction('cover',e)} onPointerUp={e=>releaseAction('cover',e)} onPointerCancel={e=>releaseAction('cover',e)} aria-label="กำบัง">▣<small>COVER</small></button>
@@ -2002,7 +2012,9 @@ renderer.render(scene,camera);
         {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{tapAction('jump');setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}
       </div>
     </div>
-    <footer className="bottom-hud"><span>ลากนิ้วบนพื้นที่เกมเพื่อหมุนกล้องได้ 360° • ซ้าย/ขวาหมุนตัวละคร</span><span>{driving?'รถ: กดปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':`เดิน: กดขึ้น/ลงเพื่อเดิน • ซ้าย/ขวาหมุนตัวละคร • ลากนิ้วเพื่อหมุนกล้อง 360° • E ขึ้นรถ`}</span><span>ARTY WORLD • BANG PHLI</span></footer>
+    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b>{w.icon}</b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
+    <div className="weapon-hud"><b>{activeWeapon.icon}</b><span><strong>{activeWeapon.name}</strong><small>{activeWeapon.id==='unarmed'?'UNARMED':activeWeapon.ammo}</small></span><button onClick={()=>setWeaponWheelOpen(true)}>Q</button></div>
+    <footer className="bottom-hud"><span>ลากนิ้วบนพื้นที่เกมเพื่อหมุนกล้องได้ 360° • Analog หมุนและเดินตามทิศ</span><span>{driving?'รถ: กดปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':`เดิน: กดขึ้น/ลงเพื่อเดิน • ซ้าย/ขวาหมุนตัวละคร • ลากนิ้วเพื่อหมุนกล้อง 360° • E ขึ้นรถ`}</span><span>ARTY WORLD • BANG PHLI</span></footer>
     <nav className="quick-menu">
       <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button><button className="admin-spawn-link" onClick={()=>setPanel('admin-vehicles')}><b>🚘</b> เสกรถ</button>
       <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>
