@@ -1699,7 +1699,7 @@ export function createFreshWorld(host) {
     npcControllers.push({
       model,mixer,walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
-      phase:index*1.7,speed:0.72+(index%4)*0.12,
+      phase:index*1.7,speed:0.72+(index%4)*0.12,currentSpeed:0,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
       point:0,wait:0,baseY:model.position.y
     });
@@ -3117,7 +3117,11 @@ export function createFreshWorld(host) {
       if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
       else if(npc.wait>0){npc.wait-=dt;if(npc.mixer)npc.mixer.timeScale=0;}
       else{
-        const step=Math.min(distance,npc.speed*dt);
+        // Pedestrians ease into turns and naturally slow as they approach a waypoint.
+        const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
+        const targetSpeed=npc.speed*approachFactor;
+        npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,targetSpeed,3.2,dt);
+        const step=Math.min(distance,npc.currentSpeed*dt);
         npc.model.position.x+=dx/distance*step;
         npc.model.position.z+=dz/distance*step;
         // Ease the body toward the walking direction instead of snapping at each waypoint.
@@ -3125,8 +3129,8 @@ export function createFreshWorld(host) {
         const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
         npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
         npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
-        if(npc.mixer){npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=THREE.MathUtils.clamp(step/Math.max(dt,0.001)/npc.speed,0.65,1.2);}
-        else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
+        if(npc.mixer){npc.mixer.timeScale=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);const action=npc.mixer._actions?.[0];if(action)action.timeScale=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);}
+        else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58)*THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
     }
     // Distance-based visibility limits detailed GLB draw calls on mobile devices.
