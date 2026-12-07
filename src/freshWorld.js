@@ -2247,7 +2247,7 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Load one rigged, realistic CC0 hero before streaming city assets.
-    const heroFile='tevy/people/casual-walker-lod0.glb';
+    const heroFile='tevy/people/arty-hero-lod0.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -2961,7 +2961,7 @@ export function createFreshWorld(host) {
     avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'tevy/people/casual-walker-lod0.glb',
+    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
     'ชุดตำรวจ':'tevy/people/road-worker-lod0.glb',
     'ชุดช่าง':'tevy/people/pit-crew-lod0.glb',
     'ชุดสตรีท':'tevy/people/dog-walker-lod0.glb',
@@ -3197,7 +3197,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -3232,7 +3232,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
