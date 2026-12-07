@@ -4,19 +4,29 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "runtimeId": "procedural-arty-hero",
-      "format": "Three.js articulated runtime model",
-      "targetHeightMeters": 2.12,
-      "appearance": "Mint swept hair, black bomber jacket, white T-shirt, olive cargo trousers, white sneakers, backpack, gold accessories",
+      "path": "/assets/models/player.glb",
+      "runtimeId": "arty-bentley-skinned-hero",
+      "format": "glTF 2.0 binary",
+      "status": "not bundled yet; runtime loader and procedural fallback are ready",
+      "targetHeightMeters": 1.84,
+      "appearance": "Mint-turquoise swept hair, black bomber jacket, white T-shirt, olive cargo trousers, white sneakers, gold accessories and tattoos",
+      "required": "SkinnedMesh with humanoid skeleton, skin weights, named animation clips and attachable hand sockets",
       "animations": [
-        "Idle breathing",
+        "Idle",
         "Walk",
         "Run",
         "Crouch",
         "Jump",
-        "Combat poses"
+        "Ride",
+        "DrawWeapon",
+        "Aim",
+        "Fire",
+        "Reload",
+        "Holster",
+        "UseZippo",
+        "SmokeIdle"
       ],
-      "glbOverride": "Optional /assets/models/player.glb; not bundled in current repository"
+      "validation": "Runtime rejects files without a SkinnedMesh and skeleton; procedural character remains visible"
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
@@ -133,7 +143,8 @@
     "licenseRequired": true,
     "embeddedTextures": true,
     "preferPbr": true,
-    "noCommercialGameRips": true
+    "noCommercialGameRips": true,
+    "heroCharacter": "Do not replace the procedural fallback until the licensed Arty Bentley GLB passes skeleton, animation, mobile-memory and in-game tests."
   },
   "realisticCitySet": {
     "runtimeFolder": "/assets/models/mint/",
