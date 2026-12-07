@@ -340,3 +340,5 @@ jobs:
       - name: Deploy game preview to GitHub Pages
         id: deployment
         uses: actions/deploy-pages@v4
+
+# Validate the limited 4/8 weapon inventory, pickup and throw gameplay pass.
