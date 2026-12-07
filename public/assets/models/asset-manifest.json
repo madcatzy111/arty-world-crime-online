@@ -4,15 +4,19 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/player.glb",
+      "runtimeId": "procedural-arty-hero",
+      "format": "Three.js articulated runtime model",
       "targetHeightMeters": 2.12,
-      "mobileTextureMax": 512,
-      "desktopTextureMax": 2048,
+      "appearance": "Mint swept hair, black bomber jacket, white T-shirt, olive cargo trousers, white sneakers, backpack, gold accessories",
       "animations": [
-        "Idle",
+        "Idle breathing",
         "Walk",
-        "Run"
-      ]
+        "Run",
+        "Crouch",
+        "Jump",
+        "Combat poses"
+      ],
+      "glbOverride": "Optional /assets/models/player.glb; not bundled in current repository"
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
