@@ -1346,3 +1346,32 @@ transform:rotate(-9deg);opacity:.96}
 .weapon-wheel-expanded .weapon-wheel-model .weapon-glyph-preview{width:92%;height:48px;max-height:48px;object-fit:contain}
 .gta-top-right .weapon-glyph-preview{width:68px;height:34px;object-fit:contain}
 .gta-action-fire .weapon-glyph-preview{width:44px;height:28px;object-fit:contain}
+
+/* Four/eight-slot persistent weapon inventory */
+.inventory-tabs{display:flex;gap:6px;justify-content:center}
+.inventory-tabs button,.inventory-actions button{border:1px solid #ffffff3d;background:#ffffff12;color:#f7f5ef;border-radius:5px;padding:8px 12px;font-size:11px;font-weight:800}
+.inventory-tabs button.active{background:#d8e4d6;color:#10191d;border-color:#fff}
+.weapon-inventory-wheel .weapon-wheel-head span{font-size:9px;color:#d2d7d5;letter-spacing:1px}
+.inventory-slots.four-slots{grid-template-columns:repeat(2,minmax(0,1fr));max-width:380px;width:100%;align-self:center}
+.inventory-slots.eight-slots{grid-template-columns:repeat(4,minmax(0,1fr))}
+.weapon-inventory-wheel .weapon-slot{height:88px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px}
+.weapon-inventory-wheel .weapon-slot small{font-size:10px;line-height:1.1}
+.weapon-inventory-wheel .weapon-slot em{font-size:9px;font-style:normal;font-weight:900}
+.weapon-inventory-wheel .empty-slot{background:#10191d9c!important;border:1px dashed #c9d2d166!important;color:#dce4e1!important}
+.empty-slot-plus{font-size:25px;line-height:25px;font-weight:400;color:#d9e3dd}
+.inventory-actions{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap}
+.inventory-actions button:disabled{opacity:.35}
+.inventory-actions small{width:100%;text-align:center;color:#c6d0d2;font-size:9px}
+.weapon-shop-list{min-height:0;max-height:52vh;overflow:auto;display:flex;flex-direction:column;gap:10px}
+.weapon-bag-offer{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px;background:#d7e0d51b;border:1px solid #cdd9d344;border-radius:6px}
+.weapon-bag-offer div{display:flex;flex-direction:column;gap:4px;color:#fff}
+.weapon-bag-offer small{font-size:10px;color:#bfc9c8}
+.weapon-bag-offer button{border:1px solid #dce5d4;background:#c8d8c1;color:#101b17;border-radius:4px;padding:8px;font-weight:900;white-space:nowrap}
+.weapon-bag-offer button:disabled{opacity:.45}
+.weapon-shop-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px}
+.weapon-shop-grid button{min-height:76px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#ffffff12;border:1px solid #ffffff2c;color:#fff;border-radius:5px;padding:6px}
+.weapon-shop-grid button img,.weapon-shop-grid button svg{width:48px;height:30px;object-fit:contain}
+.weapon-shop-grid button span{font-size:9px}
+.weapon-shop-grid button b{font-size:10px;color:#dce9b9}
+.weapon-shop-grid button:disabled{opacity:.35}
+@media(max-width:760px){.weapon-inventory-wheel{min-height:340px!important;max-height:92dvh;overflow:auto}.weapon-inventory-wheel .weapon-slot{height:76px}.weapon-shop-grid{grid-template-columns:repeat(3,minmax(0,1fr))}.inventory-slots.four-slots{grid-template-columns:repeat(2,minmax(0,1fr));max-width:270px}.weapon-inventory-wheel .weapon-wheel-model{height:40%;}.weapon-inventory-wheel .weapon-wheel-model .weapon-glyph{max-height:34px}}
