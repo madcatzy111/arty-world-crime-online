@@ -3623,7 +3623,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const impactSpeed=Math.abs(vehicleSpeed);vehicleSpeed=impactSpeed>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impactSpeed*.12):0;vehicleLateralSpeed*=.18;
         activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
         if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){
-          lastVehicleCollisionAt=performance.now();wantedHeat=Math.max(wantedHeat,100);raiseWanted('police-vehicle-collision');
+          lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');
         }
       }
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
