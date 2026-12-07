@@ -2067,7 +2067,7 @@ export function createFreshWorld(host) {
   }
   function updatePlayerRagdoll(dt){
     if(!ragdollActive&&ragdollRecover<=0)return false;
-    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;}}
+    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;if(playerActions.getUp)setPlayerAction('getUp',true,.12);}}
     const recovering=!ragdollActive;
     for(const bone of ragdollBones){
       const stiffness=recovering?27:bone.stiffness;
