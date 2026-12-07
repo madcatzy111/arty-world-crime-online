@@ -168,6 +168,11 @@ export function createFreshWorld(host) {
   // These base materials receive unique canvas maps and must not be shared with cached variants.
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
+  const concreteCanvas=document.createElement('canvas');concreteCanvas.width=concreteCanvas.height=1024;
+  const concreteCtx=concreteCanvas.getContext('2d');concreteCtx.fillStyle='#b8b9b2';concreteCtx.fillRect(0,0,1024,1024);
+  for(let i=0;i<(mobile?4500:22000);i++){const n=125+Math.floor(Math.random()*95);concreteCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*.22)+')';const x=Math.random()*1024,y=Math.random()*1024,r=.4+Math.random()*2.4;concreteCtx.fillRect(x,y,r,r);}
+  for(let y=0;y<1024;y+=128){concreteCtx.strokeStyle='rgba(70,75,72,.13)';concreteCtx.lineWidth=2;concreteCtx.beginPath();concreteCtx.moveTo(0,y);concreteCtx.lineTo(1024,y);concreteCtx.stroke();}
+  const concreteTexture=new THREE.CanvasTexture(concreteCanvas);concreteTexture.colorSpace=THREE.SRGBColorSpace;concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;concreteTexture.repeat.set(5,5);concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);concrete.map=concreteTexture;
   const grass = mat(0xffffff, 1, {}, false);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
@@ -960,8 +965,8 @@ export function createFreshWorld(host) {
     group.userData.editorSelectable=true;group.userData.editorKind=kind;group.userData.editorLabel=kind==='shop'?'อาคารพาณิชย์':kind==='tower'?'อาคารสูง':kind==='apartment'?'อพาร์ตเมนต์':'บ้านพัก';group.userData.editorKey='city-building:'+kind+':'+index+':'+x+':'+z;
     const isShop=kind==='shop';
     const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
-    const width=kind==='tower'?22:kind==='apartment'?18:16+(index%2)*2;
-    const depth=kind==='tower'?20:16;
+    const width=kind==='tower'?26:kind==='apartment'?21:19+(index%2)*2;
+    const depth=kind==='tower'?23:kind==='apartment'?19:18;
     const floorHeight=3.15;
     const height=floors*floorHeight;
     const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
@@ -1278,6 +1283,11 @@ export function createFreshWorld(host) {
   };
   verticalWalkSegments.forEach(segment=>collectCurb('vertical',segment));
   horizontalWalkSegments.forEach(segment=>collectCurb('horizontal',segment));
+  // Tapered curb ramps at selected pedestrian crossings; the wheelbase can roll up smoothly.
+  const curbRampMat=mat(0xaeb0aa,.94);
+  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(new THREE.BoxGeometry(axis==='x'?2.8:.95,.12,axis==='x'?.95:2.8),curbRampMat);ramp.position.set(x,.055,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;scene.add(ramp);};
+  for(const x of districtRoadXs)for(const z of [95,295,495,695]){addCurbRamp(x-6.2,z,'x');addCurbRamp(x+6.2,z,'x');}
+  for(const z of soiZs)for(const x of districtRoadXs){addCurbRamp(x,z-6.2,'z');addCurbRamp(x,z+6.2,'z');}
   curbPalettes.forEach((palette,style)=>palette.forEach((color,band)=>{
     const matrices=curbInstances[style][band];if(!matrices.length)return;
     const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,0.28,2),mat(color,0.86),matrices.length);
@@ -1352,6 +1362,14 @@ export function createFreshWorld(host) {
   for(const z of [95,295,495,695]){
     for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5])addEditableSpeedBump(x,z,true);
   }
+  // Surface-height sampler: the raised sidewalk slabs are walkable/drivable surfaces.
+  // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
+  const sidewalkSurfaceHeight=0.12;
+  const getDriveSurfaceHeight=(x,z)=>{
+    for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
+    for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
+    return 0;
+  };
   const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
   const makeWetPatchGeometry=(seed)=>{
     const points=[],segments=18;
@@ -1809,7 +1827,7 @@ export function createFreshWorld(host) {
   const npcControllers=[];
   const driveableVehicles=[];
   let activeVehicle=null;
-  let vehicleSpeed=0,vehicleLateralSpeed=0;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
@@ -3608,14 +3626,22 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
+      const previousSurfaceY=vehicleSurfaceY;
+      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
+      vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      activeVehicle.position.y=vehicleSurfaceY;
+      const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       if(vehicleHit){vehicleSpeed=0;vehicleLateralSpeed=0;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;}
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
       activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
-      activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028,3.5,dt);
+      activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028+(vehicleSurfaceVelocity*.035),3.5,dt);
+      if(curbStep>.035&&Math.abs(vehicleSpeed)>1.4)activeVehicle.rotation.z+=THREE.MathUtils.clamp(vehicleSurfaceVelocity*.018,-.035,.035);
       const ridingMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
       player.visible=ridingMotorcycle;
-      player.position.copy(activeVehicle.position);player.position.y=ridingMotorcycle?-.02:-0.1;
+      player.position.copy(activeVehicle.position);player.position.y=vehicleSurfaceY+(ridingMotorcycle?-.02:-0.1);
       playerYaw=activeVehicle.rotation.y;
       // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
