@@ -1341,3 +1341,8 @@ transform:rotate(-9deg);opacity:.96}
 .weapon-wheel-expanded .weapon-wheel-model .weapon-glyph{max-height:42px}
 .gta-action-kick{border-color:#c5a36b!important}
 @media(max-width:760px){.weapon-wheel-expanded{width:96vw!important;min-height:360px;padding:10px 8px 44px!important}.weapon-wheel-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.weapon-wheel-expanded .weapon-slot{height:72px}.weapon-wheel-expanded .weapon-slot small{font-size:8px}.combat-training{gap:9px}.weapon-wheel-expanded .weapon-wheel-close{bottom:7px;right:8px}}
+
+.weapon-glyph-preview{display:block;object-fit:contain;width:100%;height:100%;max-width:100%;max-height:100%;mix-blend-mode:screen;filter:drop-shadow(0 2px 3px #0009)}
+.weapon-wheel-expanded .weapon-wheel-model .weapon-glyph-preview{width:92%;height:48px;max-height:48px;object-fit:contain}
+.gta-top-right .weapon-glyph-preview{width:68px;height:34px;object-fit:contain}
+.gta-action-fire .weapon-glyph-preview{width:44px;height:28px;object-fit:contain}
