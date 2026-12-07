@@ -43,3 +43,10 @@ The build workflow downloads these seven exact GLB files into `public/assets/mod
 ## Additional CC0 city-detail assets
 
 The build also bundles Quaternius CC0-1.0 models for two residential house variants (`buildings_pack_2/House1.glb`, `House2.glb`), two low shrubs (`simple_nature_pack/Bush1.glb`, `Bush2.glb`), and a pedestrian-path lamp (`street_pack/Streetlight_Single.glb`). These are used only in reserved residential plots and outer greenbelt locations; road lanes and sidewalk corridors remain clear.
+
+
+## Branded Thai retail frontage and expanded vehicle set
+
+The 7-Eleven, Big C and Lotus's landmarks use the licensed CC0 Mint storefront/supermarket GLBs as the architectural base. Their in-game brand fascia, colour bands, glazing, canopy, air-conditioning condensers, service meters, bollards, trolley bay and forecourt details are authored in the game source. These are custom in-game recreations for recognizable locations; they are not official brand-supplied 3D building files.
+
+The build also bundles and verifies the Kenney CC0 vehicle set: sedan, taxi, police car, SUV and delivery van. Mint CC0 PBR models provide the higher-detail sedan, pickup, police car and motorcycle. All models are downloaded into the local build artifact so gameplay does not depend on third-party model hosts.

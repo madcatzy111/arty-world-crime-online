@@ -1847,13 +1847,13 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.45,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.1,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:4.45,label:'รถตำรวจ'},
-    motorcycle:{file:'mint/motorcycle.glb',height:2.1,label:'มอเตอร์ไซค์'},
-    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.1,label:'รถแท็กซี่'},
-    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.4,label:'รถ SUV'},
-    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.2,label:'รถส่งของ'},
+    sedan:{file:'mint/sedan.glb',height:4.7,label:'รถเก๋ง'},
+    pickup:{file:'mint/pickup.glb',height:5.3,label:'รถกระบะ'},
+    police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
+    motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
     kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
     kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
@@ -2475,16 +2475,20 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const vehicles = [
-      ['mint/sedan.glb',-145,-84,4.45,Math.PI/2,true],
-      ['mint/sedan.glb',95,-72,4.45,-Math.PI/2,true],
-      // Use textured PBR hero vehicles instead of the former low-poly traffic stand-ins.
-      ['mint/sedan.glb',-13,18,4.45,Math.PI/2,true],
-      ['mint/police-car.glb',145,-84,4.45,-Math.PI/2,true],
-      ['mint/sedan.glb',-90,395,4.45,Math.PI/2,true],
-      ['mint/pickup.glb',90,595,5.1,-Math.PI/2,true],
-      ['mint/pickup.glb',-30,195,5.1,Math.PI/2,true],
-      ['mint/motorcycle.glb',30,295,2.1,-Math.PI/2,true],
-      ['mint/police-car.glb',30,495,4.45,Math.PI/2,true],
+      // Correct real-world vehicle lengths: 4.7 m sedan, 4.9 m patrol car, 5.3 m pickup.
+      ['mint/sedan.glb',-145,-84,4.7,Math.PI/2,true],
+      ['mint/sedan.glb',95,-72,4.7,-Math.PI/2,true],
+      ['mint/sedan.glb',-13,18,4.7,Math.PI/2,true],
+      ['mint/police-car.glb',145,-84,4.9,-Math.PI/2,true],
+      ['mint/sedan.glb',-90,395,4.7,Math.PI/2,true],
+      ['mint/pickup.glb',90,595,5.3,-Math.PI/2,true],
+      ['mint/pickup.glb',-30,195,5.3,Math.PI/2,true],
+      ['mint/motorcycle.glb',30,295,2.25,-Math.PI/2,true],
+      ['mint/police-car.glb',30,495,4.9,Math.PI/2,true],
+      // Supplementary taxis, SUVs and delivery traffic are loaded from the verified CC0 vehicle pack.
+      ['kenney/vehicles/k-car-taxi.glb',-430,295,4.7,Math.PI/2,true],
+      ['kenney/vehicles/k-car-suv.glb',430,495,4.8,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',-430,695,4.7,Math.PI/2,true],
       // Parked PBR vehicles give the new stadium car park and southern shops believable street life.
       ['mint/sedan.glb',430,1340,4.45,Math.PI/2,true],
       ['mint/pickup.glb',470,1340,5.1,-Math.PI/2,true],
@@ -2561,7 +2565,10 @@ export function createFreshWorld(host) {
     addBox(w*0.32,0.22,5.2,mat(0x777f80,0.8),x,0.14,z-d/2-3.2,scene,false);
   }
   function makeModelRetailAnchor(x,z,w,d,label,brandColor,subtitle,kind='shop'){
+    // A raised, drained forecourt ties the imported structure into the sidewalk rather than
+    // leaving a floating GLB on the terrain.
     addBox(w+1,0.2,d+6,concrete,x,-0.02,z,scene,false);
+    addBox(w+1.4,0.12,0.34,mat(0x777d79,0.94),x,0.06,z+d/2+2.5,scene,false);
     const file=kind==='supermarket'?'mint/supermarket.glb':'mint/storefront-row.glb';
     const height=kind==='supermarket'?12:7.8;
     addImportedModel(file,x,z,height,0).then(model=>{
@@ -2571,10 +2578,58 @@ export function createFreshWorld(host) {
       const horizontalFit=Math.min(w/Math.max(size.x,0.01),d/Math.max(size.z,0.01));
       model.scale.x*=horizontalFit;model.scale.z*=horizontalFit;model.updateMatrixWorld(true);
       const fitted=new THREE.Box3().setFromObject(model),front=fitted.max.z+0.24;
+      const facadeWidth=Math.min(w*0.9,Math.max(8,size.x*horizontalFit*.92));
       const fasciaY=Math.max(3.8,fitted.max.y-1.1);
-      addBox(Math.min(w*0.9,Math.max(8,size.x*horizontalFit*.92)),0.62,0.28,mat(brandColor,0.35),x,fasciaY,front,scene,false);
-      addBox(Math.min(w*0.88,Math.max(7,size.x*horizontalFit*.9)),0.075,0.11,neonPinkMat,x,fasciaY-0.39,front+0.08,scene,false);
-      makeCitySign(x,fasciaY,front+0.18,Math.min(w*0.78,Math.max(7,size.x*horizontalFit*.78)),0.9,label,brandColor,'#ffffff',subtitle);
+      const trim=mat(brandColor,0.42,{metalness:0.12});
+      const glass=mat(0x31566a,0.22,{metalness:0.28,transparent:true,opacity:0.82});
+      const dark=mat(0x252c30,0.72);
+      // Deep fascia, layered brand strip, recessed glazing and entrance doors.
+      addBox(facadeWidth,0.78,0.42,trim,x,fasciaY,front,scene,false);
+      addBox(facadeWidth,0.11,0.46,mat(0xf2eee0,0.48),x,fasciaY-0.48,front+0.025,scene,false);
+      addBox(facadeWidth*0.88,0.075,0.12,neonPinkMat,x,fasciaY-0.57,front+0.12,scene,false);
+      makeCitySign(x,fasciaY,front+0.24,Math.min(facadeWidth*.84,Math.max(7,size.x*horizontalFit*.78)),0.72,label,brandColor,'#ffffff',subtitle);
+      // Distinctive real-world brand colour blocking, rendered as physical fascia trims.
+      if(label==='7-ELEVEN'){
+        const stripeW=facadeWidth*.86;
+        addBox(stripeW,0.09,0.16,mat(0xe43a32,0.42),x,fasciaY+0.34,front+0.25,scene,false);
+        addBox(stripeW,0.09,0.16,mat(0xf28b28,0.42),x,fasciaY+0.23,front+0.25,scene,false);
+        addBox(stripeW,0.09,0.16,mat(0x087b45,0.42),x,fasciaY+0.12,front+0.25,scene,false);
+      }else if(label==='BIG C'){
+        const logo=new THREE.Mesh(new THREE.CircleGeometry(0.72,32),mat(0xe43b32,0.32));
+        logo.position.set(x-facadeWidth*.34,fasciaY,front+0.28);scene.add(logo);
+      }else if(label.startsWith('Lotus')){
+        addBox(facadeWidth*.82,0.1,0.16,mat(0x7e2a8b,0.42),x,fasciaY+0.34,front+0.25,scene,false);
+        addBox(facadeWidth*.82,0.1,0.16,mat(0x72a84a,0.42),x,fasciaY+0.22,front+0.25,scene,false);
+      }
+      const windowY=Math.max(1.75,fasciaY*.43),windowW=facadeWidth*.72;
+      addBox(windowW,Math.max(1.25,fasciaY*.48),0.12,glass,x,windowY,front+0.10,scene,false);
+      addBox(Math.max(1.2,windowW*.12),Math.max(1.3,fasciaY*.5),0.18,dark,x,windowY,front+0.19,scene,false);
+      addBox(Math.max(1.1,windowW*.18),Math.max(1.45,fasciaY*.54),0.2,mat(0x26343a,0.3,{metalness:0.18}),x,Math.max(1.65,fasciaY*.35),front+0.22,scene,false);
+      // Awnings, drain pipes, wall-mounted AC condensers, meter boxes and entrance bollards.
+      const awningY=Math.max(2.9,fasciaY*.64);
+      addBox(facadeWidth*.92,0.16,1.65,mat(brandColor,0.58),x,awningY,front+0.78,scene,false);
+      addBox(0.16,Math.max(2.4,fasciaY*.72),0.16,mat(0xb4b8b2,0.78),x-facadeWidth*.48,fasciaY*.38,front-0.12,scene,false);
+      for(const side of [-1,1]){
+        addBox(1.35,0.72,0.82,mat(0xd4d7d2,0.72),x+side*facadeWidth*.38,fasciaY*.72,front-0.42,scene,false);
+        addBox(0.62,0.9,0.42,mat(0x9da6a4,0.76),x+side*facadeWidth*.48,1.15,front+0.25,scene,false);
+        addBox(0.18,0.95,0.18,mat(0x7a8583,0.62,{metalness:0.35}),x+side*facadeWidth*.31,0.58,front+1.35,scene,false);
+      }
+      if(kind==='supermarket'){
+        // Supermarket forecourt: covered trolley bay, glazed double doors, loading/service detail.
+        addBox(facadeWidth*.42,0.16,3.2,mat(0xbac3c0,0.52,{metalness:0.25}),x,Math.max(3.2,fasciaY*.58),front+2.1,scene,false);
+        for(let i=-1;i<=1;i++)addBox(0.12,1.25,0.12,mat(0x626e70,0.55,{metalness:0.45}),x+i*1.35,0.64,front+1.1,scene,false);
+        for(let i=0;i<3;i++){
+          const cart=new THREE.Group();
+          const steel=mat(0x9aa6a6,0.38,{metalness:0.72});
+          addBox(0.72,0.08,0.78,steel,x-facadeWidth*.28+i*0.82,0.55,front+2.15,cart,false);
+          for(const wx of [-0.28,0.28])for(const wz of [-0.28,0.28]){
+            const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.035,6,10),dark);
+            wheel.position.set(x-facadeWidth*.28+i*0.82+wx,0.12,front+2.15+wz);cart.add(wheel);
+          }
+          scene.add(cart);
+        }
+        addBox(2.8,0.22,1.8,mat(0x9da5a3,0.72),x+facadeWidth*.32,fasciaY+0.85,z-d*.22,scene,false);
+      }
     });
   }
   function makeShopUnit(x,z,label,color){
