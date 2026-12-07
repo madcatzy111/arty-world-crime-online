@@ -1555,8 +1555,30 @@ function Game() {
         console.warn('GLB load failed:',path,error);
       });
     };
-    const playerAnimation={actions:{},active:null};
-    const switchPlayerAnimation=name=>{const next=playerAnimation.actions[name]||playerAnimation.actions.idle;if(!next||next===playerAnimation.active)return;next.reset().fadeIn(.22).play();playerAnimation.active?.fadeOut(.22);playerAnimation.active=next;};
+    const playerAnimation={actions:{},active:null,oneShot:false,mixer:null,clips:[]};
+    const switchPlayerAnimation=(name,{once=false,force=false}={})=>{
+      const next=playerAnimation.actions[name]||playerAnimation.actions.idle;
+      if(!next||(!force&&playerAnimation.oneShot)||next===playerAnimation.active)return;
+      next.reset();next.enabled=true;next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=!!once;
+      next.fadeIn(.2).play();playerAnimation.active?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
+    };
+    const playHeroAction=(key,once=true)=>{
+      const raw=String(key||'').toLowerCase();
+      const aliases=[
+        ['idle',/idle|stand|breath/],['walk',/walk|locomotion/],['run',/run|sprint/],
+        ['jump',/jump|land/],['ride',/ride|motorcycle|drive/],['crouch',/crouch|squat/],
+        ['draw',/draw|weapon.?draw|unholster/],['aim',/aim|target/],['fire',/fire|shoot/],
+        ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],
+        ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/]
+      ];
+      const match=aliases.find(([,pattern])=>pattern.test(raw));
+      const action=match?.[0]||raw;
+      if(playerAnimation.actions[action])switchPlayerAnimation(action,{once:once&&!['idle','walk','run','ride','crouch'].includes(action),force:true});
+      else if(playerAnimation.mixer&&playerAnimation.clips.length){
+        const clip=playerAnimation.clips.find(c=>c.name.toLowerCase()===raw||c.name.toLowerCase().includes(raw));
+        if(clip){const dynamic=playerAnimation.mixer.clipAction(clip);dynamic.reset();dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);dynamic.clampWhenFinished=!!once;dynamic.fadeIn(.18).play();playerAnimation.active?.fadeOut(.18);playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;}
+      }
+    };
     const assetLodMeshes=[];
     const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
@@ -1613,8 +1635,8 @@ function Game() {
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
-    // Rigged player hero: use the verified CC0 Tevy humanoid skeleton and its
-    // animation clips instead of the old rigid capsule mannequin.
+    // Arty Bentley hero GLB: keep the existing procedural player visible until
+    // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
@@ -1689,25 +1711,35 @@ function Game() {
       }
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
-    loadOptionalModel(modelAsset('assets/models/tevy/people/arty-hero-lod0.glb'),gltf=>{
+    const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
+    window.addEventListener('game-character-action',onHeroAction);
+    window.addEventListener('game-play-animation',onHeroAction);
+    loadOptionalModel(modelAsset('assets/models/player.glb'),gltf=>{
+      const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('player.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] player.glb is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
-      model.name='ArtyMintRiggedHero';
-      model.traverse(node=>{
-        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
-      });
-      // Retire the rigid procedural mannequin only after the rigged GLB is ready.
-      player.children.forEach(child=>{child.visible=false;});
+      model.name='ArtyBentleyRiggedHero';
+      model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
-        const pick=(pattern,fallback=clips[0])=>clips.find(clip=>pattern.test(clip.name))||fallback;
-        const idle=pick(/idle|stand|breath/i),walk=pick(/walk|locomotion/i,idle),run=pick(/run|sprint/i,walk),jump=pick(/jump/i,idle),ride=pick(/ride|motorcycle|drive/i,idle);
-        playerAnimation.actions={idle:mixer.clipAction(idle),walk:mixer.clipAction(walk),run:mixer.clipAction(run),jump:mixer.clipAction(jump),ride:mixer.clipAction(ride)};
+        const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
+        const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
+        bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
+        bind('jump',/jump|land/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
+        bind('draw',/drawweapon|draw_weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
+        bind('reload',/reload/i);bind('holster',/holster|weaponstore/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
+        if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
+        mixer.addEventListener('finished',event=>{if(event.action===playerAnimation.active){playerAnimation.oneShot=false;playerAnimation.active=null;}});
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
-        switchPlayerAnimation('idle');
-        console.info('[ArtyWorld] Rigged hero ready:',clips.map(c=>c.name).join(', '));
+        switchPlayerAnimation('idle',{force:true});
       }
+      // Hide only after the validated skinned model is attached.
+      player.children.forEach(child=>{if(child!==heroModel)child.visible=false;});
+      window.__artyHeroModel=heroModel;
+      window.__artyHeroActions={play:playHeroAction,model:heroModel};
+      console.info('[ArtyWorld] Arty Bentley GLB ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
     });
     const replaceTrafficModels=(kind,gltf,length)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
