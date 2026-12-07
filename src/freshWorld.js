@@ -168,11 +168,6 @@ export function createFreshWorld(host) {
   // These base materials receive unique canvas maps and must not be shared with cached variants.
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
-  const concreteCanvas=document.createElement('canvas');concreteCanvas.width=concreteCanvas.height=1024;
-  const concreteCtx=concreteCanvas.getContext('2d');concreteCtx.fillStyle='#b8b9b2';concreteCtx.fillRect(0,0,1024,1024);
-  for(let i=0;i<(mobile?4500:22000);i++){const n=125+Math.floor(Math.random()*95);concreteCtx.fillStyle='rgba('+n+','+n+','+n+','+(Math.random()*.22)+')';const x=Math.random()*1024,y=Math.random()*1024,r=.4+Math.random()*2.4;concreteCtx.fillRect(x,y,r,r);}
-  for(let y=0;y<1024;y+=128){concreteCtx.strokeStyle='rgba(70,75,72,.13)';concreteCtx.lineWidth=2;concreteCtx.beginPath();concreteCtx.moveTo(0,y);concreteCtx.lineTo(1024,y);concreteCtx.stroke();}
-  const concreteTexture=new THREE.CanvasTexture(concreteCanvas);concreteTexture.colorSpace=THREE.SRGBColorSpace;concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;concreteTexture.repeat.set(5,5);concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);concrete.map=concreteTexture;
   const grass = mat(0xffffff, 1, {}, false);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
