@@ -2353,11 +2353,26 @@ export function createFreshWorld(host) {
       console.warn('[ArtyWorld] CC0 animation set unavailable; using native Tevy avatar clips:',error);
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const mixer=new THREE.AnimationMixer(avatar);
-      const walk=nativeClips.find(clip=>/walk/i.test(clip.name||'')),idle=nativeClips.find(clip=>/idle/i.test(clip.name||''));
-      if(walk)playerActions.walk=mixer.clipAction(walk);
-      if(idle)playerActions.idle=mixer.clipAction(idle);
-      playerActions.run=playerActions.walk;playerMixer=mixer;playerMixerRoot=avatar;
-      if(playerActions.idle)setPlayerAction('idle',false,.12);
+      const bindFallback=(key,pattern)=>{
+        const clip=nativeClips.find(item=>pattern.test(item.name||''));
+        if(clip)playerActions[key]=mixer.clipAction(clip);
+      };
+      bindFallback('idle',/arty[_ -]?idle|idle/i);
+      bindFallback('walk',/arty[_ -]?walk|walk/i);
+      bindFallback('run',/arty[_ -]?run|run/i);
+      bindFallback('jump',/arty[_ -]?jump|jump/i);
+      bindFallback('crouch',/arty[_ -]?crouch|crouch/i);
+      bindFallback('aim',/arty[_ -]?aim|aim/i);
+      bindFallback('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      if(!playerActions.idle)playerActions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      if(!playerActions.walk)playerActions.walk=playerActions.idle;
+      if(!playerActions.run)playerActions.run=playerActions.walk;
+      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      if(!playerActions.jump)playerActions.jump=playerActions.idle;
+      playerMixer=mixer;playerMixerRoot=avatar;
+      if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
+      else setPlayerAction('idle',false,.12);
+      console.info('[ArtyWorld] Native Arty Bentley animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
   async function populateImportedModels() {
