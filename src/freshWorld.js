@@ -2348,7 +2348,7 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
-    // Load one rigged, realistic CC0 hero before streaming city assets.
+    // Activate the custom Arty reference hero before streaming city assets.
     const heroFile='procedural-arty-hero';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
@@ -3181,18 +3181,28 @@ export function createFreshWorld(host) {
   const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;fallbackAvatarGroup.add(avatarBadge);
   const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;fallbackAvatarGroup.add(avatarVest);
   const applyAvatarProfile=profile=>{
-    if(!profile)return;
-    const referenceStreetLook=/ชุดพลเมือง|ชุดสตรีท|civilian|street/i.test(String(profile.outfit||''));
-    if(!referenceStreetLook&&profile.outfitColor!==undefined&&profile.outfitColor!==null&&Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
-    else avatarClothMat.color.setHex(0x111518);
-    if(Number.isFinite(Number(profile.skinColor)))avatarSkinMat.color.setHex(Number(profile.skinColor));
-    if(Number.isFinite(Number(profile.hairColor)))avatarHairMat.color.setHex(Number(profile.hairColor));
-    const outfit=String(profile.outfit||'');
+    const data=profile||{};
+    const outfit=String(data.outfit||'ชุดพลเมือง');
+    const referenceStreetLook=/ชุดพลเมือง|ชุดสตรีท|civilian|street/i.test(outfit);
+    // Keep the supplied reference look as the real default; old saved green outfit
+    // colors must not repaint the whole hero when no alternate outfit was selected.
+    if(referenceStreetLook){
+      avatarClothMat.color.setHex(0x111518);
+      avatarHairMat.color.setHex(0x75e6d0);
+      avatarPantsMat.color.setHex(0x3b432c);
+      avatarShoeMat.color.setHex(0xf0f0eb);
+      avatarShirtMat.color.setHex(0xe9e9e2);
+    }else{
+      if(data.outfitColor!==undefined&&data.outfitColor!==null&&Number.isFinite(Number(data.outfitColor)))avatarClothMat.color.setHex(Number(data.outfitColor));
+      else avatarClothMat.color.setHex(0x111518);
+      if(Number.isFinite(Number(data.hairColor)))avatarHairMat.color.setHex(Number(data.hairColor));
+      avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x3b432c);
+      avatarShoeMat.color.setHex(/ตำรวจ|กู้ภัย/.test(outfit)?0x20252b:0xf0f0eb);
+    }
+    if(Number.isFinite(Number(data.skinColor)))avatarSkinMat.color.setHex(Number(data.skinColor));
     avatarCap.visible=/ตำรวจ|นักกีฬา|กู้ภัย/.test(outfit);
     avatarBadge.visible=/ตำรวจ|กู้ภัย/.test(outfit);
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
-    avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x3b432c);
-    avatarShoeMat.color.setHex(/ตำรวจ|กู้ภัย/.test(outfit)?0x20252b:0xf0f0eb);
   };
   const playerOutfitAssets={
     'ชุดพลเมือง':'procedural-arty-hero',
@@ -4056,13 +4066,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const kneeFlex=Math.max(0,Math.cos(phase))*.62*gaitBlend;
         avatarLegs[i].rotation.x=swing;avatarShins[i].rotation.x=-kneeFlex;
         avatarShoes[i].rotation.x=-swing*.22+kneeFlex*.12;
-        avatarArms[i].rotation.x=-swing*.58;
-        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitBlend;
-        avatarForearms[i].rotation.x=-.12+Math.max(0,Math.sin(phase+Math.PI))*.16*gaitBlend;
+        const idleSway=1-gaitBlend;
+        avatarArms[i].rotation.x=-swing*.58+Math.sin(worldElapsed*1.35+i*.7)*.018*idleSway;
+        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitBlend+Math.sin(worldElapsed*1.1+i)*.012*idleSway;
+        avatarForearms[i].rotation.x=-.12+Math.max(0,Math.sin(phase+Math.PI))*.16*gaitBlend+Math.sin(worldElapsed*1.6+i)*.012*idleSway;
       }
-      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.035:0,7,dt);
+      const breathing=1+Math.sin(worldElapsed*2.05)*.004*(1-gaitBlend);
+      torso.scale.y=breathing;
+      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.035:Math.sin(worldElapsed*1.2)*.006,7,dt);
+      torso.rotation.y=THREE.MathUtils.damp(torso.rotation.y,Math.sin(worldElapsed*.72)*.012*(1-gaitBlend),5,dt);
       torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-movementLean*.45,7,dt);
-      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.018:0,6,dt);
+      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.018:Math.sin(worldElapsed*1.7)*.004,6,dt);
+      headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(worldElapsed*.55)*.018*(1-gaitBlend),5,dt);
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
