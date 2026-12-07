@@ -75,20 +75,38 @@ export function createFreshWorld(host) {
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,48,32),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
   skyDome.userData.dynamic=true;scene.add(skyDome);
-  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,32,24),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
+  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,40,28),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
   sunDisc.position.set(-360,260,-720);sunDisc.userData.dynamic=true;scene.add(sunDisc);
-  const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
+  const sunGlowCanvas=document.createElement('canvas');sunGlowCanvas.width=sunGlowCanvas.height=256;
+  const sunGlowCtx=sunGlowCanvas.getContext('2d'),sunGradient=sunGlowCtx.createRadialGradient(128,128,8,128,128,126);
+  sunGradient.addColorStop(0,'rgba(255,244,210,1)');sunGradient.addColorStop(.12,'rgba(255,222,169,.72)');sunGradient.addColorStop(.42,'rgba(255,194,133,.22)');sunGradient.addColorStop(1,'rgba(255,190,130,0)');
+  sunGlowCtx.fillStyle=sunGradient;sunGlowCtx.fillRect(0,0,256,256);
+  const sunGlowTexture=new THREE.CanvasTexture(sunGlowCanvas);sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
+  const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0xffe0b2,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  sunGlow.scale.set(210,210,1);sunGlow.renderOrder=2;scene.add(sunGlow);
+  const cloudMat=new THREE.MeshPhysicalMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
+  const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
-  const cloudGeo=new THREE.SphereGeometry(9,mobile?14:24,mobile?10:16);
-  for(let i=0;i<(mobile?7:20);i++){
+  const cloudGeo=new THREE.SphereGeometry(9,mobile?16:28,mobile?12:18);
+  for(let i=0;i<(mobile?8:24);i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<(mobile?3:6);p++){
+    const puffCount=mobile?4:8;
+    for(let p=0;p<puffCount;p++){
       const puff=new THREE.Mesh(cloudGeo,cloudMat);
-      puff.scale.set(1.55+(p%3)*0.32,0.42+(p%2)*0.12,0.78+(p%2)*0.12);puff.position.set((p-2.5)*8.5,(p%3)*1.7,Math.sin(p*1.4)*2.6);cloud.add(puff);
+      const width=1.25+(p%4)*.28;
+      puff.scale.set(width,.48+(p%3)*.13,.78+(p%2)*.16);
+      puff.position.set((p-(puffCount-1)/2)*6.4,(p%3)*1.45,Math.sin(p*1.4)*2.1);
+      cloud.add(puff);
+      if(p%2===0){
+        const underside=new THREE.Mesh(cloudGeo,cloudShadeMat);
+        underside.scale.set(width*.82,.23,.68);
+        underside.position.set(puff.position.x,-1.65,puff.position.z+.35);
+        cloud.add(underside);
+      }
     }
     cloud.userData.dynamic=true;
     cloud.position.set(((i*137)%1100)-550,126+(i%5)*15,-240-((i*83)%850));
-    cloud.userData.drift=1.1+(i%4)*0.22;
+    cloud.userData.drift=.8+(i%5)*.19;cloud.userData.gustPhase=i*.73;
     scene.add(cloud);cloudGroups.push(cloud);
   }
   scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.42));
@@ -485,33 +503,47 @@ export function createFreshWorld(host) {
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
-  // Dense, genuinely 3D grass blades (not billboard cards); one instanced draw call per patch.
+  // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
+  const grassWindMaterials=[];
   function addGrassPatch(centerX,centerZ,width,depth,count){
     const vertices=[],indices=[];
-    const bladeHeight=0.28,bladeWidth=0.045;
-    vertices.push(-bladeWidth/2,0,0, bladeWidth/2,0,0, bladeWidth*.22,bladeHeight*.62,0.035, 0,bladeHeight,0.07);
+    const bladeHeight=.34,bladeWidth=.048;
+    vertices.push(-bladeWidth/2,0,0,bladeWidth/2,0,0,bladeWidth*.22,bladeHeight*.62,.035,0,bladeHeight,.07);
     indices.push(0,1,2,2,1,3);
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setIndex(indices);geometry.computeVertexNormals();
-    const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:1,side:THREE.DoubleSide});
-    if(count<=0){geometry.dispose();bladeMat.dispose();return;}
+    if(count<=0){geometry.dispose();return;}
+    const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:.96,side:THREE.DoubleSide});
+    bladeMat.onBeforeCompile=shader=>{
+      shader.uniforms.uGrassTime={value:0};
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float bladeWeight=clamp(position.y/.34,0.0,1.0);
+        float windPhase=uGrassTime*1.55+instanceMatrix[3].x*.047+instanceMatrix[3].z*.039;
+        float gust=sin(uGrassTime*.42+instanceMatrix[3].x*.009+instanceMatrix[3].z*.012)*.38+.72;
+        transformed.x+=sin(windPhase)*bladeWeight*.17*gust;
+        transformed.z+=cos(windPhase*.73)*bladeWeight*.095*gust;`);
+      bladeMat.userData.windUniforms=shader.uniforms;
+    };
+    bladeMat.customProgramCacheKey=()=> 'arty-grass-wind-v2';
+    grassWindMaterials.push(bladeMat);
     const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
     const dummy=new THREE.Object3D();
-    const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a];
+    const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a,0x73954a];
     for(let i=0;i<count;i++){
-      dummy.position.set(centerX+(Math.random()-.5)*width,-0.015,centerZ+(Math.random()-.5)*depth);
-      dummy.rotation.set((Math.random()-.5)*.18,Math.random()*Math.PI*2,0);
-      const s=.65+Math.random()*1.25;dummy.scale.set(s,s,s);
+      dummy.position.set(centerX+(Math.random()-.5)*width,-.015,centerZ+(Math.random()-.5)*depth);
+      dummy.rotation.set((Math.random()-.5)*.2,Math.random()*Math.PI*2,0);
+      const scale=.62+Math.random()*1.48;dummy.scale.set(scale,scale,scale);
       dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
       mesh.setColorAt(i,new THREE.Color(colors[i%colors.length]));
     }
     mesh.instanceMatrix.needsUpdate=true;
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-    mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+    mesh.receiveShadow=true;mesh.castShadow=false;mesh.frustumCulled=false;scene.add(mesh);
   }
   const grassPatches=[[-110,40,145,180,2200],[110,120,145,220,2200],[-105,420,150,250,1800],[105,510,150,260,1800]];
-  for(const patch of grassPatches)addGrassPatch(...patch.slice(0,4),mobile?0:patch[4]);
+  for(const patch of grassPatches)addGrassPatch(...patch.slice(0,4),mobile?420:patch[4]);
 
   // Khaha Bang Phli reference layout: Route 1006 runs east-west above the housing estate.
   // Route 3268 enters diagonally from the south-west and joins 1006 near the industrial edge.
@@ -1320,11 +1352,23 @@ export function createFreshWorld(host) {
   for(const z of [95,295,495,695]){
     for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5])addEditableSpeedBump(x,z,true);
   }
-  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x60767a,roughness:.16,metalness:.18,clearcoat:.92,clearcoatRoughness:.08,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide});
-  const roadWetGeometry=new THREE.CircleGeometry(1,20);
+  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
+  const makeWetPatchGeometry=(seed)=>{
+    const points=[],segments=18;
+    for(let i=0;i<segments;i++){
+      const a=i/segments*Math.PI*2;
+      const wobble=.82+Math.sin(a*3+seed)*.09+Math.cos(a*5-seed*.7)*.07;
+      points.push(new THREE.Vector2(Math.cos(a)*wobble,Math.sin(a)*wobble));
+    }
+    const shape=new THREE.Shape(points),geometry=new THREE.ShapeGeometry(shape,2);
+    return geometry;
+  };
+  const roadWetGeometries=Array.from({length:6},(_,i)=>makeWetPatchGeometry(i*.91));
   const addRoadWetPatch=(x,z,rx,rz,y)=>{
-    const patch=new THREE.Mesh(roadWetGeometry,roadWetMaterial);
-    patch.rotation.x=-Math.PI/2;patch.position.set(x,y,z);patch.scale.set(rx,rz,1);patch.renderOrder=1;patch.receiveShadow=false;scene.add(patch);
+    const geometry=roadWetGeometries[Math.floor(Math.abs(x+z))%roadWetGeometries.length];
+    const patch=new THREE.Mesh(geometry,roadWetMaterial);
+    patch.rotation.x=-Math.PI/2;patch.position.set(x,y,z);patch.scale.set(rx,rz,1);
+    patch.renderOrder=1;patch.receiveShadow=false;scene.add(patch);
   };
   // Small reflective patches and worn tire zones break up the uniform asphalt on Route 1006.
   for(const x of [-700,-575,-425,-315,-70,55,305,465,625,735])for(const z of [-88,-68])addRoadWetPatch(x,z,1.5+(Math.abs(x)%3)*.35,2.4+(Math.abs(x)%4)*.35,.008);
@@ -2023,7 +2067,7 @@ export function createFreshWorld(host) {
   }
   function updatePlayerRagdoll(dt){
     if(!ragdollActive&&ragdollRecover<=0)return false;
-    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;}}
+    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;if(playerActions.getUp)setPlayerAction('getUp',true,.12);}}
     const recovering=!ragdollActive;
     for(const bone of ragdollBones){
       const stiffness=recovering?27:bone.stiffness;
@@ -2162,6 +2206,16 @@ export function createFreshWorld(host) {
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i,/crouch.*right/i]);
+      actions.walkBackward=findAction([/walk.*backward/i,/backpedal/i,/walk.*back/i]);
+      actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
+      actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
+      actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
+      actions.turnRight=findAction([/turn.*right/i,/rotate.*right/i]);
+      actions.hitReact=findAction([/hit.*react/i,/take.*damage/i,/flinch/i]);
+      actions.getUp=findAction([/get.*up/i,/stand.*up/i,/recover.*stand/i]);
+      actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
+      actions.sit=findAction([/sit.*idle/i,/sitting/i]);
+      actions.drive=findAction([/drive.*idle/i,/driving/i,/motorcycle.*idle/i]);
       actions.aim=findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i]);
       actions.shoot=findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i]);
       actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
@@ -2203,7 +2257,7 @@ export function createFreshWorld(host) {
   }
   async function populateImportedModels() {
     // Load one rigged, realistic CC0 hero before streaming city assets.
-    const heroFile='tevy/people/casual-walker-lod0.glb';
+    const heroFile='tevy/people/arty-hero-lod0.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -2917,7 +2971,7 @@ export function createFreshWorld(host) {
     avatarShoeMat.color.setHex(/ตำรวจ/.test(outfit)?0x101820:0x20252b);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'tevy/people/casual-walker-lod0.glb',
+    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
     'ชุดตำรวจ':'tevy/people/road-worker-lod0.glb',
     'ชุดช่าง':'tevy/people/pit-crew-lod0.glb',
     'ชุดสตรีท':'tevy/people/dog-walker-lod0.glb',
@@ -3019,18 +3073,79 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const layer=new THREE.Group();layer.name='ArtyAvatarDetailLayer';avatar.add(layer);
     const bones=[];avatar.traverse(node=>{if(node.isBone)bones.push(node);});
     const findBone=pattern=>bones.find(node=>pattern.test((node.name||'').toLowerCase()));
-    const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.9,roughness:.22});
-    const ink=new THREE.MeshStandardMaterial({color:0x253b42,roughness:.92,transparent:true,opacity:.76,depthWrite:false});
-    const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.9,transparent:true,opacity:.42,depthWrite:false});
+    const head=findBone(/head|headtop/),neck=findBone(/neck/),chest=findBone(/chest|spine2|upperchest/),spine=findBone(/spine1|spine|hips|pelvis/);
+    const leftUpper=findBone(/left.*(upperarm|arm)|upperarm_l|armupper_l/),rightUpper=findBone(/right.*(upperarm|arm)|upperarm_r|armupper_r/);
+    const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.94,roughness:.2});
+    const ink=new THREE.MeshStandardMaterial({color:0x233b40,roughness:.9,transparent:true,opacity:.8,depthWrite:false});
+    const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.88,transparent:true,opacity:.48,depthWrite:false});
+    const hairMat=new THREE.MeshPhysicalMaterial({color:0x58c6bd,roughness:.34,metalness:.02,clearcoat:.28,clearcoatRoughness:.3});
+    const hairLight=new THREE.MeshStandardMaterial({color:0x83ddd1,roughness:.4});
+    const jacketMat=new THREE.MeshStandardMaterial({color:0x111518,roughness:.76});
+    const trimMat=new THREE.MeshStandardMaterial({color:0x323a3d,roughness:.62,metalness:.12});
+    // Give named source materials a coherent custom hero palette while preserving their PBR maps.
+    avatar.traverse(node=>{
+      if(!node.isMesh)return;
+      const mats=Array.isArray(node.material)?node.material:[node.material];
+      for(const material of mats){
+        if(!material?.color)continue;
+        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
+        if(/hair|hairstyle|headhair/.test(label)){material.color.setHex(0x58c6bd);if('roughness' in material)material.roughness=.38;}
+        else if(/jacket|coat|outerwear|hoodie/.test(label)){material.color.setHex(0x111518);if('roughness' in material)material.roughness=.78;}
+        else if(/undershirt|t.?shirt|tee/.test(label)){material.color.setHex(0xe8e8e2);}
+        else if(/trouser|pants|cargo/.test(label)){material.color.setHex(0x35402b);}
+        else if(/sneaker|shoe|trainer/.test(label)){material.color.setHex(0xe9e9e4);}
+        else if(/skin|face|hand|body_skin|head_skin/.test(label)){if('roughness' in material)material.roughness=.72;}
+      }
+    });
+    // Swept mint hair is attached to the head joint and follows every animation.
+    if(head){
+      const cap=new THREE.Mesh(new THREE.SphereGeometry(.108,24,16,0,Math.PI*2,0,Math.PI*.68),hairMat);
+      cap.name='ArtyMintHairCap';cap.position.set(0,.035,0);cap.scale.set(1.12,.9,1.02);cap.castShadow=true;head.add(cap);
+      const locks=[
+        [[-.075,.075,.005],[-.035,.12,.018],[.025,.118,.025],[.075,.082,.018]],
+        [[-.045,.105,.025],[.005,.145,.035],[.065,.13,.026],[.105,.075,.005]],
+        [[-.095,.055,.012],[-.055,.092,.03],[.005,.11,.035],[.055,.095,.025]],
+        [[-.025,.12,-.025],[.025,.15,-.018],[.075,.12,-.02],[.12,.055,-.025]]
+      ];
+      for(let i=0;i<locks.length;i++){
+        const curve=new THREE.CatmullRomCurve3(locks[i].map(p=>new THREE.Vector3(...p)));
+        const strand=new THREE.Mesh(new THREE.TubeGeometry(curve,20,.012-i*.0013,7,false),i%2?hairLight:hairMat);
+        strand.name='ArtySweptHairStrand';strand.castShadow=true;head.add(strand);
+      }
+    }
+    // Rolled-sleeve jacket seams and a fine zipper add readable close-up clothing detail.
+    if(chest){
+      const zipper=new THREE.Mesh(new THREE.BoxGeometry(.004,.17,.004),trimMat);
+      zipper.position.set(0,-.005,.087);chest.add(zipper);
+      for(const side of [-1,1]){
+        const lapel=new THREE.Mesh(new THREE.BoxGeometry(.035,.13,.009),jacketMat);
+        lapel.position.set(side*.035,.025,.084);lapel.rotation.z=side*.22;chest.add(lapel);
+        const stitch=new THREE.Mesh(new THREE.BoxGeometry(.002,.105,.002),new THREE.MeshStandardMaterial({color:0x697174,roughness:.9}));
+        stitch.position.set(side*.052,.02,.09);stitch.rotation.z=side*.22;chest.add(stitch);
+      }
+    }
+    // Compact backpack sits behind the torso, with raised seams and shoulder straps.
+    if(spine){
+      const pack=new THREE.Group();pack.name='ArtyBlackBackpack';
+      const shell=new THREE.Mesh(new THREE.BoxGeometry(.19,.23,.085),jacketMat);shell.position.set(0,-.005,-.105);pack.add(shell);
+      const pocket=new THREE.Mesh(new THREE.BoxGeometry(.145,.075,.012),trimMat);pocket.position.set(0,-.065,-.057);pack.add(pocket);
+      for(const side of [-1,1]){
+        const strap=new THREE.Mesh(new THREE.BoxGeometry(.025,.19,.018),trimMat);
+        strap.position.set(side*.075,.04,-.035);strap.rotation.z=side*.13;pack.add(strap);
+      }
+      spine.add(pack);
+    }
     const addCuff=(bone,watch=false)=>{
       if(!bone)return;
-      const cuff=new THREE.Mesh(new THREE.TorusGeometry(.052,.008,7,24),gold);
+      const cuff=new THREE.Mesh(new THREE.TorusGeometry(.052,.008,8,28),gold);
       cuff.rotation.x=Math.PI/2;cuff.position.set(0,0,0);bone.add(cuff);
       if(watch){
-        const face=new THREE.Mesh(new THREE.BoxGeometry(.052,.044,.014),gold);
-        face.position.set(0,.006,.054);bone.add(face);
-        const dial=new THREE.Mesh(new THREE.CircleGeometry(.014,16),new THREE.MeshBasicMaterial({color:0x18232a}));
-        dial.position.set(0,.006,.063);bone.add(dial);
+        const body=new THREE.Mesh(new THREE.BoxGeometry(.064,.052,.018),gold);
+        body.position.set(0,.006,.052);bone.add(body);
+        const dial=new THREE.Mesh(new THREE.CircleGeometry(.019,24),new THREE.MeshBasicMaterial({color:0x17232a}));
+        dial.position.set(0,.006,.062);bone.add(dial);
+        const hand=new THREE.Mesh(new THREE.BoxGeometry(.002,.014,.002),new THREE.MeshBasicMaterial({color:0xe6d4a6}));
+        hand.position.set(0,.012,.064);bone.add(hand);
       }
     };
     const leftWrist=findBone(/left.*(hand|wrist)|hand.*left|wrist.*l|hand_l/);
@@ -3038,32 +3153,61 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     addCuff(leftWrist,true);addCuff(rightWrist,false);
     const forearms=[findBone(/left.*forearm|forearm.*left|lowerarm_l|arm_lower_l/),findBone(/right.*forearm|forearm.*right|lowerarm_r|arm_lower_r/)].filter(Boolean);
     forearms.forEach((bone,index)=>{
-      const decal=new THREE.Group();decal.name='ArtyForearmInk';bone.add(decal);
+      const decal=new THREE.Group();decal.name='ArtyForearmTattooAndVeins';bone.add(decal);
       const curve=new THREE.CatmullRomCurve3([
-        new THREE.Vector3(-.025,-.075,.025),new THREE.Vector3(.018,-.04,.034),
-        new THREE.Vector3(-.018,.005,.04),new THREE.Vector3(.026,.045,.03),
-        new THREE.Vector3(-.012,.078,.02)
+        new THREE.Vector3(-.032,-.082,.024),new THREE.Vector3(.02,-.052,.035),
+        new THREE.Vector3(-.022,-.012,.042),new THREE.Vector3(.03,.025,.038),
+        new THREE.Vector3(-.014,.061,.032),new THREE.Vector3(.022,.087,.02)
       ]);
-      decal.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.0038,5,false),ink));
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(curve,32,.0045,6,false),ink));
+      const branches=[
+        [[.018,-.045,.035],[.045,-.018,.03],[.026,.008,.041]],
+        [[-.02,.005,.04],[-.048,.028,.028],[-.035,.052,.03]],
+        [[.025,.03,.035],[.052,.05,.025],[.04,.073,.022]]
+      ];
+      for(const points of branches){
+        const branch=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+        decal.add(new THREE.Mesh(new THREE.TubeGeometry(branch,12,.0028,5,false),ink));
+      }
       const veinCurve=new THREE.CatmullRomCurve3([
-        new THREE.Vector3(.032,-.08,.018),new THREE.Vector3(.015,-.025,.03),
-        new THREE.Vector3(-.006,.025,.034),new THREE.Vector3(.012,.08,.02)
+        new THREE.Vector3(.036,-.09,.018),new THREE.Vector3(.015,-.04,.031),
+        new THREE.Vector3(-.006,.008,.038),new THREE.Vector3(.014,.052,.032),new THREE.Vector3(.028,.09,.018)
       ]);
-      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinCurve,20,.0018,4,false),vein));
-      const arc=new THREE.Mesh(new THREE.TorusGeometry(.027,.0035,5,20,Math.PI*1.65),ink);
-      arc.position.set(0,.018,.034);arc.rotation.z=index?.7:-.7;decal.add(arc);
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinCurve,28,.0022,5,false),vein));
+      const veinBranch=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-.006,.008,.038),new THREE.Vector3(-.032,.027,.029),new THREE.Vector3(-.045,.045,.02)
+      ]);
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinBranch,12,.0015,4,false),vein));
+      const arc=new THREE.Mesh(new THREE.TorusGeometry(.029,.0038,6,24,Math.PI*1.7),ink);
+      arc.position.set(0,.018,.035);arc.rotation.z=index?.7:-.7;decal.add(arc);
     });
-    const chest=findBone(/chest|spine2|upperchest/);
-    const chain=new THREE.Mesh(new THREE.TorusGeometry(.105,.006,6,36),gold);
+    // Small upper-arm ink bands and a neck tattoo stay parented to the animated rig.
+    for(const [bone,index] of [[leftUpper,0],[rightUpper,1]]){
+      if(!bone)continue;
+      const line=new THREE.Mesh(new THREE.TorusGeometry(.055,.0038,5,24,Math.PI*1.45),ink);
+      line.position.set(0,-.015,.015);line.rotation.x=Math.PI/2;bone.add(line);
+      const motif=new THREE.Mesh(new THREE.TorusGeometry(.021,.003,5,18,Math.PI*1.8),ink);
+      motif.position.set(index?-.012:.012,.035,.027);motif.rotation.z=index?.8:-.8;bone.add(motif);
+    }
+    if(neck){
+      const neckInk=new THREE.Mesh(new THREE.TorusGeometry(.038,.0035,5,24,Math.PI*1.3),ink);
+      neckInk.rotation.x=Math.PI/2;neckInk.position.set(0,.005,.02);neck.add(neckInk);
+    }
+    const chain=new THREE.Mesh(new THREE.TorusGeometry(.105,.006,7,40),gold);
     chain.rotation.x=Math.PI/2;chain.position.set(0,.035,.06);
     (chest||layer).add(chain);
-    const pendant=new THREE.Mesh(new THREE.OctahedronGeometry(.018,0),gold);
+    const pendant=new THREE.Mesh(new THREE.OctahedronGeometry(.018,1),gold);
     pendant.position.set(0,-.045,.12);(chest||layer).add(pendant);
+    const ringBone=rightWrist;
+    if(ringBone){
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.014,.003,6,18),gold);
+      ring.position.set(.018,-.025,.04);ring.rotation.x=Math.PI/2;ringBone.add(ring);
+    }
     avatar.userData.artyDetailLayer=layer;
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -3098,7 +3242,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/arty-hero-lod0.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -3226,6 +3370,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
+    sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
     const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.2+daylight*.34;
     utilityLampMat.emissiveIntensity=.12+night*2.25;
@@ -3243,7 +3388,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       attr.needsUpdate=true;
     }
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
-    for(const cloud of cloudGroups){cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>565)cloud.position.x=-565;}
+    for(const cloud of cloudGroups){
+      const gust=1+Math.sin(worldElapsed*.24+cloud.userData.gustPhase)*.22;
+      cloud.position.x+=cloud.userData.drift*gust*dt;
+      cloud.position.y+=Math.sin(worldElapsed*.12+cloud.userData.gustPhase)*.002;
+      cloud.rotation.z=Math.sin(worldElapsed*.08+cloud.userData.gustPhase)*.012;
+      if(cloud.position.x>565)cloud.position.x=-565;
+    }
+    sunGlow.position.copy(sunDisc.position);sunGlow.visible=sunDisc.visible;
+    sunGlow.material.opacity=daylight>.12?.24+daylight*.46:0;
+    for(const material of grassWindMaterials){
+      const wind=material.userData.windUniforms?.uGrassTime;
+      if(wind)wind.value=worldElapsed;
+    }
     for(const traffic of ambientTraffic){
       let blocked=false;
       const along=traffic.axis==='z'?'z':'x';
@@ -3412,7 +3569,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
-        else if(isWalking)setPlayerAction(speed>5.5?'run':'walk');
+        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
