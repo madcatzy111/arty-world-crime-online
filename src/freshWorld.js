@@ -75,20 +75,38 @@ export function createFreshWorld(host) {
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,48,32),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
   skyDome.userData.dynamic=true;scene.add(skyDome);
-  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,32,24),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
+  const sunDisc=new THREE.Mesh(new THREE.SphereGeometry(22,40,28),new THREE.MeshBasicMaterial({color:0xfff1c1,fog:false}));
   sunDisc.position.set(-360,260,-720);sunDisc.userData.dynamic=true;scene.add(sunDisc);
-  const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
+  const sunGlowCanvas=document.createElement('canvas');sunGlowCanvas.width=sunGlowCanvas.height=256;
+  const sunGlowCtx=sunGlowCanvas.getContext('2d'),sunGradient=sunGlowCtx.createRadialGradient(128,128,8,128,128,126);
+  sunGradient.addColorStop(0,'rgba(255,244,210,1)');sunGradient.addColorStop(.12,'rgba(255,222,169,.72)');sunGradient.addColorStop(.42,'rgba(255,194,133,.22)');sunGradient.addColorStop(1,'rgba(255,190,130,0)');
+  sunGlowCtx.fillStyle=sunGradient;sunGlowCtx.fillRect(0,0,256,256);
+  const sunGlowTexture=new THREE.CanvasTexture(sunGlowCanvas);sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
+  const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0xffe0b2,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  sunGlow.scale.set(210,210,1);sunGlow.renderOrder=2;scene.add(sunGlow);
+  const cloudMat=new THREE.MeshPhysicalMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
+  const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
-  const cloudGeo=new THREE.SphereGeometry(9,mobile?14:24,mobile?10:16);
-  for(let i=0;i<(mobile?7:20);i++){
+  const cloudGeo=new THREE.SphereGeometry(9,mobile?16:28,mobile?12:18);
+  for(let i=0;i<(mobile?8:24);i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<(mobile?3:6);p++){
+    const puffCount=mobile?4:8;
+    for(let p=0;p<puffCount;p++){
       const puff=new THREE.Mesh(cloudGeo,cloudMat);
-      puff.scale.set(1.55+(p%3)*0.32,0.42+(p%2)*0.12,0.78+(p%2)*0.12);puff.position.set((p-2.5)*8.5,(p%3)*1.7,Math.sin(p*1.4)*2.6);cloud.add(puff);
+      const width=1.25+(p%4)*.28;
+      puff.scale.set(width,.48+(p%3)*.13,.78+(p%2)*.16);
+      puff.position.set((p-(puffCount-1)/2)*6.4,(p%3)*1.45,Math.sin(p*1.4)*2.1);
+      cloud.add(puff);
+      if(p%2===0){
+        const underside=new THREE.Mesh(cloudGeo,cloudShadeMat);
+        underside.scale.set(width*.82,.23,.68);
+        underside.position.set(puff.position.x,-1.65,puff.position.z+.35);
+        cloud.add(underside);
+      }
     }
     cloud.userData.dynamic=true;
     cloud.position.set(((i*137)%1100)-550,126+(i%5)*15,-240-((i*83)%850));
-    cloud.userData.drift=1.1+(i%4)*0.22;
+    cloud.userData.drift=.8+(i%5)*.19;cloud.userData.gustPhase=i*.73;
     scene.add(cloud);cloudGroups.push(cloud);
   }
   scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.42));
@@ -485,33 +503,47 @@ export function createFreshWorld(host) {
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
-  // Dense, genuinely 3D grass blades (not billboard cards); one instanced draw call per patch.
+  // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
+  const grassWindMaterials=[];
   function addGrassPatch(centerX,centerZ,width,depth,count){
     const vertices=[],indices=[];
-    const bladeHeight=0.28,bladeWidth=0.045;
-    vertices.push(-bladeWidth/2,0,0, bladeWidth/2,0,0, bladeWidth*.22,bladeHeight*.62,0.035, 0,bladeHeight,0.07);
+    const bladeHeight=.34,bladeWidth=.048;
+    vertices.push(-bladeWidth/2,0,0,bladeWidth/2,0,0,bladeWidth*.22,bladeHeight*.62,.035,0,bladeHeight,.07);
     indices.push(0,1,2,2,1,3);
     const geometry=new THREE.BufferGeometry();
     geometry.setAttribute('position',new THREE.Float32BufferAttribute(vertices,3));
     geometry.setIndex(indices);geometry.computeVertexNormals();
-    const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:1,side:THREE.DoubleSide});
-    if(count<=0){geometry.dispose();bladeMat.dispose();return;}
+    if(count<=0){geometry.dispose();return;}
+    const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:.96,side:THREE.DoubleSide});
+    bladeMat.onBeforeCompile=shader=>{
+      shader.uniforms.uGrassTime={value:0};
+      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
+      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+        float bladeWeight=clamp(position.y/.34,0.0,1.0);
+        float windPhase=uGrassTime*1.55+instanceMatrix[3].x*.047+instanceMatrix[3].z*.039;
+        float gust=sin(uGrassTime*.42+instanceMatrix[3].x*.009+instanceMatrix[3].z*.012)*.38+.72;
+        transformed.x+=sin(windPhase)*bladeWeight*.17*gust;
+        transformed.z+=cos(windPhase*.73)*bladeWeight*.095*gust;`);
+      bladeMat.userData.windUniforms=shader.uniforms;
+    };
+    bladeMat.customProgramCacheKey=()=> 'arty-grass-wind-v2';
+    grassWindMaterials.push(bladeMat);
     const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
     const dummy=new THREE.Object3D();
-    const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a];
+    const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a,0x73954a];
     for(let i=0;i<count;i++){
-      dummy.position.set(centerX+(Math.random()-.5)*width,-0.015,centerZ+(Math.random()-.5)*depth);
-      dummy.rotation.set((Math.random()-.5)*.18,Math.random()*Math.PI*2,0);
-      const s=.65+Math.random()*1.25;dummy.scale.set(s,s,s);
+      dummy.position.set(centerX+(Math.random()-.5)*width,-.015,centerZ+(Math.random()-.5)*depth);
+      dummy.rotation.set((Math.random()-.5)*.2,Math.random()*Math.PI*2,0);
+      const scale=.62+Math.random()*1.48;dummy.scale.set(scale,scale,scale);
       dummy.updateMatrix();mesh.setMatrixAt(i,dummy.matrix);
       mesh.setColorAt(i,new THREE.Color(colors[i%colors.length]));
     }
     mesh.instanceMatrix.needsUpdate=true;
     if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
-    mesh.receiveShadow=true;mesh.castShadow=false;scene.add(mesh);
+    mesh.receiveShadow=true;mesh.castShadow=false;mesh.frustumCulled=false;scene.add(mesh);
   }
   const grassPatches=[[-110,40,145,180,2200],[110,120,145,220,2200],[-105,420,150,250,1800],[105,510,150,260,1800]];
-  for(const patch of grassPatches)addGrassPatch(...patch.slice(0,4),mobile?0:patch[4]);
+  for(const patch of grassPatches)addGrassPatch(...patch.slice(0,4),mobile?420:patch[4]);
 
   // Khaha Bang Phli reference layout: Route 1006 runs east-west above the housing estate.
   // Route 3268 enters diagonally from the south-west and joins 1006 near the industrial edge.
@@ -1320,11 +1352,23 @@ export function createFreshWorld(host) {
   for(const z of [95,295,495,695]){
     for(const x of [-652.5,-472.5,-292.5,292.5,472.5,652.5])addEditableSpeedBump(x,z,true);
   }
-  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x60767a,roughness:.16,metalness:.18,clearcoat:.92,clearcoatRoughness:.08,transparent:true,opacity:.34,depthWrite:false,side:THREE.DoubleSide});
-  const roadWetGeometry=new THREE.CircleGeometry(1,20);
+  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
+  const makeWetPatchGeometry=(seed)=>{
+    const points=[],segments=18;
+    for(let i=0;i<segments;i++){
+      const a=i/segments*Math.PI*2;
+      const wobble=.82+Math.sin(a*3+seed)*.09+Math.cos(a*5-seed*.7)*.07;
+      points.push(new THREE.Vector2(Math.cos(a)*wobble,Math.sin(a)*wobble));
+    }
+    const shape=new THREE.Shape(points),geometry=new THREE.ShapeGeometry(shape,2);
+    return geometry;
+  };
+  const roadWetGeometries=Array.from({length:6},(_,i)=>makeWetPatchGeometry(i*.91));
   const addRoadWetPatch=(x,z,rx,rz,y)=>{
-    const patch=new THREE.Mesh(roadWetGeometry,roadWetMaterial);
-    patch.rotation.x=-Math.PI/2;patch.position.set(x,y,z);patch.scale.set(rx,rz,1);patch.renderOrder=1;patch.receiveShadow=false;scene.add(patch);
+    const geometry=roadWetGeometries[Math.floor(Math.abs(x+z))%roadWetGeometries.length];
+    const patch=new THREE.Mesh(geometry,roadWetMaterial);
+    patch.rotation.x=-Math.PI/2;patch.position.set(x,y,z);patch.scale.set(rx,rz,1);
+    patch.renderOrder=1;patch.receiveShadow=false;scene.add(patch);
   };
   // Small reflective patches and worn tire zones break up the uniform asphalt on Route 1006.
   for(const x of [-700,-575,-425,-315,-70,55,305,465,625,735])for(const z of [-88,-68])addRoadWetPatch(x,z,1.5+(Math.abs(x)%3)*.35,2.4+(Math.abs(x)%4)*.35,.008);
@@ -3226,6 +3270,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
+    sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
     const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.2+daylight*.34;
     utilityLampMat.emissiveIntensity=.12+night*2.25;
@@ -3243,7 +3288,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       attr.needsUpdate=true;
     }
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
-    for(const cloud of cloudGroups){cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>565)cloud.position.x=-565;}
+    for(const cloud of cloudGroups){
+      const gust=1+Math.sin(worldElapsed*.24+cloud.userData.gustPhase)*.22;
+      cloud.position.x+=cloud.userData.drift*gust*dt;
+      cloud.position.y+=Math.sin(worldElapsed*.12+cloud.userData.gustPhase)*.002;
+      cloud.rotation.z=Math.sin(worldElapsed*.08+cloud.userData.gustPhase)*.012;
+      if(cloud.position.x>565)cloud.position.x=-565;
+    }
+    sunGlow.position.copy(sunDisc.position);sunGlow.visible=sunDisc.visible;
+    sunGlow.material.opacity=daylight>.12?.24+daylight*.46:0;
+    for(const material of grassWindMaterials){
+      const wind=material.userData.windUniforms?.uGrassTime;
+      if(wind)wind.value=worldElapsed;
+    }
     for(const traffic of ambientTraffic){
       let blocked=false;
       const along=traffic.axis==='z'?'z':'x';
