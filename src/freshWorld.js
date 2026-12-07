@@ -3182,7 +3182,8 @@ export function createFreshWorld(host) {
   const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;fallbackAvatarGroup.add(avatarVest);
   const applyAvatarProfile=profile=>{
     if(!profile)return;
-    if(profile.outfitColor!==undefined&&profile.outfitColor!==null&&Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
+    const referenceStreetLook=/ชุดพลเมือง|ชุดสตรีท|civilian|street/i.test(String(profile.outfit||''));
+    if(!referenceStreetLook&&profile.outfitColor!==undefined&&profile.outfitColor!==null&&Number.isFinite(Number(profile.outfitColor)))avatarClothMat.color.setHex(Number(profile.outfitColor));
     else avatarClothMat.color.setHex(0x111518);
     if(Number.isFinite(Number(profile.skinColor)))avatarSkinMat.color.setHex(Number(profile.skinColor));
     if(Number.isFinite(Number(profile.hairColor)))avatarHairMat.color.setHex(Number(profile.hairColor));
