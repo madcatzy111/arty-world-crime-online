@@ -2059,7 +2059,7 @@ renderer.render(scene,camera);
   const stopLook=()=>{cameraDrag.current.active=false;};
 
   return <main className="game-shell">
-    <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
+    <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-top-right">
       <button className="weapon-hud" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label="เลือกอาวุธ">
         <b className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon}/></b>
