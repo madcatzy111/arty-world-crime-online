@@ -3165,7 +3165,7 @@ export function createFreshWorld(host) {
     const count=Math.min(5,2+wantedLevel),t=performance.now()*.00016;
     return Array.from({length:count},(_,i)=>{const a=t+i*Math.PI*2/count;const r=wantedZone.radius*(.68+.09*Math.sin(t*2+i));return{x:wantedZone.x+Math.cos(a)*r,z:wantedZone.z+Math.sin(a)*r,heading:a+Math.PI/2};});
   };
-  const emitWantedState=escaped=>window.dispatchEvent(new CustomEvent('game-wanted-state',{detail:{level:wantedLevel,zone:wantedZone,police:policeBlipPositions(),escaped}}));
+  const emitWantedState=escaped=>window.dispatchEvent(new CustomEvent('game-wanted-state',{detail:{level:wantedLevel,heat:wantedHeat,zone:wantedZone,police:policeBlipPositions(),escaped,disguise:Number(window.__artyDisguise?.score)||0}}));
   const raiseWanted=(reason='weapon-discharge')=>{
     const now=performance.now();lastCrimeAt=now;escapedElapsed=0;
     const previousLevel=wantedLevel;
@@ -3200,7 +3200,8 @@ export function createFreshWorld(host) {
     if(outside&&quiet)escapedElapsed+=dt;else escapedElapsed=0;
     const escaped=escapedElapsed>4.5;
     if(escaped&&wantedElapsed<=0){
-      wantedHeat=Math.max(0,wantedHeat-28);
+      const disguiseScore=THREE.MathUtils.clamp(Number(window.__artyDisguise?.score)||0,0,100);
+      wantedHeat=Math.max(0,wantedHeat-28*(1+disguiseScore/100*1.8));
       const nextLevel=Math.min(6,Math.floor(wantedHeat/100));
       if(nextLevel!==wantedLevel){
         wantedLevel=nextLevel;
@@ -3808,7 +3809,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
-    const moveSpeed=isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4;
+    const survivalMoveMultiplier=THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier)||1,.55,1);
+    const moveSpeed=(isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4)*survivalMoveMultiplier;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
