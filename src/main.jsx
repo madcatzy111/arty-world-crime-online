@@ -185,6 +185,7 @@ function Game() {
   const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color,characterAsset:''});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
   const chooseCharacterAsset=asset=>{changeProfile({characterAsset:asset});window.dispatchEvent(new CustomEvent('game-profile-change',{detail:{...profile,characterAsset:asset}}));setNotice('เปลี่ยนโมเดลตัวละครแล้ว');};
   const chooseCharacterColor=(kind,color)=>{changeProfile({[kind]:color});window.dispatchEvent(new CustomEvent('game-change-character',{detail:{[kind]:color}}));setNotice('บันทึกการปรับแต่งตัวละครแล้ว');};
+  const chooseAvatarPart=(key,value)=>{const avatarParts={...(profile.avatarParts||{}),[key]:value};changeProfile({avatarParts});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:avatarParts}));setNotice('ปรับแต่งตัวละครแล้ว');};
   const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
   useEffect(()=>{const arrived=()=>{setActiveMission('');setProfile(p=>({...p,cash:p.cash+750,xp:p.xp+100,completed:p.completed+1}));setNotice('ถึงจุดหมายแล้ว! ภารกิจสำเร็จ รับ ฿750 และ 100 XP');};window.addEventListener('game-mission-arrived',arrived);return()=>window.removeEventListener('game-mission-arrived',arrived);},[]);
   useEffect(()=>{const ready=e=>{const items=e.detail?.items||[];setAnimationLibrary(items);setSelectedAnimation(current=>current||items[0]?.key||'');};window.addEventListener('game-animation-library-ready',ready);if(Array.isArray(window.__artyAnimationLibrary))ready({detail:{items:window.__artyAnimationLibrary}});return()=>window.removeEventListener('game-animation-library-ready',ready);},[]);
@@ -1363,7 +1364,102 @@ function Game() {
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
-    // Player hero GLB intentionally disabled until the city-first phase is complete.
+    // Rigged player hero: use the verified CC0 Tevy humanoid skeleton and its
+    // animation clips instead of the old rigid capsule mannequin.
+    let heroModel=null,heroLookGroup=null,heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
+    const applyHeroLook=(options={})=>{
+      heroLookOptions={...heroLookOptions,...options};
+      if(!heroModel)return;
+      const palette={jacket:heroLookOptions.jacket==='navy'?0x26394b:0x171b20,shirt:heroLookOptions.shirt==='black'?0x22252a:0xf3f2ed,pants:heroLookOptions.pants==='denim'?0x263d58:heroLookOptions.pants==='black'?0x24272a:0x47733c,shoes:heroLookOptions.shoes==='black'?0x24272a:0xf5f5f1,hair:heroLookOptions.hair==='black'?0x20242a:0x73e4d0};
+      heroModel.traverse(node=>{
+        if(!node.isMesh||!node.material)return;
+        const box=new THREE.Box3().setFromObject(node),center=box.getCenter(new THREE.Vector3()),height=box.max.y-box.min.y;
+        const key=(node.name+' '+(Array.isArray(node.material)?node.material.map(m=>m.name).join(' '):node.material.name||'')).toLowerCase();
+        const mats=Array.isArray(node.material)?node.material:[node.material];
+        mats.forEach(material=>{
+          if(/skin|face|body|head|hand|eye|mouth/.test(key))return;
+          if(/hair/.test(key)){heroMaterialColor(material,palette.hair);return;}
+          if(/shoe|boot|footwear/.test(key)){heroMaterialColor(material,palette.shoes);return;}
+          if(/pant|trouser|jean/.test(key)){heroMaterialColor(material,palette.pants);return;}
+          if(/shirt|tee/.test(key)){heroMaterialColor(material,palette.shirt);return;}
+          if(/jacket|coat|top|hoodie/.test(key)){heroMaterialColor(material,palette.jacket);return;}
+          // Tevy outfit meshes are separated by material/mesh; use their fitted
+          // vertical region only as a safe fallback when names are generic.
+          if(center.y<.12&&height<.22)heroMaterialColor(material,palette.shoes);
+          else if(center.y<.78&&center.y>.25)heroMaterialColor(material,center.y<.48?palette.pants:palette.jacket);
+        });
+      });
+      if(heroLookGroup){heroModel.remove(heroLookGroup);heroLookGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
+      heroLookGroup=new THREE.Group();heroLookGroup.name='ArtyHeroModularAccessories';heroModel.add(heroLookGroup);
+      const accessory=(geometry,color,metalness=0,roughness=.55)=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness}));mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
+      // Coordinates are fitted to the 1.84 m hero rig; all pieces follow the
+      // animated character root and can be toggled independently in wardrobe.
+      if(heroLookOptions.hair!=='none'){
+        const hair=accessory(new THREE.SphereGeometry(.145,24,16,0,Math.PI*2,0,Math.PI*.62),palette.hair);
+        hair.scale.set(1.12,.82,1.08);hair.position.set(0,1.72,-.005);
+        const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair);
+        fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
+      }
+      if(heroLookOptions.beard){
+        const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052);
+        stubble.scale.set(1.15,.72,.62);stubble.position.set(0,1.535,.145);
+      }
+      if(heroLookOptions.backpack){
+        const bag=accessory(new RoundedBoxGeometry(.31,.39,.16,7,.055),0x15191e,.12,.76);
+        bag.position.set(0,1.04,-.19);bag.rotation.x=-.06;
+        for(const x of [-.13,.13]){const strap=accessory(new RoundedBoxGeometry(.035,.48,.035,4,.012),0x292f35);strap.position.set(x,1.16,-.105);strap.rotation.z=x*.18;}
+      }
+      if(heroLookOptions.hat){
+        const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832);
+        cap.scale.set(1.1,.62,1.06);cap.position.set(0,1.79,0);
+        const brim=accessory(new THREE.CylinderGeometry(.15,.15,.025,24),0x151b22);brim.scale.set(1,.35,.8);brim.position.set(0,1.76,.035);
+      }
+      if(heroLookOptions.chain){
+        const chain=accessory(new THREE.TorusGeometry(.105,.009,8,32),0xd8b55b,.86,.25);
+        chain.rotation.x=Math.PI/2;chain.position.set(0,1.385,.105);
+      }
+      if(heroLookOptions.watch){
+        const watch=accessory(new THREE.TorusGeometry(.047,.012,8,20),0xd7ad45,.9,.2);
+        watch.rotation.y=Math.PI/2;watch.position.set(-.36,.91,.015);
+        const face=accessory(new THREE.CylinderGeometry(.035,.035,.018,20),0xe5c36a,.85,.22);
+        face.rotation.z=Math.PI/2;face.position.set(-.36,.91,.015);
+      }
+      if(heroLookOptions.ring){
+        const ring=accessory(new THREE.TorusGeometry(.018,.006,7,16),0xd6d7da,.82,.2);
+        ring.position.set(.39,.9,.055);ring.rotation.x=Math.PI/2;
+      }
+      if(heroLookOptions.tattoo){
+        const ink=0x243b52;
+        for(let i=0;i<4;i++){
+          const mark=accessory(new THREE.TorusGeometry(.055+i*.006,.004,5,20,.95*Math.PI),ink);
+          mark.position.set(-.37,.99-i*.035,.02);mark.rotation.set(Math.PI/2,0,.35+i*.18);
+        }
+        const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink);
+        neckMark.rotation.x=Math.PI/2;neckMark.position.set(0,1.48,.105);
+      }
+    };
+    const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
+    loadOptionalModel(modelAsset('assets/models/tevy/people/casual-walker-lod0.glb'),gltf=>{
+      const model=prepareModel(gltf.scene,{height:1.84});
+      model.name='ArtyMintRiggedHero';
+      model.traverse(node=>{
+        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
+      });
+      // Retire the rigid procedural mannequin only after the rigged GLB is ready.
+      player.children.forEach(child=>{child.visible=false;});
+      heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      if(gltf.animations?.length){
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);
+        const clips=gltf.animations;
+        const pick=(pattern,fallback=clips[0])=>clips.find(clip=>pattern.test(clip.name))||fallback;
+        const idle=pick(/idle|stand|breath/i),walk=pick(/walk|locomotion/i,idle),run=pick(/run|sprint/i,walk),jump=pick(/jump/i,idle),ride=pick(/ride|motorcycle|drive/i,idle);
+        playerAnimation.actions={idle:mixer.clipAction(idle),walk:mixer.clipAction(walk),run:mixer.clipAction(run),jump:mixer.clipAction(jump),ride:mixer.clipAction(ride)};
+        Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
+        switchPlayerAnimation('idle');
+        console.info('[ArtyWorld] Rigged hero ready:',clips.map(c=>c.name).join(', '));
+      }
+    });
     const replaceTrafficModels=(kind,gltf,length)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
         const model=prepareModel(gltf.scene,{length});
@@ -1751,7 +1847,7 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      switchPlayerAnimation(drivingRef.current||!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
+      switchPlayerAnimation(drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
       const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
@@ -1791,7 +1887,7 @@ function Game() {
         if(!isGrounded){jumpVelocity-=19*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);if(player.position.y===0){jumpVelocity=0;isGrounded=true;}}
       }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
-      if(!drivingRef.current){
+      if(!drivingRef.current&&!heroModel){
         const gait=animation;
         const idleBreath=Math.sin(now*.0018)*.012;
         const airborne=!isGrounded;
@@ -1914,7 +2010,7 @@ renderer.render(scene,camera);
       }
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
@@ -2011,7 +2107,7 @@ renderer.render(scene,camera);
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
       {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
       {panel==='home' && <div className="panel-grid">{[['🏠','อพาร์ตเมนต์เมืองสยามเบย์',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
-      {panel==='wardrobe' && <div className="panel-content"><b>ชุดตัวละคร</b><div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70],['🧢','ชุดนักกีฬา',0x2f805e],['🦺','ชุดกู้ภัย',0xc44b32]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div><b>โมเดลตัวละคร 3D จริง (CC0)</b><div className="panel-grid character-model-grid">{[['casual-walker','🧍','พลเมือง'],['hiker','🥾','นักเดินทาง'],['road-worker','🦺','เจ้าหน้าที่'],['dog-walker','🐕','สตรีท'],['cyclist','🚴','นักกีฬา'],['pit-crew','🧰','ช่างทีมแข่ง']].map(([id,icon,label])=><button key={id} className={(profile.characterAsset||'tevy/people/casual-walker-lod0.glb')===`tevy/people/${id}-lod0.glb`?'selected':''} onClick={()=>chooseCharacterAsset(`tevy/people/${id}-lod0.glb`)}><b>{icon}</b>{label}</button>)}</div><small>เลือกโมเดล rigged ที่มีโครงกระดูกและแอนิเมชันจริง • ปรับสีผิว สีผม และชุดได้ด้านล่าง</small><b>โทนสีผิว</b><div className="color-swatches">{[[0xc98f6d,'ธรรมชาติ'],[0x8d5b43,'แทน'],[0xe0b18d,'สว่าง'],[0x684331,'เข้ม']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('skinColor',c)}/>)}</div><b>สีผม</b><div className="color-swatches">{[[0x211b19,'ดำ'],[0x68452c,'น้ำตาล'],[0xb58a45,'ทอง'],[0x8a3545,'แดงไวน์'],[0x293d65,'น้ำเงิน']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('hairColor',c)}/>)}</div><div className="free-color-customizers"><label>สีผมอิสระ<input aria-label="เลือกสีผม" type="color" value={'#'+Number(profile.hairColor??0x211b19).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('hairColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีเสื้อผ้าอิสระ<input aria-label="เลือกสีเสื้อผ้า" type="color" value={'#'+Number(profile.outfitColor??0x315f78).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('outfitColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีผิวอิสระ<input aria-label="เลือกสีผิว" type="color" value={'#'+Number(profile.skinColor??0xc98f6d).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('skinColor',parseInt(e.target.value.slice(1),16))}/></label></div></div>}
+      {panel==='wardrobe' && <div className="panel-content"><b>ชุดตัวละคร</b><div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70],['🧢','ชุดนักกีฬา',0x2f805e],['🦺','ชุดกู้ภัย',0xc44b32]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div><b>โมเดลตัวละคร 3D จริง (CC0)</b><div className="panel-grid character-model-grid">{[['casual-walker','🧍','พลเมือง'],['hiker','🥾','นักเดินทาง'],['road-worker','🦺','เจ้าหน้าที่'],['dog-walker','🐕','สตรีท'],['cyclist','🚴','นักกีฬา'],['pit-crew','🧰','ช่างทีมแข่ง']].map(([id,icon,label])=><button key={id} className={(profile.characterAsset||'tevy/people/casual-walker-lod0.glb')===`tevy/people/${id}-lod0.glb`?'selected':''} onClick={()=>chooseCharacterAsset(`tevy/people/${id}-lod0.glb`)}><b>{icon}</b>{label}</button>)}</div><small>เลือกโมเดล rigged ที่มีโครงกระดูกและแอนิเมชันจริง • ปรับสีผิว สีผม และชุดได้ด้านล่าง</small><b>โทนสีผิว</b><div className="color-swatches">{[[0xc98f6d,'ธรรมชาติ'],[0x8d5b43,'แทน'],[0xe0b18d,'สว่าง'],[0x684331,'เข้ม']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('skinColor',c)}/>)}</div><b>สีผม</b><div className="color-swatches">{[[0x211b19,'ดำ'],[0x68452c,'น้ำตาล'],[0xb58a45,'ทอง'],[0x8a3545,'แดงไวน์'],[0x293d65,'น้ำเงิน']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('hairColor',c)}/>)}</div><b>ทรงผมและใบหน้า</b><div className="panel-grid"><button className={(profile.avatarParts?.hair||'mint-swept')==='mint-swept'?'selected':''} onClick={()=>chooseAvatarPart('hair','mint-swept')}>💠 ผมปัดเป๋สีฟ้ามิ้นต์</button><button className={profile.avatarParts?.hair==='black'?'selected':''} onClick={()=>chooseAvatarPart('hair','black')}>ผมสีดำ</button><button className={profile.avatarParts?.hair==='none'?'selected':''} onClick={()=>chooseAvatarPart('hair','none')}>ไม่ใส่ทรงผมเสริม</button><button className={profile.avatarParts?.beard!==false?'selected':''} onClick={()=>chooseAvatarPart('beard',!(profile.avatarParts?.beard!==false))}>หนวดเครา</button><button className={profile.avatarParts?.hat?'selected':''} onClick={()=>chooseAvatarPart('hat',!profile.avatarParts?.hat)}>🧢 หมวก</button></div><b>เสื้อผ้าและอุปกรณ์สวมใส่</b><div className="panel-grid"><button className={(profile.avatarParts?.jacket||'black')==='black'?'selected':''} onClick={()=>chooseAvatarPart('jacket','black')}>🧥 แจ็คเก็ตดำ</button><button className={profile.avatarParts?.jacket==='navy'?'selected':''} onClick={()=>chooseAvatarPart('jacket','navy')}>แจ็คเก็ตกรมท่า</button><button className={profile.avatarParts?.shirt==='black'?'selected':''} onClick={()=>chooseAvatarPart('shirt',profile.avatarParts?.shirt==='black'?'white':'black')}>เสื้อยืดขาว/ดำ</button><button className={profile.avatarParts?.pants==='denim'?'selected':''} onClick={()=>chooseAvatarPart('pants',profile.avatarParts?.pants==='denim'?'green':'denim')}>กางเกงเขียว/ยีนส์</button><button className={profile.avatarParts?.shoes==='black'?'selected':''} onClick={()=>chooseAvatarPart('shoes',profile.avatarParts?.shoes==='black'?'white':'black')}>รองเท้าขาว/ดำ</button><button className={profile.avatarParts?.backpack!==false?'selected':''} onClick={()=>chooseAvatarPart('backpack',!(profile.avatarParts?.backpack!==false))}>🎒 กระเป๋าเป้</button><button className={profile.avatarParts?.watch!==false?'selected':''} onClick={()=>chooseAvatarPart('watch',!(profile.avatarParts?.watch!==false))}>⌚ นาฬิกา</button><button className={profile.avatarParts?.chain!==false?'selected':''} onClick={()=>chooseAvatarPart('chain',!(profile.avatarParts?.chain!==false))}>สร้อยเลส</button><button className={profile.avatarParts?.ring!==false?'selected':''} onClick={()=>chooseAvatarPart('ring',!(profile.avatarParts?.ring!==false))}>💍 แหวน</button><button className={profile.avatarParts?.tattoo!==false?'selected':''} onClick={()=>chooseAvatarPart('tattoo',!(profile.avatarParts?.tattoo!==false))}>รอยสัก Old School</button></div><div className="free-color-customizers"><label>สีผมอิสระ<input aria-label="เลือกสีผม" type="color" value={'#'+Number(profile.hairColor??0x211b19).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('hairColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีเสื้อผ้าอิสระ<input aria-label="เลือกสีเสื้อผ้า" type="color" value={'#'+Number(profile.outfitColor??0x315f78).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('outfitColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีผิวอิสระ<input aria-label="เลือกสีผิว" type="color" value={'#'+Number(profile.skinColor??0xc98f6d).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('skinColor',parseInt(e.target.value.slice(1),16))}/></label></div></div>}
       {panel==='builder' && <div className="panel-content builder-content">
         <div className="builder-dock-head"><div><b>🛠️ SOURCE ENGINE • WORLD EDITOR</b><small>เลือกวัตถุเดิม แล้วลากแกน X / Y / Z เพื่อย้ายอย่างแม่นยำ • หมุนและปรับขนาดได้</small></div><button className="builder-dock-close" aria-label="ปิดหน้าสร้างเมือง" onClick={()=>setPanel('')}>✕</button></div><div className="builder-selection-help"><b>SOURCE-STYLE XYZ EDITOR</b><span>เลือกอาคารเดิม บ้านไทย ตึก ร้านค้า ถนน ฟุตบาท ต้นไม้ เสาไฟ และสิ่งตกแต่ง • ใช้ลูกศร X สีแดง / Y สีเขียว / Z สีน้ำเงิน เพื่อย้ายตามแกน • ลากวัตถุเพื่อย้ายบนพื้น • หมุน 360° • ปรับขนาด • ทำสำเนา • ลบเฉพาะชิ้นที่เลือก</span></div>
         <div className="builder-warning">แผนที่ที่แก้ไขบันทึกในอุปกรณ์นี้ • ปุ่มล้างจะลบเฉพาะสิ่งที่สร้างเพิ่ม ไม่ลบเมืองต้นฉบับ</div>
