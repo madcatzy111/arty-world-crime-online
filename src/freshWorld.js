@@ -1770,6 +1770,37 @@ export function createFreshWorld(host) {
           }
           if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
         }
+        // Keep every imported asset sharp at oblique viewing angles and preserve
+        // the correct color-space treatment for embedded GLB texture maps.
+        const textureSlots=['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap'];
+        const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
+        for(const slot of textureSlots){
+          const texture=material[slot];
+          if(!texture?.isTexture)continue;
+          texture.anisotropy=Math.max(texture.anisotropy||1,anisotropy);
+          texture.generateMipmaps=true;
+          texture.minFilter=THREE.LinearMipmapLinearFilter;
+          texture.magFilter=THREE.LinearFilter;
+          if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
+          texture.needsUpdate=true;
+        }
+        const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
+        if(isVehicleAsset){
+          if(/window|glass|windshield|lens/.test(label)){
+            if('roughness' in material)material.roughness=Math.min(material.roughness??.24,.22);
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.72:1.15;
+          }else if(/tire|rubber|wheel.?well/.test(label)){
+            if('roughness' in material)material.roughness=Math.max(material.roughness??.9,.88);
+            if('metalness' in material)material.metalness=0;
+          }else if(/chrome|metal|rim|exhaust|disc|brake/.test(label)){
+            if('roughness' in material)material.roughness=Math.min(material.roughness??.3,.3);
+            if('metalness' in material)material.metalness=Math.max(material.metalness??.55,.58);
+          }else if(/body|paint|fairing|tank|bonnet|hood|fender|door|bumper/.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.36,.24,.46);
+            if('metalness' in material)material.metalness=THREE.MathUtils.clamp(material.metalness??.12,0,.28);
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.78:1.22;
+          }
+        }
         material.needsUpdate=true;
         return material;
       });
