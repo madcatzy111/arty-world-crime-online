@@ -257,8 +257,42 @@ function Game() {
   const [stamina,setStamina]=useState(100);
   const [staminaVisible,setStaminaVisible]=useState(false);
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
-  const weaponCatalog=[{id:'unarmed',name:'มือเปล่า',icon:'fist',ammo:'-'},{id:'pistol',name:'ปืนพก',icon:'pistol',ammo:'20 / 80'},{id:'smg',name:'ปืนกลมือ',icon:'smg',ammo:'30 / 120'},{id:'rifle',name:'ปืนไรเฟิล',icon:'rifle',ammo:'30 / 180'},{id:'shotgun',name:'ลูกซอง',icon:'shotgun',ammo:'8 / 32'},{id:'bat',name:'ไม้เบสบอล',icon:'bat',ammo:'-'}];
+  const [weaponPage,setWeaponPage]=useState(0);
+  const [trainingOpen,setTrainingOpen]=useState(false);
+  const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"melee":0,"kick":0}');}catch{return {fire:0,melee:0,kick:0};}});
+  const weaponCatalog=[
+    {id:'unarmed',name:'หมัดเปล่า',icon:'fist',ammo:'∞',kind:'melee'},
+    {id:'knife',name:'มีด',icon:'knife',ammo:'-',kind:'melee'},
+    {id:'bat',name:'ไม้เบสบอล',icon:'bat',ammo:'-',kind:'melee'},
+    {id:'katana',name:'มีดซามูไร',icon:'katana',ammo:'-',kind:'melee'},
+    {id:'knuckles',name:'สนับมือ',icon:'knuckles',ammo:'-',kind:'melee'},
+    {id:'colt',name:'Colt',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
+    {id:'glock17',name:'Glock 17',icon:'pistol',ammo:'17 / 85',kind:'sidearm'},
+    {id:'revolver38',name:'ลูกโม่ .38',icon:'revolver',ammo:'6 / 36',kind:'sidearm'},
+    {id:'uzi',name:'Uzi',icon:'smg',ammo:'32 / 128',kind:'smg'},
+    {id:'mp5',name:'MP5',icon:'smg',ammo:'30 / 150',kind:'smg'},
+    {id:'mini_uzi',name:'Mini Uzi',icon:'smg',ammo:'20 / 120',kind:'smg'},
+    {id:'ak47',name:'AK-47',icon:'rifle',ammo:'30 / 180',kind:'rifle'},
+    {id:'m4a1',name:'M4A1',icon:'rifle',ammo:'30 / 180',kind:'rifle'},
+    {id:'m16',name:'M16',icon:'rifle',ammo:'30 / 180',kind:'rifle'},
+    {id:'shotgun',name:'Shotgun',icon:'shotgun',ammo:'8 / 40',kind:'shotgun'},
+    {id:'combat_shotgun',name:'Combat Shotgun',icon:'shotgun',ammo:'10 / 50',kind:'shotgun'},
+    {id:'sniper',name:'Sniper',icon:'sniper',ammo:'5 / 25',kind:'rifle'},
+    {id:'rpg',name:'RPG',icon:'launcher',ammo:'1 / 5',kind:'heavy'},
+    {id:'grenade',name:'ระเบิดมือ',icon:'grenade',ammo:'3',kind:'throwable'},
+    {id:'flashbang',name:'ระเบิดแฟลช',icon:'flash',ammo:'3',kind:'throwable'},
+    {id:'molotov',name:'ระเบิดขวด',icon:'molotov',ammo:'3',kind:'throwable'},
+    {id:'eagle',name:'Desert Eagle',icon:'pistol',ammo:'7 / 42',kind:'sidearm'},
+    {id:'minigun',name:'Minigun',icon:'minigun',ammo:'200 / 600',kind:'heavy'}
+  ];
   const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
+  const weaponPageItems=weaponCatalog.slice(weaponPage*8,weaponPage*8+8);
+  const skillStyle=combatSkills.fire>=200?'dual':combatSkills.fire>=100?'military':'normal';
+  const meleeStyle=combatSkills.melee>=120?'boxing':combatSkills.melee>=60?'trained':'normal';
+  const kickStyle=combatSkills.kick>=100?'taekwondo':'normal';
+  useEffect(()=>{try{localStorage.setItem('arty-combat-skills',JSON.stringify(combatSkills));}catch{}},[combatSkills]);
+  useEffect(()=>{const onProgress=e=>{const d=e.detail||{};setCombatSkills(v=>({...v,[d.kind]:Math.min(300,(v[d.kind]||0)+(Number(d.amount)||1))}));};window.addEventListener('game-combat-progress',onProgress);return()=>window.removeEventListener('game-combat-progress',onProgress);},[]);
+
   const staminaRef=useRef(stamina),speedRef=useRef(speed),staminaHideAt=useRef(0);
   useEffect(()=>{staminaRef.current=stamina;},[stamina]);
   useEffect(()=>{speedRef.current=speed;},[speed]);
@@ -2207,7 +2241,7 @@ renderer.render(scene,camera);
   // Pointer capture keeps each mobile control active during multi-touch gestures.
   const emitFreshInput=(key,down)=>window.dispatchEvent(new CustomEvent('game-fresh-input',{detail:{key,down}}));
   const emitFreshAction=(action,down=true)=>window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action,down}}));
-  const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
+  const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,true);};
@@ -2267,11 +2301,12 @@ renderer.render(scene,camera);
           <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
+          <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
         </>}
       </div>
     </div>
-    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b className="weapon-wheel-model"><WeaponGlyph type={w.icon}/></b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
+    {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);}}><section className="weapon-wheel weapon-wheel-expanded" onClick={e=>e.stopPropagation()}><header className="weapon-wheel-head"><b>ARSENAL • {weaponPage+1}/3</b><button onClick={()=>setTrainingOpen(v=>!v)}>{trainingOpen?'คลังอาวุธ':'ฝึกทักษะ'}</button></header>{trainingOpen?<div className="combat-training"><h3>COMBAT TRAINING</h3><p>ฝึกจากการใช้งานจริงเพื่อปลดล็อกท่าทางใหม่</p><div><b>การยิง</b><span>{combatSkills.fire}/200 • {skillStyle==='dual'?'ยิงคู่ปลดล็อกแล้ว':skillStyle==='military'?'ท่ายิงทหารปลดล็อกแล้ว':'ฝึกต่อเพื่อปลดล็อกท่ายิงทหาร'}</span><i><em style={{width:Math.min(100,combatSkills.fire/2)+'%'}}/></i></div><div><b>การต่อย</b><span>{combatSkills.melee}/120 • {meleeStyle==='boxing'?'ท่านักมวยปลดล็อกแล้ว':meleeStyle==='trained'?'พื้นฐานนักมวยผ่านแล้ว':'ฝึกต่อยเพื่อพัฒนาทักษะ'}</span><i><em style={{width:Math.min(100,combatSkills.melee/1.2)+'%'}}/></i></div><div><b>การเตะ</b><span>{combatSkills.kick}/100 • {kickStyle==='taekwondo'?'ท่าเทควันโดปลดล็อกแล้ว':'ฝึกเตะเพื่อปลดล็อกเทควันโด'}</span><i><em style={{width:combatSkills.kick+'%'}}/></i></div><small>ท่ายิง: ปกติ → ทหารเมื่อฝึกครบ 100 → ยิงคู่เมื่อครบ 200 (ใช้ได้กับปืนพก) • ท่าต่อย: ปกติ → นักมวย 60 → เทควันโดฝึกเตะ 100</small></div>:<><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {activeWeapon.ammo}</small></div><div className="weapon-wheel-grid">{weaponPageItems.map(w=><button key={w.id} className={'weapon-slot'+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b className="weapon-wheel-model"><WeaponGlyph type={w.icon}/></b><small>{w.name}</small>{w.ammo!=='-'&&<em>{w.ammo}</em>}</button>)}</div><nav className="weapon-wheel-pages"><button disabled={weaponPage===0} onClick={()=>setWeaponPage(p=>Math.max(0,p-1))}>‹ ก่อนหน้า</button><button disabled={weaponPage===2} onClick={()=>setWeaponPage(p=>Math.min(2,p+1))}>ถัดไป ›</button></nav></>}<button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''}`}>
       <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
