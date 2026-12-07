@@ -1668,9 +1668,9 @@ function Game() {
       // Coordinates are fitted to the 1.84 m hero rig; all pieces follow the
       // animated character root and can be toggled independently in wardrobe.
       if(heroLookOptions.hair!=='none'){
-        const hair=accessory(new THREE.SphereGeometry(.145,24,16,0,Math.PI*2,0,Math.PI*.62),palette.hair);
+        const hair=accessory(new THREE.SphereGeometry(.145,24,16,0,Math.PI*2,0,Math.PI*.62),palette.hair,0,.55,'hair');
         hair.scale.set(1.12,.82,1.08);hair.position.set(0,1.72,-.005);
-        const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair);
+        const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair,0,.55,'hair');
         fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
       }
       if(heroLookOptions.beard){
