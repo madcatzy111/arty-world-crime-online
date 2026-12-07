@@ -1637,7 +1637,7 @@ function Game() {
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
-    let heroModel=null,heroLookGroup=null,heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options};
@@ -1650,7 +1650,7 @@ function Game() {
         const mats=Array.isArray(node.material)?node.material:[node.material];
         mats.forEach(material=>{
           if(/skin|face|body|head|hand|eye|mouth/.test(key))return;
-          if(/hair/.test(key)){heroMaterialColor(material,palette.hair);return;}
+          if(/hair/.test(key)){heroMaterialColor(material,palette.hair,0,.55,'hair');return;}
           if(/shoe|boot|footwear/.test(key)){heroMaterialColor(material,palette.shoes);return;}
           if(/pant|trouser|jean/.test(key)){heroMaterialColor(material,palette.pants);return;}
           if(/shirt|tee/.test(key)){heroMaterialColor(material,palette.shirt);return;}
@@ -1661,9 +1661,10 @@ function Game() {
           else if(center.y<.78&&center.y>.25)heroMaterialColor(material,center.y<.48?palette.pants:palette.jacket);
         });
       });
+      heroLookAttached.forEach(o=>{o.parent?.remove(o);o.geometry?.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m?.dispose?.());});heroLookAttached=[];
       if(heroLookGroup){heroModel.remove(heroLookGroup);heroLookGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
       heroLookGroup=new THREE.Group();heroLookGroup.name='ArtyHeroModularAccessories';heroModel.add(heroLookGroup);
-      const accessory=(geometry,color,metalness=0,roughness=.55)=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness}));mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
+      const accessory=(geometry,color,metalness=0,roughness=.55,slot='root')=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness}));mesh.name='ArtyAccessory_'+slot;mesh.userData.heroBoneSlot=slot;mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
       // Coordinates are fitted to the 1.84 m hero rig; all pieces follow the
       // animated character root and can be toggled independently in wardrobe.
       if(heroLookOptions.hair!=='none'){
@@ -1673,42 +1674,59 @@ function Game() {
         fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
       }
       if(heroLookOptions.beard){
-        const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052);
+        const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052,0,.8,'head');
         stubble.scale.set(1.15,.72,.62);stubble.position.set(0,1.535,.145);
       }
       if(heroLookOptions.backpack){
-        const bag=accessory(new RoundedBoxGeometry(.31,.39,.16,7,.055),0x15191e,.12,.76);
+        const bag=accessory(new RoundedBoxGeometry(.31,.39,.16,7,.055),0x15191e,.12,.76,'backpack');
         bag.position.set(0,1.04,-.19);bag.rotation.x=-.06;
-        for(const x of [-.13,.13]){const strap=accessory(new RoundedBoxGeometry(.035,.48,.035,4,.012),0x292f35);strap.position.set(x,1.16,-.105);strap.rotation.z=x*.18;}
+        for(const x of [-.13,.13]){const strap=accessory(new RoundedBoxGeometry(.035,.48,.035,4,.012),0x292f35,0,.55,'backpack');strap.position.set(x,1.16,-.105);strap.rotation.z=x*.18;}
       }
       if(heroLookOptions.hat){
-        const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832);
+        const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832,0,.6,'hat');
         cap.scale.set(1.1,.62,1.06);cap.position.set(0,1.79,0);
-        const brim=accessory(new THREE.CylinderGeometry(.15,.15,.025,24),0x151b22);brim.scale.set(1,.35,.8);brim.position.set(0,1.76,.035);
+        const brim=accessory(new THREE.CylinderGeometry(.15,.15,.025,24),0x151b22,0,.65,'hat');brim.scale.set(1,.35,.8);brim.position.set(0,1.76,.035);
       }
       if(heroLookOptions.chain){
-        const chain=accessory(new THREE.TorusGeometry(.105,.009,8,32),0xd8b55b,.86,.25);
+        const chain=accessory(new THREE.TorusGeometry(.105,.009,8,32),0xd8b55b,.86,.25,'chain');
         chain.rotation.x=Math.PI/2;chain.position.set(0,1.385,.105);
       }
       if(heroLookOptions.watch){
-        const watch=accessory(new THREE.TorusGeometry(.047,.012,8,20),0xd7ad45,.9,.2);
+        const watch=accessory(new THREE.TorusGeometry(.047,.012,8,20),0xd7ad45,.9,.2,'watch');
         watch.rotation.y=Math.PI/2;watch.position.set(-.36,.91,.015);
-        const face=accessory(new THREE.CylinderGeometry(.035,.035,.018,20),0xe5c36a,.85,.22);
+        const face=accessory(new THREE.CylinderGeometry(.035,.035,.018,20),0xe5c36a,.85,.22,'watch');
         face.rotation.z=Math.PI/2;face.position.set(-.36,.91,.015);
       }
       if(heroLookOptions.ring){
-        const ring=accessory(new THREE.TorusGeometry(.018,.006,7,16),0xd6d7da,.82,.2);
+        const ring=accessory(new THREE.TorusGeometry(.018,.006,7,16),0xd6d7da,.82,.2,'ring');
         ring.position.set(.39,.9,.055);ring.rotation.x=Math.PI/2;
       }
       if(heroLookOptions.tattoo){
         const ink=0x243b52;
         for(let i=0;i<4;i++){
-          const mark=accessory(new THREE.TorusGeometry(.055+i*.006,.004,5,20,.95*Math.PI),ink);
+          const mark=accessory(new THREE.TorusGeometry(.055+i*.006,.004,5,20,.95*Math.PI),ink,0,.72,'arm-tattoo');
           mark.position.set(-.37,.99-i*.035,.02);mark.rotation.set(Math.PI/2,0,.35+i*.18);
         }
-        const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink);
+        const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink,0,.72,'neck');
         neckMark.rotation.x=Math.PI/2;neckMark.position.set(0,1.48,.105);
       }
+      // Keep modular accessories attached to the matching rig bones so they
+      // follow the animated head, spine and arms instead of floating at the root.
+      const bonePatterns={
+        hair:/head/i,head:/head/i,hat:/head/i,neck:/neck/i,
+        backpack:/spine|chest/i,chain:/spine|chest/i,
+        watch:/left.?wrist|wrist|left.?hand|hand/i,
+        ring:/right.?hand|hand|finger/i,
+        'arm-tattoo':/left.?forearm|forearm|left.?arm|arm/i
+      };
+      const bones=[];heroModel.traverse(o=>{if(o.isBone)bones.push(o);});
+      heroModel.updateMatrixWorld(true);
+      const meshes=[];heroLookGroup.traverse(o=>{if(o.isMesh)meshes.push(o);});
+      meshes.forEach(mesh=>{
+        const pattern=bonePatterns[mesh.userData.heroBoneSlot||'root'];
+        const bone=pattern?bones.find(b=>pattern.test(b.name)):null;
+        if(bone){bone.attach(mesh);heroLookAttached.push(mesh);}
+      });
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
