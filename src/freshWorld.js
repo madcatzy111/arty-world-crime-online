@@ -566,31 +566,19 @@ export function createFreshWorld(host) {
   const route3268At1006=-980+160*((1250-(-78))/1510);
   const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',route3268At1006,-78,route3268.angle);
   addBox(34,0.2,18,asphalt,0,-0.13,0,route3268MainLink,false);
-  // Route 3268 crosses Khlong Bang Pu on a raised, driveable bridge.
-  // Keep the canal water continuous underneath and visible on both sides of the deck.
-  const bridgeCrossZ=735,bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
-  const bridgeRailMat=mat(0x59666b,.55,{metalness:.55},false);
-  const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
-  route3268CanalBridge.position.y=0.12;
-  // Raised asphalt deck visibly crosses the canal; water remains visible along both banks.
-  addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
-  addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
-  addBox(.22,.035,56,roadMark,-14.6,.69,0,route3268CanalBridge,false);
-  addBox(.22,.035,56,roadMark,14.6,.69,0,route3268CanalBridge,false);
-  for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.69,z,route3268CanalBridge,false);
-  // Smooth approach ramps connect the raised deck to the road on both banks.
-  for(const side of [-1,1]){
-    const ramp=new THREE.Group();ramp.position.set(0,.27,side*35);ramp.rotation.x=side>0?.057:-.057;
-    route3268CanalBridge.add(ramp);addBox(31,.22,14,asphalt,0,0,0,ramp,false);
-    addBox(.2,.03,14,roadMark,-14.4,.12,0,ramp,false);addBox(.2,.03,14,roadMark,14.4,.12,0,ramp,false);
+  // Route 3268 is a continuous, level road laid directly over the canal corridors.
+  // The water remains in the canal bed but is fully covered beneath the carriageway;
+  // no raised bridge deck, steep ramps, or vertical road step is left at either crossing.
+  for(const bridgeCrossZ of [-245,735]){
+    const bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
+    const roadOverlay=makeEditableMapGroup('ถนน 3268 ทับแนวคลอง','route-3268-canal-road-'+bridgeCrossZ,bridgeCrossX,bridgeCrossZ,route3268.angle);
+    roadOverlay.position.y=0;
+    // Match the surrounding arterial road surface height exactly (top at y=-0.03).
+    addBox(31,0.2,58,asphalt,0,-0.13,0,roadOverlay,false);
+    addBox(.22,.025,56,roadMark,-14.6,-0.005,0,roadOverlay,false);
+    addBox(.22,.025,56,roadMark,14.6,-0.005,0,roadOverlay,false);
+    for(let z=-24;z<=24;z+=8)addBox(.16,.025,3,yellowLine,0,-0.005,z,roadOverlay,false);
   }
-  for(const side of [-1,1]){
-    addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
-    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
-    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,bridgeRailMat,side*16.25,1.05,z,route3268CanalBridge,false);
-  }
-  for(const z of [-23,23])for(const x of [-11,11])addBox(2.2,3.2,3.2,concrete,x,-1.25,z,route3268CanalBridge,false);
-  for(const z of [-29,29])addBox(38,.85,2.2,concrete,0,-.15,z,route3268CanalBridge,false);
   // Every primary access road and residential street is now an independently editable map object.
   for(const z of [-145,-205]){
     const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
@@ -1636,10 +1624,7 @@ export function createFreshWorld(host) {
     kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
-    const adminProfile=window.__artyProfile||{};
-    if(!(adminProfile.role==='admin'||adminProfile.isAdmin===true)){
-      window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'เฉพาะแอดมินเท่านั้นที่เสกรถได้'}}));return;
-    }
+    // Vehicle spawning is available from the main vehicle menu for all local players.
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
     const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-960,960),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
@@ -1714,7 +1699,7 @@ export function createFreshWorld(host) {
     npcControllers.push({
       model,mixer,walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
-      phase:index*1.7,speed:0.72+(index%4)*0.12,
+      phase:index*1.7,speed:0.72+(index%4)*0.12,currentSpeed:0,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
       point:0,wait:0,baseY:model.position.y
     });
@@ -2169,9 +2154,20 @@ export function createFreshWorld(host) {
       ['tevy/people/casual-walker-lod1.glb',-132,1175,1.82,Math.PI],
       ['tevy/people/hiker-lod1.glb',228,915,1.82,-Math.PI/2],
       ['tevy/people/dog-walker-lod1.glb',408,1175,1.82,0],
-      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI]
+      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI],
+      // Extra residents animate along the established residential footpaths.
+      // Keep the mobile population increase small to protect frame time.
+      ['tevy/people/casual-walker-lod1.glb',-126,-185,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,-155,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-126,315,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',126,345,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-126,735,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,755,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-306,515,1.82,Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
     ];
-    await Promise.all(people.map(args=>addImportedModel(...args)));
+    const activePeople=people.slice(0,mobile?26:people.length);
+    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -2650,6 +2646,26 @@ export function createFreshWorld(host) {
     }
   });
 
+  // Neighbourhood traffic: a small, mobile-safe stream travels both directions
+  // along selected residential sois. Vehicles stay inside their marked lanes.
+  const neighbourhoodTrafficLanes=[
+    {x:-510,dir:1,colors:[0xe5e8e7,0xc74b3c]},
+    {x:-510,dir:-1,colors:[0x3475a8,0xd9bd57]},
+    {x:-240,dir:1,colors:[0x68777b,0xe1e6e8]},
+    {x:-240,dir:-1,colors:[0xc74b3c,0x3675a2]},
+    {x:240,dir:1,colors:[0xd9bd57,0xe5e8e7]},
+    {x:240,dir:-1,colors:[0x3475a8,0x68777b]},
+    {x:510,dir:1,colors:[0xc74b3c,0xe1e6e8]},
+    {x:510,dir:-1,colors:[0x3675a2,0xd9bd57]}
+  ];
+  for(const lane of neighbourhoodTrafficLanes){
+    const z=lane.dir>0?-520:520;
+    const car=makeCar(lane.x+(lane.dir>0?-2.65:2.65),z,lane.colors[0]);
+    car.rotation.y=lane.dir>0?0:Math.PI;
+    const speed=7.5+(Math.abs(lane.x)%3)*0.35;
+    ambientTraffic.push({car,dir:lane.dir,speed,currentSpeed:speed,axis:'z',laneX:car.position.x});
+  }
+
   // Thai-language district signs, generated locally as canvas textures (no image downloads).
   function makeThaiSign(x,z,title,subtitle,rotation=0) {
     const canvas=document.createElement('canvas');
@@ -2743,7 +2759,7 @@ export function createFreshWorld(host) {
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -2777,7 +2793,7 @@ export function createFreshWorld(host) {
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -2918,20 +2934,24 @@ export function createFreshWorld(host) {
     for(const cloud of cloudGroups){cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>565)cloud.position.x=-565;}
     for(const traffic of ambientTraffic){
       let blocked=false;
+      const along=traffic.axis==='z'?'z':'x';
+      const across=traffic.axis==='z'?'x':'z';
+      const trafficAlong=traffic.car.position[along];
       if(!activeVehicle){
-        const playerAhead=(player.position.x-traffic.car.position.x)*traffic.dir;
-        if(playerAhead>0&&playerAhead<19&&Math.abs(player.position.z-traffic.car.position.z)<2.6)blocked=true;
+        const playerAhead=(player.position[along]-trafficAlong)*traffic.dir;
+        if(playerAhead>0&&playerAhead<19&&Math.abs(player.position[across]-traffic.car.position[across])<2.6)blocked=true;
       }
       if(!blocked){
         for(const npc of npcControllers){
-          const ahead=(npc.model.position.x-traffic.car.position.x)*traffic.dir;
-          if(ahead>0&&ahead<12&&Math.abs(npc.model.position.z-traffic.car.position.z)<2.1){blocked=true;break;}
+          const ahead=(npc.model.position[along]-trafficAlong)*traffic.dir;
+          if(ahead>0&&ahead<12&&Math.abs(npc.model.position[across]-traffic.car.position[across])<2.1){blocked=true;break;}
         }
       }
       traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
-      traffic.car.position.x+=traffic.dir*traffic.currentSpeed*dt;
-      if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
-      else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
+      traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
+      const limit=traffic.axis==='z'?760:820;
+      if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
+      else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
@@ -3081,7 +3101,8 @@ export function createFreshWorld(host) {
         if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
       }
       if(updateNpcRagdoll(npc,dt))continue;
-      npc.phase+=dt*npc.speed*5.2;
+      // Keep footstep/limb cycles synchronized with actual eased movement speed.
+      npc.phase+=dt*npc.currentSpeed*5.2;
       if(npc.mixer)npc.mixer.update(dt);
       if(!npc.mixer&&npc.bones.length){
         for(const item of npc.bones){
@@ -3095,15 +3116,22 @@ export function createFreshWorld(host) {
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
       if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
-      else if(npc.wait>0){npc.wait-=dt;if(npc.mixer)npc.mixer.timeScale=0;}
+      else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer)npc.mixer.timeScale=0;}
       else{
-        const step=Math.min(distance,npc.speed*dt);
+        // Pedestrians ease into turns and naturally slow as they approach a waypoint.
+        const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
+        const targetSpeed=npc.speed*approachFactor;
+        npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,targetSpeed,3.2,dt);
+        const step=Math.min(distance,npc.currentSpeed*dt);
         npc.model.position.x+=dx/distance*step;
         npc.model.position.z+=dz/distance*step;
-        npc.model.rotation.y=Math.atan2(dx,dz);
+        // Ease the body toward the walking direction instead of snapping at each waypoint.
+        const desiredYaw=Math.atan2(dx,dz);
+        const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
+        npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
         npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
-        if(npc.mixer){npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=THREE.MathUtils.clamp(step/Math.max(dt,0.001)/npc.speed,0.65,1.2);}
-        else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
+        if(npc.mixer){const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=animationRate;}
+        else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58)*THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
     }
     // Distance-based visibility limits detailed GLB draw calls on mobile devices.

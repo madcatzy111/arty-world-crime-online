@@ -905,3 +905,26 @@ html,body,#root{position:fixed;inset:0;width:100%;height:100%;height:100svh;min-
 
 .builder-panel .builder-dock-head{position:sticky;top:0;z-index:12;flex:0 0 auto;padding:5px 4px;background:linear-gradient(180deg,#172532f7,#172532ee);border-bottom:1px solid #d9c17a44}
 .builder-panel .builder-content{scrollbar-gutter:stable}
+
+
+/* 2.0.0 four-direction on-foot controls; keep the same camera-relative input as keyboard movement. */
+.direction-pad .directional-walk-controls{position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none}
+.directional-walk-controls .dir-btn{pointer-events:auto;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:0;padding:2px}
+.directional-walk-controls .dir-btn small{display:block;font-size:9px;line-height:1.1;letter-spacing:.2px;color:#d8f4ff;text-shadow:0 1px 3px #000}
+.directional-walk-controls .dir-btn.forward{left:50%;top:0;bottom:auto;transform:translateX(-50%)}
+.directional-walk-controls .dir-btn.forward:active{transform:translateX(-50%) scale(.94)}
+.directional-walk-controls .dir-btn.left{left:0;right:auto;top:50%;transform:translateY(-50%)}
+.directional-walk-controls .dir-btn.left:active{transform:translateY(-50%) scale(.94)}
+.directional-walk-controls .dir-btn.right{right:0;left:auto;top:50%;transform:translateY(-50%)}
+.directional-walk-controls .dir-btn.right:active{transform:translateY(-50%) scale(.94)}
+.directional-walk-controls .dir-btn.reverse{left:50%;right:auto;top:auto;bottom:0;transform:translateX(-50%)}
+.directional-walk-controls .dir-btn.reverse:active{transform:translateX(-50%) scale(.94)}
+.character-model-grid{margin:6px 0 12px}
+.character-model-grid button{min-height:64px}
+@media(max-width:650px){.direction-pad{width:clamp(126px,31vw,150px);height:clamp(126px,31vw,150px)}.directional-walk-controls .dir-btn{width:40px;height:40px;border-radius:12px}.directional-walk-controls .dir-btn small{font-size:8px}}
+
+
+/* Override the former compact WALK/STOP strip so the four-arrow pad has a true square footprint. */
+.direction-pad{width:clamp(126px,31vw,154px)!important;height:clamp(126px,31vw,154px)!important;min-height:0!important;display:block!important;align-items:initial!important;justify-content:initial!important}
+.direction-pad .directional-walk-controls{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important}
+@media(orientation:landscape) and (max-height:520px){.direction-pad{width:116px!important;height:116px!important;min-height:0!important}}
