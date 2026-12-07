@@ -3013,7 +3013,13 @@ export function createFreshWorld(host) {
     }
   };
   const updateWanted=(dt)=>{
-    if(wantedLevel<=0||!wantedZone)return;
+    if(wantedLevel<=0||!wantedZone){
+      if(wantedHeat>0&&performance.now()-lastCrimeAt>7000){
+        wantedHeat=Math.max(0,wantedHeat-dt*4.2);
+        if(wantedHeat<=0)wantedHeat=0;
+      }
+      return;
+    }
     const distance=Math.hypot(player.position.x-wantedZone.x,player.position.z-wantedZone.z);
     const outside=distance>wantedZone.radius;
     const quiet=performance.now()-lastCrimeAt>9500;
