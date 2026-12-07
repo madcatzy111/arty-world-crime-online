@@ -1357,14 +1357,33 @@ export function createFreshWorld(host) {
   const rooftopTankCount=Math.ceil(housePlots.length/3);
   const houseTankMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58,0.58,0.9,12),mat(0x657b83,0.55,{metalness:0.12}),rooftopTankCount);
   const houseTankBaseMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,1.45),mat(0x777f80,0.88),rooftopTankCount);
+  // Kheha Bang Phli visual language: pitched Thai tile roofs, deep shop-house awnings,
+  // small side balconies and visible metal railings. Instancing keeps the dense estate
+  // affordable on mobile GPUs while replacing the flat repeated-roof silhouette.
+  const houseRoofWingMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7.5,0.34,21.4),mat(0xffffff,0.82),housePlots.length*2);
+  const houseRoofRidgeMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.48,0.38,21.6),mat(0xffffff,0.78),housePlots.length);
+  const houseAwningMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,0.16,9.4),mat(0xffffff,0.68),housePlots.length);
+  const houseBalconyDeckMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,8.8),mat(0xffffff,0.72),housePlots.length);
+  const houseBalconyRailMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.82,8.8),mat(0xffffff,0.48,{metalness:0.42}),housePlots.length);
   const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
-  let windowIndex=0,tankIndex=0;
+  let windowIndex=0,tankIndex=0,roofWingIndex=0;
   housePlots.forEach((p,i)=>{
     houseDummy.position.set(p.x,2.7,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
     houseBodyMesh.setMatrixAt(i,houseDummy.matrix);houseBodyMesh.setColorAt(i,new THREE.Color(p.shop?0xd3b98d:wallPalette[i%wallPalette.length]));
     houseDummy.position.set(p.x,5.75,p.z);houseDummy.updateMatrix();houseRoofMesh.setMatrixAt(i,houseDummy.matrix);
-    houseRoofMesh.setColorAt(i,new THREE.Color(p.shop?0x3f7180:roofPalette[i%roofPalette.length]));
-    for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
+    const roofColor=p.shop?(i%2?0x477a86:0x9a5544):roofPalette[i%roofPalette.length];
+    houseRoofMesh.setColorAt(i,new THREE.Color(roofColor));
+    // Two sloped roof planes form a recognisable gable instead of a flat slab.
+    for(const side of [-1,1]){
+      houseDummy.position.set(p.x+side*3.15,5.98,p.z);houseDummy.rotation.set(0,0,side===-1?0.22:-0.22);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
+      houseRoofWingMesh.setMatrixAt(roofWingIndex,houseDummy.matrix);houseRoofWingMesh.setColorAt(roofWingIndex,new THREE.Color(roofColor));roofWingIndex++;
+    }
+    houseDummy.position.set(p.x,6.72,p.z);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseRoofRidgeMesh.setMatrixAt(i,houseDummy.matrix);houseRoofRidgeMesh.setColorAt(i,new THREE.Color(roofColor));
+    // Deep awnings and balcony decks are attached to the side-facing shop-house frontage.
+    houseDummy.position.set(p.x-p.side*7.9,4.15,p.z);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseAwningMesh.setMatrixAt(i,houseDummy.matrix);houseAwningMesh.setColorAt(i,new THREE.Color(p.shop?(i%2?0x2c6f83:0xb95a43):0xb4a18a));
+    houseDummy.position.set(p.x-p.side*7.9,2.75,p.z);houseDummy.updateMatrix();houseBalconyDeckMesh.setMatrixAt(i,houseDummy.matrix);
+    houseDummy.position.set(p.x-p.side*8.58,3.18,p.z);houseDummy.updateMatrix();houseBalconyRailMesh.setMatrixAt(i,houseDummy.matrix);
+    for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
     houseDummy.position.set(p.x-p.side*7.09,1.45,p.z);houseDummy.updateMatrix();houseDoorMesh.setMatrixAt(i,houseDummy.matrix);
     // Outdoor compressor mounted to the side wall, with a visible front cooling grille.
     houseDummy.position.set(p.x-p.side*7.42,4.2,p.z+5.7);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
@@ -1378,7 +1397,7 @@ export function createFreshWorld(host) {
       houseTankMesh.setMatrixAt(tankIndex++,houseDummy.matrix);
     }
   });
-  [houseBodyMesh,houseRoofMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+  [houseBodyMesh,houseRoofMesh,houseRoofWingMesh,houseRoofRidgeMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
