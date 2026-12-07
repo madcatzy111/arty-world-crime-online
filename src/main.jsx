@@ -1929,10 +1929,10 @@ renderer.render(scene,camera);
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key]||key,true);};
-  const updateAnalog=e=>{const r=e.currentTarget.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.38),dy=(e.clientY-r.top-r.height/2)/(r.height*.38),len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});const a=x<-.16,b=x>.16,f=y<-.16,back=y>.55;input.current.left=a;input.current.right=b;input.current.forward=f;input.current.back=back;emitFreshInput('KeyA',a);emitFreshInput('KeyD',b);emitFreshInput('KeyW',f);emitFreshInput('KeyS',back);};
-  const startAnalog=e=>{if(driving)return;e.preventDefault();e.stopPropagation();analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e);};
+  const updateAnalog=e=>{const r=e.currentTarget.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.38),dy=(e.clientY-r.top-r.height/2)/(r.height*.38),len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));};
+  const startAnalog=e=>{e.preventDefault();e.stopPropagation();analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
-  const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});input.current.left=input.current.right=input.current.forward=input.current.back=false;['KeyA','KeyD','KeyW','KeyS'].forEach(k=>emitFreshInput(k,false));};
+  const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
   const chooseWeapon=id=>{setSelectedWeapon(id);setWeaponWheelOpen(false);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));};
   const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'KeyA',right:'KeyD',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',jump:'Space'})[key]||key,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
@@ -1957,68 +1957,39 @@ renderer.render(scene,camera);
     };
   },[]);
 
-  const startLook=e=>{if(builderModeRef.current)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
+  const startLook=e=>{if(builderModeRef.current)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(touchMode&&e.clientX<window.innerWidth*0.46)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
   const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={startLook} onPointerMove={moveLook} onPointerUp={stopLook} onPointerCancel={stopLook}/>
-    <header className="top-hud">
-      <div className="player-card">
-        <div className="avatar">AW</div>
-        <div className="player-info">
-          <b>ARTY WORLD</b>
-          <small>KEHA BANG PHLI • LEVEL {String(profile.level).padStart(2,'0')}</small>
-        </div>
-      </div>
-      <div className="hud-location"><i/> <span>สมุทรปราการ</span><b>•</b><span>ประเทศไทย</span></div>
-      <div className="hud-right">
-        <div className="world-clock-pill"><span>LOCAL TIME</span><b id="world-clock">12:00</b></div>
-        <button className="wallet-pill" onClick={()=>setPanel('wallet')}><small>CASH</small><b>฿ {profile.cash.toLocaleString('th-TH')}</b></button>
-
-        <button className="menu-btn" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
-      </div>
-    </header>
-    <div className="mission">
-      <div className="mission-kicker"><i/> {activeMission?'ACTIVE OBJECTIVE':'FREE ROAM'}</div>
-      <b>{activeMission||'สำรวจเมืองเคหะบางพลี'}</b>
-      <span>{hint}</span>
-    </div>
-    <div className="status">
-      <div className="status-level"><small>RANK</small><b>{String(profile.level).padStart(2,'0')}</b></div>
-      <div className="status-xp"><div><small>EXPERIENCE</small><strong>{profile.xp.toLocaleString('th-TH')} XP</strong></div><i><em style={{width:(profile.xp%500)/5+'%'}}/></i></div>
-      <div className="status-divider"/>
-      <div className="speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>
+    <div className="gta-top-right">
+      <div className="gta-wanted-stars" aria-label="ระดับการไล่ล่า">☆☆☆☆☆</div>
+      <button className="weapon-hud" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label="เลือกอาวุธ">
+        <b>{activeWeapon.icon}</b>
+        <span><strong>{activeWeapon.name}</strong><small>{activeWeapon.id==='unarmed'?'UNARMED':activeWeapon.ammo}</small></span>
+      </button>
+      <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
-      <div className="map-health-edge"><i/><b>HP 100</b></div><div className="map-armor-edge"><i/><b>50</b></div><div className="map-grid"/><i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i><b>N</b><small>KEHA DISTRICT</small>
+      <div className="map-health-edge" aria-label="พลังชีวิต"><i style={{width:'100%'}}/></div>
+      <div className="map-armor-edge" aria-label="เกราะ"><i style={{height:'50%'}}/></div>
+      <div className="map-grid"/>
+      <i className="map-player" id="map-player" style={{left:Math.max(4,Math.min(96,(playerMapPosition.x+1000)/2000*100))+'%',top:Math.max(4,Math.min(96,(playerMapPosition.z+950)/2400*100))+'%',transform:'translate(-50%,-50%) rotate('+(playerMapPosition.yaw*180/Math.PI+180)+'deg)'}}>▲</i>
+      <b>N</b><small>KEHA DISTRICT</small>
     </button>
-    <button className="admin-spawn-fab" onClick={()=>setPanel('admin-vehicles')}><b>🚘</b><span>เสกรถ</span></button>
-    <div className="camera-turn-indicator" aria-live="polite">
-      <span>CAMERA HEADING</span><b>{cameraTurnDirection==='right'?'หมุนขวา':cameraTurnDirection==='left'?'หมุนซ้าย':'ทิศทางกล้อง'}</b>
-      <i style={{transform:'rotate('+(cameraHeading*180/Math.PI)+'deg)'}}>▲</i>
-    </div>
-    <div className="mobile-controls">
+    {driving&&<div className="gta-speed-readout"><b id="live-speed">0</b><small>KM/H</small></div>}
+    <div className="mobile-controls gta-controls">
       <div className="direction-pad">
-        {!driving?<div className="analog-pad" onPointerDown={startAnalog} onPointerMove={moveAnalog} onPointerUp={stopAnalog} onPointerCancel={stopAnalog} onLostPointerCapture={stopAnalog} aria-label="Analog เดินและหมุนทิศทาง"><div className="analog-ring"><i className="analog-knob" style={{transform:`translate(calc(-50% + ${analogStick.x*34}px),calc(-50% + ${analogStick.y*34}px))`}}/></div><small>MOVE</small></div>:<div className="walking-controls vehicle-steering-controls"><button className="dir-btn left" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)}>◀<small>ซ้าย</small></button><button className="dir-btn right" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)}>▶<small>ขวา</small></button></div>}
+        <div className="analog-pad" onPointerDown={startAnalog} onPointerMove={moveAnalog} onPointerUp={stopAnalog} onPointerCancel={stopAnalog} onLostPointerCapture={stopAnalog} aria-label="Move: ลากนิ้วตามทิศที่ต้องการเดิน">
+          <div className="analog-ring"><i className="analog-knob" style={{transform:`translate(calc(-50% + ${analogStick.x*34}px),calc(-50% + ${analogStick.y*34}px))`}}/></div><small>MOVE</small>
+        </div>
       </div>
       <div className="action-zone">
-        {!driving&&<button className="weapon-open-btn" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label="เลือกอาวุธ">{activeWeapon.icon}<small>{activeWeapon.name}</small></button>}
-        {!driving&&<div className="combat-actions">
-          <button className="combat-action-btn punch" onClick={()=>tapAction('punch')} aria-label="ต่อย">✊<small>PUNCH</small></button>
-          <button className="combat-action-btn cover" onPointerDown={e=>pressAction('cover',e)} onPointerUp={e=>releaseAction('cover',e)} onPointerCancel={e=>releaseAction('cover',e)} aria-label="กำบัง">▣<small>COVER</small></button>
-          <button className="combat-action-btn crouch" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} aria-label="นั่งย่อง">▾<small>CROUCH</small></button>
-        </div>}
-        {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<><button className="action-btn jump" onClick={()=>{tapAction('jump');setHint('กระโดด!')}}>↑<small>JUMP</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>ENTER</small></button></>}
+        {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>}
       </div>
     </div>
     {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>setWeaponWheelOpen(false)}><section className="weapon-wheel" onClick={e=>e.stopPropagation()}><div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.id==='unarmed'?'UNARMED':'SIDEARM / WEAPON'}</small></div>{weaponCatalog.map((w,i)=><button key={w.id} className={'weapon-slot weapon-slot-'+i+(selectedWeapon===w.id?' selected':'')} onClick={()=>chooseWeapon(w.id)}><b>{w.icon}</b><small>{w.name}</small>{w.id!=='unarmed'&&<em>{w.ammo}</em>}</button>)}<button className="weapon-wheel-close" onClick={()=>setWeaponWheelOpen(false)}>✕</button></section></div>}
-    <div className="weapon-hud"><b>{activeWeapon.icon}</b><span><strong>{activeWeapon.name}</strong><small>{activeWeapon.id==='unarmed'?'UNARMED':activeWeapon.ammo}</small></span><button onClick={()=>setWeaponWheelOpen(true)}>Q</button></div>
-    <footer className="bottom-hud"><span>ลากนิ้วบนพื้นที่เกมเพื่อหมุนกล้องได้ 360° • Analog หมุนและเดินตามทิศ</span><span>{driving?'รถ: กดปุ่มซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE หยุด • REV ถอย • E ลงจากรถ':`เดิน: กดขึ้น/ลงเพื่อเดิน • ซ้าย/ขวาหมุนตัวละคร • ลากนิ้วเพื่อหมุนกล้อง 360° • E ขึ้นรถ`}</span><span>ARTY WORLD • BANG PHLI</span></footer>
-    <nav className="quick-menu">
-      <button onClick={()=>setPanel('missions')}><b>J</b> ภารกิจ</button><button onClick={()=>setPanel('map')}><b>M</b> แผนที่</button><button onClick={()=>setPanel('jobs')}><b>F</b> อาชีพ</button><button onClick={()=>setPanel('wallet')}><b>฿</b> เงิน</button><button onClick={()=>setPanel('home')}><b>H</b> บ้าน</button><button onClick={()=>setPanel('wardrobe')}><b>C</b> แต่งตัว</button><button onClick={()=>setPanel('graphics')}><b>G</b> กราฟิก</button><button onClick={()=>setPanel('animations')}><b>AN</b> ท่าทาง</button><button className="admin-spawn-link" onClick={()=>setPanel('admin-vehicles')}><b>🚘</b> เสกรถ</button>
-      <button className={rainMode?'weather-active':''} onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}>☁ {rainMode?'หยุดฝน':'สภาพอากาศ'}</button>
-    </nav>
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''}`}>
       <header><div><small>ARTY WORLD CRIME ONLINE</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
