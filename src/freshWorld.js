@@ -3567,6 +3567,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
     if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
+    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     if(file==='procedural-arty-hero'){
@@ -3611,7 +3612,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
+    const file=profile.characterAsset==='mint/pedestrian.glb'?'procedural-arty-hero':(profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero');
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
