@@ -79,21 +79,21 @@ export function createFreshWorld(host) {
   sunDisc.position.set(-360,260,-720);sunDisc.userData.dynamic=true;scene.add(sunDisc);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf2f6f4,roughness:1,transparent:true,opacity:0.82});
   const cloudGroups=[];
-  const cloudGeo=new THREE.SphereGeometry(9,mobile?12:18,mobile?8:12);
-  for(let i=0;i<(mobile?5:15);i++){
+  const cloudGeo=new THREE.SphereGeometry(9,mobile?14:24,mobile?10:16);
+  for(let i=0;i<(mobile?7:20);i++){
     const cloud=new THREE.Group();
-    for(let p=0;p<(mobile?2:5);p++){
+    for(let p=0;p<(mobile?3:6);p++){
       const puff=new THREE.Mesh(cloudGeo,cloudMat);
-      puff.scale.set(1.8,0.48,0.85);puff.position.set((p-2.5)*10,(p%2)*2,Math.sin(p*1.4)*2);cloud.add(puff);
+      puff.scale.set(1.55+(p%3)*0.32,0.42+(p%2)*0.12,0.78+(p%2)*0.12);puff.position.set((p-2.5)*8.5,(p%3)*1.7,Math.sin(p*1.4)*2.6);cloud.add(puff);
     }
     cloud.userData.dynamic=true;
     cloud.position.set(((i*137)%1100)-550,126+(i%5)*15,-240-((i*83)%850));
     cloud.userData.drift=1.1+(i%4)*0.22;
     scene.add(cloud);cloudGroups.push(cloud);
   }
-  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.34));
-  scene.add(new THREE.AmbientLight(0xffffff, 0.22));
-  const sun = new THREE.DirectionalLight(0xfff0d9, 2.18);
+  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.42));
+  scene.add(new THREE.AmbientLight(0xfff4e7, 0.24));
+  const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
   sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : 3072, mobile ? (mobilePerformanceTier?512:1536) : 3072);
@@ -1348,8 +1348,43 @@ export function createFreshWorld(host) {
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
     housePlots.push({x:px,z,side,shop});
   }
-  const houseBodyMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(14,5.4,20,2,0.12),mat(0xd2c2a6,0.96),housePlots.length);
-  const houseRoofMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(15,0.8,21,2,0.1),mat(0x8b6250,0.9),housePlots.length);
+  // Procedural Thai neighbourhood surface atlas: subtle weathering, plaster grain and
+  // repeating fired-clay roof courses. Canvas textures are shared by all instanced homes.
+  const makeHouseSurface=(kind)=>{
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+    const ctx=canvas.getContext('2d');
+    if(kind==='wall'){
+      ctx.fillStyle='#d5d0c4';ctx.fillRect(0,0,512,512);
+      for(let i=0;i<2200;i++){
+        const x=(i*73)%512,y=(i*139)%512,a=.025+((i*17)%30)/1000;
+        ctx.fillStyle=i%3?'rgba(72,69,60,'+a+')':'rgba(255,255,255,'+a+')';
+        ctx.fillRect(x,y,1+(i%3),1+(i%2));
+      }
+      for(let y=126;y<512;y+=128){ctx.fillStyle='rgba(92,83,69,.10)';ctx.fillRect(0,y,512,2);}
+      for(let x=42;x<512;x+=96){ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(x,0,2,512);}
+    }else{
+      ctx.fillStyle='#e1d4c4';ctx.fillRect(0,0,512,512);
+      for(let y=0;y<512;y+=32){
+        const offset=(Math.floor(y/32)%2)*32;
+        for(let x=-32;x<544;x+=64){
+          const px=x+offset;
+          ctx.fillStyle='rgba(80,54,43,.24)';ctx.fillRect(px,y+1,61,2);
+          ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(px+2,y+4,58,1);
+          ctx.fillStyle='rgba(70,48,39,.12)';ctx.fillRect(px+60,y,2,30);
+        }
+      }
+      for(let i=0;i<800;i++){ctx.fillStyle='rgba(65,48,40,'+(.015+(i%7)*.003)+')';ctx.fillRect((i*97)%512,(i*53)%512,2,1);}
+    }
+    const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
+    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(kind==='wall'?1.6:2.4,kind==='wall'?1.1:2.8);
+    tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
+    return tex;
+  };
+  const houseWallMaterial=mat(0xd2c2a6,0.94);houseWallMaterial.map=makeHouseSurface('wall');
+  houseWallMaterial.normalScale.set(.18,.18);
+  const houseRoofMaterial=mat(0x8b6250,0.86);houseRoofMaterial.map=makeHouseSurface('roof');
+  const houseBodyMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(14,5.4,20,2,0.12),houseWallMaterial,housePlots.length);
+  const houseRoofMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(15,0.8,21,2,0.1),houseRoofMaterial,housePlots.length);
   const houseWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,1.35,1.55),darkGlass,housePlots.length*2);
   const houseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,2.1,1.5),mat(0x76523b,0.88),housePlots.length);
   const houseAcMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.82,0.62,1.18),mat(0xd2d7d4,0.72),housePlots.length);
@@ -1360,8 +1395,8 @@ export function createFreshWorld(host) {
   // Kheha Bang Phli visual language: pitched Thai tile roofs, deep shop-house awnings,
   // small side balconies and visible metal railings. Instancing keeps the dense estate
   // affordable on mobile GPUs while replacing the flat repeated-roof silhouette.
-  const houseRoofWingMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7.5,0.34,21.4),mat(0xffffff,0.82),housePlots.length*2);
-  const houseRoofRidgeMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.48,0.38,21.6),mat(0xffffff,0.78),housePlots.length);
+  const houseRoofWingMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7.5,0.34,21.4),houseRoofMaterial,housePlots.length*2);
+  const houseRoofRidgeMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.48,0.38,21.6),houseRoofMaterial,housePlots.length);
   const houseAwningMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,0.16,9.4),mat(0xffffff,0.68),housePlots.length);
   const houseBalconyDeckMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,8.8),mat(0xffffff,0.72),housePlots.length);
   const houseBalconyRailMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.82,8.8),mat(0xffffff,0.48,{metalness:0.42}),housePlots.length);
