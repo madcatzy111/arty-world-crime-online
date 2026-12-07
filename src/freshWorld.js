@@ -1008,7 +1008,7 @@ export function createFreshWorld(host) {
   const residentialLots=[];
   for(const z of [45,145,245,345,445,545,645]){
     for(const x of [-90,-30,30,90]){
-      const kind=(buildingIndex%11===0)?'tower':(buildingIndex%4===0?'apartment':(buildingIndex%3===0?'shop':'house'));
+      const kind=(buildingIndex%11===0)?'tower':(buildingIndex%4===0?'apartment':'shop');
       residentialLots.push([x,z,kind,buildingIndex++]);
     }
   }
@@ -1018,21 +1018,21 @@ export function createFreshWorld(host) {
   const importedLots=new Set(['-30:45','30:145','-30:445','30:545','90:145','-90:445','-90:245','90:245','-90:345','30:245','90:345','-90:545','30:645','90:645','-30:545','30:445','-30:345','-90:645']);
   for(const [x,z,kind,index] of residentialLots)if(!importedLots.has(x+':'+z)&&!detailedInfillLots.has(x+':'+z)){
     makeBuilding(x,z,kind,index);
-    if(index%5!==1)makeBuilding(x,z+24,'house',buildingIndex++);
+    if(index%5!==1)makeBuilding(x,z+24,'apartment',buildingIndex++);
   }
   // Dense outer-city infill: add continuous residential and mixed-use blocks between every
   // second pair of sois, while reserving imported landmarks, retail anchors and public facilities.
   const outerPbrLots=[
-    ['mint/thai-stilt-house.glb',-652.5,245,8.2,0],['quaternius/house-1.glb',-562.5,445,7.8,Math.PI],
+    ['mint/apartment.glb',-652.5,245,8.2,0],['mint/storefront-row.glb',-562.5,445,7.8,Math.PI],
     ['mint/apartment.glb',-472.5,645,18,0],['mint/storefront-row.glb',-382.5,45,8.8,Math.PI],
-    ['mint/thai-stilt-house.glb',-292.5,245,8.2,0],['mint/storefront-row.glb',-652.5,545,8.8,Math.PI],
-    ['mint/apartment.glb',-562.5,45,18,0],['quaternius/house-2.glb',-472.5,345,7.8,Math.PI],
-    ['mint/thai-stilt-house.glb',-382.5,645,8.2,0],['mint/apartment.glb',-292.5,445,18,Math.PI],
-    ['mint/thai-stilt-house.glb',292.5,145,8.2,Math.PI],['mint/storefront-row.glb',382.5,245,8.8,0],
-    ['quaternius/house-1.glb',472.5,545,7.8,Math.PI],['mint/apartment.glb',562.5,645,18,0],
-    ['mint/thai-stilt-house.glb',652.5,345,8.2,Math.PI],['mint/apartment.glb',292.5,445,18,0],
-    ['mint/thai-stilt-house.glb',382.5,645,8.2,Math.PI],['quaternius/house-2.glb',472.5,145,7.8,0],
-    ['mint/storefront-row.glb',562.5,245,8.8,Math.PI],['quaternius/house-1.glb',652.5,545,7.8,0]
+    ['mint/apartment.glb',-292.5,245,8.2,0],['mint/storefront-row.glb',-652.5,545,8.8,Math.PI],
+    ['mint/apartment.glb',-562.5,45,18,0],['mint/apartment.glb',-472.5,345,7.8,Math.PI],
+    ['mint/apartment.glb',-382.5,645,8.2,0],['mint/apartment.glb',-292.5,445,18,Math.PI],
+    ['mint/apartment.glb',292.5,145,8.2,Math.PI],['mint/storefront-row.glb',382.5,245,8.8,0],
+    ['mint/storefront-row.glb',472.5,545,7.8,Math.PI],['mint/apartment.glb',562.5,645,18,0],
+    ['mint/apartment.glb',652.5,345,8.2,Math.PI],['mint/apartment.glb',292.5,445,18,0],
+    ['mint/apartment.glb',382.5,645,8.2,Math.PI],['mint/apartment.glb',472.5,145,7.8,0],
+    ['mint/storefront-row.glb',562.5,245,8.8,Math.PI],['mint/storefront-row.glb',652.5,545,7.8,0]
   ];
   const outerReservedSites=[
     [-705.8,35,30],[-599.2,135,30],[-435.8,235,30],[-329.2,335,30],[-165.8,435,30],
@@ -1048,11 +1048,11 @@ export function createFreshWorld(host) {
     const x=outerBlockXs[col],z=45+row*100;
     if(outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z-rz)<r))continue;
     const pattern=(row*3+col)%9;
-    const kind=pattern===0?'shop':pattern===4?'apartment':pattern===7?'tower':'house';
+    const kind=pattern===0?'shop':pattern===4?'apartment':pattern===7?'tower':'apartment';
     makeBuilding(x,z,kind,buildingIndex++);
     // Fill both sides of each outer-city parcel instead of leaving two thirds of the blocks empty.
     if(!outerReservedSites.some(([rx,rz,r])=>Math.hypot(x-rx,z+23-rz)<r)){
-      makeBuilding(x,z+23,pattern%2?'house':'shop',buildingIndex++);
+      makeBuilding(x,z+23,pattern%2?'apartment':'shop',buildingIndex++);
     }
   }
   // Southern Bang Pu extension: a connected mixed-use neighbourhood beyond the canal.
@@ -1094,7 +1094,7 @@ export function createFreshWorld(host) {
       const cx=southBlockXs[col],cz=southBlockZs[row];
       const lot=(row*7+col*3)%12;
       const kinds=lot===0?'shop':lot===5?'apartment':lot===9?'tower':'house';
-      const lotKinds=[kinds,lot%4===1?'shop':'house',lot%6===2?'apartment':'house',lot%8===3?'shop':'house'];
+      const lotKinds=[kinds,lot%4===1?'shop':'apartment',lot%6===2?'apartment':'shop',lot%8===3?'shop':'apartment'];
       const spots=[[-42,-28],[42,-28],[-42,28],[42,28]];
       for(let n=0;n<spots.length;n++){
         const [ox,oz]=spots[n],x=cx+ox,z=cz+oz;
@@ -1228,6 +1228,31 @@ export function createFreshWorld(host) {
       }
     }
   }
+  // Painted curb stones along neighbourhood footpaths: six common city palettes.
+  const curbPalettes=[[0xc94b43,0xf0eee6],[0xe0bd42,0xf0eee6],[0xc94b43,0x242a2c],[0xe0bd42,0x242a2c],[0xf0eee6,0x242a2c],[0xf0eee6,0x929896]];
+  const curbInstances=curbPalettes.map(()=>[[],[]]);
+  const curbDummy=new THREE.Object3D();
+  const collectCurb=(axis,segment)=>{
+    const vertical=axis==='vertical',side=Math.sign(vertical?segment.x:segment.z)||1;
+    const roadEdge=vertical?segment.x-side*1.03:segment.z-side*1.03;
+    const length=segment.length,count=Math.max(1,Math.floor(length/2));
+    const style=Math.abs(Math.floor((segment.x+segment.z)/90))%curbPalettes.length;
+    for(let i=0;i<count;i++){
+      const along=-length/2+(i+.5)*(length/count);
+      curbDummy.position.set(vertical?roadEdge:segment.x+along,0.15,vertical?segment.z+along:roadEdge);
+      curbDummy.rotation.set(0,vertical?0:Math.PI/2,0);curbDummy.scale.set(1,1,1);curbDummy.updateMatrix();
+      curbInstances[style][i%2].push(curbDummy.matrix.clone());
+    }
+  };
+  verticalWalkSegments.forEach(segment=>collectCurb('vertical',segment));
+  horizontalWalkSegments.forEach(segment=>collectCurb('horizontal',segment));
+  curbPalettes.forEach((palette,style)=>palette.forEach((color,band)=>{
+    const matrices=curbInstances[style][band];if(!matrices.length)return;
+    const mesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,0.28,2),mat(color,0.86),matrices.length);
+    mesh.name='Painted curb stones '+style+'-'+band;
+    matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=true;scene.add(mesh);
+  }));
   // Keep sidewalks instanced for mobile performance, but split them into editable city blocks.
   // Admin Building can now select/move/rotate an individual block of footpaths instead of
   // dragging the entire city's sidewalk network as one object.
@@ -1382,7 +1407,7 @@ export function createFreshWorld(host) {
   };
   const houseWallMaterial=mat(0xd2c2a6,0.94);houseWallMaterial.map=makeHouseSurface('wall');
   houseWallMaterial.normalScale.set(.18,.18);
-  const houseRoofMaterial=mat(0x8b6250,0.86);houseRoofMaterial.map=makeHouseSurface('roof');
+  const houseRoofMaterial=mat(0x858b88,0.9);houseRoofMaterial.map=makeHouseSurface('wall');
   const houseBodyMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(14,5.4,20,2,0.12),houseWallMaterial,housePlots.length);
   const houseRoofMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(15,0.8,21,2,0.1),houseRoofMaterial,housePlots.length);
   const houseWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,1.35,1.55),darkGlass,housePlots.length*2);
@@ -1392,9 +1417,8 @@ export function createFreshWorld(host) {
   const rooftopTankCount=Math.ceil(housePlots.length/3);
   const houseTankMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58,0.58,0.9,12),mat(0x657b83,0.55,{metalness:0.12}),rooftopTankCount);
   const houseTankBaseMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,1.45),mat(0x777f80,0.88),rooftopTankCount);
-  // Kheha Bang Phli visual language: pitched Thai tile roofs, deep shop-house awnings,
-  // small side balconies and visible metal railings. Instancing keeps the dense estate
-  // affordable on mobile GPUs while replacing the flat repeated-roof silhouette.
+  // Modern urban low-rise blocks: flat concrete roofs, deep shop-house awnings,
+  // small side balconies and visible metal railings. Traditional pitched Thai roofs are removed.
   const houseRoofWingMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7.5,0.34,21.4),houseRoofMaterial,housePlots.length*2);
   const houseRoofRidgeMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.48,0.38,21.6),houseRoofMaterial,housePlots.length);
   const houseAwningMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,0.16,9.4),mat(0xffffff,0.68),housePlots.length);
@@ -1469,7 +1493,9 @@ export function createFreshWorld(host) {
       laundryLineIndex++;laundryClothIndex++;
     }
   });
-  [houseBodyMesh,houseRoofMesh,houseRoofWingMesh,houseRoofRidgeMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,laundryLineMesh,...laundryClothMeshes,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+  // Keep legacy gable buffers allocated for compatibility, but do not render pitched roofs.
+  houseRoofWingMesh.count=0;houseRoofRidgeMesh.count=0;
+  [houseBodyMesh,houseRoofMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,laundryLineMesh,...laundryClothMeshes,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
@@ -2187,47 +2213,47 @@ export function createFreshWorld(host) {
       ['mint/supermarket.glb',-88,245,12,Math.PI/2],
       ['mint/apartment.glb',90,145,28,0],
       ['mint/apartment.glb',-90,445,28,Math.PI],
-      ['mint/thai-stilt-house.glb',-30,45,8.2,0],
-      ['mint/thai-stilt-house.glb',30,145,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-30,445,8.2,0],
-      ['mint/thai-stilt-house.glb',30,545,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-90,95,8.2,Math.PI/2],
-      ['mint/thai-stilt-house.glb',90,295,8.2,-Math.PI/2],
+      ['mint/apartment.glb',-30,45,8.2,0],
+      ['mint/apartment.glb',30,145,8.2,Math.PI],
+      ['mint/apartment.glb',-30,445,8.2,0],
+      ['mint/apartment.glb',30,545,8.2,Math.PI],
+      ['mint/apartment.glb',-90,95,8.2,Math.PI/2],
+      ['mint/apartment.glb',90,295,8.2,-Math.PI/2],
       // Replace more box-built parcels with bundled PBR GLB architecture.
       ['mint/apartment.glb',-90,345,28,0],
-      ['mint/thai-stilt-house.glb',30,245,8.2,0],
+      ['mint/apartment.glb',30,245,8.2,0],
       ['mint/storefront-row.glb',90,345,8.8,Math.PI],
-      ['mint/thai-stilt-house.glb',-90,545,8.2,Math.PI],
+      ['mint/apartment.glb',-90,545,8.2,Math.PI],
       ['mint/apartment.glb',30,645,18,0],
       ['mint/storefront-row.glb',90,645,8.8,0],
-      ['mint/thai-stilt-house.glb',-30,545,8.2,0],
+      ['mint/apartment.glb',-30,545,8.2,0],
       ['mint/apartment.glb',30,445,18,Math.PI],
       ['mint/storefront-row.glb',-30,345,8.8,Math.PI],
-      ['mint/thai-stilt-house.glb',-90,645,8.2,0],
+      ['mint/apartment.glb',-90,645,8.2,0],
       // Two distinct CC0 house models fill reserved residential parcels for less repetition.
-      ['quaternius/house-1.glb',-90,245,7.8,Math.PI],
-      ['quaternius/house-2.glb',90,245,7.8,0],
+      ['mint/storefront-row.glb',-90,245,7.8,Math.PI],
+      ['mint/apartment.glb',90,245,7.8,0],
       // Replace seven empty-looking central lawn parcels with paired high-detail Thai homes.
-      ['mint/thai-stilt-house.glb',-105,45,8.2,0],['mint/thai-stilt-house.glb',-75,45,8.2,Math.PI],
-      ['mint/apartment.glb',-105,145,18,0],['mint/thai-stilt-house.glb',-75,145,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-45,245,8.2,0],['mint/storefront-row.glb',-15,245,7.8,Math.PI],
-      ['mint/thai-stilt-house.glb',15,345,8.2,0],['mint/apartment.glb',45,345,18,Math.PI],
-      ['mint/thai-stilt-house.glb',75,445,8.2,0],['mint/storefront-row.glb',105,445,7.8,Math.PI],
-      ['mint/apartment.glb',75,545,18,0],['mint/thai-stilt-house.glb',105,545,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-45,645,8.2,0],['mint/thai-stilt-house.glb',-15,645,8.2,Math.PI],
+      ['mint/apartment.glb',-105,45,8.2,0],['mint/apartment.glb',-75,45,8.2,Math.PI],
+      ['mint/apartment.glb',-105,145,18,0],['mint/apartment.glb',-75,145,8.2,Math.PI],
+      ['mint/apartment.glb',-45,245,8.2,0],['mint/storefront-row.glb',-15,245,7.8,Math.PI],
+      ['mint/apartment.glb',15,345,8.2,0],['mint/apartment.glb',45,345,18,Math.PI],
+      ['mint/apartment.glb',75,445,8.2,0],['mint/storefront-row.glb',105,445,7.8,Math.PI],
+      ['mint/apartment.glb',75,545,18,0],['mint/apartment.glb',105,545,8.2,Math.PI],
+      ['mint/apartment.glb',-45,645,8.2,0],['mint/apartment.glb',-15,645,8.2,Math.PI],
       // High-detail Thai homes are distributed across outer sois to replace isolated empty lawn plots.
-      ['mint/thai-stilt-house.glb',-705.8,35,8.2,0],
-      ['mint/thai-stilt-house.glb',-599.2,135,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-435.8,235,8.2,0],
-      ['mint/thai-stilt-house.glb',-329.2,335,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',-165.8,435,8.2,0],
-      ['mint/thai-stilt-house.glb',165.8,535,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',329.2,635,8.2,0],
-      ['mint/thai-stilt-house.glb',435.8,35,8.2,Math.PI],
-      ['mint/thai-stilt-house.glb',599.2,135,8.2,0],
-      ['mint/thai-stilt-house.glb',705.8,235,8.2,Math.PI],
+      ['mint/apartment.glb',-705.8,35,8.2,0],
+      ['mint/apartment.glb',-599.2,135,8.2,Math.PI],
+      ['mint/apartment.glb',-435.8,235,8.2,0],
+      ['mint/apartment.glb',-329.2,335,8.2,Math.PI],
+      ['mint/apartment.glb',-165.8,435,8.2,0],
+      ['mint/apartment.glb',165.8,535,8.2,Math.PI],
+      ['mint/apartment.glb',329.2,635,8.2,0],
+      ['mint/apartment.glb',435.8,35,8.2,Math.PI],
+      ['mint/apartment.glb',599.2,135,8.2,0],
+      ['mint/apartment.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
-      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/thai-stilt-house.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
+      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
@@ -3126,12 +3152,14 @@ export function createFreshWorld(host) {
       const brakeHeld=!!(keys.Space||keys.KeyS);
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
-      const reverseGear=reverseRequested&&Math.abs(vehicleSpeed)<0.7;
-      const maxForward=15.5; // Calm, road-appropriate top speed (about 56 km/h at 1 unit = 1 m/s).
+      const maxForward=12.5; // Moderate city speed, about 45 km/h at 1 unit = 1 m/s.
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
-      const targetSpeed=handbrake?0:reverseGear?-5.5:brakeHeld||reverseRequested?0:(forward>0?maxForward:0);
-      const accel=handbrake?38:reverseGear?4.5:brakeHeld||reverseRequested?25:(forward===0?2.2:forward*vehicleSpeed<0?16:6.4);
+      const wantsForward=forward>0.05;
+      const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
+      const changingToForward=wantsForward&&vehicleSpeed<-.35;
+      const targetSpeed=handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-5.2):wantsForward?(changingToForward?0:maxForward):0;
+      const accel=handbrake?42:brakeHeld?24:reverseRequested?(changingToReverse?20:6.2):wantsForward?(changingToForward?20:6.8):2.8;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
@@ -3146,7 +3174,7 @@ export function createFreshWorld(host) {
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
-      if(vehicleHit){vehicleSpeed*=-.16;vehicleLateralSpeed*=-.22;}
+      if(vehicleHit){vehicleSpeed=0;vehicleLateralSpeed=0;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;}
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
       activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
       activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028,3.5,dt);
