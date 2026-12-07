@@ -3113,6 +3113,11 @@ export function createFreshWorld(host) {
   const jacketLeft=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,-.19,.29,.235);jacketLeft.rotation.z=-.035;
   const jacketRight=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,.19,.29,.235);jacketRight.rotation.z=.035;
   heroMesh(new THREE.BoxGeometry(.018,.58,.012),avatarGoldMat,torso,0,.29,.278);
+  // Tailored bomber collar, shoulder yoke and ribbed hem.
+  const collarL=heroMesh(new RoundedBoxGeometry(.13,.17,.07,3,.025),avatarClothMat,torso,-.105,.59,.19);collarL.rotation.z=-.32;
+  const collarR=heroMesh(new RoundedBoxGeometry(.13,.17,.07,3,.025),avatarClothMat,torso,.105,.59,.19);collarR.rotation.z=.32;
+  heroMesh(new THREE.BoxGeometry(.58,.035,.025),avatarStitchMat,torso,0,-.035,.24);
+  heroMesh(new THREE.BoxGeometry(.68,.025,.025),avatarStitchMat,torso,0,.58,-.015);
   for(const side of [-1,1]){
     const pocket=heroMesh(new RoundedBoxGeometry(.13,.19,.025,3,.018),avatarDetailMat,torso,side*.22,.13,.284);pocket.rotation.z=side*.08;
     heroMesh(new THREE.BoxGeometry(.14,.018,.018),avatarStitchMat,torso,side*.22,.235,.298);
@@ -3163,6 +3168,16 @@ export function createFreshWorld(host) {
     const forearmVolume=heroMesh(new THREE.SphereGeometry(.092,20,16),avatarSkinMat,elbow,0,-.24,.018);forearmVolume.scale.set(.92,1.55,.92);
     const rolledCuff=heroMesh(new THREE.CylinderGeometry(.108,.108,.075,18),avatarClothMat,elbow,0,-.015,0);rolledCuff.rotation.z=0;
     heroMesh(new THREE.SphereGeometry(.09,14,10),avatarSkinMat,elbow,0,-.39,.01);
+    // Individually modeled fingers and thumbs follow the wrist pivot for grip poses.
+    for(let finger=0;finger<4;finger++){
+      const fx=(finger-1.5)*.038, length=.105-Math.abs(finger-1.5)*.009;
+      const digit=heroMesh(new THREE.CapsuleGeometry(.018,length*.42,5,10),avatarSkinMat,elbow,fx,-.455-length*.25,.045);
+      digit.rotation.z=(1.5-finger)*.035;
+      heroMesh(new THREE.SphereGeometry(.018,10,8),avatarSkinMat,elbow,fx,-.455-length*.49,.045);
+      heroMesh(new THREE.SphereGeometry(.019,10,8),avatarSkinMat,elbow,fx,-.43,.045);
+    }
+    const thumb=heroMesh(new THREE.CapsuleGeometry(.02,.075,5,10),avatarSkinMat,elbow,-.09,-.425,.012);thumb.rotation.z=-.72;
+    heroMesh(new THREE.SphereGeometry(.021,10,8),avatarSkinMat,elbow,-.12,-.45,.038);
     // Fine tattoo bands and linework are attached to the exposed forearms.
     for(let mark=0;mark<4;mark++){
       const tattoo=heroMesh(new THREE.TorusGeometry(.098-mark*.008,.004,5,22),avatarTattooMat,elbow,0,-.13-mark*.055,.002);tattoo.rotation.x=Math.PI/2;
@@ -3171,11 +3186,14 @@ export function createFreshWorld(host) {
     const leg=new THREE.Group();leg.position.set(side*.205,1.0,0);fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
     heroMesh(new THREE.CapsuleGeometry(.145,.36,7,16),avatarPantsMat,leg,0,-.22,0);
     const knee=new THREE.Group();knee.position.set(0,-.43,0);leg.add(knee);avatarShins.push(knee);
-    heroMesh(new THREE.CapsuleGeometry(.115,.34,7,14),avatarPantsMat,knee,0,-.19,0);
+    heroMesh(new THREE.CapsuleGeometry(.115,.34,8,18),avatarPantsMat,knee,0,-.19,0);
+    const shinPanel=heroMesh(new RoundedBoxGeometry(.17,.28,.025,4,.02),avatarDetailMat,knee,0,-.19,.103);shinPanel.rotation.z=side*.025;
+    heroMesh(new THREE.BoxGeometry(.13,.012,.012),avatarStitchMat,knee,0,-.08,.12);
     const cargo=heroMesh(new RoundedBoxGeometry(.23,.24,.07,3,.025),avatarPantsMat,leg,side*.13,-.25,.105);cargo.rotation.z=side*.04;
     heroMesh(new THREE.BoxGeometry(.18,.018,.012),avatarStitchMat,leg,side*.13,-.17,.145);
     const shoe=heroMesh(new RoundedBoxGeometry(.27,.15,.43,5,.045),avatarShoeMat,knee,0,-.39,.075);avatarShoes.push(shoe);
     heroMesh(new RoundedBoxGeometry(.275,.035,.44,4,.012),avatarSoleMat,knee,0,-.46,.075);
+    heroMesh(new RoundedBoxGeometry(.19,.055,.018,3,.008),avatarDetailMat,knee,0,-.36,.295);
     for(let lace=0;lace<4;lace++)heroMesh(new THREE.BoxGeometry(.09,.009,.012),avatarStitchMat,knee,0,-.35+lace*.022,.272);
   }
   // Gold watch, bracelet and rings are attached to the moving wrist/hand pivots.
