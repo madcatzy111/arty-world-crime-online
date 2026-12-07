@@ -2978,7 +2978,7 @@ export function createFreshWorld(host) {
     'ชุดนักกีฬา':'tevy/people/cyclist-lod0.glb',
     'ชุดกู้ภัย':'tevy/people/road-worker-lod0.glb'
   };
-  let wantedLevel=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
+  let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
   const wantedRingEdgeMaterial=new THREE.MeshBasicMaterial({color:0xff3838,transparent:true,opacity:.86,depthWrite:false});
   const createWantedVisuals=()=>{
@@ -2995,11 +2995,22 @@ export function createFreshWorld(host) {
   const emitWantedState=escaped=>window.dispatchEvent(new CustomEvent('game-wanted-state',{detail:{level:wantedLevel,zone:wantedZone,police:policeBlipPositions(),escaped}}));
   const raiseWanted=(reason='weapon-discharge')=>{
     const now=performance.now();lastCrimeAt=now;escapedElapsed=0;
-    if(wantedLevel===0){wantedZone={x:player.position.x,z:player.position.z,radius:175};}
-    wantedLevel=Math.min(5,wantedLevel+1);
-    wantedZone.radius=175+(wantedLevel-1)*72;
-    wantedElapsed=0;createWantedVisuals();emitWantedState(false);
-    window.dispatchEvent(new CustomEvent('game-police-dispatch',{detail:{level:wantedLevel,reason,zone:{...wantedZone}}}));
+    const previousLevel=wantedLevel;
+    // Crimes accumulate heat; a single warning shot does not instantly create a full wanted star.
+    const severity=reason==='weapon-discharge'?12:reason==='assault'?22:35;
+    wantedHeat=Math.min(600,wantedHeat+severity);
+    wantedLevel=Math.min(6,Math.floor(wantedHeat/100));
+    if(wantedLevel>0){
+      if(!wantedZone)wantedZone={x:player.position.x,z:player.position.z,radius:175};
+      wantedZone.radius=175+(wantedLevel-1)*72;
+      wantedZone.radius=Math.max(175,wantedZone.radius);
+      createWantedVisuals();
+    }
+    wantedElapsed=0;
+    emitWantedState(false);
+    if(wantedLevel>previousLevel){
+      window.dispatchEvent(new CustomEvent('game-police-dispatch',{detail:{level:wantedLevel,reason,zone:{...wantedZone},heat:wantedHeat}}));
+    }
   };
   const updateWanted=(dt)=>{
     if(wantedLevel<=0||!wantedZone)return;
@@ -3008,7 +3019,17 @@ export function createFreshWorld(host) {
     const quiet=performance.now()-lastCrimeAt>9500;
     if(outside&&quiet)escapedElapsed+=dt;else escapedElapsed=0;
     const escaped=escapedElapsed>4.5;
-    if(escaped&&wantedElapsed<=0){wantedLevel=Math.max(0,wantedLevel-1);escapedElapsed=0;wantedElapsed=2.2;if(wantedLevel===0){wantedZone=null;if(wantedWorldRing){scene.remove(wantedWorldRing.disk,wantedWorldRing.edge);wantedWorldRing=null;}emitWantedState(true);return;}wantedZone.radius=175+(wantedLevel-1)*72;}
+    if(escaped&&wantedElapsed<=0){
+      wantedHeat=Math.max(0,wantedHeat-28);
+      const nextLevel=Math.min(6,Math.floor(wantedHeat/100));
+      if(nextLevel!==wantedLevel){
+        wantedLevel=nextLevel;
+        if(wantedLevel>0&&wantedZone)wantedZone.radius=175+(wantedLevel-1)*72;
+        window.dispatchEvent(new CustomEvent('game-police-dispatch',{detail:{level:wantedLevel,reason:'search-cooling',zone:wantedZone?{...wantedZone}:null,heat:wantedHeat}}));
+      }
+      escapedElapsed=0;wantedElapsed=3.8;
+      if(wantedLevel===0){wantedZone=null;wantedHeat=0;if(wantedWorldRing){scene.remove(wantedWorldRing.disk,wantedWorldRing.edge);wantedWorldRing=null;}emitWantedState(true);return;}
+    }
     wantedElapsed=Math.max(0,wantedElapsed-dt);
     if(wantedWorldRing&&wantedZone){wantedWorldRing.disk.position.set(wantedZone.x,.045,wantedZone.z);wantedWorldRing.edge.position.set(wantedZone.x,.055,wantedZone.z);wantedWorldRing.disk.scale.setScalar(wantedZone.radius);wantedWorldRing.edge.scale.setScalar(wantedZone.radius);}
     if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
