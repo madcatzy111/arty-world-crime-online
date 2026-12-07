@@ -2305,6 +2305,11 @@ export function createFreshWorld(host) {
       actions.drive=findAction([/drive.*idle/i,/driving/i,/motorcycle.*idle/i]);
       actions.aim=findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i]);
       actions.shoot=findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i]);
+      actions.shootMilitary=findAction([/military.*shoot/i,/rifle.*combat.*fire/i,/combat.*shoot/i]);
+      actions.shootDual=findAction([/dual.*wield.*shoot/i,/dual.*pistol/i,/akimbo.*shoot/i]);
+      actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
+      actions.kick=findAction([/kick/i,/front.*kick/i]);
+      actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
       actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
@@ -3209,9 +3214,10 @@ export function createFreshWorld(host) {
     if(wantedWorldRing&&wantedZone){wantedWorldRing.disk.position.set(wantedZone.x,.045,wantedZone.z);wantedWorldRing.edge.position.set(wantedZone.x,.055,wantedZone.z);wantedWorldRing.disk.scale.setScalar(wantedZone.radius);wantedWorldRing.edge.scale.setScalar(wantedZone.radius);}
     if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
   };
-let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0;
+let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0;
   const equipWeaponVisual=id=>{
     if(!activePlayerAvatar)return;
+    if(equippedOffhandVisual){equippedOffhandVisual.parent?.remove(equippedOffhandVisual);equippedOffhandVisual=null;}
     if(equippedWeaponVisual){equippedWeaponVisual.parent?.remove(equippedWeaponVisual);equippedWeaponVisual.traverse(n=>{n.geometry?.dispose?.();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());}});equippedWeaponVisual=null;}
     if(!id||id==='unarmed')return;
     const group=new THREE.Group();group.name='ArtyEquippedWeapon_'+id;
@@ -3303,6 +3309,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     group.position.set(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16);
     group.rotation.set(0,Math.PI,Math.PI/2);
     equippedWeaponVisual=group;
+    if(activeFireStyle==='dual'&&['colt','glock17','revolver38','eagle'].includes(id)){
+      const left=activePlayerAvatar.getObjectByName('mixamorig:LeftHand')||activePlayerAvatar.getObjectByName('LeftHand')||activePlayerAvatar.getObjectByName('hand_l')||activePlayerAvatar.getObjectByName('Hand_L')||activePlayerAvatar.getObjectByName('leftHand');
+      if(left){equippedOffhandVisual=group.clone(true);equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;left.add(equippedOffhandVisual);equippedOffhandVisual.position.set(0,0,0);equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);}
+    }
   };
   const applyImportedAvatarProfile=(avatar,profile={})=>{
     if(!avatar||!profile)return;
@@ -3539,7 +3549,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
   const onGameWeaponChange=e=>{activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
-  const onCombatStyle=e=>{const d=e.detail||{};activeFireStyle=d.fire||'normal';activeMeleeStyle=d.melee||'normal';activeKickStyle=d.kick||'normal';};
+  const onCombatStyle=e=>{const d=e.detail||{};activeFireStyle=d.fire||'normal';activeMeleeStyle=d.melee||'normal';activeKickStyle=d.kick||'normal';if(activePlayerAvatar&&activeWeaponId!=='unarmed')equipWeaponVisual(activeWeaponId);};
   window.addEventListener('game-combat-style',onCombatStyle);
   window.addEventListener('game-weapon-change',onGameWeaponChange);
 
