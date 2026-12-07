@@ -1564,3 +1564,25 @@ transform:rotate(-9deg);opacity:.96}
   .gta-map-panel{height:94dvh!important;width:98vw!important}
   .gta-map-panel .district-plan-svg{max-height:60dvh!important}
 }
+
+/* All pause-menu pages open as a centered, near-fullscreen GTA-style overlay. */
+.gta-pause-fullscreen{
+  position:fixed!important;inset:50% auto auto 50%!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(97vw,1500px)!important;height:94dvh!important;max-height:94dvh!important;
+  min-height:0!important;margin:0!important;display:flex!important;flex-direction:column!important;
+  overflow:hidden!important;z-index:120!important;border:1px solid #d7b2f4!important;
+  border-radius:6px!important;background:linear-gradient(135deg,#170d28f7,#28163ff5 58%,#100c1cf7)!important;
+  box-shadow:0 24px 90px #000e,0 0 48px #b66aff35!important;
+}
+.gta-pause-fullscreen>header,.gta-pause-fullscreen>.pause-profile-strip,.gta-pause-fullscreen>.pause-menu-tabs{flex:0 0 auto!important}
+.gta-pause-fullscreen>.panel-content,.gta-pause-fullscreen>.map-panel-content{flex:1 1 auto!important;min-height:0!important;overflow:auto!important}
+.gta-pause-fullscreen .pause-menu-tabs{position:relative!important;top:auto!important}
+.minimap-gta{width:clamp(190px,25vw,285px)!important;height:clamp(132px,19vh,178px)!important;overflow:hidden!important;border-radius:8px!important;border:2px solid #d4d0c5!important;background:#17221f!important;box-shadow:0 5px 22px #000b!important}
+.minimap-gta .minimap-live-svg{width:100%!important;height:100%!important;display:block!important}
+@media(max-width:760px){
+ .gta-pause-fullscreen{width:98vw!important;height:96dvh!important;max-height:96dvh!important;border-radius:4px!important}
+ .gta-pause-fullscreen .pause-menu-tabs{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+ .gta-pause-fullscreen .pause-menu-tabs button{min-width:0!important;font-size:clamp(8px,2vw,11px)!important}
+ .minimap-gta{width:clamp(190px,44vw,260px)!important;height:clamp(132px,20vh,170px)!important}
+}
