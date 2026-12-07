@@ -1110,3 +1110,14 @@ transform:rotate(-9deg);opacity:.96}
 .minimap .map-armor-edge{left:0;top:0;bottom:5px;width:5px;border-right:1px solid #fff7;background:#16191c}
 .minimap .map-player{background:#f5f5ed;color:#202326;border-color:#222;box-shadow:0 0 5px #fff}
 @media(max-width:760px){.gta-top-right .weapon-hud{min-width:132px;min-height:46px}.weapon-model-preview{width:60px;height:36px}.gta-wanted-stars{font-size:14px}.minimap{border-width:2px!important}}
+
+/* Wanted search territory and police radar markers. */
+.gta-wanted-stack{order:2;display:flex;flex-direction:column;align-items:flex-end;gap:0;min-height:27px}
+.gta-wanted-stars{display:flex;gap:3px;letter-spacing:0;padding:1px 7px;color:#777b7e;font-size:17px;text-shadow:0 1px 3px #000}
+.gta-wanted-stars i{font-style:normal;opacity:.52}
+.gta-wanted-stars i.wanted-lit{color:#f4d24f;opacity:1;text-shadow:0 0 5px #ffcf36,0 1px 3px #000}
+.wanted-status{font-size:8px;letter-spacing:1px;color:#ff7777;text-shadow:0 1px 3px #000;padding-right:7px}
+.wanted-map-zone{position:absolute;z-index:4;border:2px solid #ff3030;border-radius:50%;background:rgba(232,24,24,.16);box-shadow:0 0 0 1px #ff5b5b55,inset 0 0 10px #ff1c1c55;transform:translate(-50%,-50%);pointer-events:none;animation:wanted-pulse 1.35s ease-in-out infinite}
+.police-map-blip{position:absolute;z-index:6;width:15px;height:15px;border-radius:50%;transform:translate(-50%,-50%);border:1.5px solid #fff;background:linear-gradient(90deg,#e72c35 0 48%,#2d7ff0 52% 100%);box-shadow:0 0 0 2px #111a,0 0 8px #e33;pointer-events:none}
+.police-map-blip:after{content:"✦";position:absolute;inset:0;display:grid;place-items:center;color:white;font-size:9px;text-shadow:0 1px 2px #000}
+@keyframes wanted-pulse{0%,100%{opacity:.82;box-shadow:0 0 0 1px #ff5b5b55,inset 0 0 10px #ff1c1c55}50%{opacity:1;box-shadow:0 0 0 5px #ff303033,inset 0 0 18px #ff1c1c88}}
