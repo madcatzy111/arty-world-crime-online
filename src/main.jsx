@@ -1712,8 +1712,19 @@ function Game() {
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
+    const onHeroGameplayAction=e=>{
+      const d=e.detail||{};if(d.down===false)return;
+      const action=String(d.action||'').toLowerCase();
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke'};
+      if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
+    };
+    const onHeroWeaponChange=e=>playHeroAction(e.detail?.weapon&&e.detail.weapon!=='unarmed'?'draw':'holster',true);
+    const onHeroFire=()=>playHeroAction('fire',true);
     window.addEventListener('game-character-action',onHeroAction);
     window.addEventListener('game-play-animation',onHeroAction);
+    window.addEventListener('game-fresh-action',onHeroGameplayAction);
+    window.addEventListener('game-weapon-change',onHeroWeaponChange);
+    window.addEventListener('game-player-fire',onHeroFire);
     loadOptionalModel(modelAsset('assets/models/player.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('player.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] player.glb is not rigged; keeping procedural player.');return;}
