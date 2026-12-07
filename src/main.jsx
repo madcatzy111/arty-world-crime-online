@@ -343,6 +343,8 @@ function Game() {
   useEffect(()=>{staminaRef.current=stamina;},[stamina]);
   useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23);setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{staminaRef.current=Math.min(100,staminaRef.current+dt*13);setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
   const driveTrainingRef=useRef({x:null,z:null,at:0});
+  const drivingSkillRef=useRef(Number(profile.drivingSkill)||0);
+  useEffect(()=>{drivingSkillRef.current=Number(profile.drivingSkill)||0;},[profile.drivingSkill]);
   useEffect(()=>{
     const onMap=e=>{
       const d=e.detail||{},x=Number(d.x)||0,z=Number(d.z)||0;
@@ -354,7 +356,7 @@ function Game() {
           const distance=Math.hypot(x-p.x,z-p.z);
           if(distance>=8&&now-p.at>=4000){
             p.x=x;p.z=z;p.at=now;
-            changeProfile({drivingSkill:Math.min(100,Number(profile.drivingSkill||0)+.5)});
+            const nextSkill=Math.min(100,drivingSkillRef.current+.5);drivingSkillRef.current=nextSkill;changeProfile({drivingSkill:nextSkill});
             window.dispatchEvent(new CustomEvent('game-driving-progress',{detail:{distance,amount:.5}}));
           }
         }
