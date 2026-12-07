@@ -2588,6 +2588,19 @@ export function createFreshWorld(host) {
       addBox(facadeWidth,0.11,0.46,mat(0xf2eee0,0.48),x,fasciaY-0.48,front+0.025,scene,false);
       addBox(facadeWidth*0.88,0.075,0.12,neonPinkMat,x,fasciaY-0.57,front+0.12,scene,false);
       makeCitySign(x,fasciaY,front+0.24,Math.min(facadeWidth*.84,Math.max(7,size.x*horizontalFit*.78)),0.72,label,brandColor,'#ffffff',subtitle);
+      // Distinctive real-world brand colour blocking, rendered as physical fascia trims.
+      if(label==='7-ELEVEN'){
+        const stripeW=facadeWidth*.86;
+        addBox(stripeW,0.09,0.16,mat(0xe43a32,0.42),x,fasciaY+0.34,front+0.25,scene,false);
+        addBox(stripeW,0.09,0.16,mat(0xf28b28,0.42),x,fasciaY+0.23,front+0.25,scene,false);
+        addBox(stripeW,0.09,0.16,mat(0x087b45,0.42),x,fasciaY+0.12,front+0.25,scene,false);
+      }else if(label==='BIG C'){
+        const logo=new THREE.Mesh(new THREE.CircleGeometry(0.72,32),mat(0xe43b32,0.32));
+        logo.position.set(x-facadeWidth*.34,fasciaY,front+0.28);scene.add(logo);
+      }else if(label.startsWith('Lotus')){
+        addBox(facadeWidth*.82,0.1,0.16,mat(0x7e2a8b,0.42),x,fasciaY+0.34,front+0.25,scene,false);
+        addBox(facadeWidth*.82,0.1,0.16,mat(0x72a84a,0.42),x,fasciaY+0.22,front+0.25,scene,false);
+      }
       const windowY=Math.max(1.75,fasciaY*.43),windowW=facadeWidth*.72;
       addBox(windowW,Math.max(1.25,fasciaY*.48),0.12,glass,x,windowY,front+0.10,scene,false);
       addBox(Math.max(1.2,windowW*.12),Math.max(1.3,fasciaY*.5),0.18,dark,x,windowY,front+0.19,scene,false);
