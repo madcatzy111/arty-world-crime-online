@@ -1867,7 +1867,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -4121,7 +4121,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
     }
     if(playerMixer&&!ragdollActive&&ragdollRecover<=0){
-      if(isGrounded){
+      if(ridingMotorcycle&&activeVehicle){
+        setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
+      }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
         else if(punchCooldown>0&&activePlayerActionName==='punch'){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
