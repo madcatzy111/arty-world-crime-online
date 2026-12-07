@@ -71,15 +71,17 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     {x:650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
     {x:-650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
     {x:650,z:645,label:'W',name:'ร้านซักอบรีด',kind:'service'},
-    {x:-150,z:845,label:'⌂',name:'หมู่บ้านและบ้านพัก',kind:'home'},
-    {x:350,z:945,label:'⌂',name:'ชุมชนบ้านพัก',kind:'home'},
-    {x:-350,z:945,label:'⌂',name:'ห้องเช่า',kind:'home'},
-    {x:50,z:445,label:'⚒',name:'อู่ซ่อมรถ',kind:'service'},
-    {x:750,z:445,label:'T',name:'จุดจอดแท็กซี่',kind:'transport'},
-    {x:-750,z:445,label:'T',name:'จุดจอดรถสองแถว',kind:'transport'},
+    {x:-150,z:845,label:'HM',name:'หมู่บ้านและบ้านพัก',kind:'home'},
+    {x:350,z:945,label:'HM',name:'ชุมชนบ้านพัก',kind:'home'},
+    {x:-350,z:945,label:'RM',name:'ห้องเช่า',kind:'home'},
+    {x:50,z:445,label:'FIX',name:'อู่ซ่อมรถ',kind:'service'},
+    {x:750,z:445,label:'TX',name:'จุดจอดแท็กซี่',kind:'transport'},
+    {x:-750,z:445,label:'TX',name:'จุดจอดรถสองแถว',kind:'transport'},
     {x:250,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
     {x:-550,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
-    {x:50,z:145,label:'
+    {x:50,z:145,label:'AU',name:'ร้านทองและร้านค้า',kind:'retail'},
+    {x:-50,z:345,label:'PH',name:'ร้านซ่อมโทรศัพท์',kind:'retail'}
+  ];
   const district=position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
   return <div className="district-plan">
     <div className="district-plan-header">
