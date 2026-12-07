@@ -13,7 +13,6 @@ const CATALOG = {
   fence:{label:'รั้วชุมชน',w:12,d:1,h:1.8,kind:'road'},
   water:{label:'บ่อน้ำ',w:24,d:18,h:.2,kind:'water'},
   bridge:{label:'สะพานข้ามคลอง',w:18,d:34,h:1,kind:'bridge'},
-  house:{label:'บ้านไทย',w:12,d:10,h:7,kind:'home'},
   townhouse:{label:'ตึกแถวไทย',w:9,d:13,h:12,kind:'shop'},
   shop:{label:'ร้านค้าชุมชน',w:10,d:9,h:8,kind:'shop'},
   seven:{label:'ร้านสะดวกซื้อ 24 ชม.',w:22,d:16,h:7,kind:'market'},
