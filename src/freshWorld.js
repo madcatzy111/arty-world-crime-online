@@ -1588,16 +1588,16 @@ export function createFreshWorld(host) {
   let activeVehicle=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0;
   let vehicleDoorMotion=null;
-  const animateVehicleDoors=(vehicle,opening)=>{
+  const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
     if(!parts.length)return;
-    vehicleDoorMotion={vehicle,opening,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
+    vehicleDoorMotion={vehicle,opening,closeAfterOpen,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
   };
   const onToggleVehicle=()=>{
     autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
-      animateVehicleDoors(exited,true);
+      animateVehicleDoors(exited,true,false);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
@@ -3106,7 +3106,7 @@ export function createFreshWorld(host) {
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
-      if(settled){const motion=vehicleDoorMotion;vehicleDoorMotion=null;if(motion.opening&&motion.vehicle===activeVehicle){for(const part of motion.parts)part.node.rotation.y=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}}
+      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen&&motion.vehicle===activeVehicle){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
