@@ -45,3 +45,12 @@ For Thai buildings, specify practical local details such as awnings, shopfront s
 4. Verify mobile load time and memory use.
 5. Test animation and collision separately; render geometry alone does not create gameplay collision.
 6. Keep procedural fallback until the replacement is tested in the deployed game.
+
+
+## Current vehicle dimensions and traffic coverage
+
+The active PBR vehicle lineup targets real-world envelope lengths: sedan 4.7 m, police sedan 4.9 m, pickup 5.3 m and motorcycle 2.25 m. Imported models are normalized by their longest horizontal/vertical bound for traffic and player spawning; keep source proportions intact rather than independently stretching width and height. Supplementary CC0 traffic variants include taxi, SUV and delivery van. Use contact shadows, receive-shadow materials, road-height placement and registered world-solid collision bounds so vehicles sit on the asphalt instead of appearing pasted or floating.
+
+## Branded retail landmark detail
+
+7-Eleven, Big C and Lotus's use separate fascia treatments and recognizable brand colour bands over the PBR architecture. The runtime adds storefront glazing, recessed entry doors, awnings, air-conditioning condensers, drainage/utility details, bollards and, for supermarkets, a trolley bay and loading/service details. Keep each detail attached to the building footprint and outside road/sidewalk circulation.
