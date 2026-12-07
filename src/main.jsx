@@ -127,6 +127,20 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
       <text x={mapX(route3268X(735))+20} y={mapY(735)-12} fill="#fff3bb" fontSize="11" fontWeight="bold">สะพานถนน 3268</text>
       <text x={mapX(route3268X(520))+18} y={mapY(520)-8} fill="#fff3bb" fontSize="12" fontWeight="bold">ถนน 3268</text>
+      {/* Detailed street blocks: sidewalks, narrow alleys and varied building footprints. */}
+      <g className="map-block-detail">
+        {Array.from({length:8},(_,row)=>Array.from({length:15},(_,col)=>{
+          const bx=-675+col*92, bz=35+row*88, variant=(row*7+col*11)%5;
+          const w=variant===0?34:variant===1?26:30, h=variant===2?25:34;
+          return <g key={'block-detail-'+row+'-'+col}>
+            <rect x={mapX(bx)} y={mapY(bz)} width={w*.5} height={h*.5} rx="1.5" fill={variant===0?'#c2c6c7':variant===1?'#a9afb2':'#b7bbbd'} stroke="#e5e8e9" strokeWidth="1.1"/>
+            <path d={'M'+mapX(bx+3)+' '+mapY(bz+5)+'h'+(w*.5-6)} stroke="#858d91" strokeWidth=".8"/>
+            <rect x={mapX(bx+43)} y={mapY(bz+8)} width="11" height="12" rx="1" fill="#969da1" stroke="#d9dddf" strokeWidth=".8"/>
+          </g>;
+        }))}
+        {Array.from({length:7},(_,row)=><path key={'alley-h-'+row} d={'M'+mapX(-700)+' '+mapY(78+row*88)+'L'+mapX(700)+' '+mapY(78+row*88)} stroke="#e3e5e6" strokeWidth="2.1" strokeDasharray="4 3" opacity=".85"/>)}
+        {Array.from({length:13},(_,col)=><path key={'alley-v-'+col} d={'M'+mapX(-630+col*92)+' '+mapY(25)+'L'+mapX(-630+col*92)+' '+mapY(720)} stroke="#e3e5e6" strokeWidth="1.8" strokeDasharray="3 4" opacity=".8"/>)}
+      </g>
       <g opacity=".65">
         {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
       </g>
@@ -163,7 +177,16 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={}}){
     <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#f0f1f1" strokeWidth="22" fill="none"/>
     <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#686d71" strokeWidth="17" fill="none"/>
     <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#8c969b" strokeWidth="17" fill="none"/>
-    {Array.from({length:8},(_,row)=>Array.from({length:18},(_,col)=><rect key={'mb'+row+'-'+col} x={x(-680+col*78)} y={y(25+row*118)} width="23" height="30" fill="#50565a" stroke="#bfc3c5" strokeWidth="2"/>))}
+    {/* Individual footprints and dashed alleys keep the grayscale minimap readable at phone size. */}
+    {Array.from({length:10},(_,row)=>Array.from({length:16},(_,col)=>{
+      const bx=-690+col*88,bz=18+row*105,variant=(row*5+col*3)%4;
+      return <g key={'mini-building-'+row+'-'+col}>
+        <rect x={x(bx)} y={y(bz)} width={variant===0?18:14} height={variant===1?19:14} rx="1.2" fill={variant===0?'#41474b':'#555c60'} stroke="#d4d7d9" strokeWidth="1.6"/>
+        <rect x={x(bx+31)} y={y(bz+23)} width="9" height="10" rx="1" fill="#62696d" stroke="#c7cbcd" strokeWidth="1"/>
+      </g>;
+    }))}
+    {Array.from({length:9},(_,row)=><path key={'mini-alley-h-'+row} d={'M'+x(-720)+' '+y(66+row*105)+'H'+x(720)} stroke="#f0f1f1" strokeWidth="2.8" strokeDasharray="5 5" opacity=".9"/>)}
+    {Array.from({length:15},(_,col)=><path key={'mini-alley-v-'+col} d={'M'+x(-650+col*88)+' '+y(0)+'V'+y(950)} stroke="#f0f1f1" strokeWidth="2.3" strokeDasharray="4 6" opacity=".82"/>)}
     {pois.map(([px,pz,label],i)=><g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}><circle r="17" fill="#555b60" stroke="#f5f5f5" strokeWidth="4"/><text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text></g>)}
     {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".18" stroke="#ff3030" strokeWidth="7" strokeDasharray="16 10"/>}
     {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#d92e39" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
@@ -206,7 +229,7 @@ function Game() {
   useEffect(()=>{
     const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
-    const onWanted=e=>{const d=e.detail||{};setWantedState({level:Math.max(0,Math.min(5,Number(d.level)||0)),zone:d.zone||null,police:Array.isArray(d.police)?d.police:[],escaped:!!d.escaped});};
+    const onWanted=e=>{const d=e.detail||{};setWantedState({level:Math.max(0,Math.min(6,Number(d.level)||0)),zone:d.zone||null,police:Array.isArray(d.police)?d.police:[],escaped:!!d.escaped});};
     window.addEventListener('game-map-position',onMap);
     window.addEventListener('game-wanted-state',onWanted);
     window.addEventListener('game-camera-heading',onHeading);
@@ -2190,7 +2213,7 @@ renderer.render(scene,camera);
         <WeaponGlyph type={activeWeapon.icon}/>
         <small>{activeWeapon.id==='unarmed'?'FIST':activeWeapon.id==='bat'?'MELEE':'WEAPON'}</small>
       </button>
-      <div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:5},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{wantedState.level>0&&<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>}</div>
+      <div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{wantedState.level>0&&<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>}</div>
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
     <button className="minimap" type="button" aria-label="เปิดแผนที่เมือง" onClick={()=>setPanel("map")}>
