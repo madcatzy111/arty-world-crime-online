@@ -267,7 +267,7 @@ function Game() {
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
   const [weaponPage,setWeaponPage]=useState(0);
   const [trainingOpen,setTrainingOpen]=useState(false);
-  const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"melee":0,"kick":0}');}catch{return {fire:0,melee:0,kick:0};}});
+  const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"sidearm":0,"melee":0,"kick":0}');}catch{return {fire:0,sidearm:0,melee:0,kick:0};}});
   const weaponCatalog=[
     {id:'unarmed',name:'หมัดเปล่า',icon:'fist',ammo:'∞',kind:'melee'},
     {id:'knife',name:'มีด',icon:'knife',ammo:'-',kind:'melee'},
@@ -295,12 +295,12 @@ function Game() {
   ];
   const activeWeapon=weaponCatalog.find(w=>w.id===selectedWeapon)||weaponCatalog[0];
   const weaponPageItems=weaponCatalog.slice(weaponPage*8,weaponPage*8+8);
-  const skillStyle=combatSkills.fire>=200?'dual':combatSkills.fire>=100?'military':'normal';
+  const skillStyle=(combatSkills.sidearm||0)>=200?'dual':combatSkills.fire>=100?'military':'normal';
   const meleeStyle=combatSkills.melee>=120?'boxing':combatSkills.melee>=60?'trained':'normal';
   const kickStyle=combatSkills.kick>=100?'taekwondo':'normal';
   useEffect(()=>{try{localStorage.setItem('arty-combat-skills',JSON.stringify(combatSkills));}catch{}},[combatSkills]);
-  useEffect(()=>{const onProgress=e=>{const d=e.detail||{};setCombatSkills(v=>({...v,[d.kind]:Math.min(300,(v[d.kind]||0)+(Number(d.amount)||1))}));};window.addEventListener('game-combat-progress',onProgress);return()=>window.removeEventListener('game-combat-progress',onProgress);},[]);
-  useEffect(()=>{window.dispatchEvent(new CustomEvent('game-combat-style',{detail:{fire:skillStyle,melee:meleeStyle,kick:kickStyle}}));},[skillStyle,meleeStyle,kickStyle]);
+  useEffect(()=>{const onProgress=e=>{const d=e.detail||{};setCombatSkills(v=>({...v,[d.kind]:Math.min(300,(v[d.kind]||0)+(Number(d.amount)||1)),...(d.kind==='fire'&&['colt','glock17','revolver38','eagle'].includes(d.weapon)?{sidearm:Math.min(300,(v.sidearm||0)+(Number(d.amount)||1))}:{})}));};window.addEventListener('game-combat-progress',onProgress);return()=>window.removeEventListener('game-combat-progress',onProgress);},[]);
+  useEffect(()=>{window.__artyCombatStyle={fire:skillStyle,melee:meleeStyle,kick:kickStyle};window.dispatchEvent(new CustomEvent('game-combat-style',{detail:window.__artyCombatStyle}));},[skillStyle,meleeStyle,kickStyle]);
 
   const staminaRef=useRef(stamina),staminaHideAt=useRef(0);
   useEffect(()=>{staminaRef.current=stamina;},[stamina]);
