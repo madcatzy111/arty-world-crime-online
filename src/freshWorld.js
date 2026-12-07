@@ -3550,7 +3550,32 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   void initializeRapierPhysics();
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
-  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const weaponPickups=[];
+  const spawnWeaponPickup=(weapon,ammo=0)=>{
+    const id=String(weapon||'');if(!id)return;
+    const root=new THREE.Group();root.name='ArtyWorldWeaponPickup_'+id;
+    const metal=new THREE.MeshStandardMaterial({color:0x64727a,metalness:.72,roughness:.34});
+    const wood=new THREE.MeshStandardMaterial({color:0x875b36,roughness:.78});
+    const glow=new THREE.MeshStandardMaterial({color:0xc6d89a,emissive:0x536d2b,emissiveIntensity:.45,roughness:.4});
+    const long=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','bat','katana','plank','folding_chair'].includes(id);
+    const body=new THREE.Mesh(new THREE.BoxGeometry(long?.62:.34,.075,.095),id==='bat'||id==='plank'?wood:metal);body.castShadow=true;root.add(body);
+    const grip=new THREE.Mesh(new THREE.BoxGeometry(.13,.13,.13),wood);grip.position.set(-.12,-.045,0);root.add(grip);
+    const marker=new THREE.Mesh(new THREE.TorusGeometry(.32,.025,6,24),glow);marker.rotation.x=Math.PI/2;marker.position.y=-.12;root.add(marker);
+    root.position.set(player.position.x+.8,player.position.y+.14,player.position.z+.5);root.rotation.y=player.rotation.y;scene.add(root);
+    const record={id,ammo:Number(ammo)||0,mesh:root,created:performance.now()};weaponPickups.push(record);
+    const assetMap={colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',rpg:'rocket-launcher.glb',grenade:'grenade.glb',flashbang:'flashbang.glb',knife:'knife.glb',minigun:'machinegun.glb'};
+    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());visual.scale.setScalar(.55/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
+    return record;
+  };
+  const removeWeaponPickup=record=>{scene.remove(record.mesh);record.mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose?.();});const i=weaponPickups.indexOf(record);if(i>=0)weaponPickups.splice(i,1);};
+  const onDropWeapon=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
+  const onEnemyWeaponDrop=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
+  window.addEventListener('game-drop-weapon',onDropWeapon);
+  window.addEventListener('game-enemy-weapon-drop',onEnemyWeaponDrop);
+  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
+    const pickup=weaponPickups.reduce((best,item)=>{const d=Math.hypot(player.position.x-item.mesh.position.x,player.position.z-item.mesh.position.z);return d<2.8&&(!best||d<best.distance)?{item,distance:d}:best;},null);
+    if(pickup){const item=pickup.item;removeWeaponPickup(item);window.dispatchEvent(new CustomEvent('game-weapon-pickup',{detail:{weapon:item.id,ammo:item.ammo}}));e.preventDefault();e.stopImmediatePropagation?.();return;}
+    onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
     const {action,down=true}=e.detail||{};
@@ -3859,7 +3884,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
     }
     if(keys.ActionFire&&fireCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'&&!keys.ActionReload){
-      keys.ActionFire=false;const shootPose=activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));raiseWanted('weapon-discharge');
+      const inventory=window.__artyWeaponInventory;
+      const hasTrackedAmmo=inventory?.items?.includes(activeWeaponId);
+      const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
+      keys.ActionFire=false;
+      if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
+      else{const shootPose=activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));raiseWanted('weapon-discharge');}
     }
     if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     punchCooldown=Math.max(0,punchCooldown-dt);
