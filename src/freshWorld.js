@@ -2997,7 +2997,7 @@ export function createFreshWorld(host) {
     const now=performance.now();lastCrimeAt=now;escapedElapsed=0;
     const previousLevel=wantedLevel;
     // Crimes accumulate heat; a single warning shot does not instantly create a full wanted star.
-    const severity=reason==='weapon-discharge'?12:reason==='assault'?22:35;
+    const severity=reason==='weapon-discharge'?5:reason==='assault'?12:20;
     wantedHeat=Math.min(600,wantedHeat+severity);
     wantedLevel=Math.min(6,Math.floor(wantedHeat/100));
     if(wantedLevel>0){
@@ -3018,6 +3018,7 @@ export function createFreshWorld(host) {
         wantedHeat=Math.max(0,wantedHeat-dt*4.2);
         if(wantedHeat<=0)wantedHeat=0;
       }
+      if(Math.floor(performance.now()/300)%2===0)emitWantedState(false);
       return;
     }
     const distance=Math.hypot(player.position.x-wantedZone.x,player.position.z-wantedZone.z);

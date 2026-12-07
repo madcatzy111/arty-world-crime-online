@@ -1249,3 +1249,38 @@ transform:rotate(-9deg);opacity:.96}
 .district-plan-svg .map-block-detail rect{filter:drop-shadow(0 1px 1px #171b1e99)}
 .district-plan-svg .map-block-detail path{stroke-linecap:round}
 .minimap .minimap-live-svg{background:#74797d}
+
+
+/* Clear GTA-style map symbology: parcel roofs, lane gaps and crisp readable map hierarchy. */
+.district-plan-svg .map-building-lots rect{
+  filter:drop-shadow(0 1.2px 1px #14191caa);
+  shape-rendering:geometricPrecision;
+}
+.district-plan-svg .map-building-lots path{stroke-linecap:round}
+.district-plan-svg .district-map-poi circle{filter:drop-shadow(0 1px 2px #101519cc)}
+.minimap-live-svg{background:#73797d}
+.minimap-live-svg rect{shape-rendering:geometricPrecision}
+.wanted-heat-track{
+  width:100%;height:3px;margin-top:3px;border-radius:5px;overflow:hidden;
+  background:#31383d;box-shadow:0 1px 3px #000b
+}
+.wanted-heat-track i{
+  display:block;height:100%;border-radius:5px;
+  background:linear-gradient(90deg,#f4b84b,#ffdc76,#fff2ba);
+  box-shadow:0 0 5px #ffda78;transition:width .22s linear
+}
+/* Illustrated weapon miniatures use bevel-like highlights and a shallow 3D camera angle. */
+.weapon-glyph{
+  transform:perspective(260px) rotateX(8deg) rotateY(-8deg) translateZ(2px);
+  transform-origin:center;
+  filter:drop-shadow(0 1px 0 #f7f9fa) drop-shadow(0 3px 1px #12171b)
+    drop-shadow(0 6px 4px #000c) saturate(1.28) contrast(1.12)
+}
+.weapon-glyph-fist{
+  filter:drop-shadow(0 1px 0 #ffe0c4) drop-shadow(0 3px 1px #593a2a)
+    drop-shadow(0 6px 4px #000c) saturate(1.2)
+}
+.weapon-glyph-bat{
+  filter:drop-shadow(0 1px 0 #f5d5a6) drop-shadow(0 3px 1px #3c281a)
+    drop-shadow(0 6px 4px #000c)
+}
