@@ -3214,9 +3214,10 @@ export function createFreshWorld(host) {
     if(wantedWorldRing&&wantedZone){wantedWorldRing.disk.position.set(wantedZone.x,.045,wantedZone.z);wantedWorldRing.edge.position.set(wantedZone.x,.055,wantedZone.z);wantedWorldRing.disk.scale.setScalar(wantedZone.radius);wantedWorldRing.edge.scale.setScalar(wantedZone.radius);}
     if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
   };
-let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0;
+let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0,weaponVisualToken=0;
   const equipWeaponVisual=id=>{
     if(!activePlayerAvatar)return;
+    const weaponToken=++weaponVisualToken;
     if(equippedOffhandVisual){equippedOffhandVisual.parent?.remove(equippedOffhandVisual);equippedOffhandVisual=null;}
     if(equippedWeaponVisual){equippedWeaponVisual.parent?.remove(equippedWeaponVisual);equippedWeaponVisual.traverse(n=>{n.geometry?.dispose?.();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());}});equippedWeaponVisual=null;}
     if(!id||id==='unarmed')return;
@@ -3309,10 +3310,35 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     group.position.set(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16);
     group.rotation.set(0,Math.PI,Math.PI/2);
     equippedWeaponVisual=group;
-    if(activeFireStyle==='dual'&&['colt','glock17','revolver38','eagle'].includes(id)){
+    const attachDualVisual=visual=>{
+      if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id))return;
       const left=activePlayerAvatar.getObjectByName('mixamorig:LeftHand')||activePlayerAvatar.getObjectByName('LeftHand')||activePlayerAvatar.getObjectByName('hand_l')||activePlayerAvatar.getObjectByName('Hand_L')||activePlayerAvatar.getObjectByName('leftHand');
-      if(left){equippedOffhandVisual=group.clone(true);equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;left.add(equippedOffhandVisual);equippedOffhandVisual.position.set(0,0,0);equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);}
-    }
+      if(left){equippedOffhandVisual=visual.clone(true);equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;left.add(equippedOffhandVisual);equippedOffhandVisual.position.set(0,0,0);equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);}
+    };
+    attachDualVisual(group);
+    // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
+    // remains a safe immediate fallback for unsupported variants such as Molotov/katana.
+    const weaponAssetById={
+      colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',
+      uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',
+      ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',
+      shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',
+      rpg:'rocket-launcher.glb',grenade:'grenade.glb',flashbang:'flashbang.glb',knife:'knife.glb',
+      minigun:'machinegun.glb'
+    };
+    const assetFile=weaponAssetById[id];
+    if(assetFile)loadModel('weapons/'+assetFile).then(asset=>{
+      if(!asset||weaponToken!==weaponVisualToken||activeWeaponId!==id)return;
+      const visual=cloneSkinnedModel(asset);visual.name='ArtyCC0Weapon_'+id;
+      const bounds=new THREE.Box3().setFromObject(visual),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'].includes(id)?.78:.48;
+      const factor=targetLength/Math.max(size.x,size.y,size.z,.001);
+      visual.scale.setScalar(factor);visual.position.copy(center).multiplyScalar(-factor);
+      visual.rotation.set(0,Math.PI,Math.PI/2);
+      target.remove(group);group.traverse(n=>{n.geometry?.dispose?.();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());});
+      target.add(visual);visual.position.add(new THREE.Vector3(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16));
+      equippedWeaponVisual=visual;attachDualVisual(visual);
+    }).catch(error=>console.warn('[ArtyWorld] Optional CC0 weapon model unavailable:',assetFile,error));
   };
   const applyImportedAvatarProfile=(avatar,profile={})=>{
     if(!avatar||!profile)return;
