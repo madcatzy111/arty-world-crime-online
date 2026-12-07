@@ -3614,9 +3614,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   spawnWeaponPickup('bottle',1,new THREE.Vector3(player.position.x+2.8,.14,player.position.z+1.1));
   spawnWeaponPickup('plank',0,new THREE.Vector3(player.position.x+3.5,.14,player.position.z+1.2));
   spawnWeaponPickup('rock',1,new THREE.Vector3(player.position.x+4.2,.14,player.position.z+1.3));
-  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
+  const tryPickupWeapon=()=>{
     const pickup=weaponPickups.reduce((best,item)=>{const d=Math.hypot(player.position.x-item.mesh.position.x,player.position.z-item.mesh.position.z);return d<2.8&&(!best||d<best.distance)?{item,distance:d}:best;},null);
-    if(pickup){const inv=window.__artyWeaponInventory||{},capacity=inv.bag?8:4;if((inv.items||[]).includes(pickup.item.id)){window.dispatchEvent(new CustomEvent('game-weapon-pickup-blocked',{detail:{reason:'duplicate'}}));e.preventDefault();e.stopImmediatePropagation?.();return;}if((inv.items||[]).length>=capacity){window.dispatchEvent(new CustomEvent('game-weapon-pickup-blocked',{detail:{reason:'full'}}));e.preventDefault();e.stopImmediatePropagation?.();return;}const item=pickup.item;removeWeaponPickup(item);window.dispatchEvent(new CustomEvent('game-weapon-pickup',{detail:{weapon:item.id,ammo:item.ammo}}));e.preventDefault();e.stopImmediatePropagation?.();return;}
+    if(!pickup){window.dispatchEvent(new Event('game-pickup-none'));return false;}
+    const inv=window.__artyWeaponInventory||{},capacity=inv.bag?8:4;
+    if((inv.items||[]).includes(pickup.item.id)){window.dispatchEvent(new CustomEvent('game-weapon-pickup-blocked',{detail:{reason:'duplicate'}}));return true;}
+    if((inv.items||[]).length>=capacity){window.dispatchEvent(new CustomEvent('game-weapon-pickup-blocked',{detail:{reason:'full'}}));return true;}
+    const item=pickup.item;removeWeaponPickup(item);window.dispatchEvent(new CustomEvent('game-weapon-pickup',{detail:{weapon:item.id,ammo:item.ammo}}));return true;
+  };
+  window.addEventListener('game-pickup-nearest',tryPickupWeapon);
+  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
+    if(tryPickupWeapon()){e.preventDefault();e.stopImmediatePropagation?.();return;}
     onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
