@@ -1587,15 +1587,23 @@ export function createFreshWorld(host) {
   const driveableVehicles=[];
   let activeVehicle=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0;
+  let vehicleDoorMotion=null;
+  const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
+    const parts=vehicle?.userData?.doorParts||[];
+    if(!parts.length)return;
+    vehicleDoorMotion={vehicle,opening,closeAfterOpen,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
+  };
   const onToggleVehicle=()=>{
     autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
+      animateVehicleDoors(exited,true,false);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
       player.position.y=-0.1;
       activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
+      window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'open',vehicle:exited.userData?.vehicleLabel||'รถยนต์'}}));
       // Keep the third-person camera aligned with the direction the player exits.
       yaw=playerYaw;
       player.visible=true;
@@ -1608,7 +1616,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;player.visible=false;animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -1776,6 +1784,9 @@ export function createFreshWorld(host) {
       model.position.x=x;
       model.position.z=z;
       model.rotation.y=rotation;
+      const doorParts=[];
+      model.traverse(node=>{if(node.isMesh&&/door|porte|tuer|puerta/i.test(node.name||'')){const side=/left|_l\b|\.l\b/i.test(node.name||'')?-1:1;doorParts.push({node,base:node.rotation.y,side});}});
+      model.userData.doorParts=doorParts;
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
@@ -2188,12 +2199,12 @@ export function createFreshWorld(host) {
       ['mint/motorcycle.glb',495,1345,2.1,-Math.PI/2,true],
       ['mint/sedan.glb',630,270,4.45,Math.PI/2,true],
       ['mint/motorcycle.glb',630,285,2.1,Math.PI/2,true],
-      // Load the full bundled Kenney vehicle set as visible city traffic/parked cars.
-      ['kenney/vehicles/k-car-sedan.glb',-34,58,4.1,Math.PI/2,true],
-      ['kenney/vehicles/k-car-taxi.glb',0,68,4.1,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-police.glb',34,58,4.1,Math.PI/2,true],
-      ['kenney/vehicles/k-car-suv.glb',-34,88,4.4,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',34,88,4.2,Math.PI/2,true]
+      // Keep the immediate player area on full PBR Mint vehicles, not brightly tinted low-detail stand-ins.
+      ['mint/sedan.glb',-34,58,4.45,Math.PI/2,true],
+      ['mint/pickup.glb',0,68,5.1,-Math.PI/2,true],
+      ['mint/police-car.glb',34,58,4.45,Math.PI/2,true],
+      ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
+      ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
@@ -2960,7 +2971,7 @@ export function createFreshWorld(host) {
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
     const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
     const strafeInput=activeVehicle?THREE.MathUtils.clamp((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0),-1,1):0;
-    const turn=activeVehicle?strafeInput:strafeInput;
+    const turn=activeVehicle?((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0)):((keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0));
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
@@ -2974,7 +2985,7 @@ export function createFreshWorld(host) {
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
       const reverseGear=reverseRequested&&Math.abs(vehicleSpeed)<0.7;
-      const maxForward=28;
+      const maxForward=15.5; // Calm, road-appropriate top speed (about 56 km/h at 1 unit = 1 m/s).
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const targetSpeed=handbrake?0:reverseGear?-5.5:brakeHeld||reverseRequested?0:(forward>0?maxForward:0);
@@ -2983,7 +2994,7 @@ export function createFreshWorld(host) {
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
       const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
-      const steering=turn*(isMotorcycle?1.48:1.12)*(0.2+0.8*speedFactor)*(vehicleSpeed<-.15?-1:1);
+      const steering=turn*(isMotorcycle?1.18:0.82)*(0.18+0.82*speedFactor)*(vehicleSpeed<-.15?-1:1);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
@@ -2999,21 +3010,23 @@ export function createFreshWorld(host) {
       activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028,3.5,dt);
       player.position.copy(activeVehicle.position);player.position.y=-0.1;
       playerYaw=activeVehicle.rotation.y;
-      yaw=THREE.MathUtils.damp(yaw,playerYaw,5.5,dt);
+      // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
       // Convert the orbit-camera heading into world-space movement. Turning the camera changes where auto-walk travels.
-      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
-      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
-      let moveX=cameraForwardX*forwardInput+cameraRightX*strafeInput;
-      let moveZ=cameraForwardZ*forwardInput+cameraRightZ*strafeInput;
+      // Left/right rotate the avatar in place; forward/reverse follow the avatar's facing direction.
+      if(Math.abs(turn)>0.001)playerYaw+=turn*2.55*dt;
+      const walkHeading=autoWalkActive?yaw:playerYaw;
+      if(autoWalkActive){const delta=THREE.MathUtils.euclideanModulo(walkHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;playerYaw+=delta*(1-Math.exp(-7*dt));}
+      let moveX=Math.sin(walkHeading)*forwardInput;
+      let moveZ=Math.cos(walkHeading)*forwardInput;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
-      if(inputLength>0.001){
-        const targetHeading=autoWalkActive?yaw:Math.atan2(moveX,moveZ);
+      if(inputLength>0.001&&!autoWalkActive&&Math.abs(turn)<0.001){
+        const targetHeading=Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-10.5*dt));
+        playerYaw+=headingDelta*(1-Math.exp(-6.5*dt));
       }
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
@@ -3088,7 +3101,13 @@ export function createFreshWorld(host) {
     }
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
-    cameraOffset.set(Math.sin(yaw)*6.2,3.65+pitch*2.5,-Math.cos(yaw)*6.2);
+    // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
+    cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:6.2),3.65+pitch*2.5,-Math.cos(yaw)*(activeVehicle?7.4:6.2));
+    if(vehicleDoorMotion){
+      let settled=true;
+      for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
+      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen&&motion.vehicle===activeVehicle){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
+    }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
     lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
