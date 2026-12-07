@@ -3114,8 +3114,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
     const {action,down=true}=e.detail||{};
-    if(action==='jump'){if(down)keys.Space=true;return;}
-    if(action==='punch'){if(down)keys.ActionPunch=true;return;}
+    if(action==='jump'){keys.Space=!!down;return;}
+    if(action==='fire'){keys.ActionFire=!!down;return;}
+    if(action==='punch'){keys.ActionPunch=!!down;return;}
     if(action==='cover'){keys.ActionCover=!!down;return;}
     if(action==='crouch'){keys.ActionCrouch=!!down;}
   };
