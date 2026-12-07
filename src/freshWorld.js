@@ -3078,23 +3078,49 @@ export function createFreshWorld(host) {
   makeThaiSign(-40,490,'เมืองใหม่บางพลี 2','เขตชุมชนและสถานศึกษา',Math.PI/2);
   makeThaiSign(40,610,'เมืองใหม่บางพลี 6','เชื่อมต่อบางเสาธง',-Math.PI/2);
 
-  // Player avatar: capsule-like body and head, visible immediately at spawn.
+  // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;player.add(fallbackAvatarGroup);
-  const avatarClothMat=mat(0x315f78,.72),avatarSkinMat=mat(0xc98f6d,.78),avatarHairMat=mat(0x211b19,.9),avatarPantsMat=mat(0x293746,.82),avatarShoeMat=mat(0x20252b,.7);
-  const body = new THREE.Mesh(new THREE.CapsuleGeometry(0.48,0.95,8,16),avatarClothMat);
-  body.position.y=1.05;body.castShadow=true;body.receiveShadow=true;fallbackAvatarGroup.add(body);
-  const head = new THREE.Mesh(new THREE.SphereGeometry(0.34,24,18),avatarSkinMat);
-  head.position.y=1.95;head.castShadow=true;fallbackAvatarGroup.add(head);
-  const hair = new THREE.Mesh(new THREE.SphereGeometry(0.35,20,14,0,Math.PI*2,0,Math.PI*0.52),avatarHairMat);
-  hair.position.y=2.08;fallbackAvatarGroup.add(hair);
-  const avatarArms=[],avatarLegs=[];
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=true;player.add(fallbackAvatarGroup);
+  const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
+  const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
+  const avatarHairMat=new THREE.MeshStandardMaterial({color:0x75e6d0,roughness:.36,metalness:.04});
+  const avatarPantsMat=new THREE.MeshStandardMaterial({color:0x222a32,roughness:.82});
+  const avatarShoeMat=new THREE.MeshStandardMaterial({color:0x11161b,roughness:.52});
+  const avatarGoldMat=new THREE.MeshStandardMaterial({color:0xd9ad48,metalness:.82,roughness:.24});
+  const avatarDetailMat=new THREE.MeshStandardMaterial({color:0x303a43,metalness:.48,roughness:.42});
+  const heroMesh=(geo,material,parent,x,y,z)=>{const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;};
+  const torso=new THREE.Group();torso.position.y=1.05;fallbackAvatarGroup.add(torso);
+  heroMesh(new THREE.CapsuleGeometry(.34,.42,8,20),avatarClothMat,torso,0,.29,0);
+  heroMesh(new THREE.BoxGeometry(.76,.12,.42),avatarClothMat,torso,0,.43,0);
+  heroMesh(new THREE.BoxGeometry(.055,.62,.018),avatarDetailMat,torso,0,.28,.213);
+  heroMesh(new THREE.BoxGeometry(.12,.28,.018),avatarDetailMat,torso,-.2,.2,.215);
+  heroMesh(new THREE.BoxGeometry(.12,.28,.018),avatarDetailMat,torso,.2,.2,.215);
+  const neck=heroMesh(new THREE.CylinderGeometry(.105,.12,.16,14),avatarSkinMat,fallbackAvatarGroup,0,1.78,0);
+  const headGroup=new THREE.Group();headGroup.position.set(0,1.98,0);fallbackAvatarGroup.add(headGroup);
+  heroMesh(new THREE.SphereGeometry(.235,28,22),avatarSkinMat,headGroup,0,0,0);
+  heroMesh(new THREE.SphereGeometry(.238,24,18,0,Math.PI*2,0,Math.PI*.56),avatarHairMat,headGroup,0,.095,-.015);
+  const fringe=heroMesh(new THREE.SphereGeometry(.18,20,14),avatarHairMat,headGroup,-.095,.12,.12);fringe.scale.set(1.25,.48,.82);fringe.rotation.z=-.26;
+  const swept=heroMesh(new THREE.SphereGeometry(.13,18,12),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
+  heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,-.085,-.015,.205);
+  heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,.085,-.015,.205);
+  const avatarArms=[],avatarLegs=[],avatarForearms=[],avatarShins=[],avatarShoes=[];
   for(const side of [-1,1]){
-    const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.13,.48,6,12),avatarClothMat);arm.position.set(side*.52,1.08,0);arm.rotation.z=-side*.12;arm.castShadow=true;fallbackAvatarGroup.add(arm);avatarArms.push(arm);
-    const hand=new THREE.Mesh(new THREE.SphereGeometry(.12,12,10),avatarSkinMat);hand.position.set(side*.54,.76,.02);fallbackAvatarGroup.add(hand);
-    const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.16,.58,6,12),avatarPantsMat);leg.position.set(side*.2,.42,0);leg.castShadow=true;fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
-    const shoe=new THREE.Mesh(new THREE.BoxGeometry(.28,.14,.42),avatarShoeMat);shoe.position.set(side*.2,.1,.08);fallbackAvatarGroup.add(shoe);
+    const shoulder=new THREE.Group();shoulder.position.set(side*.43,1.48,0);fallbackAvatarGroup.add(shoulder);avatarArms.push(shoulder);
+    heroMesh(new THREE.SphereGeometry(.16,16,12),avatarClothMat,shoulder,0,0,0);
+    heroMesh(new THREE.CapsuleGeometry(.115,.34,6,14),avatarClothMat,shoulder,0,-.22,0);
+    const elbow=new THREE.Group();elbow.position.set(0,-.43,.005);shoulder.add(elbow);avatarForearms.push(elbow);
+    heroMesh(new THREE.CapsuleGeometry(.095,.31,6,14),avatarClothMat,elbow,0,-.18,0);
+    heroMesh(new THREE.SphereGeometry(.09,14,10),avatarSkinMat,elbow,0,-.39,.01);
+    const leg=new THREE.Group();leg.position.set(side*.205,1.0,0);fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
+    heroMesh(new THREE.CapsuleGeometry(.145,.36,7,16),avatarPantsMat,leg,0,-.22,0);
+    const knee=new THREE.Group();knee.position.set(0,-.43,0);leg.add(knee);avatarShins.push(knee);
+    heroMesh(new THREE.CapsuleGeometry(.115,.34,7,14),avatarPantsMat,knee,0,-.19,0);
+    const shoe=heroMesh(new THREE.BoxGeometry(.24,.13,.38),avatarShoeMat,knee,0,-.39,.075);avatarShoes.push(shoe);
   }
+  // Gold watch, bracelet and rings are attached to the moving wrist/hand pivots.
+  const watch=heroMesh(new THREE.TorusGeometry(.102,.018,8,24),avatarGoldMat,avatarForearms[1],0,-.33,0);watch.rotation.x=Math.PI/2;
+  const wristChain=heroMesh(new THREE.TorusGeometry(.098,.009,6,24),avatarGoldMat,avatarForearms[0],0,-.32,0);wristChain.rotation.x=Math.PI/2;
+  heroMesh(new THREE.TorusGeometry(.045,.009,7,20),avatarGoldMat,avatarForearms[1],.035,-.39,.015).rotation.x=Math.PI/2;
   const avatarCap=new THREE.Group();
   const capCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.2,16),avatarClothMat);capCrown.position.y=2.28;avatarCap.add(capCrown);
   const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;fallbackAvatarGroup.add(avatarCap);
