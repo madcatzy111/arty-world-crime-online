@@ -3015,7 +3015,7 @@ export function createFreshWorld(host) {
     }else{
       // Convert the orbit-camera heading into world-space movement. Turning the camera changes where auto-walk travels.
       // Left/right rotate the avatar in place; forward/reverse follow the avatar's facing direction.
-      if(Math.abs(turn)>0.001)playerYaw-=turn*2.55*dt;
+      if(Math.abs(turn)>0.001)playerYaw+=turn*2.55*dt;
       const walkHeading=autoWalkActive?yaw:playerYaw;
       if(autoWalkActive){const delta=THREE.MathUtils.euclideanModulo(walkHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;playerYaw+=delta*(1-Math.exp(-7*dt));}
       let moveX=Math.sin(walkHeading)*forwardInput;
