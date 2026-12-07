@@ -1378,7 +1378,7 @@ export function createFreshWorld(host) {
   const shopSignMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,0.82,7.2),shopSignMaterial,shopPlotCount);
   const shopShutterMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,2.15,4.8),mat(0x8d999a,0.78,{metalness:0.28}),shopPlotCount);
   const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
-  let windowIndex=0,tankIndex=0,roofWingIndex=0;
+  let windowIndex=0,tankIndex=0,roofWingIndex=0,shopIndex=0;
   housePlots.forEach((p,i)=>{
     houseDummy.position.set(p.x,2.7,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
     houseBodyMesh.setMatrixAt(i,houseDummy.matrix);houseBodyMesh.setColorAt(i,new THREE.Color(p.shop?0xd3b98d:wallPalette[i%wallPalette.length]));
@@ -1396,9 +1396,9 @@ export function createFreshWorld(host) {
     houseDummy.position.set(p.x-p.side*7.9,2.75,p.z);houseDummy.updateMatrix();houseBalconyDeckMesh.setMatrixAt(i,houseDummy.matrix);
     houseDummy.position.set(p.x-p.side*8.58,3.18,p.z);houseDummy.updateMatrix();houseBalconyRailMesh.setMatrixAt(i,houseDummy.matrix);
     if(p.shop){
-      const shopIndex=housePlots.slice(0,i).filter(plot=>plot.shop).length;
       houseDummy.position.set(p.x-p.side*7.16,4.72,p.z);houseDummy.updateMatrix();shopSignMesh.setMatrixAt(shopIndex,houseDummy.matrix);
       houseDummy.position.set(p.x-p.side*7.17,1.55,p.z+1.1);houseDummy.updateMatrix();shopShutterMesh.setMatrixAt(shopIndex,houseDummy.matrix);
+      shopIndex++;
     }
     for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
     houseDummy.position.set(p.x-p.side*7.09,1.45,p.z);houseDummy.updateMatrix();houseDoorMesh.setMatrixAt(i,houseDummy.matrix);
