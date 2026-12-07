@@ -302,9 +302,8 @@ function Game() {
   useEffect(()=>{const onProgress=e=>{const d=e.detail||{};setCombatSkills(v=>({...v,[d.kind]:Math.min(300,(v[d.kind]||0)+(Number(d.amount)||1))}));};window.addEventListener('game-combat-progress',onProgress);return()=>window.removeEventListener('game-combat-progress',onProgress);},[]);
   useEffect(()=>{window.dispatchEvent(new CustomEvent('game-combat-style',{detail:{fire:skillStyle,melee:meleeStyle,kick:kickStyle}}));},[skillStyle,meleeStyle,kickStyle]);
 
-  const staminaRef=useRef(stamina),speedRef=useRef(speed),staminaHideAt=useRef(0);
+  const staminaRef=useRef(stamina),staminaHideAt=useRef(0);
   useEffect(()=>{staminaRef.current=stamina;},[stamina]);
-  useEffect(()=>{speedRef.current=speed;},[speed]);
   useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23);setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{staminaRef.current=Math.min(100,staminaRef.current+dt*13);setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
   useEffect(()=>{
     const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
@@ -2289,7 +2288,7 @@ renderer.render(scene,camera);
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น"><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
-    {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>
+    {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
       <button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
         <WeaponGlyph type={activeWeapon.icon}/>
