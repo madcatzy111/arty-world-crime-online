@@ -45,3 +45,11 @@ Target file: `public/assets/models/player.glb`
 - Do not silently rename or remove existing game systems.
 - Do not claim a GLB has been produced from a concept image; image generation is not a rigging/export pipeline.
 - Obtain commercial-use rights for any generated or sourced mesh and textures before shipping.
+
+
+## Runtime integration status — 2026-12-08
+- The Three.js runtime now requests `public/assets/models/player.glb` as the Arty Bentley hero asset.
+- The loader validates that the GLB contains a real `SkinnedMesh` with a non-empty skeleton before hiding the existing procedural character.
+- If the file is missing, invalid, or not rigged, the procedural player remains visible; city, traffic, vehicle controls, survival, inventory, and wanted systems are not replaced.
+- Animation clips are mapped by name for locomotion, crouch, jump, riding, weapon draw/aim/fire/reload/holster, melee, Zippo, and smoking. Existing gameplay events are bridged to these clips when matching clips exist.
+- `player.glb` is still **not included** in this repository. The concept turnaround is a visual modeling reference, not a mesh or a rigged export. A licensed high-quality model must be created/exported and tested before the GLB milestone can be marked complete.
