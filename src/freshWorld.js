@@ -4073,7 +4073,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Ground-following safety: preserve a natural foot contact point on every frame.
     const ragdollPoseActive=updatePlayerRagdoll(dt);
-    player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+    if(activeVehicle){
+      const mountedMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
+      // Keep the rider attached to the vehicle's suspension height; ground-following
+      // must not overwrite the seat position after the vehicle controller updates it.
+      player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+    }else{
+      player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+    }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
