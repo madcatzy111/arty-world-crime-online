@@ -1725,9 +1725,9 @@ function Game() {
     window.addEventListener('game-fresh-action',onHeroGameplayAction);
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-player-fire',onHeroFire);
-    loadOptionalModel(modelAsset('assets/models/player.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/tevy/people/arty-hero-lod0.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
-      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('player.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] player.glb is not rigged; keeping procedural player.');return;}
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
@@ -1750,7 +1750,7 @@ function Game() {
       player.children.forEach(child=>{if(child!==heroModel)child.visible=false;});
       window.__artyHeroModel=heroModel;
       window.__artyHeroActions={play:playHeroAction,model:heroModel};
-      console.info('[ArtyWorld] Arty Bentley GLB ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
+      console.info('[ArtyWorld] Arty Bentley rigged GLB base ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
     });
     const replaceTrafficModels=(kind,gltf,length)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
