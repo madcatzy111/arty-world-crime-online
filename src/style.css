@@ -1225,3 +1225,27 @@ transform:rotate(-9deg);opacity:.96}
  .gta-map-panel .district-plan-svg{max-height:67dvh}
  .gta-map-toolbar small{max-width:70vw}
 }
+
+
+/* 2027 weapon miniatures: glossy, toy-like 3D icon finish without adding a HUD panel. */
+.weapon-glyph{
+  overflow:visible;
+  filter:drop-shadow(0 2px 1px #05080b) drop-shadow(0 5px 4px #0009) saturate(1.22) contrast(1.08);
+  transform:perspective(180px) rotateX(3deg);
+}
+.weapon-glyph-fist{filter:drop-shadow(0 2px 1px #442b21) drop-shadow(0 5px 5px #000a) saturate(1.18)}
+.weapon-glyph-bat{filter:drop-shadow(0 2px 1px #352416) drop-shadow(0 5px 5px #000a)}
+.weapon-glyph-pistol,.weapon-glyph-smg,.weapon-glyph-rifle,.weapon-glyph-shotgun{
+  filter:drop-shadow(0 1px 0 #d9e0e3) drop-shadow(0 3px 1px #080c10) drop-shadow(0 6px 5px #000b) contrast(1.12) saturate(1.2)
+}
+.weapon-slot .weapon-model-preview,.weapon-wheel-model{
+  border-radius:9px;
+  background:radial-gradient(ellipse at 42% 25%,#ffffff25,transparent 65%);
+}
+.gta-wanted-stars{display:flex;gap:1px;letter-spacing:0}
+.gta-wanted-stars i{font-style:normal;font-size:19px;line-height:1;color:#7d8589;text-shadow:0 2px 4px #000e;opacity:.68}
+.gta-wanted-stars i.wanted-lit{color:#fff1a8;opacity:1;text-shadow:0 0 5px #ffdf79,0 2px 4px #000e}
+.district-plan-svg{background:#686e72}
+.district-plan-svg .map-block-detail rect{filter:drop-shadow(0 1px 1px #171b1e99)}
+.district-plan-svg .map-block-detail path{stroke-linecap:round}
+.minimap .minimap-live-svg{background:#74797d}
