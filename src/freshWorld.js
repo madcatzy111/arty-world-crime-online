@@ -2635,6 +2635,26 @@ export function createFreshWorld(host) {
     }
   });
 
+  // Neighbourhood traffic: a small, mobile-safe stream travels both directions
+  // along selected residential sois. Vehicles stay inside their marked lanes.
+  const neighbourhoodTrafficLanes=[
+    {x:-510,dir:1,colors:[0xe5e8e7,0xc74b3c]},
+    {x:-510,dir:-1,colors:[0x3475a8,0xd9bd57]},
+    {x:-240,dir:1,colors:[0x68777b,0xe1e6e8]},
+    {x:-240,dir:-1,colors:[0xc74b3c,0x3675a2]},
+    {x:240,dir:1,colors:[0xd9bd57,0xe5e8e7]},
+    {x:240,dir:-1,colors:[0x3475a8,0x68777b]},
+    {x:510,dir:1,colors:[0xc74b3c,0xe1e6e8]},
+    {x:510,dir:-1,colors:[0x3675a2,0xd9bd57]}
+  ];
+  for(const lane of neighbourhoodTrafficLanes){
+    const z=lane.dir>0?-520:520;
+    const car=makeCar(lane.x+(lane.dir>0?-2.65:2.65),z,lane.colors[0]);
+    car.rotation.y=lane.dir>0?0:Math.PI;
+    const speed=7.5+(Math.abs(lane.x)%3)*0.35;
+    ambientTraffic.push({car,dir:lane.dir,speed,currentSpeed:speed,axis:'z',laneX:car.position.x});
+  }
+
   // Thai-language district signs, generated locally as canvas textures (no image downloads).
   function makeThaiSign(x,z,title,subtitle,rotation=0) {
     const canvas=document.createElement('canvas');
@@ -2903,20 +2923,24 @@ export function createFreshWorld(host) {
     for(const cloud of cloudGroups){cloud.position.x+=cloud.userData.drift*dt;if(cloud.position.x>565)cloud.position.x=-565;}
     for(const traffic of ambientTraffic){
       let blocked=false;
+      const along=traffic.axis==='z'?'z':'x';
+      const across=traffic.axis==='z'?'x':'z';
+      const trafficAlong=traffic.car.position[along];
       if(!activeVehicle){
-        const playerAhead=(player.position.x-traffic.car.position.x)*traffic.dir;
-        if(playerAhead>0&&playerAhead<19&&Math.abs(player.position.z-traffic.car.position.z)<2.6)blocked=true;
+        const playerAhead=(player.position[along]-trafficAlong)*traffic.dir;
+        if(playerAhead>0&&playerAhead<19&&Math.abs(player.position[across]-traffic.car.position[across])<2.6)blocked=true;
       }
       if(!blocked){
         for(const npc of npcControllers){
-          const ahead=(npc.model.position.x-traffic.car.position.x)*traffic.dir;
-          if(ahead>0&&ahead<12&&Math.abs(npc.model.position.z-traffic.car.position.z)<2.1){blocked=true;break;}
+          const ahead=(npc.model.position[along]-trafficAlong)*traffic.dir;
+          if(ahead>0&&ahead<12&&Math.abs(npc.model.position[across]-traffic.car.position[across])<2.1){blocked=true;break;}
         }
       }
       traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
-      traffic.car.position.x+=traffic.dir*traffic.currentSpeed*dt;
-      if(traffic.dir>0&&traffic.car.position.x>820)traffic.car.position.x=-820;
-      else if(traffic.dir<0&&traffic.car.position.x<-820)traffic.car.position.x=820;
+      traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
+      const limit=traffic.axis==='z'?760:820;
+      if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
+      else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
