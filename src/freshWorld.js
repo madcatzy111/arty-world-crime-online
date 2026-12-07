@@ -3785,6 +3785,24 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
     }
+    if(fallbackAvatarGroup.visible&&!riderPoseActive&&!ragdollActive&&ragdollRecover<=0){
+      const gaitBlend=THREE.MathUtils.damp(fallbackAvatarGroup.userData.gaitBlend||0,gaitAmount,10,dt);
+      fallbackAvatarGroup.userData.gaitBlend=gaitBlend;
+      const crouchBlend=isCrouching?.38:1;
+      for(let i=0;i<2;i++){
+        const phase=walkPhase+(i===0?0:Math.PI);
+        const swing=Math.sin(phase)*.48*gaitBlend*crouchBlend;
+        const kneeFlex=Math.max(0,Math.cos(phase))*.62*gaitBlend;
+        avatarLegs[i].rotation.x=swing;avatarShins[i].rotation.x=-kneeFlex;
+        avatarShoes[i].rotation.x=-swing*.22+kneeFlex*.12;
+        avatarArms[i].rotation.x=-swing*.58;
+        avatarArms[i].rotation.z=(i===0?-.045:.045)+Math.sin(phase+Math.PI/2)*.035*gaitBlend;
+        avatarForearms[i].rotation.x=-.12+Math.max(0,Math.sin(phase+Math.PI))*.16*gaitBlend;
+      }
+      torso.rotation.x=THREE.MathUtils.damp(torso.rotation.x,isWalking?-.035:0,7,dt);
+      torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-movementLean*.45,7,dt);
+      headGroup.rotation.x=THREE.MathUtils.damp(headGroup.rotation.x,isWalking?-.018:0,6,dt);
+    }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
