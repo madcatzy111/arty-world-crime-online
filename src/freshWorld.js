@@ -1365,6 +1365,18 @@ export function createFreshWorld(host) {
   const houseAwningMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,0.16,9.4),mat(0xffffff,0.68),housePlots.length);
   const houseBalconyDeckMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,8.8),mat(0xffffff,0.72),housePlots.length);
   const houseBalconyRailMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.82,8.8),mat(0xffffff,0.48,{metalness:0.42}),housePlots.length);
+  const shopPlotCount=housePlots.filter(p=>p.shop).length;
+  const shopSignCanvas=document.createElement('canvas');shopSignCanvas.width=768;shopSignCanvas.height=160;
+  const shopSignCtx=shopSignCanvas.getContext('2d');
+  shopSignCtx.fillStyle='#f4e6bd';shopSignCtx.fillRect(0,0,768,160);
+  shopSignCtx.fillStyle='#153e49';shopSignCtx.fillRect(0,0,768,13);shopSignCtx.fillRect(0,147,768,13);
+  shopSignCtx.font='bold 62px sans-serif';shopSignCtx.textAlign='center';shopSignCtx.textBaseline='middle';
+  shopSignCtx.fillStyle='#173b43';shopSignCtx.fillText('ร้านค้า  •  อาหาร  •  ของชำ',384,82);
+  const shopSignTexture=new THREE.CanvasTexture(shopSignCanvas);shopSignTexture.colorSpace=THREE.SRGBColorSpace;
+  shopSignTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
+  const shopSignMaterial=mat(0xffffff,0.58,{map:shopSignTexture,emissive:0x33291b,emissiveMap:shopSignTexture,emissiveIntensity:0.18});
+  const shopSignMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,0.82,7.2),shopSignMaterial,shopPlotCount);
+  const shopShutterMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,2.15,4.8),mat(0x8d999a,0.78,{metalness:0.28}),shopPlotCount);
   const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
   let windowIndex=0,tankIndex=0,roofWingIndex=0;
   housePlots.forEach((p,i)=>{
@@ -1383,6 +1395,11 @@ export function createFreshWorld(host) {
     houseDummy.position.set(p.x-p.side*7.9,4.15,p.z);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseAwningMesh.setMatrixAt(i,houseDummy.matrix);houseAwningMesh.setColorAt(i,new THREE.Color(p.shop?(i%2?0x2c6f83:0xb95a43):0xb4a18a));
     houseDummy.position.set(p.x-p.side*7.9,2.75,p.z);houseDummy.updateMatrix();houseBalconyDeckMesh.setMatrixAt(i,houseDummy.matrix);
     houseDummy.position.set(p.x-p.side*8.58,3.18,p.z);houseDummy.updateMatrix();houseBalconyRailMesh.setMatrixAt(i,houseDummy.matrix);
+    if(p.shop){
+      const shopIndex=housePlots.slice(0,i).filter(plot=>plot.shop).length;
+      houseDummy.position.set(p.x-p.side*7.16,4.72,p.z);houseDummy.updateMatrix();shopSignMesh.setMatrixAt(shopIndex,houseDummy.matrix);
+      houseDummy.position.set(p.x-p.side*7.17,1.55,p.z+1.1);houseDummy.updateMatrix();shopShutterMesh.setMatrixAt(shopIndex,houseDummy.matrix);
+    }
     for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
     houseDummy.position.set(p.x-p.side*7.09,1.45,p.z);houseDummy.updateMatrix();houseDoorMesh.setMatrixAt(i,houseDummy.matrix);
     // Outdoor compressor mounted to the side wall, with a visible front cooling grille.
@@ -1397,7 +1414,7 @@ export function createFreshWorld(host) {
       houseTankMesh.setMatrixAt(tankIndex++,houseDummy.matrix);
     }
   });
-  [houseBodyMesh,houseRoofMesh,houseRoofWingMesh,houseRoofRidgeMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+  [houseBodyMesh,houseRoofMesh,houseRoofWingMesh,houseRoofRidgeMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
 
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
