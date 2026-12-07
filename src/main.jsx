@@ -1739,8 +1739,8 @@ function Game() {
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
         bind('jump',/jump|land/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
-        bind('draw',/drawweapon|draw_weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
-        bind('reload',/reload/i);bind('holster',/holster|weaponstore/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
+        bind('draw',/draw.?weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
+        bind('reload',/reload/i);bind('holster',/holster|weapon.?store/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{if(event.action===playerAnimation.active){playerAnimation.oneShot=false;playerAnimation.active=null;}});
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
@@ -2140,7 +2140,7 @@ function Game() {
       const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       switchPlayerAnimation(drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
-      const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
+      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
