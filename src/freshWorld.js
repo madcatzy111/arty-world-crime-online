@@ -566,30 +566,18 @@ export function createFreshWorld(host) {
   const route3268At1006=-980+160*((1250-(-78))/1510);
   const route3268MainLink=makeEditableMapGroup('ทางเชื่อมถนน 3268 กับถนน 1006','route-3268-link-1006',route3268At1006,-78,route3268.angle);
   addBox(34,0.2,18,asphalt,0,-0.13,0,route3268MainLink,false);
-  // Route 3268 crosses Khlong Bang Pu on a raised, driveable bridge.
-  // Keep the canal water continuous underneath and visible on both sides of the deck.
-  const bridgeCrossZ=735,bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
-  const bridgeRailMat=mat(0x59666b,.55,{metalness:.55},false);
-  const route3268CanalBridge=makeEditableMapGroup('สะพานถนน 3268 ข้ามคลองบางปู','route-3268-khlong-bang-pu-bridge',bridgeCrossX,bridgeCrossZ,route3268.angle);
-  route3268CanalBridge.position.y=0.12;
-  // Raised asphalt deck visibly crosses the canal; water remains visible along both banks.
-  addBox(34,0.62,58,concrete,0,0.24,0,route3268CanalBridge,false);
-  addBox(31,0.12,56,asphalt,0,0.61,0,route3268CanalBridge,false);
-  addBox(.22,.035,56,roadMark,-14.6,.69,0,route3268CanalBridge,false);
-  addBox(.22,.035,56,roadMark,14.6,.69,0,route3268CanalBridge,false);
-  for(let z=-24;z<=24;z+=8)addBox(.16,.035,3,yellowLine,0,.69,z,route3268CanalBridge,false);
-  // Smooth approach ramps connect the raised deck to the road on both banks.
-  for(const side of [-1,1]){
-    const ramp=new THREE.Group();ramp.position.set(0,.27,side*35);ramp.rotation.x=side>0?.057:-.057;
-    route3268CanalBridge.add(ramp);addBox(31,.22,14,asphalt,0,0,0,ramp,false);
-    addBox(.2,.03,14,roadMark,-14.4,.12,0,ramp,false);addBox(.2,.03,14,roadMark,14.4,.12,0,ramp,false);
+  // Route 3268 is a continuous, level road laid directly over the canal corridors.
+  // The water remains in the canal bed but is fully covered beneath the carriageway;
+  // no raised bridge deck, steep ramps, or vertical road step is left at either crossing.
+  for(const bridgeCrossZ of [-245,735]){
+    const bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
+    const roadOverlay=makeEditableMapGroup('ถนน 3268 ทับแนวคลอง','route-3268-canal-road-'+bridgeCrossZ,bridgeCrossX,bridgeCrossZ,route3268.angle);
+    roadOverlay.position.y=0;
+    addBox(31,0.22,58,asphalt,0,0,0,roadOverlay,false);
+    addBox(.22,.035,56,roadMark,-14.6,.13,0,roadOverlay,false);
+    addBox(.22,.035,56,roadMark,14.6,.13,0,roadOverlay,false);
+    for(let z=-24;z<=24;z+=8)addBox(2.4,.025,.16,yellowLine,0,.13,z,roadOverlay,false);
   }
-  for(const side of [-1,1]){
-    addBox(0.42,1.05,58,concrete,side*16.6,1.05,0,route3268CanalBridge,false);
-    addBox(0.24,0.2,58,bridgeRailMat,side*16.25,1.62,0,route3268CanalBridge,false);
-    for(let z=-25;z<=25;z+=5)addBox(0.2,0.95,0.22,bridgeRailMat,side*16.25,1.05,z,route3268CanalBridge,false);
-  }
-  for(const z of [-23,23])for(const x of [-11,11])addBox(2.2,3.2,3.2,concrete,x,-1.25,z,route3268CanalBridge,false);
   for(const z of [-29,29])addBox(38,.85,2.2,concrete,0,-.15,z,route3268CanalBridge,false);
   // Every primary access road and residential street is now an independently editable map object.
   for(const z of [-145,-205]){
@@ -1636,10 +1624,7 @@ export function createFreshWorld(host) {
     kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
-    const adminProfile=window.__artyProfile||{};
-    if(!(adminProfile.role==='admin'||adminProfile.isAdmin===true)){
-      window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'เฉพาะแอดมินเท่านั้นที่เสกรถได้'}}));return;
-    }
+    // Vehicle spawning is available from the main vehicle menu for all local players.
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
     const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-960,960),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
@@ -2743,7 +2728,7 @@ export function createFreshWorld(host) {
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -2777,7 +2762,7 @@ export function createFreshWorld(host) {
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
+    const file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
