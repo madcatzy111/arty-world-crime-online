@@ -3232,10 +3232,23 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const cyl=(r1,r2,len,material,x,y,z,segments=16)=>{const m=part(new THREE.CylinderGeometry(r1,r2,len,segments),material,x,y,z);m.rotation.x=Math.PI/2;return m;};
     const box=(sx,sy,sz,material,x,y,z)=>part(new THREE.BoxGeometry(sx,sy,sz),material,x,y,z);
     const blade=(length,width,material)=>{const shape=new THREE.Shape();shape.moveTo(-width*.16,-length*.5);shape.lineTo(width*.16,-length*.5);shape.lineTo(width*.5,length*.36);shape.lineTo(0,length*.5);shape.lineTo(-width*.5,length*.36);shape.closePath();const geo=new THREE.ExtrudeGeometry(shape,{depth:.018,bevelEnabled:true,bevelSegments:1,steps:1,bevelSize:.006,bevelThickness:.006});return part(geo,material,0,0,0);};
-    if(id==='bat'){
+    if(id==='bat'||id==='plank'){
       const barrel=part(new THREE.CylinderGeometry(.052,.028,.88,20),wood,0,0,0);barrel.rotation.x=Math.PI/2;
       const gripMesh=part(new THREE.CylinderGeometry(.026,.026,.2,14),grip,0,0,-.52);gripMesh.rotation.x=Math.PI/2;
-      part(new THREE.TorusGeometry(.034,.008,6,16),steel,0,0,-.39);
+      if(id==='bat')part(new THREE.TorusGeometry(.034,.008,6,16),steel,0,0,-.39);
+    }else if(id==='folding_chair'){
+      const frame=new THREE.MeshStandardMaterial({color:0x68747a,metalness:.78,roughness:.32});
+      box(.42,.055,.42,wood,0,.02,0);box(.42,.42,.055,wood,0,.25,-.18);
+      for(const x of [-.17,.17])for(const z of [-.16,.16]){const leg=part(new THREE.CylinderGeometry(.012,.016,.52,8),frame,x,-.24,z);leg.rotation.z=x*.55;}
+      box(.04,.48,.035,frame,-.18,.02,-.17);box(.04,.48,.035,frame,.18,.02,-.17);
+    }else if(id==='bottle'){
+      const glass=new THREE.MeshPhysicalMaterial({color:0x477b61,roughness:.16,metalness:.05,transmission:.35,transparent:true,opacity:.88});
+      part(new THREE.CylinderGeometry(.075,.095,.27,16),glass,0,0,0);
+      part(new THREE.CylinderGeometry(.032,.042,.1,12),glass,0,.18,0);
+      part(new THREE.CylinderGeometry(.035,.035,.035,12),grip,0,.245,0);
+    }else if(id==='rock'){
+      const stone=new THREE.MeshStandardMaterial({color:0x777b77,roughness:.95});
+      const rock=part(new THREE.DodecahedronGeometry(.16,1),stone,0,0,0);rock.scale.set(1.15,.78,.92);
     }else if(id==='knife'||id==='katana'){
       const len=id==='katana'?1.02:.48,wid=id==='katana'?.095:.13;
       const b=blade(len,wid,steel);b.rotation.x=-Math.PI/2;b.position.z=.02;
@@ -3303,7 +3316,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       box(.055,.04,.05,steel,-.04,.1,.02);
     }
-    group.scale.setScalar(id==='bat'?.82:.72);
+    group.scale.setScalar(['bat','plank','folding_chair'].includes(id)?.82:.72);
     const hand=activePlayerAvatar.getObjectByName('mixamorig:RightHand')||activePlayerAvatar.getObjectByName('RightHand')||activePlayerAvatar.getObjectByName('hand_r')||activePlayerAvatar.getObjectByName('Hand_R')||activePlayerAvatar.getObjectByName('rightHand');
     const target=hand||activePlayerAvatar;
     target.add(group);
