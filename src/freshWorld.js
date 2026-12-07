@@ -2154,9 +2154,20 @@ export function createFreshWorld(host) {
       ['tevy/people/casual-walker-lod1.glb',-132,1175,1.82,Math.PI],
       ['tevy/people/hiker-lod1.glb',228,915,1.82,-Math.PI/2],
       ['tevy/people/dog-walker-lod1.glb',408,1175,1.82,0],
-      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI]
+      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI],
+      // Extra residents animate along the established residential footpaths.
+      // Keep the mobile population increase small to protect frame time.
+      ['tevy/people/casual-walker-lod1.glb',-126,-185,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,-155,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-126,315,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',126,345,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-126,735,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,755,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-306,515,1.82,Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
     ];
-    await Promise.all(people.map(args=>addImportedModel(...args)));
+    const activePeople=people.slice(0,mobile?26:people.length);
+    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
