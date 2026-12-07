@@ -1130,6 +1130,11 @@ function Game() {
       traffic.push({mesh:car,kind:'sedan',direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180});
     }
     const pedestrians=[];
+    // Gunshots / dispatches create a short-lived threat stimulus for nearby civilians.
+    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};};
+    const onCrowdDispatch=e=>{const z=e.detail?.zone;if(z)window.__artyNpcThreat={x:z.x,z:z.z,until:performance.now()+11000,kind:'police'};};
+    window.addEventListener('game-player-fire',onCrowdGunshot);
+    window.addEventListener('game-police-dispatch',onCrowdDispatch);
     const makePed=(x,z,shirt)=>{
       const npc=new THREE.Group(),skin=mat(0xc58d6b,.78),top=new THREE.MeshPhysicalMaterial({color:shirt,roughness:.72,clearcoat:.08}),pants=mat(0x343a40,.86);
       const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,10,20),top);torso.position.y=1.25;torso.castShadow=true;torso.receiveShadow=true;npc.add(torso);
@@ -1176,13 +1181,13 @@ function Game() {
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x39434d,roughness:.68,clearcoat:.12,clearcoatRoughness:.5});
+    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x171b20,roughness:.58,metalness:.08,clearcoat:.2,clearcoatRoughness:.38});
     const onOutfitChange=e=>bodyMat.color.setHex(e.detail.color);
     const onCharacterChange=e=>{const d=e.detail||{};if(d.skinColor!==undefined)skinMat.color.setHex(d.skinColor);if(d.hairColor!==undefined)hairMat.color.setHex(d.hairColor);if(d.outfitColor!==undefined)bodyMat.color.setHex(d.outfitColor);};
     window.addEventListener('game-change-outfit',onOutfitChange);
     window.addEventListener('game-change-character',onCharacterChange);
-    const skinMat=new THREE.MeshPhysicalMaterial({color:0xf0d2c0,roughness:.72,subsurface:0});
-    const darkMat=mat(0x343b43,.78),hairMat=mat(0x282b31,.82),shoeMat=mat(0x777d82,.62,.05);
+    const skinMat=new THREE.MeshPhysicalMaterial({color:0xc98f72,roughness:.68,metalness:0,clearcoat:.06,clearcoatRoughness:.72});
+    const darkMat=mat(0x24533e,.82),hairMat=mat(0x42d7c4,.76),shoeMat=mat(0xf0f1ed,.5,.04);
     const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
     const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,12,32),mat(0xd8d2c2,.72));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
     const head=new THREE.Mesh(new THREE.SphereGeometry(.29,32,24),skinMat);head.scale.set(1,.98,.92);head.position.y=2.2;head.castShadow=true;player.add(head);
@@ -1194,6 +1199,20 @@ function Game() {
     }
     const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,16,12),skinMat);nose.position.set(0,2.14,.29);player.add(nose);
     const mouth=new THREE.Mesh(new THREE.CapsuleGeometry(.012,.055,4,8),mat(0x75483e));mouth.position.set(0,2.075,.274);mouth.rotation.z=Math.PI/2;player.add(mouth);
+    // Premium streetwear layers: white inner tee, jacket hardware and stitched seams.
+    const shirtMat=new THREE.MeshPhysicalMaterial({color:0xe9e9e4,roughness:.82});
+    const shirtFront=new THREE.Mesh(new RoundedBoxGeometry(.36,.62,.035,5,.025),shirtMat);
+    shirtFront.position.set(0,1.39,.356);player.add(shirtFront);
+    const jacketZip=new THREE.Mesh(new THREE.BoxGeometry(.012,.54,.018),mat(0xb8bec0,.34,.72));
+    jacketZip.position.set(0,1.39,.383);player.add(jacketZip);
+    for(const side of [-1,1]){
+      const lapel=new THREE.Mesh(new RoundedBoxGeometry(.12,.42,.035,4,.018),bodyMat);
+      lapel.position.set(side*.16,1.56,.35);lapel.rotation.z=side*.22;player.add(lapel);
+      for(let stitch=0;stitch<5;stitch++){
+        const seam=new THREE.Mesh(new THREE.BoxGeometry(.006,.035,.006),mat(0x697078,.9));
+        seam.position.set(side*.29,1.2+stitch*.075,.343);player.add(seam);
+      }
+    }
     const legs=[],arms=[];
     for(const x of [-.2,.2]) {
       const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.115,.48,10,18),darkMat);leg.position.set(x,.55,0);leg.castShadow=true;player.add(leg);legs.push(leg);
@@ -1203,7 +1222,45 @@ function Game() {
       const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.095,.48,10,18),skinMat);arm.position.set(x,1.35,0);arm.rotation.z=x<0?-.12:.12;arm.castShadow=true;player.add(arm);arms.push(arm);
       const sleeve=new THREE.Mesh(new THREE.CapsuleGeometry(.11,.2,10,16),bodyMat);sleeve.position.set(x*.91,1.58,0);player.add(sleeve);
       const hand=new THREE.Mesh(new THREE.SphereGeometry(.09,18,14),skinMat);hand.position.set(x,1.04,.02);player.add(hand);
+      // Defined forearm volume, subtle tendon/vein paths and old-school ink.
+      const forearmMuscle=new THREE.Mesh(new THREE.SphereGeometry(.092,18,14),skinMat);
+      forearmMuscle.scale.set(.9,1.52,.92);forearmMuscle.position.set(0,-.16,.008);arm.add(forearmMuscle);
+      const tattooMat=new THREE.MeshStandardMaterial({color:0x263d43,roughness:.92,transparent:true,opacity:.82});
+      const veinMat=new THREE.MeshStandardMaterial({color:0x8b5c58,roughness:.9,transparent:true,opacity:.42});
+      const forearmInk=new THREE.Group();forearmInk.position.set(0,-.12,.087);forearmInk.rotation.z=0;arm.add(forearmInk);
+      const tattooPath=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-.045,-.19,.005),new THREE.Vector3(.035,-.12,.012),
+        new THREE.Vector3(-.025,-.045,.015),new THREE.Vector3(.04,.035,.012),
+        new THREE.Vector3(-.035,.12,.006),new THREE.Vector3(.02,.19,.002)
+      ]);
+      forearmInk.add(new THREE.Mesh(new THREE.TubeGeometry(tattooPath,28,.006,5,false),tattooMat));
+      const tattooArc=new THREE.Mesh(new THREE.TorusGeometry(.045,.005,5,24,Math.PI*1.5),tattooMat);
+      tattooArc.position.set(0,.035,.014);tattooArc.rotation.z=.55;forearmInk.add(tattooArc);
+      const veinPath=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-.045,-.19,.012),new THREE.Vector3(-.018,-.11,.024),
+        new THREE.Vector3(.012,-.035,.026),new THREE.Vector3(.032,.055,.022),
+        new THREE.Vector3(.018,.15,.014)
+      ]);
+      forearmInk.add(new THREE.Mesh(new THREE.TubeGeometry(veinPath,24,.0024,4,false),veinMat));
+      // Rolled cuff, gold watch and a separate bracelet.
+      const cuff=new THREE.Mesh(new THREE.TorusGeometry(.103,.018,8,24),mat(0x111418,.72));
+      cuff.rotation.x=Math.PI/2;cuff.position.set(0,-.25,.01);arm.add(cuff);
+      const goldMat=new THREE.MeshStandardMaterial({color:0xd5ae55,metalness:.88,roughness:.22});
+      const watchBand=new THREE.Mesh(new THREE.TorusGeometry(.104,.012,8,24),goldMat);
+      watchBand.rotation.x=Math.PI/2;watchBand.position.set(0,-.28,.01);arm.add(watchBand);
+      const watchFace=new THREE.Mesh(new RoundedBoxGeometry(.105,.075,.025,4,.018),goldMat);
+      watchFace.position.set(0,-.28,.105);arm.add(watchFace);
+      const ring=new THREE.Mesh(new THREE.TorusGeometry(.045,.009,6,18),goldMat);
+      ring.position.set(0,-.31,.085);ring.rotation.x=Math.PI/2;arm.add(ring);
+      const upperMuscle=new THREE.Mesh(new THREE.SphereGeometry(.115,18,14),skinMat);
+      upperMuscle.scale.set(1.02,1.42,.94);upperMuscle.position.set(0,.13,.005);arm.add(upperMuscle);
     }
+    // Gold chain and pendant catch the light without looking oversized.
+    const chainMat=new THREE.MeshStandardMaterial({color:0xd6b35f,metalness:.9,roughness:.24});
+    const chain=new THREE.Mesh(new THREE.TorusGeometry(.205,.012,8,48),chainMat);
+    chain.rotation.x=Math.PI/2;chain.position.set(0,1.82,.12);player.add(chain);
+    const pendant=new THREE.Mesh(new THREE.BoxGeometry(.055,.075,.018),chainMat);
+    pendant.position.set(0,1.59,.345);player.add(pendant);
     const duffelMat=mat(0x202329,.72,.12);
     const backpack=new THREE.Mesh(new RoundedBoxGeometry(.58,.34,.29,7,.09),duffelMat);backpack.position.set(-.38,1.16,-.18);backpack.rotation.z=-.12;backpack.castShadow=true;player.add(backpack);
     const bagEnd=new THREE.Mesh(new THREE.CylinderGeometry(.145,.145,.04,24),mat(0x353a40,.62));bagEnd.rotation.z=Math.PI/2;bagEnd.position.set(-.68,1.16,-.18);player.add(bagEnd);
@@ -1906,9 +1963,26 @@ function Game() {
         arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
       traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
-      pedestrians.forEach(p=>{
-        let walking=true;
-        if(p.route?.length){
+      pedestrians.forEach((p,index)=>{
+        let walking=true,panicking=false;
+        const threat=window.__artyNpcThreat;
+        const threatActive=!!threat&&now<threat.until;
+        const threatX=threatActive?threat.x:player.position.x,threatZ=threatActive?threat.z:player.position.z;
+        const threatDx=p.mesh.position.x-threatX,threatDz=p.mesh.position.z-threatZ;
+        const threatGap=Math.hypot(threatDx,threatDz);
+        // Civilians react to nearby gunfire/dispatch: look first, then flee while keeping separation.
+        if(threatActive&&threatGap<34){
+          panicking=true;walking=true;p.routeWait=0;
+          const inv=Math.max(threatGap,.001),escapeX=threatDx/inv,escapeZ=threatDz/inv;
+          const crowdAvoidX=(p.mesh.position.x-player.position.x),crowdAvoidZ=(p.mesh.position.z-player.position.z);
+          const crowdGap=Math.hypot(crowdAvoidX,crowdAvoidZ);
+          const avoid=crowdGap<7?1.25:0;
+          const moveX=escapeX+(crowdGap>.001?crowdAvoidX/crowdGap*avoid:0),moveZ=escapeZ+(crowdGap>.001?crowdAvoidZ/crowdGap*avoid:0);
+          const len=Math.max(Math.hypot(moveX,moveZ),.001),runSpeed=4.2;
+          p.mesh.position.x+=moveX/len*runSpeed*dt;p.mesh.position.z+=moveZ/len*runSpeed*dt;
+          p.mesh.rotation.y=Math.atan2(moveX,moveZ);
+          p.panicUntil=threat.until;
+        }else if(p.route?.length){
           const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
           if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
           else if(p.routeWait>0){p.routeWait-=dt;walking=false;}
@@ -1917,21 +1991,27 @@ function Game() {
         }else{
           p.phase+=dt*.8;p.mesh.position.x=p.originX+Math.cos(p.phase)*p.radius;p.mesh.position.z=p.originZ+Math.sin(p.phase)*p.radius;p.mesh.rotation.y=-p.phase;
         }
-        // Crowd response: residents make room for the player instead of walking through them.
+        // Avoid nearby pedestrians as well as the player; use soft separation, not teleporting.
         const awayX=p.mesh.position.x-player.position.x,awayZ=p.mesh.position.z-player.position.z;
         const playerGap=Math.hypot(awayX,awayZ);
         if(playerGap<2.25&&!drivingRef.current&&playerGap>.001){
           const push=(2.25-playerGap)*Math.min(1,dt*5.5);
-          p.mesh.position.x+=awayX/playerGap*push;
-          p.mesh.position.z+=awayZ/playerGap*push;
+          p.mesh.position.x+=awayX/playerGap*push;p.mesh.position.z+=awayZ/playerGap*push;
         }
+        let crowdX=0,crowdZ=0;
+        for(let j=Math.max(0,index-7);j<Math.min(pedestrians.length,index+8);j++){
+          if(j===index)continue;
+          const other=pedestrians[j],cx=p.mesh.position.x-other.mesh.position.x,cz=p.mesh.position.z-other.mesh.position.z,gap=Math.hypot(cx,cz);
+          if(gap>0.001&&gap<.9){const force=(.9-gap)*Math.min(1,dt*3.2);crowdX+=cx/gap*force;crowdZ+=cz/gap*force;}
+        }
+        p.mesh.position.x+=crowdX;p.mesh.position.z+=crowdZ;
         const nearPlayer=playerGap<8&&!drivingRef.current;
-        const desiredLook=nearPlayer?Math.atan2(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z)-p.mesh.rotation.y:0;
-        p.lookPhase=THREE.MathUtils.damp(p.lookPhase||0,desiredLook,nearPlayer?3.5:2,dt);
-        if(p.head)p.head.rotation.y=THREE.MathUtils.damp(p.head.rotation.y,THREE.MathUtils.clamp(p.lookPhase,-.72,.72),5,dt);
-        if(p.torso){p.torso.rotation.z=THREE.MathUtils.damp(p.torso.rotation.z,nearPlayer?Math.sin(now*.003+p.phase)*.025:0,3,dt);p.torso.rotation.x=walking?Math.sin(p.phase*3)*.035:0;}
-        p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*3+i*Math.PI)*.32:0);
-        p.arms.forEach((arm,i)=>arm.rotation.x=walking?-Math.sin(p.phase*3+i*Math.PI)*.24:0);
+        const desiredLook=panicking?Math.atan2(threatX-p.mesh.position.x,threatZ-p.mesh.position.z)-p.mesh.rotation.y:nearPlayer?Math.atan2(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z)-p.mesh.rotation.y:0;
+        p.lookPhase=THREE.MathUtils.damp(p.lookPhase||0,desiredLook,panicking?7:nearPlayer?3.5:2,dt);
+        if(p.head)p.head.rotation.y=THREE.MathUtils.damp(p.head.rotation.y,THREE.MathUtils.clamp(p.lookPhase,-.85,.85),5,dt);
+        if(p.torso){p.torso.rotation.z=THREE.MathUtils.damp(p.torso.rotation.z,panicking?Math.sin(now*.012+p.phase)*.055:nearPlayer?Math.sin(now*.003+p.phase)*.025:0,3,dt);p.torso.rotation.x=walking?Math.sin(p.phase*3)*.035:0;}
+        p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.62:.32):0);
+        p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
       });
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=builderTopDown?builderCameraHeight:7.8, horizontal=builderTopDown?0:Math.cos(pitch)*distance;

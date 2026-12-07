@@ -3012,6 +3012,55 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
     });
   };
+  // Fine wearable details follow the actual skeleton, so tattoos and jewelry stay attached
+  // during locomotion, aiming and motorcycle riding rather than floating beside the rig.
+  const applyRiggedAvatarDetails=avatar=>{
+    if(!avatar||avatar.userData.artyDetailLayer)return;
+    const layer=new THREE.Group();layer.name='ArtyAvatarDetailLayer';avatar.add(layer);
+    const bones=[];avatar.traverse(node=>{if(node.isBone)bones.push(node);});
+    const findBone=pattern=>bones.find(node=>pattern.test((node.name||'').toLowerCase()));
+    const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.9,roughness:.22});
+    const ink=new THREE.MeshStandardMaterial({color:0x253b42,roughness:.92,transparent:true,opacity:.76,depthWrite:false});
+    const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.9,transparent:true,opacity:.42,depthWrite:false});
+    const addCuff=(bone,watch=false)=>{
+      if(!bone)return;
+      const cuff=new THREE.Mesh(new THREE.TorusGeometry(.052,.008,7,24),gold);
+      cuff.rotation.x=Math.PI/2;cuff.position.set(0,0,0);bone.add(cuff);
+      if(watch){
+        const face=new THREE.Mesh(new THREE.BoxGeometry(.052,.044,.014),gold);
+        face.position.set(0,.006,.054);bone.add(face);
+        const dial=new THREE.Mesh(new THREE.CircleGeometry(.014,16),new THREE.MeshBasicMaterial({color:0x18232a}));
+        dial.position.set(0,.006,.063);bone.add(dial);
+      }
+    };
+    const leftWrist=findBone(/left.*(hand|wrist)|hand.*left|wrist.*l|hand_l/);
+    const rightWrist=findBone(/right.*(hand|wrist)|hand.*right|wrist.*r|hand_r/);
+    addCuff(leftWrist,true);addCuff(rightWrist,false);
+    const forearms=[findBone(/left.*forearm|forearm.*left|lowerarm_l|arm_lower_l/),findBone(/right.*forearm|forearm.*right|lowerarm_r|arm_lower_r/)].filter(Boolean);
+    forearms.forEach((bone,index)=>{
+      const decal=new THREE.Group();decal.name='ArtyForearmInk';bone.add(decal);
+      const curve=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(-.025,-.075,.025),new THREE.Vector3(.018,-.04,.034),
+        new THREE.Vector3(-.018,.005,.04),new THREE.Vector3(.026,.045,.03),
+        new THREE.Vector3(-.012,.078,.02)
+      ]);
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(curve,24,.0038,5,false),ink));
+      const veinCurve=new THREE.CatmullRomCurve3([
+        new THREE.Vector3(.032,-.08,.018),new THREE.Vector3(.015,-.025,.03),
+        new THREE.Vector3(-.006,.025,.034),new THREE.Vector3(.012,.08,.02)
+      ]);
+      decal.add(new THREE.Mesh(new THREE.TubeGeometry(veinCurve,20,.0018,4,false),vein));
+      const arc=new THREE.Mesh(new THREE.TorusGeometry(.027,.0035,5,20,Math.PI*1.65),ink);
+      arc.position.set(0,.018,.034);arc.rotation.z=index?.7:-.7;decal.add(arc);
+    });
+    const chest=findBone(/chest|spine2|upperchest/);
+    const chain=new THREE.Mesh(new THREE.TorusGeometry(.105,.006,6,36),gold);
+    chain.rotation.x=Math.PI/2;chain.position.set(0,.035,.06);
+    (chest||layer).add(chain);
+    const pendant=new THREE.Mesh(new THREE.OctahedronGeometry(.018,0),gold);
+    pendant.position.set(0,-.045,.12);(chest||layer).add(pendant);
+    avatar.userData.artyDetailLayer=layer;
+  };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
     if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'tevy/people/casual-walker-lod0.glb';
@@ -3022,6 +3071,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const avatar=fitModel(source,1.82);
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
+    applyRiggedAvatarDetails(avatar);
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
