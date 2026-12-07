@@ -68,7 +68,7 @@ jobs:
             src="$1"; dest="$2"
             curl -fL --retry 3 --retry-delay 2 "$base/assets/weapons/$src" -o "$root/$dest"
             test -s "$root/$dest"
-            test "$(od -An -tx1 -N4 "$root/$dest" | tr -d ' \\n')" = "676c5446"
+            test "$(od -An -tx1 -N4 "$root/$dest" | tr -d '[:space:]')" = "676c5446"
             echo "Verified CC0 weapon GLB: $dest ($(stat -c%s "$root/$dest") bytes)"
           }
           download_weapon k-weapon-pistol.glb pistol.glb
