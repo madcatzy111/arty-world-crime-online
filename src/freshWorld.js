@@ -2922,7 +2922,39 @@ export function createFreshWorld(host) {
     'ชุดนักกีฬา':'tevy/people/cyclist-lod0.glb',
     'ชุดกู้ภัย':'tevy/people/road-worker-lod0.glb'
   };
-  let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed';
+  let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null;
+  const equipWeaponVisual=id=>{
+    if(!activePlayerAvatar)return;
+    if(equippedWeaponVisual){equippedWeaponVisual.parent?.remove(equippedWeaponVisual);equippedWeaponVisual.traverse(n=>{n.geometry?.dispose?.();if(n.material){(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());}});equippedWeaponVisual=null;}
+    if(!id||id==='unarmed')return;
+    const group=new THREE.Group();group.name='ArtyEquippedWeapon_'+id;
+    const dark=new THREE.MeshStandardMaterial({color:0x20262b,metalness:.72,roughness:.32});
+    const steel=new THREE.MeshStandardMaterial({color:0x89949a,metalness:.88,roughness:.24});
+    const grip=new THREE.MeshStandardMaterial({color:0x35302b,metalness:.12,roughness:.78});
+    const wood=new THREE.MeshStandardMaterial({color:0x875a35,metalness:.08,roughness:.72});
+    const part=(geometry,material,x,y,z)=>{const mesh=new THREE.Mesh(geometry,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;};
+    if(id==='bat'){
+      const barrel=part(new THREE.CylinderGeometry(.052,.035,.82,18),wood,0,0,0);barrel.rotation.x=Math.PI/2;
+      const gripMesh=part(new THREE.CylinderGeometry(.026,.026,.19,14),grip,0,0,-.48);gripMesh.rotation.x=Math.PI/2;
+      part(new THREE.TorusGeometry(.038,.008,6,16),steel,0,0,-.36);
+    }else{
+      const long=id==='rifle'||id==='shotgun',barrelLength=id==='rifle'?.66:id==='shotgun'?.58:id==='smg'?.34:.22;
+      part(new THREE.BoxGeometry(long?.78:.36,.13,.16),dark,0,0,0);
+      const barrel=part(new THREE.CylinderGeometry(.025,.025,barrelLength,12),steel,0,.012,barrelLength*.58);barrel.rotation.x=Math.PI/2;
+      part(new THREE.BoxGeometry(.13,.23,.14),grip, long?-.12:.04,-.16,-.035).rotation.z=-.18;
+      part(new THREE.BoxGeometry(.12,.2,.11),dark,0,-.17,.02);
+      part(new THREE.BoxGeometry(.08,.06,.2),steel,0,.095,-.02);
+      if(long){part(new THREE.BoxGeometry(.24,.12,.14),grip,-.25,-.02,-.02);part(new THREE.BoxGeometry(.12,.18,.12),dark,.16,-.12,.02);}
+      part(new THREE.BoxGeometry(.055,.035,.05),steel,0,.095,.015);
+    }
+    group.scale.setScalar(id==='bat'?.82:.72);
+    const hand=activePlayerAvatar.getObjectByName('mixamorig:RightHand')||activePlayerAvatar.getObjectByName('RightHand')||activePlayerAvatar.getObjectByName('hand_r')||activePlayerAvatar.getObjectByName('Hand_R')||activePlayerAvatar.getObjectByName('rightHand');
+    const target=hand||activePlayerAvatar;
+    target.add(group);
+    group.position.set(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16);
+    group.rotation.set(0,Math.PI,Math.PI/2);
+    equippedWeaponVisual=group;
+  };
   const applyImportedAvatarProfile=(avatar,profile={})=>{
     if(!avatar||!profile)return;
     avatar.traverse(node=>{
@@ -2960,7 +2992,7 @@ export function createFreshWorld(host) {
       activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
     }
     player.add(avatar);
-    activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;
+    activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
     void loadPlayerAnimationSet(avatar);
@@ -3013,7 +3045,7 @@ export function createFreshWorld(host) {
   window.addEventListener('game-stop-walk',onStopWalk);
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
-  const onGameWeaponChange=e=>{activeWeaponId=String(e.detail?.weapon||'unarmed');if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
+  const onGameWeaponChange=e=>{activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
   window.addEventListener('game-weapon-change',onGameWeaponChange);
 
   window.addEventListener('game-fresh-release',onFreshRelease);
