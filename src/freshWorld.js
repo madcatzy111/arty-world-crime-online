@@ -1364,12 +1364,24 @@ export function createFreshWorld(host) {
   }
   // Surface-height sampler: the raised sidewalk slabs are walkable/drivable surfaces.
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
-  const sidewalkSurfaceHeight=0.12;
+  const sidewalkSurfaceHeight=0.075;
   const getDriveSurfaceHeight=(x,z)=>{
     for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
     for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
     return 0;
   };
+  // Street infrastructure details keep the road and footpath from reading as flat planes.
+  const drainMetal=mat(0x343b3e,.72,{metalness:.62});
+  const drainGeometry=new THREE.BoxGeometry(1.25,.035,.42);
+  const drainInstances=new THREE.InstancedMesh(drainGeometry,drainMetal,mobile?72:180);
+  drainInstances.name='Roadside stormwater drain grates';
+  const drainDummy=new THREE.Object3D();let drainCount=0;
+  for(const x of districtRoadXs){for(const z of [95,295,495,695]){for(const side of [-1,1]){if(drainCount>=drainInstances.count)break;drainDummy.position.set(x+side*5.15,.012,z+4.2);drainDummy.rotation.set(0,0,0);drainDummy.updateMatrix();drainInstances.setMatrixAt(drainCount++,drainDummy.matrix);}}}
+  drainInstances.count=drainCount;drainInstances.instanceMatrix.needsUpdate=true;drainInstances.receiveShadow=true;scene.add(drainInstances);
+  const manholeMat=mat(0x555d60,.76,{metalness:.58});
+  const manholeGeo=new THREE.CylinderGeometry(.58,.58,.055,20);
+  const manholeCount=mobile?18:44,manholes=new THREE.InstancedMesh(manholeGeo,manholeMat,manholeCount);manholes.name='Sewer inspection covers';
+  for(let i=0;i<manholeCount;i++){const x=-680+(i*173)%1360,z=65+(i*97)%620;drainDummy.position.set(x,.012,z);drainDummy.rotation.set(0,0,0);drainDummy.scale.set(1,1,1);drainDummy.updateMatrix();manholes.setMatrixAt(i,drainDummy.matrix);}manholes.instanceMatrix.needsUpdate=true;scene.add(manholes);
   const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
   const makeWetPatchGeometry=(seed)=>{
     const points=[],segments=18;
@@ -3375,7 +3387,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
-    const avatar=fitModel(source,1.82);
+    const avatar=fitModel(source,1.92);
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
     applyRiggedAvatarDetails(avatar);
