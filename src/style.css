@@ -1445,3 +1445,7 @@ transform:rotate(-9deg);opacity:.96}
  .gta-map-panel .district-plan{min-height:58vh!important}
  .minimap-steering-controls{bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(132px,19vh,178px) + 8px)}
 }
+
+.gta-top-right{isolation:isolate}
+.gta-top-right .weapon-cash-hud{position:absolute;right:4px;top:-25px;z-index:3}
+.direction-pad .analog-pad,.direction-pad .analog-ring,.direction-pad .analog-knob,.direction-pad>div>small{opacity:0!important}
