@@ -342,8 +342,24 @@ function Game() {
   const staminaRef=useRef(stamina),staminaHideAt=useRef(0);
   useEffect(()=>{staminaRef.current=stamina;},[stamina]);
   useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23);setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{staminaRef.current=Math.min(100,staminaRef.current+dt*13);setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
+  const driveTrainingRef=useRef({x:null,z:null,at:0});
   useEffect(()=>{
-    const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
+    const onMap=e=>{
+      const d=e.detail||{},x=Number(d.x)||0,z=Number(d.z)||0;
+      setPlayerMapPosition({x,z,yaw:Number(d.yaw)||0});
+      if(drivingRef.current){
+        const p=driveTrainingRef.current,now=performance.now();
+        if(p.x===null||p.z===null){p.x=x;p.z=z;p.at=now;}
+        else{
+          const distance=Math.hypot(x-p.x,z-p.z);
+          if(distance>=8&&now-p.at>=4000){
+            p.x=x;p.z=z;p.at=now;
+            changeProfile({drivingSkill:Math.min(100,Number(profile.drivingSkill||0)+.5)});
+            window.dispatchEvent(new CustomEvent('game-driving-progress',{detail:{distance,amount:.5}}));
+          }
+        }
+      }else{driveTrainingRef.current.x=null;driveTrainingRef.current.z=null;driveTrainingRef.current.at=0;}
+    };
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
     const onWanted=e=>{const d=e.detail||{};setWantedState({level:Math.max(0,Math.min(6,Number(d.level)||0)),heat:Math.max(0,Math.min(600,Number(d.heat)||0)),zone:d.zone||null,police:Array.isArray(d.police)?d.police:[],escaped:!!d.escaped});};
     window.addEventListener('game-map-position',onMap);
