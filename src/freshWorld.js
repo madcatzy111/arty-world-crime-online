@@ -573,12 +573,12 @@ export function createFreshWorld(host) {
     const bridgeCrossX=-980+160*((1250-bridgeCrossZ)/1510);
     const roadOverlay=makeEditableMapGroup('ถนน 3268 ทับแนวคลอง','route-3268-canal-road-'+bridgeCrossZ,bridgeCrossX,bridgeCrossZ,route3268.angle);
     roadOverlay.position.y=0;
-    addBox(31,0.22,58,asphalt,0,0,0,roadOverlay,false);
-    addBox(.22,.035,56,roadMark,-14.6,.13,0,roadOverlay,false);
-    addBox(.22,.035,56,roadMark,14.6,.13,0,roadOverlay,false);
-    for(let z=-24;z<=24;z+=8)addBox(2.4,.025,.16,yellowLine,0,.13,z,roadOverlay,false);
+    // Match the surrounding arterial road surface height exactly (top at y=-0.03).
+    addBox(31,0.2,58,asphalt,0,-0.13,0,roadOverlay,false);
+    addBox(.22,.025,56,roadMark,-14.6,-0.005,0,roadOverlay,false);
+    addBox(.22,.025,56,roadMark,14.6,-0.005,0,roadOverlay,false);
+    for(let z=-24;z<=24;z+=8)addBox(.16,.025,3,yellowLine,0,-0.005,z,roadOverlay,false);
   }
-  for(const z of [-29,29])addBox(38,.85,2.2,concrete,0,-.15,z,route3268CanalBridge,false);
   // Every primary access road and residential street is now an independently editable map object.
   for(const z of [-145,-205]){
     const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรม','industrial-road-'+z,0,z);
