@@ -3632,6 +3632,30 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
     const avatar=fitModel(source,1.92);
+    // A real player character must contain a weighted SkinnedMesh and a usable
+    // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
+    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
+    avatar.traverse(node=>{
+      if(!node.isSkinnedMesh||!node.skeleton)return;
+      const bones=node.skeleton.bones?.length||0;
+      if(bones>largestSkeleton)largestSkeleton=bones;
+      const attrs=node.geometry?.attributes||{};
+      if(bones>=20&&attrs.skinIndex&&attrs.skinWeight){
+        riggedMeshCount++;
+        hasSkinWeights=true;
+      }
+    });
+    if(!riggedMeshCount||!hasSkinWeights){
+      console.warn('[ArtyWorld] Rejected player GLB: expected weighted SkinnedMesh with at least 20 bones.',file,{riggedMeshCount,largestSkeleton});
+      avatar.traverse(node=>{
+        if(node.isMesh){
+          for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();
+          node.geometry?.dispose?.();
+        }
+      });
+      if(!activePlayerAvatar)fallbackAvatarGroup.visible=true;
+      return false;
+    }
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
     applyRiggedAvatarDetails(avatar);
