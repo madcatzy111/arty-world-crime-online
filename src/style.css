@@ -1449,3 +1449,41 @@ transform:rotate(-9deg);opacity:.96}
 .gta-top-right{isolation:isolate}
 .gta-top-right .weapon-cash-hud{position:absolute;right:4px;top:-25px;z-index:3}
 .direction-pad .analog-pad,.direction-pad .analog-ring,.direction-pad .analog-knob,.direction-pad>div>small{opacity:0!important}
+
+
+/* Pause menu: full-screen GTA-inspired city map and profile strip. */
+.pause-profile-strip{display:flex;align-items:center;gap:10px;padding:8px 12px;background:linear-gradient(100deg,#7135a7dd,#b45bd8aa 55%,#40205dcc);border-bottom:1px solid #e6c8ff55;color:#fff}
+.pause-avatar{width:38px;height:38px;display:grid;place-items:center;border-radius:3px;background:linear-gradient(135deg,#e9c4ff,#6939a2);color:#27133a;font-weight:1000;font-size:13px;box-shadow:0 2px 12px #0007}
+.pause-profile-strip>div:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+.pause-profile-strip>div:nth-child(2)>b{font-size:11px;letter-spacing:1px}
+.pause-profile-strip>div:nth-child(2)>small{font-size:9px;color:#eadcf5}
+.pause-profile-strip>strong{margin-left:auto;font-size:13px;color:#e5ffba;text-shadow:0 1px 3px #000}
+.game-panel.gta-map-panel{width:min(1280px,98vw)!important;max-height:96dvh!important;height:auto;min-height:min(84dvh,820px);padding:10px!important;border-radius:2px!important;background:linear-gradient(125deg,#1a0e2bea,#31134beF 58%,#160c26f2)!important;box-shadow:0 24px 90px #000e,0 0 48px #a84bff30!important}
+.gta-map-panel .pause-profile-strip{margin:-10px -10px 0}
+.gta-map-panel .pause-menu-tabs{margin:0 -10px 10px}
+.gta-map-panel .district-plan{min-height:min(68dvh,690px)!important;background:#25113c!important}
+.gta-map-panel .district-plan svg{filter:drop-shadow(0 0 2px #d7b7ff55)}
+.gta-map-panel .district-plan-legend{background:#150d24dd;color:#e6d8f5}
+.gta-map-panel>header{padding:9px 5px 8px!important}
+.gta-map-panel>header small{color:#d8b1f5!important}
+.gta-map-panel>header h2{color:#fff!important;letter-spacing:1.2px}
+.gta-map-panel>header>button{border-radius:2px!important;background:#140e1c!important}
+.gta-map-panel .map-panel-content{padding:0 5px 8px!important}
+.minimap-gta{left:max(12px,env(safe-area-inset-left))!important;right:auto!important}
+.minimap-steering-controls{left:max(12px,env(safe-area-inset-left))!important;right:auto!important;bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(132px,19vh,178px) + 8px)!important;z-index:28}
+.minimap-steering-controls .dir-btn{width:38px;height:30px;min-height:30px;background:#171021d9;border:1px solid #d9b4f5aa;color:#f8edff;box-shadow:0 2px 8px #000a}
+.direction-pad .analog-pad,.direction-pad .analog-ring,.direction-pad .analog-knob,.direction-pad>div>small{opacity:0!important;visibility:visible!important}
+.direction-pad .analog-pad{background:transparent!important;border:0!important;box-shadow:none!important}
+.gta-top-right .weapon-cash-hud{top:-24px;right:2px}
+.weapon-cash-hud{padding:2px 7px;background:#08090bd9;border:1px solid #c7cbd044;color:#9effb7;font-size:13px;text-shadow:0 1px 3px #000}
+@media(orientation:portrait){
+ .minimap-gta{left:max(10px,env(safe-area-inset-left))!important;right:auto!important}
+ .minimap-steering-controls{left:max(10px,env(safe-area-inset-left))!important;right:auto!important}
+}
+@media(max-width:640px){
+ .pause-profile-strip{padding:6px 8px}
+ .pause-avatar{width:32px;height:32px}
+ .game-panel.gta-map-panel{width:98vw!important;max-height:95dvh!important;min-height:80dvh}
+ .gta-map-panel .district-plan{min-height:62dvh!important}
+ .gta-map-panel .pause-menu-tabs button{font-size:8px;letter-spacing:0;min-height:34px}
+}
