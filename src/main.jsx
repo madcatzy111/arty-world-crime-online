@@ -3349,7 +3349,7 @@ renderer.render(scene,camera);
         </div>
       </div>}
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
-        {driving?<><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></>:<>
+        {driving?<><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<>
           <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>
           <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
