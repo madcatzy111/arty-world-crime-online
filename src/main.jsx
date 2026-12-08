@@ -1674,17 +1674,17 @@ function Game() {
     // Track every bundled GLB request so failures are visible in diagnostics.
     const assetLoadStats={requested:0,loaded:0,failed:0,active:0,errors:[]};
     const assetLoadLabel=path=>String(path).split('/').pop()||String(path);
-    const loadTrackedModel=(path,onLoaded)=>{
+    const loadTrackedModel=(path,onLoaded,onError)=>{
       assetLoadStats.requested++;assetLoadStats.active++;
       modelLoader.load(path,gltf=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.loaded++;
-        try{onLoaded(gltf);}catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);}
+        try{onLoaded(gltf);}catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);onError?.(error);}
       },event=>{
         if(event.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};
       },error=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.failed++;
         assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'load failed'));
-        console.warn('GLB load failed:',path,error);
+        console.warn('GLB load failed:',path,error);onError?.(error);
       });
     };
     const playerAnimation={actions:{},active:null,returnAction:null,oneShot:false,mixer:null,clips:[]};
@@ -2288,7 +2288,9 @@ function Game() {
           rifle:'assets/models/weapons/assault-rifle-a.glb',rifleB:'assets/models/weapons/assault-rifle-b.glb',
           shotgun:'assets/models/weapons/shotgun.glb',combatShotgun:'assets/models/weapons/combat-shotgun.glb',
           sniper:'assets/models/weapons/sniper-rifle.glb',heavy:'assets/models/weapons/rocket-launcher.glb',
-          knife:'assets/models/weapons/knife.glb',grenade:'assets/models/weapons/grenade.glb'
+          machinegun:'assets/models/weapons/machinegun.glb',
+          knife:'assets/models/weapons/knife.glb',grenade:'assets/models/weapons/grenade.glb',
+          flashbang:'assets/models/weapons/flashbang.glb'
         };
         const weaponModelDiagnostics={};
         window.__artyHeroWeaponRigReport={...weaponGripRig,assetCatalog:weaponAssetCatalog,models:weaponModelDiagnostics,heroReady:true,assetsReady:false};
@@ -2298,8 +2300,8 @@ function Game() {
           colt:'pistol',glock17:'pistol',eagle:'pistol',revolver38:'revolver',
           uzi:'uzi',mp5:'smg',mini_uzi:'miniUzi',
           ak47:'rifle',m4a1:'rifleB',m16:'rifle',sniper:'sniper',
-          shotgun:'shotgun',combat_shotgun:'combatShotgun',rpg:'heavy',
-          knife:'knife',grenade:'grenade',flashbang:'grenade'
+          shotgun:'shotgun',combat_shotgun:'combatShotgun',rpg:'heavy',minigun:'machinegun',
+          knife:'knife',grenade:'grenade',flashbang:'flashbang'
         };
         const weaponLoadsInFlight=new Set();
         window.__artyHeroWeaponRigReport.selectedWeapon='unarmed';
@@ -2336,6 +2338,15 @@ function Game() {
             report.selectedAssetReady=report.selectedAsset===kind;
             report.assetsReady=report.selectedAssetReady;
             window.dispatchEvent(new CustomEvent('game-hero-weapon-assets-ready',{detail:report}));
+          },error=>{
+            weaponLoadsInFlight.delete(kind);
+            const report=window.__artyHeroWeaponRigReport;
+            weaponModelDiagnostics[kind]={loaded:false,error:String(error?.message||error||'load failed'),retryable:true};
+            report.models={...weaponModelDiagnostics};
+            report.selectedAssetReady=false;
+            report.assetsReady=false;
+            report.lastLoadError={asset:kind,message:weaponModelDiagnostics[kind].error};
+            window.dispatchEvent(new CustomEvent('game-hero-weapon-assets-error',{detail:report.lastLoadError}));
           });
         };
         window.__artyHeroInspectWeapon=weaponId=>{
@@ -2346,8 +2357,18 @@ function Game() {
           report.selectedAsset=kind;
           report.selectedAssetReady=!!(kind&&weaponModelDiagnostics[kind]?.loaded);
           report.assetsReady=report.selectedAssetReady;
+          if(kind&&weaponModelDiagnostics[kind]&&!weaponModelDiagnostics[kind].loaded)delete weaponModelDiagnostics[kind];
           if(kind)inspectWeaponAsset(kind);
-          window.dispatchEvent(new CustomEvent('game-hero-weapon-selection-diagnostic',{detail:{weapon:id,asset:kind,loaded:report.selectedAssetReady}}));
+          report.unsupportedWeapons=Object.keys(weaponCatalog||{}).filter(key=>!weaponIdToAsset[key]);
+          window.dispatchEvent(new CustomEvent('game-hero-weapon-selection-diagnostic',{detail:{weapon:id,asset:kind,loaded:report.selectedAssetReady,supported:!!kind}}));
+        };
+        window.__artyHeroRetryWeaponAsset=()=>{
+          const report=window.__artyHeroWeaponRigReport;
+          const kind=report?.selectedAsset;
+          if(!kind)return {ok:false,reason:'selected-weapon-has-no-matching-model'};
+          delete weaponModelDiagnostics[kind];
+          inspectWeaponAsset(kind);
+          return {ok:true,asset:kind,retrying:true};
         };
         // Sample the currently animated hand pose on demand. This lets grip
         // calibration compare draw/aim/fire/reload poses without adding a
