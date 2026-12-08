@@ -1842,14 +1842,14 @@ function Game() {
       const clipName=heroRetargetClipNames[action];
       if(!clipName||!heroModel||!playerAnimation.mixer)return Promise.resolve(false);
       const task=(async()=>{
-        if(!heroRetargetManifestPromise)heroRetargetManifestPromise=fetch(modelAsset('assets/animations/manifest.json')).then(response=>{if(!response.ok)throw new Error('CC0 animation manifest unavailable');return response.json();});
+        if(!heroRetargetManifestPromise)heroRetargetManifestPromise=fetch(modelAsset('assets/animations/manifest.json')).then(response=>{if(!response.ok)throw new Error('CC0 animation manifest unavailable');return response.json();}).catch(error=>{heroRetargetManifestPromise=null;throw error;});
         const manifest=await heroRetargetManifestPromise;
         const entry=(manifest.files||[]).find(item=>item.name===clipName);
         if(!entry?.file)throw new Error('CC0 animation clip missing: '+clipName);
         if(!heroRetargetSourcePromise){
           const rigEntry=(manifest.files||[]).find(item=>item.name==='KinemIQ_Mannequin');
           if(!rigEntry?.file)throw new Error('KinemIQ source rig missing');
-          heroRetargetSourcePromise=loadHeroGltf(modelAsset('assets/animations/cc0/'+rigEntry.file));
+          heroRetargetSourcePromise=loadHeroGltf(modelAsset('assets/animations/cc0/'+rigEntry.file)).catch(error=>{heroRetargetSourcePromise=null;throw error;});
         }
         const [sourceRig,clipGltf]=await Promise.all([
           heroRetargetSourcePromise,
