@@ -1795,10 +1795,7 @@ function Game() {
         const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair,0,.55,'hair');
         fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
       }
-      if(heroLookOptions.beard){
-        const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052,0,.8,'head');
-        stubble.scale.set(1.15,.72,.62);stubble.position.set(0,1.535,.145);
-      }
+      // Beard proxy removed: facial hair must be part of the authored head texture/mesh, not a floating sphere.
       // Backpack intentionally removed from the default hero silhouette; no bag or shoulder straps are generated.
       if(heroLookOptions.hat){
         const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832,0,.6,'hat');
@@ -1822,53 +1819,14 @@ function Game() {
       // Tattoo ring meshes were intersecting the forearm/neck and reading as blue fragments.
       // Keep the wardrobe flag for compatibility; do not generate those intersecting proxy meshes.
       if(heroLookOptions.tattoo){ /* replaced by future UV/decal tattoos on the actual skin mesh */ }
-      // Fine HD tailoring: jacket piping, zipper, pocket flap and swept mint hair strands.
-      const detailLine=(points,radius,color,slot='spine',metalness=0,roughness=.55)=>{
-        const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-        return accessory(new THREE.TubeGeometry(curve,Math.max(12,points.length*6),radius,7,false),color,metalness,roughness,slot);
-      };
-      if(heroLookOptions.hair!=='none'){
-        const hairHighlight=heroLookOptions.hair==='black'?0x657078:0x9bfff1;
-        // Swept crest and separated locks create a more dimensional silhouette.
-        for(let i=0;i<7;i++){
-          const t=i/6, x=-.105+t*.21, lift=Math.sin(t*Math.PI)*.045;
-          detailLine([[x,1.755,.075],[x+.035,1.805+lift,.105],[x+.105,1.825+lift,.065],[x+.19,1.785,.005]],.012-(t*.0007),hairHighlight,'hair',0,.43);
-        }
-        for(const side of [-1,1]){
-          detailLine([[side*.125,1.72,.005],[side*.15,1.68,.045],[side*.145,1.625,.055]],.014,palette.hair,'hair',0,.56);
-        }
-      }
-      // Subtle brow ridges and facial contour accents follow the head bone.
-      for(const side of [-1,1]){
-        detailLine([[side*.018,1.635,.145],[side*.052,1.648,.15],[side*.092,1.638,.137]],.009,0x354047,'head',0,.78);
-      }
-      // Jacket shoulder seams and cuff piping add tailored depth without bulky geometry.
-      for(const side of [-1,1]){
-        detailLine([[side*.12,1.39,.105],[side*.2,1.37,.09],[side*.29,1.31,.075]],.006,0x424950,'backpack',0,.76);
-        detailLine([[side*.285,1.035,.105],[side*.34,1.025,.105],[side*.37,1.005,.09]],.007,0x899196,'watch',.12,.58);
-      }
-      detailLine([[-.19,1.43,.12],[-.1,1.46,.145],[0,1.45,.15],[.1,1.46,.145],[.19,1.43,.12]],.012,0xd7b96c,'chain',.78,.24);
-      detailLine([[0,1.34,.155],[0,1.2,.17],[0,1.08,.16]],.008,0xb7c0c4,'backpack',.55,.3);
-      // Tailored jacket front: zipper teeth line, lapel edges and cuff stitching.
-      detailLine([[0,1.38,.17],[0,1.28,.19],[0,1.16,.18],[0,1.04,.15]],.006,0x9da6aa,'backpack',.62,.32);
-      for(const side of [-1,1]){
-        detailLine([[side*.035,1.38,.16],[side*.095,1.31,.18],[side*.14,1.22,.17]],.009,0x3b4249,'backpack',.12,.68);
-        detailLine([[side*.22,1.03,.11],[side*.28,1.01,.12],[side*.32,.99,.1]],.006,0x777f85,'watch',.28,.62);
-      }
-      for(const side of [-1,1]){
-        detailLine([[side*.18,1.31,.13],[side*.22,1.24,.15],[side*.25,1.15,.14]],.012,0x4a5055,'backpack',.18,.7);
-        detailLine([[side*.31,.99,.06],[side*.34,.95,.08],[side*.36,.91,.07]],.012,0xd3ad58,'watch',.84,.22);
-      }
-      const jacketButton=accessory(new THREE.SphereGeometry(.012,10,8),0xc1a05b,.82,.25,'spine');
-      jacketButton.position.set(.035,1.28,.165);
+      // Avoid root-space seam/zipper proxy geometry: it can intersect the jacket during animation.
       // Keep modular accessories attached to the matching rig bones so they
       // follow the animated head, spine and arms instead of floating at the root.
       const bonePatterns={
         hair:/head/i,head:/head/i,hat:/head/i,neck:/neck/i,
-        backpack:/spine|chest/i,chain:/spine|chest/i,
-        watch:/left.?wrist|wrist|left.?hand|hand/i,
-        ring:/right.?hand|hand|finger/i,
-        'arm-tattoo':/left.?forearm|forearm|left.?arm|arm/i
+        chain:/spine|chest/i,
+        watch:/left.?wrist|left.?hand|wrist|hand/i,
+        ring:/right.?hand|right.?finger|hand|finger/i
       };
       const bones=[];heroModel.traverse(o=>{if(o.isBone)bones.push(o);});
       heroModel.updateMatrixWorld(true);
