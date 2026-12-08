@@ -3579,7 +3579,24 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(/undershirt|t.?shirt|tee/.test(label)){material.color.setHex(0xe8e8e2);}
         else if(/trouser|pants|cargo/.test(label)){material.color.setHex(0x35402b);}
         else if(/sneaker|shoe|trainer/.test(label)){material.color.setHex(0xe9e9e4);}
-        else if(/skin|face|hand|body_skin|head_skin/.test(label)){if('roughness' in material)material.roughness=.72;}
+        else if(/skin|face|hand|body_skin|head_skin/.test(label)){
+          if('roughness' in material)material.roughness=.68;
+          if('metalness' in material)material.metalness=0;
+          if('envMapIntensity' in material)material.envMapIntensity=mobile?.55:.78;
+          if(material.normalMap&&material.normalScale)material.normalScale.set(.72,.72);
+        }else if(/eye|iris|cornea/.test(label)){
+          if('roughness' in material)material.roughness=.2;
+          if('metalness' in material)material.metalness=0;
+        }else if(/hair|hairstyle|headhair/.test(label)){
+          if('roughness' in material)material.roughness=.34;
+          if('metalness' in material)material.metalness=0;
+          if('envMapIntensity' in material)material.envMapIntensity=mobile?.48:.72;
+        }else if(/jacket|coat|outerwear|hoodie|trouser|pants|cargo/.test(label)){
+          if('roughness' in material)material.roughness=Math.max(material.roughness??.76,.76);
+          if('metalness' in material)material.metalness=0;
+          if(material.normalMap&&material.normalScale)material.normalScale.set(1,1);
+        }
+        if(material.aoMap&&'aoMapIntensity' in material)material.aoMapIntensity=1.12;
       }
     });
     // Swept mint hair is attached to the head joint and follows every animation.
