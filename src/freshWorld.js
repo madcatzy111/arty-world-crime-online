@@ -3726,7 +3726,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       publishAttachmentState(visual,equippedOffhandVisual);
     };
-    attachDualVisual(group);
+    const applyWeaponAttachmentMeshes=(root,weaponId)=>{
+      const build=artyWeaponBuilds[weaponId]||{};
+      if(build.scope||build.optic){
+        const optic=new THREE.Group();optic.name='ArtyWeaponOptic_'+weaponId;
+        const body=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.19,12),dark);body.rotation.x=Math.PI/2;optic.add(body);
+        const lens=new THREE.Mesh(new THREE.CircleGeometry(.031,16),new THREE.MeshBasicMaterial({color:0x65b9d9,transparent:true,opacity:.72,metalness:.2}));
+        lens.position.z=-.096;optic.add(lens);
+        const mount=new THREE.Mesh(new THREE.BoxGeometry(.11,.035,.055),steel);mount.position.y=-.045;optic.add(mount);
+        optic.position.set(0,.105,-.035);root.add(optic);
+      }
+      if(build.grip){
+        const gripAddon=new THREE.Mesh(new THREE.BoxGeometry(.07,.12,.075),grip);gripAddon.name='ArtyWeaponGrip_'+weaponId;gripAddon.position.set(0,-.08,.08);root.add(gripAddon);
+      }
+      if(build.barrel){
+        const barrelAddon=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.14,10),steel);barrelAddon.name='ArtyWeaponBarrel_'+weaponId;barrelAddon.rotation.x=Math.PI/2;barrelAddon.position.z=-.25;root.add(barrelAddon);
+      }
+      root.userData.artyWeaponBuild={...build};
+    };
+    attachDualVisual(group);\n    applyWeaponAttachmentMeshes(group,id);
     // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
     // remains a safe immediate fallback for unsupported variants such as Molotov/katana.
     const weaponAssetById={
@@ -3748,7 +3766,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       visual.rotation.set(0,Math.PI,Math.PI/2);
       target.remove(group);group.traverse(n=>{n.geometry?.dispose?.();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());});
       target.add(visual);visual.position.add(new THREE.Vector3(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16));
-      equippedWeaponVisual=visual;attachDualVisual(visual);
+      equippedWeaponVisual=visual;attachDualVisual(visual);applyWeaponAttachmentMeshes(visual,id);
     }).catch(error=>console.warn('[ArtyWorld] Optional CC0 weapon model unavailable:',assetFile,error));
   };
   // Cosmetic-only weapon presentation: short-lived flash, smoke, casing, magazine and impact particles.
