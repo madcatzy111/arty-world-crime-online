@@ -1876,3 +1876,29 @@ transform:rotate(-9deg);opacity:.96}
  .minimap-steering-controls .player-turn-left{grid-column:1;grid-row:2}
  .minimap-steering-controls .player-turn-right{grid-column:3;grid-row:2}
 }
+
+
+/* Mobile five-stat HUD layout: keep all vital meters visible without squeezing the weapon and wanted indicators. */
+@media(max-width:760px){
+  .gta-top-right{
+    left:max(8px,env(safe-area-inset-left));
+    right:max(8px,env(safe-area-inset-right));
+    width:auto;
+    max-width:none!important;
+    flex-wrap:wrap;
+    justify-content:flex-end;
+    align-content:flex-start;
+    row-gap:5px;
+  }
+  .gta-top-right .survival-circles{
+    order:5;
+    flex:0 0 100%;
+    width:100%;
+    max-width:100%!important;
+    justify-content:flex-end;
+    flex-wrap:nowrap;
+    gap:4px!important;
+    padding-top:1px;
+  }
+  .gta-top-right .survival-circle{flex:0 0 35px;width:35px!important;height:35px!important}
+}
