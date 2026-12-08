@@ -1979,7 +1979,7 @@ function Game() {
       if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
       if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
     };
-    const onHeroWeaponChange=e=>playHeroAction(e.detail?.weapon&&e.detail.weapon!=='unarmed'?'draw':'holster',true);
+    const onHeroWeaponChange=e=>{const weapon=e.detail?.weapon||'unarmed';playHeroAction(weapon!=='unarmed'?'draw':'holster',true);window.__artyHeroInspectWeapon?.(weapon);};
     const onHeroFire=()=>playHeroAction('fire',true);
     window.addEventListener('game-character-action',onHeroAction);
     window.addEventListener('game-play-animation',onHeroAction);
@@ -2292,11 +2292,25 @@ function Game() {
         };
         const weaponModelDiagnostics={};
         window.__artyHeroWeaponRigReport={...weaponGripRig,assetCatalog:weaponAssetCatalog,models:weaponModelDiagnostics,heroReady:true,assetsReady:false};
-        // Inspect the real shipped GLBs before grip calibration. Bounds and mesh
-        // transforms provide the authored forward/length clues without guessing
-        // a hand offset or displaying a misaligned weapon on the character.
-        Object.entries(weaponAssetCatalog).forEach(([kind,relativePath])=>{
+        // Load only the selected weapon for diagnostics. Eagerly downloading every
+        // GLB on mobile startup wastes bandwidth and delays the city scene.
+        const weaponIdToAsset={
+          colt:'pistol',glock17:'pistol',eagle:'pistol',revolver38:'revolver',
+          uzi:'uzi',mp5:'smg',mini_uzi:'miniUzi',
+          ak47:'rifle',m4a1:'rifleB',m16:'rifle',sniper:'sniper',
+          shotgun:'shotgun',combat_shotgun:'combatShotgun',rpg:'heavy',
+          knife:'knife',grenade:'grenade',flashbang:'grenade'
+        };
+        const weaponLoadsInFlight=new Set();
+        window.__artyHeroWeaponRigReport.selectedWeapon='unarmed';
+        window.__artyHeroWeaponRigReport.selectedAsset=null;
+        window.__artyHeroWeaponRigReport.assetsReady=false;
+        const inspectWeaponAsset=kind=>{
+          const relativePath=weaponAssetCatalog[kind];
+          if(!relativePath||weaponModelDiagnostics[kind]||weaponLoadsInFlight.has(kind))return;
+          weaponLoadsInFlight.add(kind);
           loadTrackedModel(modelAsset(relativePath),gltf=>{
+            weaponLoadsInFlight.delete(kind);
             const weaponRoot=gltf.scene;
             weaponRoot.updateMatrixWorld(true);
             const bounds=new THREE.Box3().setFromObject(weaponRoot);
@@ -2310,17 +2324,28 @@ function Game() {
                 rotation:{x:+node.rotation.x.toFixed(4),y:+node.rotation.y.toFixed(4),z:+node.rotation.z.toFixed(4)},
                 materials:materialList.map(material=>material?.name||'unnamed')});
             });
+            const dimensions=[['x',size.x],['y',size.y],['z',size.z]].sort((a,b)=>b[1]-a[1]);
             weaponModelDiagnostics[kind]={loaded:true,meshCount:meshes.length,
               bounds:{min:{x:+bounds.min.x.toFixed(4),y:+bounds.min.y.toFixed(4),z:+bounds.min.z.toFixed(4)},
                 max:{x:+bounds.max.x.toFixed(4),y:+bounds.max.y.toFixed(4),z:+bounds.max.z.toFixed(4)}},
               size:{x:+size.x.toFixed(4),y:+size.y.toFixed(4),z:+size.z.toFixed(4)},
-              center:{x:+center.x.toFixed(4),y:+center.y.toFixed(4),z:+center.z.toFixed(4)},meshes};
+              longestAxis:dimensions[0][0],center:{x:+center.x.toFixed(4),y:+center.y.toFixed(4),z:+center.z.toFixed(4)},meshes};
             const report=window.__artyHeroWeaponRigReport;
             report.models={...weaponModelDiagnostics};
+            report.lastLoadedAsset=kind;
             report.assetsReady=Object.keys(weaponAssetCatalog).every(key=>weaponModelDiagnostics[key]?.loaded);
             window.dispatchEvent(new CustomEvent('game-hero-weapon-assets-ready',{detail:report}));
           });
-        });
+        };
+        window.__artyHeroInspectWeapon=weaponId=>{
+          const id=String(weaponId||'unarmed');
+          const kind=weaponIdToAsset[id]||null;
+          const report=window.__artyHeroWeaponRigReport;
+          report.selectedWeapon=id;
+          report.selectedAsset=kind;
+          if(kind)inspectWeaponAsset(kind);
+          window.dispatchEvent(new CustomEvent('game-hero-weapon-selection-diagnostic',{detail:{weapon:id,asset:kind,loaded:!!(kind&&weaponModelDiagnostics[kind])}}));
+        };
         const ridePoseSupport={arms:rigRoleCandidates.leftArm.length>0&&rigRoleCandidates.rightArm.length>0,
           legs:rigRoleCandidates.leftLeg.length>0&&rigRoleCandidates.rightLeg.length>0,
           torso:rigRoleCandidates.hips.length>0&&(rigRoleCandidates.spine.length>0||rigRoleCandidates.neckHead.length>0)};
