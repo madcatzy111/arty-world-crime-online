@@ -2026,7 +2026,7 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const isSamHero=path==='tevy/people/arty-hero-lod0.glb';
+    const isSamHero=path==='ArtyBentley_Hero_Complete_Animations.glb';
     const isArtyHero=path.includes('artybentley_hero_complete_animations');
     const preservePbr=isMintAsset||isTevyAsset||isSamHero||isArtyHero;
     let palette;
@@ -2659,7 +2659,7 @@ export function createFreshWorld(host) {
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Load the staged rigged Sam human hero as the default playable avatar.
-    const heroFile=window.__artyProfile?.characterAsset||'tevy/people/arty-hero-lod0.glb';
+    const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -3556,12 +3556,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
-    'ชุดตำรวจ':'tevy/people/arty-hero-lod0.glb',
-    'ชุดช่าง':'tevy/people/arty-hero-lod0.glb',
-    'ชุดสตรีท':'tevy/people/arty-hero-lod0.glb',
-    'ชุดนักกีฬา':'tevy/people/arty-hero-lod0.glb',
-    'ชุดกู้ภัย':'tevy/people/arty-hero-lod0.glb'
+    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4248,7 +4248,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     // Never use the block-built Roblox-like placeholder as the playable hero.
     // Every wardrobe preset keeps the same weighted, textured Sam human rig.
-    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb')file='tevy/people/arty-hero-lod0.glb';
+    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -4314,7 +4314,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'tevy/people/arty-hero-lod0.glb':(profile.characterAsset||'tevy/people/arty-hero-lod0.glb');
+    const file=profile.characterAsset==='mint/pedestrian.glb'?'ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb');
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
