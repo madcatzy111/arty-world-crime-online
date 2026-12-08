@@ -2152,7 +2152,7 @@ export function createFreshWorld(host) {
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0,fireCooldown=0,reloadCooldown=0;
   // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
   // joint with limits, impact impulses and a controlled recovery to the animation pose.
-  let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0;
+  let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0,ragdollFallDirection=1;
   // Procedural motorcycle pose for the actual player avatar skeleton.
   let riderPoseBones=[],riderPoseActive=false;
   const riderPoseEuler=new THREE.Euler(),riderPoseQuat=new THREE.Quaternion();
@@ -2192,6 +2192,7 @@ export function createFreshWorld(host) {
     const crash=/crash|collision|eject/i.test(String(cause));
     // A push from behind tips the hero forward; a frontal impact tips them backward.
     const fallSign=Math.abs(forwardImpact)>.15?Math.sign(forwardImpact):((Math.random()>.5)?1:-1);
+    ragdollFallDirection=fallSign;
     ragdollActive=true;ragdollTimer=crash?1.85:1.45;ragdollRecover=0;
     playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
     ragdollRootVelocity.set(impact.y*.075,-impact.x*.075);
@@ -2209,7 +2210,7 @@ export function createFreshWorld(host) {
   }
   function updatePlayerRagdoll(dt){
     if(!ragdollActive&&ragdollRecover<=0)return false;
-    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;if(playerActions.getUp)setPlayerAction('getUp',true,.12);}}
+    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;const recoveryAction=ragdollFallDirection>0&&playerActions.getUpFront?'getUpFront':ragdollFallDirection<0&&playerActions.getUpBack?'getUpBack':'getUp';if(playerActions[recoveryAction])setPlayerAction(recoveryAction,true,.12);}}
     const recovering=!ragdollActive;
     for(const bone of ragdollBones){
       const stiffness=recovering?27:bone.stiffness;
@@ -2434,6 +2435,8 @@ export function createFreshWorld(host) {
       actions.hitReactHead=findAction([/head.*hit|hit.*head/i,/head.*flinch/i]);
       actions.hitReactArm=findAction([/arm.*hit|hit.*arm/i,/arm.*flinch/i]);
       actions.hitReactLeg=findAction([/leg.*hit|hit.*leg/i,/leg.*flinch/i]);
+      actions.getUpFront=findAction([/get.*up.*front/i,/front.*get.*up/i,/prone.*front.*stand/i]);
+      actions.getUpBack=findAction([/get.*up.*back/i,/back.*get.*up/i,/prone.*back.*stand/i]);
       actions.getUp=findAction([/get.*up/i,/stand.*up/i,/recover.*stand/i]);
       actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
       actions.sit=findAction([/sit.*idle/i,/sitting/i]);
