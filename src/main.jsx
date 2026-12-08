@@ -1697,7 +1697,7 @@ function Game() {
         ['idle',/idle|stand|breath/],['walk',/walk|locomotion/],['run',/run|sprint/],
         ['jump',/^jump|jump[_ -]/],['land',/land|landing/],['ride',/ride|motorcycle|drive/],['crouch',/crouch|squat/],
         ['draw',/draw|weapon.?draw|unholster/],['aim',/aim|target/],['fire',/fire|shoot/],
-        ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],['melee',/punch|melee|kick|combat/],
+        ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],['hit',/hit|hurt|damage|flinch|stagger/],['melee',/punch|melee|kick|combat/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/]
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
@@ -2043,7 +2043,7 @@ function Game() {
         window.__artyHeroAnimationReport={
           available:Object.keys(playerAnimation.actions),
           clips:clips.map(clip=>clip.name),
-          missing:['run','ride','crouch','draw','aim','fire','reload','holster','melee'].filter(key=>!playerAnimation.actions[key])
+          missing:['run','ride','crouch','draw','aim','fire','reload','holster','hit','melee'].filter(key=>!playerAnimation.actions[key])
         };
         window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
       }
@@ -2348,7 +2348,7 @@ function Game() {
       const bd=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z),cd=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z);
       if(Math.min(bd,cd)>5.5){setHint('เดินเข้าใกล้มอเตอร์ไซค์หรือรถยนต์ก่อน แล้วกด E เพื่อขึ้นขับ');return;}
       activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
-      window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:activeVehicle==='bike'?'มอเตอร์ไซค์':'รถยนต์',kind:activeVehicle,fuel:currentFuel()}}));
+      window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:activeVehicle==='bike'?'มอเตอร์ไซค์':'รถยนต์',kind:activeVehicle,fuel:currentFuel(),condition:currentCondition()}}));
       setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอย');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
