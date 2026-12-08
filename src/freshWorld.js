@@ -2335,6 +2335,18 @@ export function createFreshWorld(host) {
       bindNative('crouch',/arty[_ -]?crouch|crouch/i);
       bindNative('aim',/arty[_ -]?aim|aim/i);
       bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
+      // The movement controller owns translation, so these fallbacks keep animation state
+      // coherent when a particular CC0 pack does not contain a dedicated variant.
+      if(!actions.crouchWalk)actions.crouchWalk=actions.walk||null;
+      if(!actions.walkBackward)actions.walkBackward=actions.walk||null;
+      if(!actions.strafeLeft)actions.strafeLeft=actions.walk||null;
+      if(!actions.strafeRight)actions.strafeRight=actions.walk||null;
+      if(!actions.jumpTakeoff&&actions.jump)actions.jumpTakeoff=actions.jump;
+      if(!actions.jumpAir&&actions.jump)actions.jumpAir=actions.jump;
+      if(!actions.jumpLand&&actions.jump)actions.jumpLand=actions.jump;
+      if(!actions.drive&&actions.motorcycle)actions.drive=actions.motorcycle;
+      if(!actions.ride&&actions.drive)actions.ride=actions.drive;
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
       if(!actions.run)actions.run=actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
@@ -2344,6 +2356,12 @@ export function createFreshWorld(host) {
       previousMixer?.stopAllAction();
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
+      window.__artyAnimationAvailability=Object.fromEntries([
+        'idle','walk','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
+        'walkBackward','strafeLeft','strafeRight','cover','aim','shoot','reload','draw','holster',
+        'punch','kick','hitReact','getUp','interact','sit','drive'
+      ].map(key=>[key,!!actions[key]]));
+      window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
       console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
