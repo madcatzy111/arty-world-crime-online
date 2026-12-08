@@ -3615,15 +3615,33 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       box(.055,.04,.05,steel,-.04,.1,.02);
     }
     group.scale.setScalar(['bat','plank','folding_chair'].includes(id)?.82:.72);
-    const hand=activePlayerAvatar.getObjectByName('mixamorig:RightHand')||activePlayerAvatar.getObjectByName('RightHand')||activePlayerAvatar.getObjectByName('hand_r')||activePlayerAvatar.getObjectByName('Hand_R')||activePlayerAvatar.getObjectByName('rightHand');
+    // Resolve hand bones across Mixamo, MakeHuman and common GLTF naming styles.
+    // Exact-name lookups are fastest; normalized traversal is the safe fallback.
+    const resolveHandBone=side=>{
+      const exact=side==='right'
+        ?['mixamorig:RightHand','RightHand','hand_r','Hand_R','rightHand','Hand.R']
+        :['mixamorig:LeftHand','LeftHand','hand_l','Hand_L','leftHand','Hand.L'];
+      for(const name of exact){const found=activePlayerAvatar.getObjectByName(name);if(found?.isBone)return found;}
+      let match=null;
+      activePlayerAvatar.traverse(node=>{
+        if(match||!node.isBone)return;
+        const name=String(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
+        const isHand=/hand/.test(name)&&!/(thumb|index|middle|ring|pinky|finger)/.test(name);
+        const isSide=side==='right'?/(right|r$|mixamorig.*righthand)/.test(name):/(left|l$|mixamorig.*lefthand)/.test(name);
+        if(isHand&&isSide)match=node;
+      });
+      return match;
+    };
+    const hand=resolveHandBone('right');
     const target=hand||activePlayerAvatar;
     target.add(group);
     group.position.set(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16);
     group.rotation.set(0,Math.PI,Math.PI/2);
     equippedWeaponVisual=group;
+    group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
     const attachDualVisual=visual=>{
       if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id))return;
-      const left=activePlayerAvatar.getObjectByName('mixamorig:LeftHand')||activePlayerAvatar.getObjectByName('LeftHand')||activePlayerAvatar.getObjectByName('hand_l')||activePlayerAvatar.getObjectByName('Hand_L')||activePlayerAvatar.getObjectByName('leftHand');
+      const left=resolveHandBone('left');
       if(left){equippedOffhandVisual=visual.clone(true);equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;left.add(equippedOffhandVisual);equippedOffhandVisual.position.set(0,0,0);equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);}
     };
     attachDualVisual(group);
