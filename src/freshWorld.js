@@ -2270,7 +2270,8 @@ export function createFreshWorld(host) {
     const bodyPart=String(detail.bodyPart||'chest');
     const current=window.__artyPlayerVitals||{health:100,maxHealth:100};
     const maxHealth=Math.max(1,Number(current.maxHealth)||100);
-    const health=THREE.MathUtils.clamp((Number(current.health)||100)-Math.max(1,severity*28),0,maxHealth);
+    const currentHealth=Number.isFinite(Number(current.health))?Number(current.health):maxHealth;
+    const health=THREE.MathUtils.clamp(currentHealth-Math.max(1,severity*28),0,maxHealth);
     window.__artyPlayerVitals={...current,health,maxHealth,lastHitBodyPart:bodyPart,lastDamageCause:String(detail.cause||'unknown')};
     addPlayerWound(bodyPart,severity);
     if(health<=0||severity>=.82){
