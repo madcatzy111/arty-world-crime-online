@@ -2103,7 +2103,14 @@ function Game() {
       window.dispatchEvent(new CustomEvent('game-hero-weapon-state',{detail:window.__artyHeroWeaponState}));
       window.__artyHeroInspectWeapon?.(weapon);
     };
-    const onHeroFire=()=>playHeroAction('fire',true);
+    const onHeroFire=e=>{
+      const weapon=String(e.detail?.weapon||window.__artyHeroWeaponState?.weapon||'');
+      const inventory=window.__artyWeaponInventory;
+      // Do not play a firearm recoil/shot animation when the selected weapon is empty.
+      // If inventory data is not initialized yet, leave the existing input flow untouched.
+      if(weapon&&weapon!=='unarmed'&&inventory?.ammo&&Number(inventory.ammo[weapon])<=0)return;
+      playHeroAction('fire',true);
+    };
     window.addEventListener('game-character-action',onHeroAction);
     window.addEventListener('game-play-animation',onHeroAction);
     window.addEventListener('game-fresh-action',onHeroGameplayAction);
