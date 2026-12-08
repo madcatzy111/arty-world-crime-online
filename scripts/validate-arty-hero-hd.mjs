@@ -153,11 +153,24 @@ const nativeActionCoverage = Object.fromEntries([
   ['run', /run|sprint|jog/i], ['carry-walk', /walk.?carry|carry/i],
   ['sit-stand', /sit|stand.?up/i], ['jump', /jump|leap/i], ['land', /land|landing/i],
   ['hit', /hit|hurt|damage|flinch|stagger|react/i], ['melee', /punch|melee|kick|combat/i],
-  ['aim', /aim|target/i], ['fire', /fire|shoot/i], ['reload', /reload/i],
+  // Firearm actions are reported independently. Never infer them from sword,
+  // punch, or generic combat clips.
+  ['draw', /draw|unholster|weapon.?equip/i], ['aim', /aim|target/i],
+  ['fire', /fire|shoot/i], ['reload', /reload/i], ['holster', /holster|weapon.?stow/i],
   ['crouch', /crouch|squat/i], ['ride', /ride|motorcycle|drive/i],
   ['eat', /eat|eating/i], ['drink', /drink|drinking/i], ['sleep', /sleep|lie.?down/i],
   ['smoke', /smoke|cigarette/i]
 ].map(([key, pattern]) => [key, names.some(name => pattern.test(name))]));
+
+const firearmActionCoverage = Object.fromEntries(['draw', 'aim', 'fire', 'reload', 'holster'].map(action => [action, nativeActionCoverage[action] === true]));
+const firearmAnimationsReady = Object.values(firearmActionCoverage).every(Boolean);
+const basicMovementReady = ['idle', 'walk', 'run'].every(action => nativeActionCoverage[action] === true);
+const playableMovementProfile = {
+  basicMovementReady,
+  firearmActionCoverage,
+  firearmAnimationsReady,
+  combatReady: basicMovementReady && firearmAnimationsReady && nativeActionCoverage.hit && nativeActionCoverage.melee
+};
 
 const retargetActionFiles = {
   jump: 'Jump_in_the_air', land: 'Jump_landing', hit: 'Hit_knockback',
@@ -206,6 +219,7 @@ const report = {
   animationReady: names.some(n => /idle|stand|breath/i.test(n)) && names.some(n => /walk|locomotion/i.test(n)),
   nativeActionCoverage,
   nativeActionCoverageCount: Object.values(nativeActionCoverage).filter(Boolean).length,
+  playableMovementProfile,
   retargetLibraryCoverage,
   retargetLibraryCoverageCount,
   structuralErrors: errors,
