@@ -58,7 +58,7 @@ function upgradeTexture(source, kind, size, anisotropy) {
   const image = source.image;
   const width = image.width || image.videoWidth || 0;
   const height = image.height || image.videoHeight || 0;
-  if (width >= size && height >= size) {
+  if (Math.max(width, height) === size) {
     source.colorSpace = kind === 'base' ? THREE.SRGBColorSpace : THREE.NoColorSpace;
     source.anisotropy = Math.max(source.anisotropy || 1, anisotropy);
     source.generateMipmaps = true;
@@ -70,13 +70,17 @@ function upgradeTexture(source, kind, size, anisotropy) {
   const key = source.uuid + ':' + kind + ':' + size;
   if (textureCache.has(key)) return textureCache.get(key);
   const canvas = document.createElement('canvas');
-  canvas.width = canvas.height = size;
+  const scale = size / Math.max(width || size, height || size);
+  const targetWidth = Math.max(1, Math.round((width || size) * scale));
+  const targetHeight = Math.max(1, Math.round((height || size) * scale));
+  canvas.width = targetWidth;
+  canvas.height = targetHeight;
   const context = canvas.getContext('2d', { alpha: false });
   context.imageSmoothingEnabled = true;
   context.imageSmoothingQuality = 'high';
   context.fillStyle = kind === 'normal' ? 'rgb(128,128,255)' : kind === 'roughness' ? 'rgb(184,184,184)' : '#ffffff';
-  context.fillRect(0, 0, size, size);
-  try { context.drawImage(image, 0, 0, size, size); } catch { /* neutral fill remains as a safe fallback */ }
+  context.fillRect(0, 0, targetWidth, targetHeight);
+  try { context.drawImage(image, 0, 0, targetWidth, targetHeight); } catch { /* neutral fill remains as a safe fallback */ }
   const texture = configure(new THREE.CanvasTexture(canvas), kind, source, size, anisotropy);
   textureCache.set(key, texture);
   return texture;
@@ -100,6 +104,10 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     const isMetal = /metal|chrome|gold|watch|chain|ring|buckle/.test(label);
     const isSkin = /skin|face|body|head|hand|arm|leg/.test(label);
     node.material = originals.map((source) => {
+      if (source?.map) sourceBaseMaps++;
+      if (source?.normalMap) sourceNormalMaps++;
+      if (!source?.roughnessMap) generatedRoughnessMaps++;
+      upgradedMaterials++;
       const material = source ? source.clone() : new THREE.MeshStandardMaterial();
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
