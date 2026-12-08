@@ -3547,17 +3547,22 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else if(id==='rock'){
       const stone=new THREE.MeshStandardMaterial({color:0x777b77,roughness:.95});
       const rock=part(new THREE.DodecahedronGeometry(.16,1),stone,0,0,0);rock.scale.set(1.15,.78,.92);
-    }else if(id==='knife'||id==='katana'){
-      const len=id==='katana'?1.02:.48,wid=id==='katana'?.095:.13;
+    }else if(id==='knife'||id==='katana'||id==='samurai_sword'){
+      const isSamuraiSword=id==='katana'||id==='samurai_sword';
+      const len=isSamuraiSword?1.02:.48,wid=isSamuraiSword?.095:.13;
       const b=blade(len,wid,steel);b.rotation.x=-Math.PI/2;b.position.z=.02;
-      const h=cyl(.035,.035,id==='katana'?.24:.17,grip,0,0,-len*.53);h.position.z=-len*.53;
-      box(id==='katana'?.18:.16,.025,.035,steel,0,0,-len*.42);
-      if(id==='katana')for(let n=0;n<5;n++)box(.075,.012,.012,wood,0,-.04+n*.018,-len*.52);
+      const h=cyl(.035,.035,isSamuraiSword?.24:.17,grip,0,0,-len*.53);h.position.z=-len*.53;
+      box(isSamuraiSword?.18:.16,.025,.035,steel,0,0,-len*.42);
+      if(isSamuraiSword){
+        // Distinct wrapped handle and circular guard for the samurai-style game prop.
+        part(new THREE.TorusGeometry(.085,.012,8,20),steel,0,0,-len*.42);
+        for(let n=0;n<7;n++)box(.07,.012,.014,n%2?grip:wood,0,-.045+n*.014,-len*.55);
+      }
     }else if(id==='knuckles'){
       for(let n=0;n<4;n++)part(new THREE.TorusGeometry(.045,.018,8,18),steel,-.12+n*.08,.025,0);
       box(.38,.08,.045,steel,0,-.055,0);
-    }else if(id==='grenade'||id==='flashbang'||id==='molotov'){
-      if(id==='molotov'){
+    }else if(id==='grenade'||id==='flashbang'||id==='molotov'||id==='bottle_bomb'){
+      if(id==='molotov'||id==='bottle_bomb'){
         part(new THREE.CylinderGeometry(.09,.13,.36,18),new THREE.MeshStandardMaterial({color:0x5b8750,roughness:.45}),0,0,0);
         part(new THREE.CylinderGeometry(.035,.045,.13,12),grip,0,.22,0);
         part(new THREE.CylinderGeometry(.045,.045,.045,12),wood,0,.3,0);
@@ -3569,17 +3574,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         box(.075,.09,.07,steel,0,.14,0);box(.055,.13,.055,grip,0,.23,0);
       }
     }else{
-      const pistol=['colt','glock17','revolver38','eagle'].includes(id);
+      const pistol=['colt','glock17','revolver38','eagle','deagle'].includes(id);
       const smg=['uzi','mp5','mini_uzi'].includes(id);
       const shotgun=['shotgun','combat_shotgun'].includes(id);
       const sniper=id==='sniper',launcher=id==='rpg',heavy=id==='minigun';
       const rifle=['ak47','m4a1','m16'].includes(id);
-      const length=launcher?1.12:heavy?1.02:sniper?1.08:shotgun?.88:rifle?.92:smg?.56:.43;
+      const length=launcher?1.12:heavy?1.02:sniper?1.08:shotgun?.88:rifle?.92:smg?(id==='mini_uzi'?.46:.58):(id==='deagle'?.49:.43);
       const bodyMat=id==='ak47'?wood:dark;
       box(length,.13,.14,bodyMat,0,0,0);
       if(pistol){
-        box(.34,.105,.105,dark,.035,.035,0);
+        box(id==='deagle'?.39:.34,.105,.105,id==='deagle'?steel:dark,.035,.035,0);
         box(.14,.22,.105,id==='colt'?steel:dark,-.04,-.13,0).rotation.z=-.16;
+        if(id==='deagle'){box(.27,.13,.12,steel,.02,.085,0);box(.045,.035,.13,dark,.18,.11,0);box(.07,.025,.045,steel,.12,.14,0);}
         box(.035,.17,.04,grip,.035,-.145,.015);
         cyl(.018,.018,id==='revolver38'?.18:.24,steel,.22,.045,0,12);
         if(id==='revolver38'){
@@ -3640,7 +3646,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     equippedWeaponVisual=group;
     group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
     const twoHandWeaponIds=['uzi','mini_uzi','mp5','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'];
-    const dualPistolIds=['colt','glock17','revolver38','eagle'];
+    const dualPistolIds=['colt','glock17','revolver38','eagle','deagle'];
     const publishAttachmentState=(visual,offhand)=>{
       const needsSupportHand=twoHandWeaponIds.includes(id);
       const leftHand=(activeFireStyle==='dual'||needsSupportHand)?resolveHandBone('left'):null;
@@ -3688,7 +3694,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
     // remains a safe immediate fallback for unsupported variants such as Molotov/katana.
     const weaponAssetById={
-      colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',
+      colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',deagle:'pistol.glb',revolver38:'revolver.glb',
       uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',
       ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',
       shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',
