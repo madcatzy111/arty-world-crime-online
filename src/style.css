@@ -1770,3 +1770,7 @@ transform:rotate(-9deg);opacity:.96}
 .game-panel:not(.builder-panel)>header,.game-panel:not(.builder-panel)>.pause-profile-strip,.game-panel:not(.builder-panel)>.pause-menu-tabs{flex:0 0 auto}
 .game-panel:not(.builder-panel)>.panel-content,.game-panel:not(.builder-panel)>.panel-grid,.game-panel:not(.builder-panel)>.district-plan,.game-panel:not(.builder-panel)>.map-panel-content{min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;touch-action:pan-y}
 .game-panel:not(.builder-panel) .district-map-viewport{touch-action:pan-x pan-y pinch-zoom}
+
+.minimap-steering-controls .player-turn-left{grid-column:2;grid-row:1}
+.minimap-steering-controls .player-turn-right{grid-column:4;grid-row:1}
+@media(orientation:portrait){.minimap-steering-controls .player-turn-left{grid-column:1;grid-row:2}.minimap-steering-controls .player-turn-right{grid-column:3;grid-row:2}}
