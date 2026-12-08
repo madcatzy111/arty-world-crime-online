@@ -219,6 +219,13 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       material.roughness = isMetal ? 0.3 : isSkin ? 0.76 : isEye ? 0.2 : isHair ? 0.56 : isLeather ? 0.64 : isFabric ? 0.88 : 0.82;
       material.metalness = isMetal ? 0.72 : Math.min(material.metalness || 0, 0.08);
       if (isSkin) {
+        // Opaque body surfaces must not become see-through when source GLB
+        // materials contain unintended blend/alpha flags.
+        material.transparent = false;
+        material.opacity = 1;
+        material.alphaTest = 0;
+        material.depthWrite = true;
+        material.side = THREE.FrontSide;
         material.bumpMap = skinDetailTexture('bump', size, anisotropy);
         material.bumpScale = 0.012;
         material.clearcoat = 0.035;
