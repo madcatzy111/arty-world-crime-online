@@ -2288,6 +2288,7 @@ export function createFreshWorld(host) {
       actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
       actions.jump=findAction([/jump/i]);
       actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      actions.batSwing=findAction([/baseball.*swing/i,/bat.*swing/i,/swing.*bat/i,/club.*swing/i]);
       actions.cover=findAction([/cover.*idle/i,/block/i,/guard/i,/defend/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
@@ -4041,12 +4042,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(inputLength>0.045){
         const targetHeading=Math.atan2(moveX,moveZ);
         const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-12*dt));
+        playerYaw+=headingDelta*(1-Math.exp(-8.5*dt));
       }
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
       const targetVelocity=direction.multiplyScalar(moveSpeed*analogMagnitude);
-      const response=inputLength>0.001?10.5:8.5;
+      const response=inputLength>0.001?9.5:7.2;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(inputLength<=0.001&&playerVelocity.lengthSq()<0.0025)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
@@ -4122,7 +4123,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){keys.ActionKick=false;const kickPose=activeKickStyle==='taekwondo'&&playerActions.taekwondoKick?'taekwondoKick':playerActions.kick?'kick':'punch';setPlayerAction(kickPose,true,.07);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);}
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      const punchPose=activeMeleeStyle==='boxing'&&playerActions.punchBoxing?'punchBoxing':'punch';
+      const punchPose=activeWeaponId==='bat'&&playerActions.batSwing?'batSwing':activeMeleeStyle==='boxing'&&playerActions.punchBoxing?'punchBoxing':'punch';
       setPlayerAction(punchPose,true,0.07);
       window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'melee',amount:1}}));
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
