@@ -3,6 +3,54 @@ import * as THREE from 'three';
 const textureCache = new Map();
 const fallbackCache = new Map();
 
+
+const fabricDetailCache = new Map();
+
+function fabricDetailTexture(kind, size) {
+  const key = kind + ':' + size;
+  if (fabricDetailCache.has(key)) return fabricDetailCache.get(key);
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = size;
+  const ctx = canvas.getContext('2d');
+  if (kind === 'normal') {
+    ctx.fillStyle = 'rgb(128,128,255)';
+    ctx.fillRect(0, 0, size, size);
+    // Fine woven microstructure, not a replacement for authored garment UV textures.
+    const step = Math.max(6, Math.round(size / 256));
+    for (let y = 0; y < size; y += step) {
+      ctx.fillStyle = 'rgba(142,128,250,0.32)';
+      ctx.fillRect(0, y, size, 1);
+    }
+    for (let x = 0; x < size; x += step) {
+      ctx.fillStyle = 'rgba(114,128,250,0.28)';
+      ctx.fillRect(x, 0, 1, size);
+    }
+    for (let y = step / 2; y < size; y += step) {
+      for (let x = step / 2; x < size; x += step) {
+        ctx.fillStyle = 'rgba(128,128,255,0.55)';
+        ctx.fillRect(x, y, 1, 1);
+      }
+    }
+  } else {
+    ctx.fillStyle = 'rgb(214,214,214)';
+    ctx.fillRect(0, 0, size, size);
+    const step = Math.max(6, Math.round(size / 256));
+    for (let y = 0; y < size; y += step) {
+      ctx.fillStyle = 'rgba(190,190,190,0.28)';
+      ctx.fillRect(0, y, size, 1);
+    }
+    for (let x = 0; x < size; x += step) {
+      ctx.fillStyle = 'rgba(232,232,232,0.24)';
+      ctx.fillRect(x, 0, 1, size);
+    }
+  }
+  const texture = configure(new THREE.CanvasTexture(canvas), kind, null, size, 8);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(2, 2);
+  fabricDetailCache.set(key, texture);
+  return texture;
+}
+
 function fallbackCanvas(kind, size) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = size;
@@ -103,6 +151,7 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     const label = (node.name + ' ' + originals.map((m) => m?.name || '').join(' ')).toLowerCase();
     const isMetal = /metal|chrome|gold|watch|chain|ring|buckle/.test(label);
     const isSkin = /skin|face|body|head|hand|arm|leg/.test(label);
+    const isFabric = /jacket|coat|shirt|tee|pant|trouser|jean|hoodie|sleeve|cloth|fabric/.test(label);
     node.material = originals.map((source) => {
       if (source?.map) sourceBaseMaps++;
       if (source?.normalMap) sourceNormalMaps++;
@@ -111,13 +160,14 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       const material = source ? source.clone() : new THREE.MeshStandardMaterial();
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
-        normalMap: upgradeTexture(source?.normalMap, 'normal', size, anisotropy),
-        roughnessMap: upgradeTexture(source?.roughnessMap, 'roughness', size, anisotropy)
+        normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size) : upgradeTexture(null, 'normal', size, anisotropy),
+        roughnessMap: source?.roughnessMap ? upgradeTexture(source.roughnessMap, 'roughness', size, anisotropy) : isFabric ? fabricDetailTexture('roughness', size) : upgradeTexture(null, 'roughness', size, anisotropy)
       };
       Object.assign(material, maps);
-      material.roughness = isMetal ? 0.3 : isSkin ? 0.72 : 0.82;
+      material.roughness = isMetal ? 0.3 : isSkin ? 0.72 : isFabric ? 0.88 : 0.82;
       material.metalness = isMetal ? 0.72 : Math.min(material.metalness || 0, 0.08);
-      if (material.normalScale) material.normalScale.set(isSkin ? 0.28 : 0.48, isSkin ? 0.28 : 0.48);
+      if (material.normalScale) material.normalScale.set(isSkin ? 0.22 : isFabric ? 0.34 : 0.48, isSkin ? 0.22 : isFabric ? 0.34 : 0.48);
+      if (isFabric && 'clearcoat' in material) material.clearcoat = 0.04;
       material.envMapIntensity = mobile ? 0.72 : 1;
       material.needsUpdate = true;
       return material;
@@ -125,5 +175,5 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     node.castShadow = !mobile;
     node.receiveShadow = true;
   });
-  return { resolution: size, upgradedMaterials, sourceBaseMaps, sourceNormalMaps, generatedRoughnessMaps, mobile };
+  return { resolution: size, upgradedMaterials, sourceBaseMaps, sourceNormalMaps, generatedRoughnessMaps, proceduralFabricMaterials: fabricDetailCache.size ? 1 : 0, mobile };
 }
