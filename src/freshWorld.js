@@ -2492,7 +2492,7 @@ export function createFreshWorld(host) {
       window.__artyAnimationLibrary=libraryEntries;
       window.__artyAnimationDiagnostics={
         avatarFile:activePlayerAvatarFile,
-        retargetMode:'local-quaternion-only',
+        retargetMode:'native-active-hero-clips-plus-local-quaternion-retargeting',
         importedClipCount:libraryEntries.length,
         clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
         availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
@@ -2500,11 +2500,11 @@ export function createFreshWorld(host) {
       };
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
-      console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Rigged Sam hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
       if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
-      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Tevy avatar clips:',error);
+      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Sam hero clips:',error);
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const mixer=new THREE.AnimationMixer(avatar);
       const bindFallback=(key,pattern)=>{
@@ -2526,13 +2526,13 @@ export function createFreshWorld(host) {
       playerMixer=mixer;playerMixerRoot=avatar;
       if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
       else setPlayerAction('idle',false,.12);
-      console.info('[ArtyWorld] Native Arty Bentley animation clips active:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Native Sam hero animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
   async function populateImportedModels() {
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
-    // Keep the procedural hero as a safe first-frame fallback when no asset is configured.
+    // Load the staged rigged Sam human hero as the default playable avatar.
     const heroFile=window.__artyProfile?.characterAsset||'innerscene/sam-locomotion.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
@@ -3884,7 +3884,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     // Never use the block-built Roblox-like placeholder as the playable hero.
-    // Every wardrobe preset keeps the same weighted, textured Tevy human rig.
+    // Every wardrobe preset keeps the same weighted, textured Sam human rig.
     if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb')file='innerscene/sam-locomotion.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
@@ -3936,7 +3936,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
     void loadPlayerAnimationSet(avatar);
-    console.info('[ArtyWorld] Active rigged CC0 avatar:',file);
+    console.info('[ArtyWorld] Active rigged CC0 Sam hero runtime avatar:',file,{riggedMeshCount,largestSkeleton});
     return true;
   }
   const onAvatarOutfit=e=>{
