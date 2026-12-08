@@ -211,7 +211,44 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
         if (!normal || normal.count !== position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-or-mismatched-normals' });
         if (!skinIndex || skinIndex.count !== position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-or-mismatched-skin-indices' });
         if (!skinWeight || skinWeight.count !== position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-or-mismatched-skin-weights' });
-        if (skinWeight?.array && Array.from(skinWeight.array).some(value => !Number.isFinite(value) || value < -1e-5)) rigGeometryIssues.push({ mesh: item.name, issue: 'invalid-skin-weight-values' });
+        if (position?.array) {
+          for (let i = 0; i < position.array.length; i++) {
+            if (!Number.isFinite(position.array[i])) { rigGeometryIssues.push({ mesh: item.name, issue: 'non-finite-position-values' }); break; }
+          }
+        }
+        if (normal?.array) {
+          for (let i = 0; i < normal.array.length; i++) {
+            if (!Number.isFinite(normal.array[i])) { rigGeometryIssues.push({ mesh: item.name, issue: 'non-finite-normal-values' }); break; }
+          }
+        }
+        if (skinIndex && skinWeight && skinIndex.count === skinWeight.count && skinIndex.itemSize >= 4 && skinWeight.itemSize >= 4) {
+          const boneCount = node.skeleton?.bones?.length || 0;
+          let invalidInfluenceCount = 0, unnormalizedVertexCount = 0, zeroWeightVertexCount = 0;
+          let maxWeightSumError = 0, maxBoneIndex = 0;
+          for (let vertex = 0; vertex < skinWeight.count; vertex++) {
+            const indices = [skinIndex.getX(vertex), skinIndex.getY(vertex), skinIndex.getZ(vertex), skinIndex.getW(vertex)];
+            const weights = [skinWeight.getX(vertex), skinWeight.getY(vertex), skinWeight.getZ(vertex), skinWeight.getW(vertex)];
+            let weightSum = 0;
+            for (let influence = 0; influence < 4; influence++) {
+              const index = indices[influence], weight = weights[influence];
+              if (!Number.isFinite(index) || index < 0 || index >= boneCount) invalidInfluenceCount++;
+              else maxBoneIndex = Math.max(maxBoneIndex, index);
+              if (!Number.isFinite(weight) || weight < -1e-5) invalidInfluenceCount++;
+              else weightSum += weight;
+            }
+            if (weightSum <= 1e-6) zeroWeightVertexCount++;
+            const sumError = Math.abs(weightSum - 1);
+            maxWeightSumError = Math.max(maxWeightSumError, sumError);
+            if (sumError > 0.025) unnormalizedVertexCount++;
+          }
+          item.skinIntegrity = {
+            boneCount, maxBoneIndex, invalidInfluenceCount, unnormalizedVertexCount,
+            zeroWeightVertexCount, maxWeightSumError: +maxWeightSumError.toFixed(5)
+          };
+          if (invalidInfluenceCount) rigGeometryIssues.push({ mesh: item.name, issue: 'invalid-skin-influence-indices-or-weights', count: invalidInfluenceCount });
+          if (unnormalizedVertexCount) rigGeometryIssues.push({ mesh: item.name, issue: 'unnormalized-skin-weight-sums', count: unnormalizedVertexCount });
+          if (zeroWeightVertexCount) rigGeometryIssues.push({ mesh: item.name, issue: 'vertices-with-zero-skin-weight', count: zeroWeightVertexCount });
+        }
       }
     }
   });
