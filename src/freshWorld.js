@@ -4658,7 +4658,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
         else setPlayerAction('idle');
       }
-      playerMixer.update(dt);\n      updateRiggedWeaponPose(dt);
+      playerMixer.update(dt);
+      updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
