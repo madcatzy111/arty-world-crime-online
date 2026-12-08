@@ -177,6 +177,16 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
   let sourceBaseMaps = 0;
   let sourceNormalMaps = 0;
   let generatedRoughnessMaps = 0;
+  const surfaceMaterialCounts = { skin: 0, hair: 0, eyes: 0, fabric: 0, leather: 0, metal: 0, other: 0 };
+  let skinnedMeshes = 0, skeletonBones = 0, morphTargetMeshes = 0, morphTargetCount = 0;
+  const seenSkeletons = new Set();
+  root.traverse((node) => {
+    if (node.isSkinnedMesh && node.skeleton) {
+      skinnedMeshes++;
+      if (!seenSkeletons.has(node.skeleton)) { seenSkeletons.add(node.skeleton); skeletonBones = Math.max(skeletonBones, node.skeleton.bones?.length || 0); }
+    }
+    if (node.isMesh && node.morphTargetDictionary) { morphTargetMeshes++; morphTargetCount += Object.keys(node.morphTargetDictionary).length; }
+  });
   root.traverse((node) => {
     if (!node.isMesh || !node.material) return;
     const originals = Array.isArray(node.material) ? node.material : [node.material];
@@ -189,6 +199,8 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     const isSkin = !isHair && !isEye && (/skin|face|body|hand|arm|leg|neck/.test(materialLabel) || /skin|face|head|hand|arm|leg|neck/.test(nodeLabel));
     const isFabric = /jacket|coat|shirt|tee|pant|trouser|jean|hoodie|sleeve|cloth|fabric/.test(label);
     const isLeather = /leather|boot|shoe|belt|glove/.test(label);
+    const role = isMetal ? 'metal' : isEye ? 'eyes' : isHair ? 'hair' : isSkin ? 'skin' : isFabric ? 'fabric' : isLeather ? 'leather' : 'other';
+    surfaceMaterialCounts[role] += originals.length;
     node.material = originals.map((source) => {
       if (source?.map) sourceBaseMaps++;
       if (source?.normalMap) sourceNormalMaps++;
@@ -244,5 +256,5 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     node.castShadow = !mobile;
     node.receiveShadow = true;
   });
-  return { resolution: size, upgradedMaterials, sourceBaseMaps, sourceNormalMaps, generatedRoughnessMaps, proceduralFabricMaterials: fabricDetailCache.size ? 1 : 0, mobile };
+  return { resolution: size, upgradedMaterials, sourceBaseMaps, sourceNormalMaps, generatedRoughnessMaps, surfaceMaterialCounts, rig: { skinnedMeshes, skeletonBones }, morphTargets: { meshes: morphTargetMeshes, count: morphTargetCount }, proceduralFabricMaterials: fabricDetailCache.size ? 1 : 0, mobile };
 }
