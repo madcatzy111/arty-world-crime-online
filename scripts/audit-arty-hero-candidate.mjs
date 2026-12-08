@@ -7,7 +7,7 @@ if (data.toString('utf8', 0, 4) !== 'glTF') throw new Error('Invalid GLB magic h
 if (data.readUInt32LE(4) !== 2 || data.readUInt32LE(8) !== data.length) throw new Error('Invalid GLB version or declared length');
 const jsonLength = data.readUInt32LE(12);
 if (data.readUInt32LE(16) !== 0x4e4f534a) throw new Error('Missing GLB JSON chunk');
-const gltf = JSON.parse(data.toString('utf8', 20, 20 + jsonLength).replace(/\\0+$/g, '').trim());
+const gltf = JSON.parse(data.toString('utf8', 20, 20 + jsonLength).replace(/\0+$/g, '').trim());
 const nodes = gltf.nodes || [];
 const primitives = (gltf.meshes || []).flatMap(mesh => (mesh.primitives || []).map(p => p.attributes || {}));
 const skins = gltf.skins || [];
