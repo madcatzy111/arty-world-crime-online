@@ -2091,7 +2091,16 @@ function Game() {
       if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
       if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
     };
-    const onHeroWeaponChange=e=>{const weapon=e.detail?.weapon||'unarmed';playHeroAction(weapon!=='unarmed'?'draw':'holster',true);window.__artyHeroInspectWeapon?.(weapon);};
+    const onHeroWeaponChange=e=>{
+      const weapon=String(e.detail?.weapon||'unarmed');
+      // Unarmed is a return-to-neutral transition, not a holster action.
+      // Only request a draw/equip animation when an actual item is selected.
+      const action=weapon==='unarmed'?'idle':'draw';
+      const result=playHeroAction(action,weapon!=='unarmed');
+      window.__artyHeroWeaponState={weapon,transition:action,animation:result,updatedAt:performance.now()};
+      window.dispatchEvent(new CustomEvent('game-hero-weapon-state',{detail:window.__artyHeroWeaponState}));
+      window.__artyHeroInspectWeapon?.(weapon);
+    };
     const onHeroFire=()=>playHeroAction('fire',true);
     window.addEventListener('game-character-action',onHeroAction);
     window.addEventListener('game-play-animation',onHeroAction);
