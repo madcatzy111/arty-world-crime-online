@@ -40,11 +40,13 @@ export function createFreshWorld(host) {
     auto:mobile?(mobilePerformanceTier?0.88:1.18):1.8
   };
   let activeGraphicsMode=window.__artyGraphicsMode||'high';
-  const getGraphicsPixelRatio=()=>graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high;
+  const getGraphicsPixelRatio=()=>Math.min(graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high,mobile?1.45:2.5);
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04; // Preserve highlight detail while keeping a cinematic, less washed-out image.
+  renderer.toneMappingExposure = 1.07; // Slightly richer mid-tones while ACES protects sky and metal highlights.
+  renderer.info.autoReset = true;
+  renderer.sortObjects = true;
   // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
   const pmremGenerator=new THREE.PMREMGenerator(renderer);
   pmremGenerator.compileEquirectangularShader();
@@ -1980,18 +1982,26 @@ export function createFreshWorld(host) {
     if(profile==='fabric'||profile==='hair'){
       ctx.globalAlpha=profile==='hair'?.30:.19;ctx.strokeStyle=profile==='hair'?'#c5fff6':'#89939a';ctx.lineWidth=profile==='hair'?Math.max(1,size/420):Math.max(1,size/700);
       for(let i=-size;i<size*2;i+=profile==='hair'?Math.max(5,size/105):Math.max(4,size/170)){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+size*.32,size);ctx.stroke();}
-      if(profile==='fabric'){ctx.globalAlpha=.10;ctx.strokeStyle='#d7dce0';ctx.lineWidth=Math.max(1,size/900);for(let y=size*.18;y<size;y+=size*.22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();}}
+      if(profile==='fabric'){
+        ctx.globalAlpha=.14;ctx.strokeStyle='#d7dce0';ctx.lineWidth=Math.max(1,size/1050);
+        for(let y=0;y<size;y+=Math.max(3,size/260)){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y+size*.018);ctx.stroke();}
+        ctx.globalAlpha=.075;ctx.strokeStyle='#05080b';ctx.lineWidth=Math.max(1,size/850);
+        for(let x=0;x<size;x+=Math.max(4,size/190)){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x-size*.025,size);ctx.stroke();}
+      }
       ctx.globalAlpha=1;
     }else if(profile==='skin'){
-      ctx.fillStyle='rgba(88,47,35,.16)';for(let i=0;i<size*size/430;i++){const x=random()*size,y=random()*size,r=.35+random()*.7;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
-      ctx.fillStyle='rgba(255,224,198,.12)';for(let i=0;i<size*size/2100;i++){const x=random()*size,y=random()*size;ctx.fillRect(x,y,Math.max(1,size/700),Math.max(1,size/700));}
+      ctx.fillStyle='rgba(88,47,35,.13)';for(let i=0;i<size*size/280;i++){const x=random()*size,y=random()*size,r=.35+random()*1.05;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+      ctx.fillStyle='rgba(255,224,198,.14)';for(let i=0;i<size*size/1450;i++){const x=random()*size,y=random()*size;ctx.fillRect(x,y,Math.max(1,size/900),Math.max(1,size/900));}
+      ctx.globalAlpha=.12;ctx.strokeStyle='#805442';ctx.lineWidth=Math.max(1,size/900);for(let y=size*.12;y<size;y+=size*.19){ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(size*.3,y-size*.025,size*.7,y+size*.025,size,y);ctx.stroke();}ctx.globalAlpha=1;
     }else if(profile==='gold'){
       const gradient=ctx.createLinearGradient(0,0,size,size);gradient.addColorStop(0,'rgba(255,236,160,.42)');gradient.addColorStop(.48,'rgba(255,255,255,.04)');gradient.addColorStop(1,'rgba(78,47,10,.28)');ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);
     }
     const normal=document.createElement('canvas');normal.width=normal.height=size;
     const nctx=normal.getContext('2d');nctx.fillStyle='rgb(128,128,255)';nctx.fillRect(0,0,size,size);
-    nctx.globalAlpha=profile==='fabric'?.18:.11;nctx.strokeStyle='rgb(155,105,255)';nctx.lineWidth=1;
-    for(let i=0;i<size;i+=profile==='fabric'?5:11){nctx.beginPath();nctx.moveTo(i,0);nctx.lineTo(i+size*.12,size);nctx.stroke();}
+    nctx.globalAlpha=profile==='fabric'?.24:profile==='hair'?.18:profile==='skin'?.14:.11;nctx.strokeStyle='rgb(155,105,255)';nctx.lineWidth=1;
+    const normalStep=profile==='fabric'?Math.max(3,size/420):profile==='hair'?Math.max(4,size/300):Math.max(8,size/180);
+    for(let i=0;i<size;i+=normalStep){nctx.beginPath();nctx.moveTo(i,0);nctx.lineTo(i+size*(profile==='hair'?.035:.12),size);nctx.stroke();}
+    if(profile==='fabric'){nctx.globalAlpha=.12;nctx.strokeStyle='rgb(105,155,255)';for(let y=0;y<size;y+=normalStep){nctx.beginPath();nctx.moveTo(0,y);nctx.lineTo(size,y);nctx.stroke();}}
     nctx.globalAlpha=1;
     const rough=document.createElement('canvas');rough.width=rough.height=size;
     const rctx=rough.getContext('2d');rctx.fillStyle=profile==='gold'?'rgb(58,58,58)':profile==='skin'?'rgb(174,174,174)':profile==='hair'?'rgb(112,112,112)':'rgb(205,205,205)';rctx.fillRect(0,0,size,size);
@@ -2064,7 +2074,7 @@ export function createFreshWorld(host) {
             if(!material.normalMap)material.normalMap=maps.normalMap;
             if(!material.roughnessMap)material.roughnessMap=maps.roughnessMap;
             if(profile==='gold'&&!material.metalnessMap)material.metalnessMap=maps.metalnessMap;
-            material.normalScale.set(profile==='fabric'?.34:.2,profile==='fabric'?.34:.2);
+            material.normalScale.set(profile==='fabric'?.46:profile==='hair'?.28:profile==='skin'?.16:.22,profile==='fabric'?.46:profile==='hair'?.28:profile==='skin'?.16:.22);
           }
           if(isArtyHero){
           // Character surfaces are solid opaque layers. The torso coverage mask below removes the
@@ -2094,7 +2104,7 @@ export function createFreshWorld(host) {
             if('roughness' in material)material.roughness=.24;
           }else{
             if('metalness' in material)material.metalness=0;
-            if('roughness' in material)material.roughness=/black|pants|shoe/.test(label)?.82:.76;
+            if('roughness' in material)material.roughness=/pants|shoe|boot/.test(label)?.78:/black|jacket/.test(label)?.68:.74;
           }
           if(!material.userData.artyMicroSurface){
             const profile=surfaceProfile,amplitude=grain,scale=frequency;
