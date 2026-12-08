@@ -2321,11 +2321,19 @@ export function createFreshWorld(host) {
       });
       await Promise.all(workers);
       if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
-      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?actions[entry.key]:null;};
-      actions.idle=findAction([/idle.*relax/i,/idle/i]);
-      actions.walk=findAction([/walk.*forward/i,/walk/i]);
-      actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
-      actions.sprint=findAction([/run.*sprint/i,/sprint/i]);
+      const findAction=(patterns,exclude=[])=>{
+        // Respect pattern priority first, then manifest order. Exclusions stop a broad
+        // "walk" match from accidentally binding a backward, crouched or strafing clip.
+        for(const pattern of patterns){
+          const entry=libraryEntries.find(item=>pattern.test(item.name)&&!exclude.some(block=>block.test(item.name)));
+          if(entry)return actions[entry.key];
+        }
+        return null;
+      };
+      actions.idle=findAction([/idle.*relax/i,/idle/i],[/look.?around|sit|sleep/i]);
+      actions.walk=findAction([/walk.*forward/i,/forward.*walk/i,/walk/i],[/backward|backpedal|crouch|strafe|side.?step|run|sprint/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*forward/i,/sprint/i,/run/i],[/run.*back|backward|strafe/i]);
+      actions.sprint=findAction([/run.*sprint/i,/sprint/i],[/backward|strafe/i]);
       actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
       actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
       actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
