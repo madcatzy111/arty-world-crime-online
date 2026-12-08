@@ -2575,19 +2575,23 @@ function Game() {
             readyForCombat:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady,
             fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady&&faceMeshReady&&facialExpressionReady&&retargetWarmupReady
           };
+          // Keep progress math limited to actual pass/fail checks. Diagnostic
+          // arrays and bounds are reported separately and must never inflate
+          // the percentage merely because an object or array is truthy.
           readiness.checks={
-            rigReady,rigGeometryReady,
-            rigGeometryIssueCount:heroPbrReport.rig.geometryIssues?.length||0,
-            rigGeometryIssues:heroPbrReport.rig.geometryIssues||[],
-            rigMeshGeometry:heroPbrReport.rig.meshGeometry||[],
-            rigModelBounds:heroPbrReport.rig.modelBounds||null,
-            pbrReady:readiness.pbrReady,basicAnimationsReady,
+            rigReady,rigGeometryReady,pbrReady:readiness.pbrReady,basicAnimationsReady,
             firearmAnimationsReady,meleeAnimationsReady,weaponGripCalibrated:gripReady,
             faceMeshReady,facialExpressionReady,faceAccessoriesReady,retargetWarmupReady
           };
-          readiness.completedChecks=Object.values(readiness.checks).filter(Boolean).length;
+          readiness.diagnostics={
+            rigGeometryIssueCount:heroPbrReport.rig.geometryIssues?.length||0,
+            rigGeometryIssues:heroPbrReport.rig.geometryIssues||[],
+            rigMeshGeometry:heroPbrReport.rig.meshGeometry||[],
+            rigModelBounds:heroPbrReport.rig.modelBounds||null
+          };
+          readiness.completedChecks=Object.values(readiness.checks).filter(value=>value===true).length;
           readiness.totalChecks=Object.keys(readiness.checks).length;
-          readiness.completionPercent=Math.round(readiness.completedChecks/readiness.totalChecks*100);
+          readiness.completionPercent=readiness.totalChecks?Math.round(readiness.completedChecks/readiness.totalChecks*100):0;
           readiness.blockers=[];
           if(!rigReady)readiness.blockers.push('hero-rig-not-ready');
           if(!rigGeometryReady)readiness.blockers.push('hero-skinned-geometry-invalid');
