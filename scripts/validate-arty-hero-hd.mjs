@@ -1,5 +1,6 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
+import path from 'node:path';
 
 const file = process.argv[2] || 'public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb';
 const data = fs.readFileSync(file);
@@ -79,7 +80,7 @@ for (const [i, animation] of clips.entries()) {
 }
 
 const names = clips.map(a => a.name || '');
-const actionCoverage = Object.fromEntries([
+const nativeActionCoverage = Object.fromEntries([
   ['idle', /idle|stand|breath|relax/i], ['walk', /walk|locomotion/i],
   ['run', /run|sprint|jog/i], ['carry-walk', /walk.?carry|carry/i],
   ['sit-stand', /sit|stand.?up/i], ['jump', /jump|leap/i], ['land', /land|landing/i],
@@ -89,6 +90,34 @@ const actionCoverage = Object.fromEntries([
   ['eat', /eat|eating/i], ['drink', /drink|drinking/i], ['sleep', /sleep|lie.?down/i],
   ['smoke', /smoke|cigarette/i]
 ].map(([key, pattern]) => [key, names.some(name => pattern.test(name))]));
+
+const retargetActionFiles = {
+  jump: 'Jump_in_the_air', land: 'Jump_landing', hit: 'Hit_knockback',
+  melee: 'Punch_jab_left_2', crouch: 'Idle_crouching', sit: 'Idle_sitting',
+  carry: 'Walk_carrying', walkCrouched: 'Walk_crouched_forwards',
+  dodge: 'Dodge_roll', getup: 'Move_get_up_from_the_ground',
+  climb: 'Move_climb_up_1_m', pickup: 'Action_pick_up_from_a_table',
+  sitDown: 'Action_sit_down', standUp: 'Action_stand_up_from_sitting',
+  talk: 'Idle_talking', dance: 'Action_dance', interact: 'Action_interact',
+  block: 'Block_with_the_sword', swordAttack: 'Sword_slash', death: 'Death_fall_backwards'
+};
+const manifestPath = path.resolve(path.dirname(file), '../../animations/manifest.json');
+let animationManifest = null;
+try {
+  animationManifest = JSON.parse(fs.readFileSync(manifestPath, 'utf8'));
+} catch (error) {
+  errors.push(`Unable to read retarget animation manifest at ${manifestPath}: ${error.message}`);
+}
+const manifestNames = new Set((animationManifest?.files || []).map(entry => entry.name));
+const retargetLibraryCoverage = Object.fromEntries(
+  Object.entries(retargetActionFiles).map(([action, clip]) => [action, manifestNames.has(clip)])
+);
+const retargetLibraryCoverageCount = Object.values(retargetLibraryCoverage).filter(Boolean).length;
+if (retargetLibraryCoverageCount !== Object.keys(retargetActionFiles).length) {
+  const missing = Object.entries(retargetLibraryCoverage).filter(([, present]) => !present).map(([action]) => action);
+  errors.push(`Missing retarget animation assets for actions: ${missing.join(', ')}`);
+}
+
 const report = {
   file, bytes: data.length, meshCount: meshes.length, nodeCount: nodes.length,
   primitiveCount: primitives.length, materialCount: materials.length, textureCount: textures.length,
@@ -104,8 +133,10 @@ const report = {
   uvReady: uvMapped.length >= 5,
   pbrReady: materials.some(m => !!m.pbrMetallicRoughness?.baseColorTexture) && materials.some(m => !!m.normalTexture),
   animationReady: names.some(n => /idle|stand|breath/i.test(n)) && names.some(n => /walk|locomotion/i.test(n)),
-  actionCoverage,
-  actionCoverageCount: Object.values(actionCoverage).filter(Boolean).length,
+  nativeActionCoverage,
+  nativeActionCoverageCount: Object.values(nativeActionCoverage).filter(Boolean).length,
+  retargetLibraryCoverage,
+  retargetLibraryCoverageCount,
   structuralErrors: errors,
   warnings
 };
