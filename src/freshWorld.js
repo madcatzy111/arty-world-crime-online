@@ -2604,6 +2604,13 @@ export function createFreshWorld(host) {
       actions.reloadFast=findAction([/fast.*reload/i,/quick.*reload/i,/reload.*speed/i])||actions.reload;
       actions.drawFast=findAction([/quick.*draw/i,/fast.*draw/i,/draw.*weapon/i])||actions.draw;
       actions.meleeWeaponSwing=findAction([/sword.*slash/i,/melee.*swing/i,/knife.*slash/i,/weapon.*swing/i])||actions.batSwing||actions.punch;
+      // Keep combat input responsive when a specific clip is absent from the downloaded library.
+      actions.punch=actions.punch||actions.punchBoxing||actions.punchLeft||actions.punchRight||actions.meleeCombo;
+      actions.kick=actions.kick||actions.kickFront||actions.kickRoundhouse||actions.kickSide;
+      actions.shoot=actions.shoot||actions.shootMilitary||actions.shootDual||actions.aim;
+      actions.reload=actions.reload||actions.reloadFast||actions.draw;
+      actions.draw=actions.draw||actions.aim;
+      actions.holster=actions.holster||actions.idle;
       actions.throwObject=findAction([/throw.*object/i,/throw.*grenade/i,/overhand.*throw/i,/throw/i]);
       actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
