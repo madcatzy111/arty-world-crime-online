@@ -2486,8 +2486,11 @@ function Game() {
             if(morphNames.some(name=>/blink|smile|jaw|brow|mouth|eye/i.test(name)))facialExpressionReady=true;
           });
           const proceduralFaceDetailReady=!!(window.__artyHeroFace&&typeof window.__artyHeroFace.setExpression==='function');
-          const warmup=window.__artyHeroRetargetWarmup||{status:'not-started',loaded:[],failed:[]};
-          const retargetWarmupReady=warmup.status==='completed';
+          const warmup=window.__artyHeroRetargetWarmup||{status:'not-started',loaded:[],failed:[],required:[]};
+          const warmupRequired=warmup.required||[];
+          const warmupLoaded=new Set(warmup.loaded||[]);
+          const warmupMissing=warmupRequired.filter(action=>!warmupLoaded.has(action));
+          const retargetWarmupReady=warmup.status==='completed'&&warmupMissing.length===0&&(warmup.failed||[]).length===0;
           const readiness={
             modelReady:rigReady,
             pbrReady:Number(heroPbrReport.upgradedMaterials)>0&&Number(heroPbrReport.resolution)>0,
@@ -2508,7 +2511,7 @@ function Game() {
             retargetWarmupLoaded:warmup.loaded?.length||0,
             retargetWarmupFailed:warmup.failed?.length||0,
             retargetWarmupPercent:warmup.total?Math.round(((warmup.loaded?.length||0)/warmup.total)*100):0,
-            retargetWarmupMissing:(warmup.failed||[]).map(item=>({action:item.action,reason:item.reason})),
+            retargetWarmupMissing:[...(warmup.failed||[]).map(item=>({action:item.action,reason:item.reason})),...warmupMissing.filter(action=>!(warmup.failed||[]).some(item=>item.action===action)).map(action=>({action,reason:'required-action-not-loaded'}))],
             retargetWarmupReady,
             rightHandFound:!!weapons.rightHand,
             leftHandFound:!!weapons.leftHand,
@@ -2518,6 +2521,14 @@ function Game() {
             readyForCombat:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady,
             fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady&&faceMeshReady&&facialExpressionReady&&retargetWarmupReady
           };
+          readiness.checks={
+            rigReady,pbrReady:readiness.pbrReady,basicAnimationsReady,
+            firearmAnimationsReady,meleeAnimationsReady,weaponGripCalibrated:gripReady,
+            faceMeshReady,facialExpressionReady,retargetWarmupReady
+          };
+          readiness.completedChecks=Object.values(readiness.checks).filter(Boolean).length;
+          readiness.totalChecks=Object.keys(readiness.checks).length;
+          readiness.completionPercent=Math.round(readiness.completedChecks/readiness.totalChecks*100);
           readiness.blockers=[];
           if(!rigReady)readiness.blockers.push('hero-rig-not-ready');
           if(!basicAnimationsReady)readiness.blockers.push('idle-walk-run-animation-incomplete');
