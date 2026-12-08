@@ -224,6 +224,7 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
         if (skinIndex && skinWeight && skinIndex.count === skinWeight.count && skinIndex.itemSize >= 4 && skinWeight.itemSize >= 4) {
           const boneCount = node.skeleton?.bones?.length || 0;
           let invalidInfluenceCount = 0, unnormalizedVertexCount = 0, zeroWeightVertexCount = 0;
+          let nonIntegerBoneIndexCount = 0;
           let maxWeightSumError = 0, maxBoneIndex = 0;
           for (let vertex = 0; vertex < skinWeight.count; vertex++) {
             const indices = [skinIndex.getX(vertex), skinIndex.getY(vertex), skinIndex.getZ(vertex), skinIndex.getW(vertex)];
@@ -232,7 +233,10 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
             for (let influence = 0; influence < 4; influence++) {
               const index = indices[influence], weight = weights[influence];
               if (!Number.isFinite(index) || index < 0 || index >= boneCount) invalidInfluenceCount++;
-              else maxBoneIndex = Math.max(maxBoneIndex, index);
+              else {
+                if (!Number.isInteger(index)) { nonIntegerBoneIndexCount++; invalidInfluenceCount++; }
+                maxBoneIndex = Math.max(maxBoneIndex, index);
+              }
               if (!Number.isFinite(weight) || weight < -1e-5) invalidInfluenceCount++;
               else weightSum += weight;
             }
@@ -242,9 +246,10 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
             if (sumError > 0.025) unnormalizedVertexCount++;
           }
           item.skinIntegrity = {
-            boneCount, maxBoneIndex, invalidInfluenceCount, unnormalizedVertexCount,
+            boneCount, maxBoneIndex, invalidInfluenceCount, nonIntegerBoneIndexCount, unnormalizedVertexCount,
             zeroWeightVertexCount, maxWeightSumError: +maxWeightSumError.toFixed(5)
           };
+          if (nonIntegerBoneIndexCount) rigGeometryIssues.push({ mesh: item.name, issue: 'non-integer-skin-bone-indices', count: nonIntegerBoneIndexCount });
           if (invalidInfluenceCount) rigGeometryIssues.push({ mesh: item.name, issue: 'invalid-skin-influence-indices-or-weights', count: invalidInfluenceCount });
           if (unnormalizedVertexCount) rigGeometryIssues.push({ mesh: item.name, issue: 'unnormalized-skin-weight-sums', count: unnormalizedVertexCount });
           if (zeroWeightVertexCount) rigGeometryIssues.push({ mesh: item.name, issue: 'vertices-with-zero-skin-weight', count: zeroWeightVertexCount });
