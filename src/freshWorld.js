@@ -2181,19 +2181,31 @@ export function createFreshWorld(host) {
       ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:isRoot?13:18,limit:isRoot?.62:1.05});
     });
   }
-  function startPlayerRagdoll(impulseX=0,impulseZ=0){
+  function startPlayerRagdoll(impulseX=0,impulseZ=0,cause='damage'){
     if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
     autoWalkActive=false;
-    ragdollActive=true;ragdollTimer=1.45;ragdollRecover=0;
+    const impact=new THREE.Vector2(Number(impulseX)||0,Number(impulseZ)||0);
+    const impactStrength=THREE.MathUtils.clamp(impact.length()/12,0,1);
+    const facingX=Math.sin(playerYaw),facingZ=Math.cos(playerYaw);
+    const forwardImpact=impact.x*facingX+impact.y*facingZ;
+    const sideImpact=impact.x*facingZ-impact.y*facingX;
+    const crash=/crash|collision|eject/i.test(String(cause));
+    // A push from behind tips the hero forward; a frontal impact tips them backward.
+    const fallSign=Math.abs(forwardImpact)>.15?Math.sign(forwardImpact):((Math.random()>.5)?1:-1);
+    ragdollActive=true;ragdollTimer=crash?1.85:1.45;ragdollRecover=0;
     playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
-    ragdollRootVelocity.set(impulseZ*.075,-impulseX*.075);
-    ragdollRootRotation.set((Math.random()-.5)*.52,(Math.random()-.5)*.78);
+    ragdollRootVelocity.set(impact.y*.075,-impact.x*.075);
+    ragdollRootRotation.set(fallSign*(.42+impactStrength*.48),(sideImpact*.018)+((Math.random()-.5)*.16));
     for(const bone of ragdollBones){
       const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
-      bone.velocity.set((Math.random()-.5)*5,side*(1.2+Math.random()*2.2),(Math.random()-.5)*5);
+      const name=bone.name||'';
+      const arm=/arm|hand|shoulder/i.test(name),leg=/leg|thigh|calf|shin|foot/i.test(name);
+      const brace=arm?(1.8+impactStrength*1.4):leg?(1.0+impactStrength*.9):(.8+impactStrength*.7);
+      bone.velocity.set((Math.random()-.5)*2.6+impact.x*.018,side*brace,(Math.random()-.5)*2.6+impact.y*.018);
+      if(/spine|chest|hips|pelvis/i.test(name))bone.velocity.x+=fallSign*(.55+impactStrength*.8);
     }
-    isGrounded=true;jumpVelocity=0;jumpHeight=0;playerVelocity.set(0,0,0);
-    window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:true}}));
+    isGrounded=true;jumpVelocity=0;jumpHeight=0;playerVelocity.set(impact.x*.12,0,impact.y*.12);
+    window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:true,cause:String(cause),direction:fallSign>0?'forward':'backward',impact:impactStrength}}));
   }
   function updatePlayerRagdoll(dt){
     if(!ragdollActive&&ragdollRecover<=0)return false;
@@ -2275,7 +2287,7 @@ export function createFreshWorld(host) {
     window.__artyPlayerVitals={...current,health,maxHealth,lastHitBodyPart:bodyPart,lastDamageCause:String(detail.cause||'unknown')};
     addPlayerWound(bodyPart,severity);
     if(health<=0||severity>=.82){
-      startPlayerRagdoll(Number(detail.impulseX)||0,Number(detail.impulseZ)||0);
+      startPlayerRagdoll(Number(detail.impulseX)||0,Number(detail.impulseZ)||0,String(detail.cause||'damage'));
       window.dispatchEvent(new CustomEvent('game-player-knocked-down',{detail:{bodyPart,cause:detail.cause||'damage',health}}));
     }else if(!activeVehicle){
       const hitAction=bodyPart==='head'&&playerActions.hitReactHead?'hitReactHead':/Arm/.test(bodyPart)&&playerActions.hitReactArm?'hitReactArm':/Leg/.test(bodyPart)&&playerActions.hitReactLeg?'hitReactLeg':'hitReact';
