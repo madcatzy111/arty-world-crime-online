@@ -2457,7 +2457,17 @@ function Game() {
                 materials:materialList.map(material=>material?.name||'unnamed')});
             });
             const dimensions=[['x',size.x],['y',size.y],['z',size.z]].sort((a,b)=>b[1]-a[1]);
-            weaponModelDiagnostics[kind]={loaded:true,meshCount:meshes.length,
+            const positiveDimensions=dimensions.filter(([,value])=>Number.isFinite(value)&&value>1e-5);
+            const warnings=[];
+            if(meshes.length===0)warnings.push('no-renderable-meshes');
+            if(positiveDimensions.length<3)warnings.push('zero-or-degenerate-bounds-axis');
+            if(positiveDimensions.length===3&&dimensions[0][1]/Math.max(dimensions[2][1],1e-5)>80)warnings.push('extreme-model-aspect-ratio');
+            const vertexCount=meshes.reduce((sum,mesh)=>sum+mesh.vertices,0);
+            if(vertexCount===0)warnings.push('no-vertex-data');
+            const materialNames=[...new Set(meshes.flatMap(mesh=>mesh.materials))];
+            weaponModelDiagnostics[kind]={loaded:true,meshCount:meshes.length,vertexCount,
+              materialCount:materialNames.length,materialNames,
+              validation:{valid:meshes.length>0&&vertexCount>0&&positiveDimensions.length===3,warnings},
               bounds:{min:{x:+bounds.min.x.toFixed(4),y:+bounds.min.y.toFixed(4),z:+bounds.min.z.toFixed(4)},
                 max:{x:+bounds.max.x.toFixed(4),y:+bounds.max.y.toFixed(4),z:+bounds.max.z.toFixed(4)}},
               size:{x:+size.x.toFixed(4),y:+size.y.toFixed(4),z:+size.z.toFixed(4)},
