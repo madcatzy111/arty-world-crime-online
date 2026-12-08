@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
     branches: [main]
 
@@ -278,8 +278,8 @@ jobs:
               return json.loads(data[20:20+size].decode("utf-8").rstrip("\x00 "))
 
           def normalize(name):
-              name=re.sub(r"^(mixamorig[:_ -]?|armature[:_ -]?|root[:_ -]?)","",name,flags=re.I)
-              return re.sub(r"[^a-z0-9]","",name.lower())
+              return re.sub(r"mixamorig|armature|skeleton|rig","",name.lower()).replace("upleg","upperleg").replace("loleg","lowerleg")
+              # Match the runtime normalizer exactly: remove punctuation after known prefixes.
 
           def skin_bones(doc):
               nodes=doc.get("nodes",[])
