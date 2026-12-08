@@ -1954,15 +1954,19 @@ function Game() {
       const bonePatterns={
         hair:/head/i,head:/head/i,hat:/head/i,neck:/neck/i,
         chain:/spine|chest/i,
-        watch:/left.?wrist|left.?hand|wrist|hand/i,
-        ring:/right.?hand|right.?finger|hand|finger/i
+        // Side-specific patterns only: never fall back to an arbitrary hand/wrist,
+        // which could attach an accessory to the opposite arm on rigs with reordered bones.
+        watch:[/left.*(?:wrist|hand)/i,/(?:wrist|hand)[._ -]?l(?:eft)?$/i,/^l[._ -]?(?:wrist|hand)/i],
+        ring:[/right.*(?:hand|finger)/i,/(?:hand|finger)[._ -]?r(?:ight)?$/i,/^r[._ -]?(?:hand|finger)/i]
       };
       const bones=[];heroModel.traverse(o=>{if(o.isBone)bones.push(o);});
       heroModel.updateMatrixWorld(true);
       const meshes=[];heroLookGroup.traverse(o=>{if(o.isMesh)meshes.push(o);});
       meshes.forEach(mesh=>{
         const pattern=bonePatterns[mesh.userData.heroBoneSlot||'root'];
-        const bone=pattern?bones.find(b=>pattern.test(b.name)):null;
+        const bone=Array.isArray(pattern)
+          ?bones.find(b=>pattern.some(candidate=>candidate.test(b.name)))
+          :pattern?bones.find(b=>pattern.test(b.name)):null;
         if(bone){bone.attach(mesh);heroLookAttached.push(mesh);}
       });
     };
