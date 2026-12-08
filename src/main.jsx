@@ -1708,9 +1708,9 @@ function Game() {
       const raw=String(key||'').toLowerCase().trim();
       if(!raw)return {ok:false,requested:key||'',reason:'empty-action'};
       const aliases=[
-        ['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
+        ['walkCrouched',/^walk.?crouch/],['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
-        ['dodge',/dodge|roll/],['getup',/get.?up|stand.?up/],['walkCrouched',/walk.?crouch/],
+        ['dodge',/dodge|roll/],['getup',/get.?up|stand.?up/],
         ['draw',/draw|weapon.?draw|unholster|equip/],['aim',/aim|target|holding.?weapon/],['fire',/fire|shoot|attack.?range/],
         ['reload',/reload|magazine/],['holster',/holster|weapon.?store|unequip/],['hit',/hit|hurt|damage|flinch|stagger|react/],['melee',/punch|melee|kick|combat|attack.?melee/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
