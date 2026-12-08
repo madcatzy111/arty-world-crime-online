@@ -99,22 +99,6 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     const label = (node.name + ' ' + originals.map((m) => m?.name || '').join(' ')).toLowerCase();
     const isMetal = /metal|chrome|gold|watch|chain|ring|buckle/.test(label);
     const isSkin = /skin|face|body|head|hand|arm|leg/.test(label);
-    originals.forEach((source) => {
-      const material = source ? source.clone() : new THREE.MeshStandardMaterial();
-      if (source?.map) sourceBaseMaps++;
-      if (source?.normalMap) sourceNormalMaps++;
-      if (!source?.roughnessMap) generatedRoughnessMaps++;
-      material.map = upgradeTexture(source?.map, 'base', size, anisotropy);
-      material.normalMap = upgradeTexture(source?.normalMap, 'normal', size, anisotropy);
-      material.roughnessMap = upgradeTexture(source?.roughnessMap, 'roughness', size, anisotropy);
-      material.roughness = isMetal ? 0.3 : isSkin ? 0.72 : 0.82;
-      material.metalness = isMetal ? 0.72 : Math.min(material.metalness || 0, 0.08);
-      if (material.normalScale) material.normalScale.set(isSkin ? 0.28 : 0.48, isSkin ? 0.28 : 0.48);
-      material.envMapIntensity = mobile ? 0.72 : 1;
-      material.needsUpdate = true;
-      upgradedMaterials++;
-      return material;
-    });
     node.material = originals.map((source) => {
       const material = source ? source.clone() : new THREE.MeshStandardMaterial();
       const maps = {
