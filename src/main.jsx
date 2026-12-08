@@ -1567,7 +1567,9 @@ function Game() {
     const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x9aa2a4,.48,.35));bagHandle.visible=false;bagHandle.rotation.z=Math.PI;bagHandle.position.set(-.38,1.37,-.18);player.add(bagHandle);
     for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.045,.64,.055,4,.018),mat(0x292e33,.8));strap.visible=false;strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
     player.position.set(0,0,8);
-    addVehicleContactShadow(player,{length:.9,width:.62,opacity:mobileQuality?.2:.34});
+    const playerContactShadow=addVehicleContactShadow(player,{length:.9,width:.62,opacity:mobileQuality?.2:.34});
+    // Keep the hero's contact shadow on the ground plane instead of letting it rise with the jump.
+    scene.add(playerContactShadow);
 
     // Detailed Thai street motorcycle with visible engine, exhaust, suspension and road equipment.
     const motorcycle=new THREE.Group();
@@ -1679,7 +1681,7 @@ function Game() {
       const raw=String(key||'').toLowerCase();
       const aliases=[
         ['idle',/idle|stand|breath/],['walk',/walk|locomotion/],['run',/run|sprint/],
-        ['jump',/jump|land/],['ride',/ride|motorcycle|drive/],['crouch',/crouch|squat/],
+        ['jump',/^jump|jump[_ -]/],['land',/land|landing/],['ride',/ride|motorcycle|drive/],['crouch',/crouch|squat/],
         ['draw',/draw|weapon.?draw|unholster/],['aim',/aim|target/],['fire',/fire|shoot/],
         ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],['melee',/punch|melee|kick|combat/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/]
@@ -2030,7 +2032,7 @@ function Game() {
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
-        bind('jump',/jump|land/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
+        bind('jump',/^jump|jump[_ -]/i);bind('land',/land|landing/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
         bind('draw',/draw.?weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
         bind('reload',/reload/i);bind('holster',/holster|weapon.?store/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
@@ -2495,9 +2497,18 @@ function Game() {
       }
       if(missionDestination){const md=Math.hypot(player.position.x-missionDestination.x,player.position.z-missionDestination.z);markerRing.rotation.z+=dt*.8;markerBeam.material.opacity=.35+Math.sin(now*.004)*.13;if(md<16){missionDestination=null;missionMarker.visible=false;window.dispatchEvent(new Event('game-mission-arrived'));}}
       if(!drivingRef.current){
-        if(keys.jump&&isGrounded){keys.jump=false;isGrounded=false;jumpVelocity=7.4;}
-        if(!isGrounded){jumpVelocity-=19*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);if(player.position.y===0){jumpVelocity=0;isGrounded=true;}}
+        if(keys.jump&&isGrounded){keys.jump=false;isGrounded=false;jumpVelocity=7.4;playHeroAction('jump',true);}
+        if(!isGrounded){
+          jumpVelocity-=19*dt;player.position.y=Math.max(0,player.position.y+jumpVelocity*dt);
+          if(player.position.y===0){jumpVelocity=0;isGrounded=true;if(playerAnimation.actions.land)playHeroAction('land',true);}
+        }
       }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
+      // Ground contact shadow stays beneath the character and fades naturally while airborne.
+      if(playerContactShadow){
+        playerContactShadow.position.set(player.position.x,.018,player.position.z);
+        playerContactShadow.material.opacity=(mobileQuality?.2:.34)*THREE.MathUtils.clamp(1-player.position.y*.72,.12,1);
+        playerContactShadow.visible=!drivingRef.current;
+      }
       if(moving){animation+=dt*(keys.sprint||speed?13:8);}
       if(!drivingRef.current&&!heroModel){
         const gait=animation;
