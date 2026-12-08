@@ -327,7 +327,7 @@ jobs:
         run: npm run build
       - name: Validate Arty Bentley HD rig, UV and PBR source
         working-directory: source
-        run: node scripts/validate-arty-hero-hd.mjs public/assets/models/tevy/people/arty-hero-lod0.glb
+        run: node scripts/validate-arty-hero-hd.mjs public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb
       - name: Verify bundled 3D model files
         working-directory: source
         run: |
