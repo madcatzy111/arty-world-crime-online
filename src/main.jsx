@@ -1344,7 +1344,7 @@ function Game() {
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
-      car.position.set(x,0,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
+      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
     const policeVehicle=(x,z,rotation=0)=>{
@@ -1415,7 +1415,7 @@ function Game() {
         const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
         const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
       }
-      truck.position.set(x,0,z);truck.rotation.y=rotation;enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
+      truck.position.set(x,.06,z);truck.rotation.y=rotation;enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
@@ -1647,7 +1647,7 @@ function Game() {
     const tail=bikeAdd(new THREE.BoxGeometry(.24,.12,.1),new THREE.MeshStandardMaterial({color:0xe43b31,emissive:0x79100b,emissiveIntensity:.55}),0,1.12,-1.03);
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
-    motorcycle.position.set(2,0,8);scene.add(motorcycle);
+    motorcycle.position.set(2,.08,8);scene.add(motorcycle);
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
@@ -2769,7 +2769,7 @@ function Game() {
     });
     loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
       const model=prepareModel(gltf.scene,{length:2.25,width:.92});
-      motorcycle.clear();enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
+      motorcycle.clear();model.position.y=.08;enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(model);
         mixer.clipAction(gltf.animations[0]).play();modelMixers.push(mixer);
@@ -2953,8 +2953,8 @@ function Game() {
       if(drivingRef.current){
         window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
         drivingRef.current=false;
-        if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,0,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
-        else{carVelocity=0;player.visible=true;player.position.set(driveCar.position.x+2.1,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('ลงจากรถยนต์แล้ว');}
+        if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,.02,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
+        else{carVelocity=0;player.visible=true;player.position.set(driveCar.position.x+2.1,.02,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('ลงจากรถยนต์แล้ว');}
         return;
       }
       const bd=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z),cd=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z);
@@ -3065,7 +3065,7 @@ function Game() {
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
       const keys=input.current;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
-      const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
+      const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x; // Positive input consistently means right for touch, keyboard and vehicle steering.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
@@ -3078,14 +3078,14 @@ function Game() {
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
         const fuelEmpty=currentFuel()<=0,vehicleBroken=currentCondition()<=0;
-        const targetSpeed=(fuelEmpty||vehicleBroken)?0:(keys.back?-7:((keys.gas||keys.forward||keys.sprint||speedRef.current)?(activeVehicle==='bike'?19:27):0));
+        const targetSpeed=(fuelEmpty||vehicleBroken)?0:((keys.reverse||keys.back)?-(activeVehicle==='bike'?6:9):((keys.gas||keys.forward||keys.sprint||speedRef.current)?(activeVehicle==='bike'?19:27):0));
         if(fuelEmpty||vehicleBroken){bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,8,dt);carVelocity=THREE.MathUtils.damp(carVelocity,0,8,dt);}
         if(activeVehicle==='bike'){
           bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);if(keys.brake)bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
           bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
+          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,.08,12,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
@@ -3097,11 +3097,11 @@ function Game() {
           carSteer=THREE.MathUtils.damp(carSteer,side,5.5,dt);driveCar.rotation.y+=carSteer*dt*Math.min(1,Math.abs(carVelocity)*.12)*(carVelocity<0?-1:1);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
-          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
+          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,.06,12,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
-          player.position.set(driveCar.position.x,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
+          player.position.set(driveCar.position.x,.06,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
       }else{
@@ -3329,7 +3329,7 @@ renderer.render(scene,camera);
   return <main className="game-shell pc-console-ui">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(12px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(12px, env(safe-area-inset-bottom))",width:"clamp(190px, 24vw, 285px)",height:"clamp(132px, 19vh, 178px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
-    <div className="minimap-steering-controls">{driving&&<><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀</button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶</button></>}</div>
+    <div className="minimap-steering-controls" aria-label="ปุ่มควบคุมยานพาหนะ">{driving&&<><button className="dir-btn vehicle-forward" aria-label="เดินหน้า" onPointerDown={e=>pressMove("gas",e)} onPointerUp={e=>releaseMove("gas",e)} onPointerCancel={e=>releaseMove("gas",e)} onLostPointerCapture={e=>releaseMove("gas",e)}>▲<small>หน้า</small></button><button className="dir-btn vehicle-left" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀<small>ซ้าย</small></button><button className="dir-btn vehicle-brake" aria-label="เบรก" onPointerDown={e=>pressMove("brake",e)} onPointerUp={e=>releaseMove("brake",e)} onPointerCancel={e=>releaseMove("brake",e)} onLostPointerCapture={e=>releaseMove("brake",e)}>■<small>เบรก</small></button><button className="dir-btn vehicle-right" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶<small>ขวา</small></button><button className="dir-btn vehicle-reverse" aria-label="ถอยหลัง" onPointerDown={e=>pressMove("reverse",e)} onPointerUp={e=>releaseMove("reverse",e)} onPointerCancel={e=>releaseMove("reverse",e)} onLostPointerCapture={e=>releaseMove("reverse",e)}>▼<small>ถอย</small></button></>}</div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     {driving&&<div className="vehicle-condition-hud"><span>VEHICLE</span><b>{Math.round(vehicleCondition)}%</b><i><em style={{width:vehicleCondition+'%'}}/></i>{vehicleCondition<=25&&<small>ENGINE DAMAGE</small>}</div>}
     {driving&&<div className="vehicle-fuel-hud" aria-label={'Fuel '+Math.round(vehicleFuel.fuel)+' percent'}><span>FUEL</span><b>{Math.round(vehicleFuel.fuel)}%</b><i><em style={{width:vehicleFuel.fuel+'%'}}/></i>{vehicleFuel.fuel<=12&&<small>LOW FUEL</small>}</div>}
