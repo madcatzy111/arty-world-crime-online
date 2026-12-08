@@ -2534,6 +2534,8 @@ function Game() {
             if(morphNames.some(name=>/blink|smile|jaw|brow|mouth|eye/i.test(name)))facialExpressionReady=true;
           });
           const proceduralFaceDetailReady=!!(window.__artyHeroFace&&typeof window.__artyHeroFace.setExpression==='function');
+          const faceRigReport=window.__artyHeroFaceRigReport||{ready:false,attachedCount:0,unattached:['face-rig-report-not-created'],headBone:null};
+          const faceAccessoriesReady=faceRigReport.ready===true;
           const warmup=window.__artyHeroRetargetWarmup||{status:'not-started',loaded:[],failed:[],required:[]};
           const warmupRequired=warmup.required||[];
           const warmupLoaded=new Set(warmup.loaded||[]);
@@ -2551,6 +2553,10 @@ function Game() {
             faceMeshReady,
             facialExpressionReady,
             proceduralFaceDetailReady,
+            faceAccessoriesReady,
+            faceAccessoryAttachedCount:faceRigReport.attachedCount||0,
+            faceAccessoryUnattached:faceRigReport.unattached||[],
+            faceHeadBone:faceRigReport.headBone||null,
             faceGeometrySource:faceMeshReady?'source-glb':'procedural-details-only',
             facialExpressionSource:facialExpressionReady?'source-glb-morph-targets':proceduralFaceDetailReady?'procedural-runtime-details':'missing',
             faceSculptComplete:faceMeshReady&&facialExpressionReady,
@@ -2577,7 +2583,7 @@ function Game() {
             rigModelBounds:heroPbrReport.rig.modelBounds||null,
             pbrReady:readiness.pbrReady,basicAnimationsReady,
             firearmAnimationsReady,meleeAnimationsReady,weaponGripCalibrated:gripReady,
-            faceMeshReady,facialExpressionReady,retargetWarmupReady
+            faceMeshReady,facialExpressionReady,faceAccessoriesReady,retargetWarmupReady
           };
           readiness.completedChecks=Object.values(readiness.checks).filter(Boolean).length;
           readiness.totalChecks=Object.keys(readiness.checks).length;
@@ -2591,6 +2597,7 @@ function Game() {
           if(!gripReady)readiness.blockers.push('weapon-grip-not-calibrated');
           if(!faceMeshReady)readiness.blockers.push('source-face-mesh-missing');
           if(!facialExpressionReady)readiness.blockers.push('source-facial-morph-targets-missing');
+          if(!faceAccessoriesReady)readiness.blockers.push('procedural-face-accessories-not-attached-to-head-bone');
           if(!retargetWarmupReady)readiness.blockers.push('retarget-animation-warmup-incomplete');
           window.__artyHeroReadinessReport=readiness;
           window.dispatchEvent(new CustomEvent('game-hero-readiness-updated',{detail:readiness}));
