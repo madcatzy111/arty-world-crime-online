@@ -3639,16 +3639,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     group.rotation.set(0,Math.PI,Math.PI/2);
     equippedWeaponVisual=group;
     group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
+    const twoHandWeaponIds=['uzi','mini_uzi','mp5','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'];
+    const dualPistolIds=['colt','glock17','revolver38','eagle'];
     const publishAttachmentState=(visual,offhand)=>{
-      const leftHand=activeFireStyle==='dual'?resolveHandBone('left'):null;
+      const needsSupportHand=twoHandWeaponIds.includes(id);
+      const leftHand=(activeFireStyle==='dual'||needsSupportHand)?resolveHandBone('left'):null;
+      const offhandIsAttached=!!(offhand?.parent&&leftHand&&offhand.parent===leftHand);
       const state={
         weapon:id,
+        weaponClass:needsSupportHand?'two-hand-support':(dualPistolIds.includes(id)?'one-hand-pistol':'other'),
         style:activeFireStyle,
         mainHand:hand?.isBone?'right-hand-bone':'avatar-root-fallback',
         mainHandBone:hand?.name||null,
-        offhand:offhand?.parent&&leftHand&&offhand.parent===leftHand?'left-hand-bone':(activeFireStyle==='dual'?'left-hand-unavailable':'not-required'),
+        supportHand:needsSupportHand?(leftHand?'left-hand-bone-available':'left-hand-bone-unavailable'):'not-required',
+        supportHandBone:needsSupportHand?(leftHand?.name||null):null,
+        supportHandAttached:false,
+        supportHandStatus:needsSupportHand?(leftHand?'awaiting-authored-grip-transform':'missing-left-hand-bone'):'not-required',
+        offhand:offhandIsAttached?'left-hand-bone':(activeFireStyle==='dual'?'left-hand-unavailable':'not-required'),
         offhandBone:leftHand?.name||null,
-        offhandAttached:!!(offhand?.parent&&leftHand&&offhand.parent===leftHand),
+        offhandAttached:offhandIsAttached,
         model:visual?.name||group.name,
         timestamp:Date.now()
       };
@@ -3661,7 +3670,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         equippedOffhandVisual.parent?.remove(equippedOffhandVisual);
         equippedOffhandVisual=null;
       }
-      if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id)){
+      if(activeFireStyle!=='dual'||!dualPistolIds.includes(id)){
         publishAttachmentState(visual,null);
         return;
       }
