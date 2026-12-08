@@ -1749,7 +1749,7 @@ function Game() {
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
-    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options};
@@ -1789,11 +1789,7 @@ function Game() {
         const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052,0,.8,'head');
         stubble.scale.set(1.15,.72,.62);stubble.position.set(0,1.535,.145);
       }
-      if(heroLookOptions.backpack){
-        const bag=accessory(new RoundedBoxGeometry(.31,.39,.16,7,.055),0x15191e,.12,.76,'backpack');
-        bag.position.set(0,1.04,-.19);bag.rotation.x=-.06;
-        for(const x of [-.13,.13]){const strap=accessory(new RoundedBoxGeometry(.035,.48,.035,4,.012),0x292f35,0,.55,'backpack');strap.position.set(x,1.16,-.105);strap.rotation.z=x*.18;}
-      }
+      // Backpack intentionally removed from the default hero silhouette; no bag or shoulder straps are generated.
       if(heroLookOptions.hat){
         const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832,0,.6,'hat');
         cap.scale.set(1.1,.62,1.06);cap.position.set(0,1.79,0);
@@ -2005,7 +2001,7 @@ function Game() {
         previewRotate:(degrees=45)=>{if(!heroModel)return {ok:false,reason:'hero-not-loaded'};const amount=THREE.MathUtils.degToRad(THREE.MathUtils.clamp(Number(degrees)||0,-180,180));heroModel.rotation.y+=amount;return {ok:true,rotation:heroModel.rotation.y};},
         previewReset:()=>{if(!heroModel)return {ok:false,reason:'hero-not-loaded'};heroModel.rotation.y=0;return {ok:true};},
         save:saveWardrobe,load:loadWardrobe,list:listWardrobes,remove:removeWardrobe,
-        reset:()=>{applyHeroLook({hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true});Object.keys(currentBodyShape).forEach(key=>delete currentBodyShape[key]);morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});try{localStorage.removeItem(wardrobeStorageKey);}catch{}return {ok:true,options:{...heroLookOptions}};}
+        reset:()=>{applyHeroLook({hair:'mint-swept',beard:true,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true});Object.keys(currentBodyShape).forEach(key=>delete currentBodyShape[key]);morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});try{localStorage.removeItem(wardrobeStorageKey);}catch{}return {ok:true,options:{...heroLookOptions}};}
       };
       try{
         const saved=JSON.parse(localStorage.getItem(wardrobeStorageKey)||'null');
@@ -2558,10 +2554,10 @@ function Game() {
         p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.62:.32):0);
         p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
       });
-      cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:7.8, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
-      const cameraYaw=yaw;
-      const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
+      cameraTarget.set(player.position.x,drivingRef.current?1.65:1.12,player.position.z);
+      const distance=builderTopDown?builderCameraHeight:6.25, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const cameraYaw=yaw+.38;
+      const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+1.55+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
       const lookTarget=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget;
       if(debug3d){
