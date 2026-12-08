@@ -2263,6 +2263,24 @@ function Game() {
           attachmentReady:!!resolveGripBone(rightHandPatterns),
           attachmentMode:'diagnostic-only-until-grip-axis-calibrated'
         };
+        const gripBoneTransform=name=>{
+          if(!name)return null;
+          const bone=heroModel.getObjectByName(name);
+          if(!bone)return {name,found:false};
+          heroModel.updateMatrixWorld(true);
+          const position=bone.getWorldPosition(new THREE.Vector3());
+          const rotation=bone.getWorldQuaternion(new THREE.Quaternion());
+          const axis=vector=>vector.applyQuaternion(rotation);
+          const right=axis(new THREE.Vector3(1,0,0));
+          const up=axis(new THREE.Vector3(0,1,0));
+          const forward=axis(new THREE.Vector3(0,0,1));
+          const round=v=>({x:+v.x.toFixed(4),y:+v.y.toFixed(4),z:+v.z.toFixed(4)});
+          return {name,found:true,position:round(position),worldAxes:{right:round(right),up:round(up),forward:round(forward)}};
+        };
+        weaponGripRig.handTransforms={
+          right:gripBoneTransform(weaponGripRig.rightHand),
+          left:gripBoneTransform(weaponGripRig.leftHand)
+        };
         const weaponAssetCatalog={
           pistol:'assets/models/weapons/pistol.glb',revolver:'assets/models/weapons/revolver.glb',
           smg:'assets/models/weapons/submachinegun.glb',uzi:'assets/models/weapons/uzi.glb',
