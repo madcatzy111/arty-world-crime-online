@@ -1698,3 +1698,21 @@ transform:rotate(-9deg);opacity:.96}
 .gta-action-weapon-select span{font-size:24px!important;color:#f3dfaa!important}
 .gta-action-weapon-select small{font-size:8px!important;letter-spacing:.7px}
 @media(max-width:760px){.weapon-wheel-quick{width:min(88vw,420px)!important;padding:18px!important}.weapon-wheel-quick .weapon-slot small{font-size:7px!important}.weapon-wheel-quick .weapon-wheel-close{width:32px;height:32px}}
+
+
+/* Console-style radial weapon selector: clear silhouettes and a centered weapon readout. */
+.weapon-wheel-quick{isolation:isolate;backdrop-filter:blur(18px) saturate(1.18)!important}
+.weapon-wheel-quick:before{content:"";position:absolute;inset:7%;border:1px solid #ffffff24;border-radius:50%;pointer-events:none;box-shadow:inset 0 0 30px #0008}
+.weapon-wheel-quick .weapon-wheel-center{position:relative!important;z-index:2;gap:6px!important;padding:10px!important}
+.weapon-wheel-quick .weapon-wheel-center:after{content:"SELECT WEAPON";font-size:7px;letter-spacing:1.5px;color:#d7c89d;opacity:.86}
+.weapon-wheel-quick .weapon-slot{z-index:1;transition:transform .14s ease,box-shadow .14s ease,background .14s ease;outline:none}
+.weapon-wheel-quick .weapon-slot:focus-visible{outline:3px solid #fff;outline-offset:3px}
+.weapon-wheel-quick .weapon-slot.selected{transform:scale(1.09)!important;box-shadow:0 0 0 3px #f2d79a66,0 0 28px #f2d79acc!important}
+.weapon-wheel-quick .weapon-slot .weapon-wheel-model{display:grid;place-items:center}
+.weapon-wheel-quick .weapon-slot .weapon-glyph{filter:drop-shadow(0 3px 3px #0009)}
+.weapon-wheel-quick .weapon-wheel-close{z-index:4;background:#1b252c;border:1px solid #f1e2b5;color:#f7f0dc}
+.weapon-wheel-quick .weapon-slot em{color:#4d3c20;font-weight:900}
+@media(hover:hover){.weapon-wheel-quick .weapon-slot:hover{transform:scale(1.07);box-shadow:0 0 22px #ffffff88}}
+.weapon-wheel-quick .weapon-wheel-center b{font-size:clamp(10px,2vw,15px)!important;letter-spacing:.08em}
+.gta-action-weapon-select{border-color:#e0c989!important;background:linear-gradient(145deg,#6d5930,#171d20)!important}
+.gta-action-weapon-select:active,.gta-action-bag:active{transform:translateY(1px) scale(.96)}
