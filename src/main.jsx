@@ -1982,9 +1982,17 @@ function Game() {
         const outlier=maxDimension>Math.max(heroWorldSize.x,heroWorldSize.y,heroWorldSize.z)*.78
           ||Math.abs(center.x)>heroWorldSize.x*.72||Math.abs(center.z)>heroWorldSize.z*.72
           ||center.y<heroWorldBounds.min.y-.08||center.y>heroWorldBounds.max.y+.08;
-        meshGeometryAudit.push({name:node.name||'unnamed',skinned:hasSkin,skinAttributes:hasWeights,vertices:positionCount,
+        const meshName=String(node.name||'unnamed');
+        const materialNames=(Array.isArray(node.material)?node.material:[node.material]).map(mat=>String(mat?.name||'')).join(' ');
+        const semanticLabel=(meshName+' '+materialNames).toLowerCase();
+        const helperCandidate=/(^|[_ .-])(helper|collision|collider|proxy|placeholder|debug|temp|template|rig.?guide|control.?shape)([_ .-]|$)/i.test(semanticLabel);
+        const bodyPartCandidate=/head|face|hair|eye|brow|teeth|tongue|neck|torso|chest|body|spine|arm|hand|finger|leg|foot|shoe|boot|jacket|coat|shirt|sleeve|pant|trouser|belt|watch|chain|ring|accessory/i.test(semanticLabel);
+        const artifactCandidate=helperCandidate||empty||nonFinitePositions>0||invalidSkinWeights>0||invalidJointIndices>0||(outlier&&!bodyPartCandidate);
+        meshGeometryAudit.push({name:meshName,materials:materialNames,skinned:hasSkin,skinAttributes:hasWeights,vertices:positionCount,
           bounds:{x:+dims.x.toFixed(3),y:+dims.y.toFixed(3),z:+dims.z.toFixed(3)},
           center:{x:+center.x.toFixed(3),y:+center.y.toFixed(3),z:+center.z.toFixed(3)},
+          semanticRole:helperCandidate?'authoring-helper':bodyPartCandidate?'character-part':'unclassified',
+          helperCandidate,bodyPartCandidate,artifactCandidate,
           outlier,empty:positionCount<3,nonFinitePositions,invalidSkinWeights,zeroWeightVertices,invalidJointIndices});
       });
       const geometryAuditSummary={
@@ -1993,6 +2001,10 @@ function Game() {
         unweightedSkinnedMeshes:meshGeometryAudit.filter(x=>x.skinned&&!x.skinAttributes).map(x=>x.name),
         vertexDataIssues:meshGeometryAudit.filter(x=>x.nonFinitePositions||x.invalidSkinWeights||x.zeroWeightVertices||x.invalidJointIndices),
         outlierMeshes:meshGeometryAudit.filter(x=>x.outlier||x.empty),
+        helperCandidates:meshGeometryAudit.filter(x=>x.helperCandidate).map(x=>x.name),
+        characterPartCandidates:meshGeometryAudit.filter(x=>x.bodyPartCandidate).map(x=>x.name),
+        artifactCandidates:meshGeometryAudit.filter(x=>x.artifactCandidate).map(x=>({name:x.name,reason:x.helperCandidate?'helper-name':x.empty?'empty-geometry':x.nonFinitePositions?'non-finite-position':x.invalidSkinWeights?'invalid-skin-weight':x.invalidJointIndices?'invalid-joint-index':'unclassified-outlier'})),
+        automaticMeshDeletion:false,
         meshDetails:meshGeometryAudit
       };
       const seenMaterials=new Set(),seenBones=new Set();
