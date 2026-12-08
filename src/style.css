@@ -1727,3 +1727,27 @@ transform:rotate(-9deg);opacity:.96}
   .vehicle-fuel-hud{right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-width:88px;padding:6px 8px}
   .fuel-refill-button{right:max(12px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 68px));}
 }
+
+
+.vehicle-condition-hud{
+  position:fixed;right:max(84px,calc(env(safe-area-inset-right) + 84px));top:max(116px,calc(env(safe-area-inset-top) + 116px));
+  z-index:74;display:grid;grid-template-columns:auto auto;align-items:center;gap:3px 10px;min-width:108px;
+  padding:8px 11px;border:1px solid rgba(255,255,255,.18);border-radius:7px;
+  background:linear-gradient(180deg,rgba(13,19,24,.88),rgba(4,8,12,.78));color:#f3f5f6;
+  box-shadow:0 5px 18px rgba(0,0,0,.3);font:700 11px/1.1 system-ui,sans-serif;letter-spacing:.1em;pointer-events:none
+}
+.vehicle-condition-hud span{color:#aebbc2;font-size:9px}
+.vehicle-condition-hud b{text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+.vehicle-condition-hud>i{grid-column:1/-1;height:5px;overflow:hidden;border-radius:8px;background:rgba(255,255,255,.16)}
+.vehicle-condition-hud>i>em{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#e45c38,#e9bd4c,#66c78a);transition:width .25s}
+.vehicle-condition-hud small{grid-column:1/-1;color:#ff927f;font-size:9px;letter-spacing:.08em}
+.vehicle-repair-button{
+  position:fixed;right:max(84px,calc(env(safe-area-inset-right) + 84px));top:max(116px,calc(env(safe-area-inset-top) + 116px));
+  z-index:76;transform:translateY(44px);padding:9px 13px;border:1px solid rgba(145,205,255,.5);border-radius:7px;
+  background:linear-gradient(180deg,#315f80,#1d3e58);color:#eef8ff;font-weight:800;font-size:12px;box-shadow:0 4px 14px rgba(0,0,0,.3)
+}
+.vehicle-repair-button:disabled{opacity:.5}
+@media(max-width:700px){
+  .vehicle-condition-hud{right:max(12px,env(safe-area-inset-right));top:max(122px,calc(env(safe-area-inset-top) + 122px));min-width:88px;padding:6px 8px}
+  .vehicle-repair-button{right:max(12px,env(safe-area-inset-right));top:max(122px,calc(env(safe-area-inset-top) + 122px));}
+}
