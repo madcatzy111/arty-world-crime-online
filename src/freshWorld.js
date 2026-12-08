@@ -3640,9 +3640,22 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     equippedWeaponVisual=group;
     group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
     const attachDualVisual=visual=>{
+      // The placeholder is equipped immediately, then replaced asynchronously by the
+      // matching CC0 GLB. Remove its offhand clone before attaching the final visual,
+      // otherwise dual-wield mode leaves two pistols on the left hand.
+      if(equippedOffhandVisual){
+        equippedOffhandVisual.parent?.remove(equippedOffhandVisual);
+        equippedOffhandVisual=null;
+      }
       if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id))return;
       const left=resolveHandBone('left');
-      if(left){equippedOffhandVisual=visual.clone(true);equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;left.add(equippedOffhandVisual);equippedOffhandVisual.position.set(0,0,0);equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);}
+      if(left){
+        equippedOffhandVisual=visual.clone(true);
+        equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;
+        left.add(equippedOffhandVisual);
+        equippedOffhandVisual.position.set(0,0,0);
+        equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);
+      }
     };
     attachDualVisual(group);
     // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
