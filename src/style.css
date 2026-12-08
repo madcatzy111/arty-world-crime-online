@@ -1937,3 +1937,13 @@ transform:rotate(-9deg);opacity:.96}
  .gta-quick-access-btn small{font-size:6px}
  .minimap-gta{z-index:24!important}
 }
+
+/* 2026-12 mobile HUD recovery: keep inventory and weapon access clear of the action pad. */
+.gta-quick-access{position:fixed!important;z-index:90!important;right:max(14px,env(safe-area-inset-right))!important;left:auto!important;top:auto!important;bottom:calc(max(16px,env(safe-area-inset-bottom)) + 190px)!important;display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
+.gta-quick-access-btn{position:relative!important;z-index:91!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important;}
+.gta-top-right{z-index:42!important;max-width:min(72vw,360px);}
+.gta-wanted-stack{max-width:132px;}
+.gta-wanted-stack .wanted-heat-label,.gta-wanted-stack .wanted-heat-track{display:flex;}
+.minimap-gta{z-index:74!important;isolation:isolate;}
+.minimap-gta .district-minimap-svg{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;opacity:1!important;visibility:visible!important;}
+@media(max-width:640px){.gta-quick-access{bottom:calc(max(16px,env(safe-area-inset-bottom)) + 190px)!important;right:max(12px,env(safe-area-inset-right))!important;}.gta-quick-access-btn{width:48px;height:48px;min-width:48px;}}
