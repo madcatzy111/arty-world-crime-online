@@ -1873,7 +1873,7 @@ function Game() {
       console.info('[ArtyWorld] Arty Bentley PBR texture upgrade',heroPbrReport);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
-      heroModel=model;player.add(heroModel);addVehicleContactShadow(heroModel,{length:.9,width:.62,opacity:mobileQuality?.2:.34});applyHeroLook(window.__artyProfile?.avatarParts||{});
+      heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
@@ -1889,7 +1889,7 @@ function Game() {
         switchPlayerAnimation('idle',{force:true});
       }
       // Hide only after the validated skinned model is attached.
-      player.children.forEach(child=>{if(child!==heroModel)child.visible=false;});
+      player.children.forEach(child=>{if(child!==heroModel&&child.name!=='ArtyVehicleContactShadow')child.visible=false;});
       window.__artyHeroModel=heroModel;
       window.__artyHeroActions={play:playHeroAction,model:heroModel};
       console.info('[ArtyWorld] Arty Bentley rigged GLB base ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
