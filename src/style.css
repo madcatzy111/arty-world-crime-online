@@ -1774,3 +1774,62 @@ transform:rotate(-9deg);opacity:.96}
 .minimap-steering-controls .player-turn-left{grid-column:2;grid-row:1}
 .minimap-steering-controls .player-turn-right{grid-column:4;grid-row:1}
 @media(orientation:portrait){.minimap-steering-controls .player-turn-left{grid-column:1;grid-row:2}.minimap-steering-controls .player-turn-right{grid-column:3;grid-row:2}}
+
+
+/* ArtyWorld Crime • Liquid-glass HUD / modern open-world pause interface */
+.gta-top-right{gap:8px!important;align-items:flex-end!important}
+.gta-top-right .weapon-hud-icon-only,.gta-top-right .weapon-current-label,.weapon-cash-hud,.survival-circle,.gta-wanted-stack{
+  background:linear-gradient(145deg,rgba(18,29,39,.78),rgba(5,12,19,.58))!important;
+  border:1px solid rgba(207,235,246,.24)!important;
+  box-shadow:0 10px 30px rgba(0,0,0,.28),inset 0 1px rgba(255,255,255,.18)!important;
+  -webkit-backdrop-filter:blur(18px) saturate(145%);backdrop-filter:blur(18px) saturate(145%);
+}
+.gta-top-right .weapon-hud-icon-only{border-radius:15px!important;width:74px!important;min-height:64px!important;padding:7px!important}
+.gta-top-right .weapon-current-label{border-radius:12px!important;padding:7px 11px!important;color:#f4fbff!important}
+.weapon-cash-hud{border-radius:10px!important;padding:5px 10px!important;color:#dff8e9!important}
+.survival-circles{display:flex;gap:6px!important;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.survival-circle{position:relative!important;width:42px!important;height:42px!important;border-radius:50%!important;display:grid!important;place-items:center!important;overflow:hidden!important;color:#f4fbff!important}
+.survival-circle i{position:absolute!important;inset:3px!important;border-radius:50%!important;opacity:.42!important;z-index:0!important}
+.survival-circle span,.survival-circle b{position:relative;z-index:1;text-shadow:0 2px 5px #000}
+.survival-circle span{font-size:13px!important}.survival-circle b{font-size:9px!important}
+.survival-circle.stable{opacity:.88;border-color:rgba(190,232,220,.2)!important}
+.survival-circle.critical{border-color:#ff6674!important;box-shadow:0 0 18px #ff405566!important;animation:aw-vital-pulse 1.4s ease-in-out infinite}
+@keyframes aw-vital-pulse{50%{filter:brightness(1.35);transform:scale(1.035)}}
+.gta-wanted-stack{border-radius:12px!important;padding:7px 10px!important;min-width:112px!important;gap:4px!important}
+.wanted-heat-label{display:flex;justify-content:space-between;gap:10px;width:100%;font-size:8px;color:#e8edf0;letter-spacing:.4px}
+.wanted-heat-label b{font-variant-numeric:tabular-nums;color:#ffd7a0}
+.wanted-heat-track{width:100%;height:5px!important;border-radius:9px!important;background:#ffffff24!important;overflow:hidden}
+.wanted-heat-track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffbf55,#ff6b4e,#f43c5e)!important;box-shadow:0 0 10px #ff5b5688}
+.gta-wanted-stars i.wanted-lit{color:#ffd36c!important;text-shadow:0 0 9px #ffb94c,0 2px 4px #000!important}
+.minimap-gta{border-radius:15px!important;border:1px solid rgba(218,240,248,.58)!important;box-shadow:0 12px 30px #0008,inset 0 1px #ffffff55!important;overflow:hidden!important}
+.minimap-gta:after{border-radius:14px;background:linear-gradient(135deg,#d7f4ff18,transparent 38%,#06121b48)!important}
+.minimap-north,.minimap-distance{font-weight:800;letter-spacing:1px}
+.weapon-radial-wheel{border:1px solid rgba(220,246,255,.58)!important;background:radial-gradient(circle at 50% 48%,rgba(108,151,171,.26) 0 20%,rgba(18,34,47,.78) 21% 57%,rgba(5,13,22,.86) 58% 100%)!important;box-shadow:0 24px 90px #000b,inset 0 0 50px #b9eaff14!important;-webkit-backdrop-filter:blur(24px) saturate(155%);backdrop-filter:blur(24px) saturate(155%)}
+.weapon-radial-wheel:before,.weapon-radial-wheel:after{border-color:#d7f3ff36!important;box-shadow:inset 0 0 28px #a8e5ff0b}
+.weapon-radial-center{width:37%!important;padding:12px;border:1px solid #d8f2ff2c;border-radius:50%;background:radial-gradient(circle,#1d3546b8,#08131cc9);box-shadow:0 0 35px #8ddfff20,inset 0 1px #fff3}
+.weapon-radial-slot{border:1px solid #d9f2ff50!important;border-radius:18px!important;background:linear-gradient(145deg,#d9f5ff2a,#0c1a27c9)!important;box-shadow:0 8px 24px #0007,inset 0 1px #ffffff30!important;-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.weapon-radial-slot.selected{border:2px solid #baf1ff!important;background:linear-gradient(145deg,#a5e7f0a8,#315e75db)!important;box-shadow:0 0 30px #72dcff9c,inset 0 1px #fff!important}
+.weapon-radial-slot b,.weapon-radial-slot small{color:#f3fbff!important;text-shadow:0 2px 5px #000}
+.weapon-radial-close{border:1px solid #d8f3ff88!important;background:#102332e8!important;box-shadow:0 4px 14px #0008}
+.gta-pause-fullscreen{border:1px solid #c6e8f04d!important;border-radius:18px!important;background:linear-gradient(145deg,rgba(12,23,33,.94),rgba(6,12,21,.91))!important;box-shadow:0 28px 100px #000c,inset 0 1px #ffffff26!important;-webkit-backdrop-filter:blur(26px) saturate(135%);backdrop-filter:blur(26px) saturate(135%)}
+.gta-pause-fullscreen>header{background:linear-gradient(100deg,#102c3beF,#1a2635eF 52%,#39264beF)!important;border-bottom:1px solid #d8f3ff25!important}
+.gta-pause-fullscreen>header h2{font-weight:1000!important;letter-spacing:1.5px!important;text-shadow:0 2px 14px #8bdcff22}
+.gta-pause-fullscreen .pause-profile-strip{background:linear-gradient(90deg,#c9f1ff12,#ffffff05)!important;border-bottom:1px solid #d8f3ff20!important}
+.gta-pause-fullscreen .pause-avatar{border:1px solid #c9f0ff88!important;background:linear-gradient(145deg,#8ddcf044,#213c50)!important;box-shadow:0 0 20px #70d8ff22}
+.gta-pause-fullscreen .pause-menu-tabs{background:#07121bd9!important;border-bottom:1px solid #ccefff33!important}
+.gta-pause-fullscreen .pause-menu-tabs button{color:#b8cbd4!important;border-right:1px solid #d8f3ff12!important;letter-spacing:1.2px!important}
+.gta-pause-fullscreen .pause-menu-tabs button.active{color:#07131c!important;background:linear-gradient(120deg,#b8efff,#d9f6ef)!important;box-shadow:inset 0 -3px #6ac9e7,0 0 22px #7adfff28!important}
+.gta-pause-fullscreen .panel-content,.gta-pause-fullscreen .panel-grid{color:#e9f4f8}
+.gta-pause-fullscreen .panel-content .info-card,.gta-pause-fullscreen .stats-profile-banner,.gta-pause-fullscreen .stats-facts>div,.gta-pause-fullscreen .survival-stats-grid>div{
+  border:1px solid #c9efff24!important;border-radius:13px!important;background:linear-gradient(145deg,#d9f4ff12,#06121b88)!important;box-shadow:inset 0 1px #ffffff12!important
+}
+.gta-pause-fullscreen .panel-grid button,.gta-pause-fullscreen .survival-consumables button{border:1px solid #c6edff3b!important;border-radius:12px!important;background:linear-gradient(145deg,#c9f1ff20,#0b1824e8)!important;color:#edfaff!important;box-shadow:0 8px 22px #0003,inset 0 1px #ffffff20!important}
+.gta-pause-fullscreen .district-map-viewport,.gta-pause-fullscreen .district-map-large{border:1px solid #bfeaff55!important;border-radius:14px!important;box-shadow:0 12px 32px #0005,inset 0 1px #ffffff22!important}
+@media(max-width:760px){
+ .gta-top-right{max-width:58vw!important;gap:5px!important}
+ .survival-circles{gap:4px!important;max-width:58vw}
+ .survival-circle{width:35px!important;height:35px!important}
+ .gta-wanted-stack{min-width:96px!important;padding:5px 7px!important}
+ .weapon-radial-slot{border-radius:12px!important}
+ .gta-pause-fullscreen{border-radius:12px!important}
+}
