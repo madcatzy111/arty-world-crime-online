@@ -254,6 +254,34 @@ jobs:
           assert d[:4] == b"glTF" and struct.unpack_from("<I",d,4)[0] == 2 and struct.unpack_from("<I",d,8)[0] == len(d), "Invalid runtime hero GLB"
           print(f"Active Arty Bentley runtime model wired: {len(d)} bytes")
           PY
+          # Compare the hero skeleton with the CC0 action library before retargeting
+          # extra gameplay clips; never assume two humanoid rigs are compatible.
+          python3 - <<'PY'
+          import json,struct
+          from pathlib import Path
+          def read_gltf(path):
+              data=path.read_bytes()
+              size=struct.unpack_from("<I",data,12)[0]
+              return json.loads(data[20:20+size].decode("utf-8").rstrip("\\x00 "))
+          hero=read_gltf(Path("source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb"))
+          def joint_names(doc):
+              nodes=doc.get("nodes",[])
+              names=[]
+              for skin in doc.get("skins",[]):
+                  names.extend(nodes[i].get("name",f"node-{i}") for i in skin.get("joints",[]) if i<len(nodes))
+              return list(dict.fromkeys(names))
+          hero_names=joint_names(hero)
+          print(f"Hero skeleton: {len(hero_names)} unique joint names")
+          anim_root=Path("source/public/assets/animations/cc0")
+          for stem in ("KinemIQ_Mannequin","Jump_in_the_air","Punch_jab_left_2","Walk_carrying"):
+              matches=list(anim_root.rglob(stem+".glb"))
+              if not matches:
+                  print(f"{stem}: file not found")
+                  continue
+              doc=read_gltf(matches[0]); names=joint_names(doc)
+              shared=sorted(set(hero_names)&set(names))
+              print(json.dumps({"clip":stem,"sourceJoints":len(names),"sharedJointNames":len(shared),"shared":shared[:24]},ensure_ascii=False))
+          PY
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Innerscene - Locomotion collection, Sam 3D Person, Animated
           https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
