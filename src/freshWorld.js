@@ -2023,7 +2023,7 @@ export function createFreshWorld(host) {
             const profile=surfaceProfile,amplitude=grain,scale=frequency;
             material.onBeforeCompile=shader=>{
               shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nvarying vec3 vArtyWorldPosition;');
-              shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\\nvArtyWorldPosition = worldPosition.xyz;');
+              shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\\nvArtyWorldPosition = (modelMatrix * vec4(transformed,1.0)).xyz;');
               shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\\nvarying vec3 vArtyWorldPosition;\\nfloat artySurfaceNoise(vec3 p){vec3 cell=floor(p);return fract(sin(dot(cell,vec3(127.1,311.7,74.7)))*43758.5453);}');
               shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nfloat artyGrain=artySurfaceNoise(vArtyWorldPosition*'+scale.toFixed(1)+');\\nroughnessFactor=clamp(roughnessFactor+(artyGrain-0.5)*'+amplitude.toFixed(3)+',0.08,1.0);');
             };
