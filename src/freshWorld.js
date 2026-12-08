@@ -1968,7 +1968,8 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const preservePbr=isMintAsset||isTevyAsset;
+    const isArtyHero=path.includes('artybentley_hero_complete_animations');
+    const preservePbr=isMintAsset||isTevyAsset||isArtyHero;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -1991,7 +1992,6 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        const isArtyHero=path.includes('artybentley_hero_complete_animations');
         if(isArtyHero){
           // Hero GLB currently has a weighted 24-joint rig but no UV/image textures.
           // Add a restrained world-space micro-roughness response without inventing texture maps.
@@ -2052,12 +2052,14 @@ export function createFreshWorld(host) {
           if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
         } else {
           // Keep supplied PBR maps, but avoid mirror-like plastic on outdoor assets.
-          if('roughness' in material) {
-            if(/glass|window|windshield/.test(label)) material.roughness=Math.min(material.roughness??0.34,0.34);
-            else if(/metal|chrome|rim/.test(label)) material.roughness=Math.max(material.roughness??0.48,0.28);
-            else material.roughness=Math.max(material.roughness??0.72,0.52);
+          if(!isArtyHero){
+            if('roughness' in material) {
+              if(/glass|window|windshield/.test(label)) material.roughness=Math.min(material.roughness??0.34,0.34);
+              else if(/metal|chrome|rim/.test(label)) material.roughness=Math.max(material.roughness??0.48,0.28);
+              else material.roughness=Math.max(material.roughness??0.72,0.52);
+            }
+            if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
           }
-          if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
         }
         // Keep every imported asset sharp at oblique viewing angles and preserve
         // the correct color-space treatment for embedded GLB texture maps.
