@@ -4208,7 +4208,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
-    cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:6.2),3.65+pitch*2.5,-Math.cos(yaw)*(activeVehicle?7.4:6.2));
+    const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
+    const followDistance=activeVehicle?7.4:(landscapeFollow?5.35:6.2);
+    cameraOffset.set(Math.sin(yaw)*followDistance,(landscapeFollow?2.9:3.65)+pitch*2.5,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
@@ -4216,7 +4218,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
-    lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
+    const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?2.35:1.5;
+    lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
     worldBuilder.update();
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
