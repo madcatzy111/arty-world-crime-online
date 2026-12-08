@@ -2477,6 +2477,7 @@ function Game() {
             const morphNames=Object.keys(node.morphTargetDictionary||{});
             if(morphNames.some(name=>/blink|smile|jaw|brow|mouth|eye/i.test(name)))facialExpressionReady=true;
           });
+          const proceduralFaceDetailReady=!!(window.__artyHeroFace&&typeof window.__artyHeroFace.setExpression==='function');
           const warmup=window.__artyHeroRetargetWarmup||{status:'not-started',loaded:[],failed:[]};
           const retargetWarmupReady=warmup.status==='completed';
           const readiness={
@@ -2486,6 +2487,8 @@ function Game() {
             combatAnimationsReady,
             faceMeshReady,
             facialExpressionReady,
+            proceduralFaceDetailReady,
+            faceSculptComplete:faceMeshReady&&facialExpressionReady,
             retargetWarmupStatus:warmup.status,
             retargetWarmupTotal:warmup.total||0,
             retargetWarmupLoaded:warmup.loaded?.length||0,
