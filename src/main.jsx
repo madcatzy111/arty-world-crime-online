@@ -2461,18 +2461,32 @@ function Game() {
           const combatAnimationsReady=combatActions.every(key=>!!native[key]||!!retargeted[key]);
           const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45;
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
+          let faceMeshReady=false,facialExpressionReady=false;
+          heroModel?.traverse(node=>{
+            if(node.isSkinnedMesh&&/face|head/i.test(node.name||''))faceMeshReady=true;
+            const morphNames=Object.keys(node.morphTargetDictionary||{});
+            if(morphNames.some(name=>/blink|smile|jaw|brow|mouth|eye/i.test(name)))facialExpressionReady=true;
+          });
+          const warmup=window.__artyHeroRetargetWarmup||{status:'not-started',loaded:[],failed:[]};
+          const retargetWarmupReady=warmup.status==='completed';
           const readiness={
             modelReady:rigReady,
             pbrReady:Number(heroPbrReport.upgradedMaterials)>0&&Number(heroPbrReport.resolution)>0,
             basicAnimationsReady,
             combatAnimationsReady,
+            faceMeshReady,
+            facialExpressionReady,
+            retargetWarmupStatus:warmup.status,
+            retargetWarmupLoaded:warmup.loaded?.length||0,
+            retargetWarmupFailed:warmup.failed?.length||0,
+            retargetWarmupReady,
             rightHandFound:!!weapons.rightHand,
             leftHandFound:!!weapons.leftHand,
             weaponGripCalibrated:gripReady,
             selectedWeaponAssetReady:!!weapons.selectedAssetReady,
             readyForBasicMovement:rigReady&&basicAnimationsReady,
             readyForCombat:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady,
-            fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady
+            fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady&&faceMeshReady&&facialExpressionReady&&retargetWarmupReady
           };
           window.__artyHeroReadinessReport=readiness;
           window.dispatchEvent(new CustomEvent('game-hero-readiness-updated',{detail:readiness}));
@@ -2491,6 +2505,8 @@ function Game() {
         });
         window.addEventListener('game-hero-weapon-assets-ready',updateHeroReadiness);
         window.addEventListener('game-hero-weapon-selection-diagnostic',updateHeroReadiness);
+        window.addEventListener('game-hero-retarget-warmup-progress',updateHeroReadiness);
+        window.addEventListener('game-hero-retarget-warmup-ready',updateHeroReadiness);
         updateHeroReadiness();
         // Warm the core missing movement/combat clips after the hero rig is
         // attached. Sequential loading avoids a burst of large GLB requests,
