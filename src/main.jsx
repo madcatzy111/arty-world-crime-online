@@ -268,9 +268,9 @@ function Game() {
   const [wardrobePresets,setWardrobePresets]=useState([]);
   const refreshWardrobePresets=()=>{try{setWardrobePresets(window.__artyHeroWardrobe?.list?.()||[]);}catch{setWardrobePresets([]);}};
   const saveCurrentWardrobe=()=>{const result=window.__artyHeroWardrobe?.save?.(wardrobePresetName);if(result?.ok){refreshWardrobePresets();setNotice('บันทึก '+result.preset.name+' แล้ว');}else setNotice('ยังบันทึกชุดไม่ได้ กรุณารอโมเดลตัวละครโหลด');};
-  const loadSavedWardrobe=name=>{const result=window.__artyHeroWardrobe?.load?.(name);if(result?.ok){changeProfile({avatarParts:result.preset.options||{}});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:result.preset.options||{}}));refreshWardrobePresets();setNotice('โหลดชุด '+name+' แล้ว');}else setNotice('ไม่พบชุดที่บันทึกไว้');};
+  const loadSavedWardrobe=name=>{const result=window.__artyHeroWardrobe?.load?.(name);if(result?.ok){const savedProfile=result.preset.profile||{};changeProfile({...savedProfile,avatarParts:savedProfile.avatarParts||result.preset.options||{}});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:result.preset.options||{}}));if(savedProfile.skinColor!==undefined||savedProfile.hairColor!==undefined||savedProfile.outfitColor!==undefined)window.dispatchEvent(new CustomEvent('game-change-character',{detail:{skinColor:savedProfile.skinColor,hairColor:savedProfile.hairColor,outfitColor:savedProfile.outfitColor}}));if(savedProfile.outfit)window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit:savedProfile.outfit,color:savedProfile.outfitColor}}));refreshWardrobePresets();setNotice('โหลดชุด '+name+' แล้ว');}else setNotice('ไม่พบชุดที่บันทึกไว้');};
   const deleteSavedWardrobe=name=>{if(window.__artyHeroWardrobe?.remove?.(name)){refreshWardrobePresets();setNotice('ลบชุด '+name+' แล้ว');}};
-  useEffect(()=>{if(panel==='wardrobe')refreshWardrobePresets();},[panel]);
+  useEffect(()=>{if(panel!=='wardrobe')return;refreshWardrobePresets();const onHeroReady=()=>refreshWardrobePresets();window.addEventListener('game-hero-diagnostics-ready',onHeroReady);return()=>window.removeEventListener('game-hero-diagnostics-ready',onHeroReady);},[panel]);
   const [rainMode, setRainMode] = useState(false);
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
@@ -1978,7 +1978,8 @@ function Game() {
         return result;
       };
       const saveWardrobe=(name='ชุดของฉัน')=>{
-        const preset={name:String(name).slice(0,32)||'ชุดของฉัน',options:{...heroLookOptions},bodyShape:{...currentBodyShape},savedAt:new Date().toISOString()};
+        const profile=window.__artyProfile||{};
+        const preset={name:String(name).slice(0,32)||'ชุดของฉัน',options:{...heroLookOptions},bodyShape:{...currentBodyShape},profile:{outfit:profile.outfit,outfitColor:profile.outfitColor,skinColor:profile.skinColor,hairColor:profile.hairColor,characterAsset:profile.characterAsset,avatarParts:{...(profile.avatarParts||heroLookOptions)}},savedAt:new Date().toISOString()};
         try{const all=JSON.parse(localStorage.getItem(wardrobeStorageKey+'_presets')||'{}');all[preset.name]=preset;localStorage.setItem(wardrobeStorageKey+'_presets',JSON.stringify(all));return {ok:true,preset,names:Object.keys(all)};}catch(error){return {ok:false,reason:'storage-unavailable',message:String(error)};}
       };
       const loadWardrobe=(name)=>{
@@ -1987,6 +1988,7 @@ function Game() {
           if(!preset)return {ok:false,reason:'preset-not-found',names:Object.keys(all)};
           applyHeroLook(preset.options||{});
           Object.entries(preset.bodyShape||{}).forEach(([category,weight])=>{const result=setMorphCategory(category,weight);if(result.ok)currentBodyShape[category]=result.weight;});
+          if(preset.profile){window.dispatchEvent(new CustomEvent('game-profile-restore',{detail:preset.profile}));}
           return {ok:true,preset};
         }catch(error){return {ok:false,reason:'invalid-preset',message:String(error)};}
       };
