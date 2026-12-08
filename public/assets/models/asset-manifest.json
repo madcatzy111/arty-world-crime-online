@@ -4,30 +4,24 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/tevy/people/arty-hero-lod0.glb",
-      "runtimeId": "arty-bentley-rigged-glb-base",
+      "path": "/assets/models/ArtyBentley_Hero_Complete_Animations.glb",
+      "runtimeId": "arty-bentley-custom-hero-complete-animations",
       "format": "glTF 2.0 binary",
-      "status": "CC0 rigged humanoid base is generated and verified by the existing build workflow; custom Arty Bentley sculpt is a separate pending asset",
+      "status": "Authored Arty Bentley hero GLB selected for the playable character; verified weighted SkinnedMesh with 24 joints and 7 native clips",
       "targetHeightMeters": 1.84,
-      "appearance": "Runtime styling overlays mint swept hair, black jacket palette, white shirt, olive trousers, white footwear, backpack, tattoos and gold accessories on a rigged CC0 humanoid base",
-      "source": "Tevy CC0-1.0 casual-walker-lod0.glb, pinned by the existing build workflow and copied to arty-hero-lod0.glb",
-      "required": "SkinnedMesh with humanoid skeleton and animations; runtime validates a non-empty skeleton",
+      "appearance": "Mint swept hair, black jacket, white shirt, pants, shoes, skin, eyes and gold accessory material groups are authored in the GLB; runtime PBR enhancement preserves the model materials",
+      "source": "Bundled ArtyBentley_Hero_Complete_Animations.glb",
+      "required": "SkinnedMesh with 24-joint humanoid skeleton, skinIndex/skinWeight and native locomotion clips; runtime validates weighted skeleton",
       "animations": [
-        "Idle",
-        "Walk",
-        "Run",
-        "Crouch",
-        "Jump",
-        "Ride",
-        "DrawWeapon",
-        "Aim",
-        "Fire",
-        "Reload",
-        "Holster",
-        "UseZippo",
-        "SmokeIdle"
+        "Arty_Idle",
+        "Arty_Walk",
+        "Arty_Run",
+        "Arty_Jump",
+        "Arty_Crouch",
+        "Arty_Aim",
+        "Arty_Ride"
       ],
-      "validation": "Build workflow verifies GLB header, skins and animation clips; runtime rejects files without a SkinnedMesh and skeleton and keeps procedural fallback visible"
+      "validation": "Verified GLB metadata: one mesh, one 24-joint skin, 7 authored animation clips, 10 named material groups; runtime rejects files without weighted SkinnedMesh"
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
