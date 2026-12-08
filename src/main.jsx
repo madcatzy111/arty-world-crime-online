@@ -1651,7 +1651,10 @@ function Game() {
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
-    let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;\n    const vehicleStateKey='arty-world-vehicle-state-v1';\n    try{const saved=JSON.parse(localStorage.getItem(vehicleStateKey)||'{}');bikeFuel=THREE.MathUtils.clamp(Number(saved.bikeFuel??100),0,100);carFuel=THREE.MathUtils.clamp(Number(saved.carFuel??100),0,100);bikeCondition=THREE.MathUtils.clamp(Number(saved.bikeCondition??100),0,100);carCondition=THREE.MathUtils.clamp(Number(saved.carCondition??100),0,100);}catch{}\n    const persistVehicleState=()=>{try{localStorage.setItem(vehicleStateKey,JSON.stringify({bikeFuel,carFuel,bikeCondition,carCondition,updatedAt:Date.now()}));}catch{}};
+    let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
+    const vehicleStateKey='arty-world-vehicle-state-v1';
+    try{const saved=JSON.parse(localStorage.getItem(vehicleStateKey)||'{}');bikeFuel=THREE.MathUtils.clamp(Number(saved.bikeFuel??100),0,100);carFuel=THREE.MathUtils.clamp(Number(saved.carFuel??100),0,100);bikeCondition=THREE.MathUtils.clamp(Number(saved.bikeCondition??100),0,100);carCondition=THREE.MathUtils.clamp(Number(saved.carCondition??100),0,100);}catch{}
+    const persistVehicleState=()=>{try{localStorage.setItem(vehicleStateKey,JSON.stringify({bikeFuel,carFuel,bikeCondition,carCondition,updatedAt:Date.now()}));}catch{}};
     const currentCondition=()=>activeVehicle==='bike'?bikeCondition:carCondition;
     const emitVehicleCondition=()=>{persistVehicleState();window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:currentCondition(),kind:activeVehicle}}));};
     const applyVehicleDamage=amount=>{const damage=THREE.MathUtils.clamp(Number(amount)||0,0,100);if(activeVehicle==='bike')bikeCondition=Math.max(0,bikeCondition-damage);else carCondition=Math.max(0,carCondition-damage);emitVehicleCondition();window.dispatchEvent(new CustomEvent('game-character-action',{detail:{action:'hit',once:true}}));};
@@ -2040,7 +2043,8 @@ function Game() {
       }catch(error){console.warn('[ArtyWorld] avatar customization restore skipped',error);}
       window.__artyHeroDiagnostics={...heroPbrReport,geometryAudit:geometryAuditSummary,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0])),morphCategories:Object.fromEntries(Object.entries(morphCatalog).map(([key,value])=>[key,value.length>0]))};
       window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
-      console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);\n      console.info('[ArtyWorld] hero geometry audit',geometryAuditSummary);
+      console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
+      console.info('[ArtyWorld] hero geometry audit',geometryAuditSummary);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
@@ -2073,7 +2077,9 @@ function Game() {
         window.__artyHeroAnimationReport={
           available:Object.keys(playerAnimation.actions),
           clips:clips.map(clip=>clip.name),
-          missing:['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key]),\n          coverage:Object.fromEntries(['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),\n          clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones
+          missing:['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key]),
+          coverage:Object.fromEntries(['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),
+          clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones
         };
         window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
       }
