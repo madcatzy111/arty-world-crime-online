@@ -3403,7 +3403,7 @@ renderer.render(scene,camera);
   },[]);
 
   const startLook=e=>{if(builderModeRef.current)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(touchMode&&e.clientX<window.innerWidth*0.46)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
-  const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Invert horizontal drag so dragging left orbits left and dragging right orbits right. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx:-dx,dy}}));};
+  const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Match orbit yaw convention: raw left drag decreases yaw (camera turns left); raw right drag increases yaw (camera turns right). Movement reads this same yaw, so forward follows the camera immediately. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
   return <main className="game-shell pc-console-ui">
