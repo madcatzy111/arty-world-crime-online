@@ -1890,7 +1890,36 @@ function Game() {
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
-      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:heroPbrReport.morphTargets};
+      const morphEntries=[];
+      model.traverse(node=>{
+        if(!node.isMesh||!node.morphTargetDictionary||!node.morphTargetInfluences)return;
+        Object.entries(node.morphTargetDictionary).forEach(([name,index])=>morphEntries.push({mesh:node.name||'unnamed',name,index,weights:node.morphTargetInfluences}));
+      });
+      const expressionPatterns={
+        smile:/smile|mouth.?smile|happy/i,
+        blink:/blink|eye.?close|close.?eye/i,
+        angry:/angry|brow.?down|frown/i,
+        surprised:/surpris|mouth.?open|jaw.?open/i
+      };
+      const setHeroExpression=(expression,intensity=1)=>{
+        const pattern=expressionPatterns[String(expression||'').toLowerCase()];
+        if(!pattern)return {ok:false,reason:'unknown-expression',available:Object.keys(expressionPatterns)};
+        let applied=0;
+        morphEntries.forEach(entry=>{
+          if(pattern.test(entry.name)){
+            entry.weights[entry.index]=THREE.MathUtils.clamp(Number(intensity)||0,0,1);
+            applied++;
+          }
+        });
+        return {ok:applied>0,expression,intensity:THREE.MathUtils.clamp(Number(intensity)||0,0,1),applied,availableMorphs:morphEntries.map(entry=>entry.name)};
+      };
+      const resetHeroExpression=()=>{
+        morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});
+        return {reset:true,count:morphEntries.length};
+      };
+      window.__artySetHeroExpression=setHeroExpression;
+      window.__artyResetHeroExpression=resetHeroExpression;
+      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))]))};
       window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
       console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
       model.name='ArtyBentleyRiggedHero';
