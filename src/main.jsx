@@ -1924,6 +1924,41 @@ function Game() {
         const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair,0,.55,'hair');
         fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
       }
+      // Lightweight facial detail layer: attach eyes, brows, nose and mouth to
+      // the actual head bone so they follow head turns without floating in world space.
+      // These are runtime details, not a substitute for a bespoke sculpted face GLB.
+      const faceParts={};
+      const eyeWhiteMat=0xf1e8dc, irisMat=0x493126, pupilMat=0x171311, browMat=0x38271f, mouthMat=0x59332e;
+      for(const side of [-1,1]){
+        const eye=accessory(new THREE.SphereGeometry(.024,18,12),eyeWhiteMat,0,.32,'head');
+        eye.scale.set(1.18,.72,.55);eye.position.set(side*.052,1.716,.125);
+        const iris=accessory(new THREE.SphereGeometry(.0105,14,10),irisMat,0,.28,'head');
+        iris.scale.set(1,.92,.55);iris.position.set(side*.052,1.715,.139);
+        const pupil=accessory(new THREE.SphereGeometry(.0055,12,8),pupilMat,0,.2,'head');
+        pupil.scale.set(1,.95,.45);pupil.position.set(side*.052,1.715,.145);
+        const brow=accessory(new RoundedBoxGeometry(.052,.012,.012,4,.005),browMat,0,.72,'head');
+        brow.position.set(side*.052,1.751,.119);brow.rotation.z=side*.08;
+        faceParts[side<0?'leftEye':'rightEye']=eye;
+      }
+      const nose=accessory(new THREE.SphereGeometry(.018,16,12),0xb77f68,0,.58,'head');
+      nose.scale.set(.72,1.18,.8);nose.position.set(0,1.681,.139);
+      const mouth=accessory(new RoundedBoxGeometry(.052,.009,.009,5,.004),mouthMat,0,.62,'head');
+      mouth.position.set(0,1.645,.126);
+      faceParts.mouth=mouth;
+      window.__artyHeroFace={
+        setExpression:(name='neutral',weight=0)=>{
+          const amount=THREE.MathUtils.clamp(Number(weight)||0,0,1);
+          const blink=name==='blink';
+          for(const key of ['leftEye','rightEye']){
+            const eye=faceParts[key];if(eye)eye.scale.y=blink?Math.max(.08,.72*(1-amount*.92)):.72;
+          }
+          if(faceParts.mouth){
+            faceParts.mouth.scale.y=name==='smile'?1+amount*1.5:name==='surprised'?1+amount*2:1;
+            faceParts.mouth.rotation.z=name==='smile'?0:0;
+          }
+          return {ok:true,expression:name,weight:amount};
+        }
+      };
       // Beard proxy removed: facial hair must be part of the authored head texture/mesh, not a floating sphere.
       // Backpack intentionally removed from the default hero silhouette; no bag or shoulder straps are generated.
       if(heroLookOptions.hat){
