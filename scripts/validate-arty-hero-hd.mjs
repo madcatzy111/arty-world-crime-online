@@ -34,7 +34,13 @@ const report = {
   uvReady: uvMapped.length > 0,
   pbrTextureReady: uvMapped.length > 0 &&
     materials.some(m => !!m.pbrMetallicRoughness?.baseColorTexture) &&
-    materials.some(m => !!m.normalTexture)
+    materials.some(m => !!m.normalTexture) &&
+    materials.some(m => !!m.pbrMetallicRoughness?.metallicRoughnessTexture),
+  animationReady: (gltf.animations || []).some(a => /idle/i.test(a.name || '')) &&
+    (gltf.animations || []).some(a => /walk/i.test(a.name || ''))
 };
 console.log(JSON.stringify(report, null, 2));
-if (!report.rigReady) process.exitCode = 1;
+if (!report.rigReady || !report.uvReady || !report.pbrTextureReady || !report.animationReady) {
+  console.error('Hero GLB must include a weighted humanoid rig, UVs, base-color/normal/roughness PBR maps, and idle/walk clips.');
+  process.exitCode = 1;
+}
