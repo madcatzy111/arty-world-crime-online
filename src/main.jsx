@@ -2412,6 +2412,51 @@ function Game() {
           unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0)
         };
         window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
+        // Keep one authoritative readiness summary. A passing GLB/build is not
+        // enough to claim full gameplay readiness: weapon grip and combat clips
+        // must also be present on the actual hero rig.
+        const updateHeroReadiness=()=>{
+          const animation=window.__artyHeroAnimationReport||{};
+          const weapons=window.__artyHeroWeaponRigReport||{};
+          const native=animation.coverage||{};
+          const retargeted=animation.retargeted||window.__artyHeroRetargetReport||{};
+          const basicActions=['idle','walk','run'];
+          const combatActions=['draw','aim','fire','reload','holster'];
+          const basicAnimationsReady=basicActions.every(key=>!!native[key]);
+          const combatAnimationsReady=combatActions.every(key=>!!native[key]||!!retargeted[key]);
+          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45;
+          const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
+          const readiness={
+            modelReady:rigReady,
+            pbrReady:!!heroPbrReport.pbr?.ready,
+            basicAnimationsReady,
+            combatAnimationsReady,
+            rightHandFound:!!weapons.rightHand,
+            leftHandFound:!!weapons.leftHand,
+            weaponGripCalibrated:gripReady,
+            selectedWeaponAssetReady:!!weapons.selectedAssetReady,
+            readyForBasicMovement:rigReady&&basicAnimationsReady,
+            readyForCombat:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady,
+            fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady
+          };
+          window.__artyHeroReadinessReport=readiness;
+          window.dispatchEvent(new CustomEvent('game-hero-readiness-updated',{detail:readiness}));
+          return readiness;
+        };
+        window.__artyHeroCheckReadiness=updateHeroReadiness;
+        window.addEventListener('game-hero-retarget-ready',event=>{
+          const animation=window.__artyHeroAnimationReport;
+          if(animation){
+            animation.retargeted??={};
+            const action=event.detail?.action;
+            const value=window.__artyHeroRetargetReport?.[action];
+            if(action&&value)animation.retargeted[action]=value;
+            updateHeroReadiness();
+          }
+        });
+        window.addEventListener('game-hero-weapon-assets-ready',updateHeroReadiness);
+        window.addEventListener('game-hero-weapon-selection-diagnostic',updateHeroReadiness);
+        updateHeroReadiness();
       }
       // Hide only after the validated skinned model is attached.
       player.children.forEach(child=>{if(child!==heroModel&&child.name!=='ArtyVehicleContactShadow')child.visible=false;});
