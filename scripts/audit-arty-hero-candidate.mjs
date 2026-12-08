@@ -16,7 +16,8 @@ const primitives = meshList.flatMap(mesh => (mesh.primitives || []).map(p => ({ 
 const accessors = gltf.accessors || [];
 const triangleCount = primitives.reduce((sum, primitive) => {
   const accessor = Number.isInteger(primitive.indices) ? accessors[primitive.indices] : null;
-  const count = accessor?.count || 0;
+  const vertexAccessor = Number.isInteger(primitive.attributes.POSITION) ? accessors[primitive.attributes.POSITION] : null;
+  const count = accessor?.count || vertexAccessor?.count || 0;
   return sum + (primitive.mode === 4 ? Math.floor(count / 3) : 0);
 }, 0);
 const nodeMeshCount = nodes.filter(node => Number.isInteger(node.mesh)).length;
