@@ -1902,3 +1902,38 @@ transform:rotate(-9deg);opacity:.96}
   }
   .gta-top-right .survival-circle{flex:0 0 35px;width:35px!important;height:35px!important}
 }
+
+
+/* 2026-12 mobile HUD repair: visible movement stick, true live map, and persistent quick inventory access. */
+.minimap-gta:before{display:none!important;content:none!important}
+.minimap-gta .minimap-live-svg{z-index:1!important;display:block!important;visibility:visible!important;opacity:1!important}
+.minimap-gta:after{z-index:2!important;pointer-events:none!important}
+.gta-controls .direction-pad .analog-pad,
+.gta-controls .direction-pad .analog-ring,
+.gta-controls .direction-pad .analog-knob,
+.gta-controls .direction-pad>div>small{opacity:1!important;visibility:visible!important}
+.gta-controls .direction-pad .analog-ring{border:1px solid #dce9e6a8!important;background:radial-gradient(circle,#293d4acc 0 28%,#111b24d9 29% 61%,#0b131bd9 62%)!important;box-shadow:inset 0 0 0 7px #ffffff0c,inset 0 0 26px #0009,0 5px 18px #0008!important}
+.gta-controls .direction-pad .analog-ring:before,.gta-controls .direction-pad .analog-ring:after{opacity:.65!important;background:#ffffff55!important}
+.gta-controls .direction-pad .analog-knob{opacity:1!important;background:radial-gradient(circle at 35% 28%,#d5e1e2,#667b85 55%,#17232b)!important;border:1.5px solid #f4f2e5!important;box-shadow:0 5px 14px #000c,inset 0 1px 5px #ffffff75!important}
+.gta-controls .direction-pad>div>small{opacity:1!important;color:#f2f5f3!important}
+.gta-quick-access{position:absolute;z-index:36;right:max(20px,env(safe-area-inset-right));bottom:calc(max(16px,env(safe-area-inset-bottom)) + 132px + 10px);display:flex;align-items:center;gap:10px;pointer-events:auto}
+.gta-quick-access-btn{width:54px;height:54px;min-width:54px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;padding:3px;border:1px solid #e7f0f0c9;border-radius:50%;background:linear-gradient(145deg,#263b4bF2,#07131bf5);color:#fff;box-shadow:0 4px 14px #000b,inset 0 1px 4px #ffffff45;touch-action:manipulation}
+.gta-quick-access-btn>span{height:31px;display:grid;place-items:center;font-size:23px;line-height:1}
+.gta-quick-access-btn .weapon-glyph{width:31px;height:31px;object-fit:contain}
+.gta-quick-access-btn small{font-size:7px;line-height:1;font-weight:1000;letter-spacing:.7px;color:#f3fbff}
+.gta-quick-access-btn:active{transform:scale(.94);filter:brightness(1.25)}
+.gta-wanted-stack{min-width:0!important;min-height:0!important;gap:2px!important;padding:4px 7px;border:1px solid #ff626255;background:#111820c9;box-shadow:0 3px 10px #0008;backdrop-filter:blur(5px)}
+.gta-wanted-stack .gta-wanted-stars{font-size:15px!important;padding:0 2px!important}
+.gta-wanted-stack .wanted-heat-label{display:flex;align-items:center;gap:6px;font-size:8px;color:#ffe5e5}
+.gta-wanted-stack .wanted-heat-label b{font-size:9px;font-variant-numeric:tabular-nums}
+.gta-wanted-stack .wanted-heat-track{width:100%;height:4px;margin:0;background:#3b2528;overflow:hidden}
+.gta-wanted-stack .wanted-heat-track i{display:block;height:100%;background:linear-gradient(90deg,#f5a23b,#f33f4f)}
+.gta-wanted-stack .wanted-status{font-size:7px!important;line-height:1.1;padding:0!important}
+@media(max-width:640px){
+ .gta-quick-access{right:max(14px,env(safe-area-inset-right));bottom:calc(max(14px,env(safe-area-inset-bottom)) + 132px + 8px);gap:8px}
+ .gta-quick-access-btn{width:48px;height:48px;min-width:48px}
+ .gta-quick-access-btn>span{height:27px;font-size:20px}
+ .gta-quick-access-btn .weapon-glyph{width:27px;height:27px}
+ .gta-quick-access-btn small{font-size:6px}
+ .minimap-gta{z-index:24!important}
+}
