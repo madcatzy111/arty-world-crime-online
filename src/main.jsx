@@ -2249,6 +2249,28 @@ function Game() {
           rightLeg:/right.*(thigh|upleg|leg|calf|shin|foot)|^(thigh|upleg|leg|calf|shin|foot).*right/i
         };
         const rigRoleCandidates=Object.fromEntries(Object.entries(boneRolePatterns).map(([role,pattern])=>[role,heroBoneCatalog.filter(name=>pattern.test(name))]));
+        // Resolve weapon grip bones from the actual imported rig, but do not
+        // attach a model until its authored forward/grip axis has been inspected.
+        // This avoids guessing offsets that can make a weapon float or pierce the hand.
+        const rightHandPatterns=[/right.*hand/i,/hand.*right/i,/^hand[_ .-]?r(?:ight)?$/i,/^r[_ .-]?hand$/i];
+        const leftHandPatterns=[/left.*hand/i,/hand.*left/i,/^hand[_ .-]?l(?:eft)?$/i,/^l[_ .-]?hand$/i];
+        const resolveGripBone=patterns=>heroBoneCatalog.find(name=>patterns.some(pattern=>pattern.test(name)))||null;
+        const weaponGripRig={
+          rightHand:resolveGripBone(rightHandPatterns),
+          leftHand:resolveGripBone(leftHandPatterns),
+          rightHandCandidates:heroBoneCatalog.filter(name=>rightHandPatterns.some(pattern=>pattern.test(name))),
+          leftHandCandidates:heroBoneCatalog.filter(name=>leftHandPatterns.some(pattern=>pattern.test(name))),
+          attachmentReady:!!resolveGripBone(rightHandPatterns),
+          attachmentMode:'diagnostic-only-until-grip-axis-calibrated'
+        };
+        const weaponAssetCatalog={
+          pistol:'assets/models/weapons/pistol.glb',revolver:'assets/models/weapons/revolver.glb',
+          smg:'assets/models/weapons/submachinegun.glb',uzi:'assets/models/weapons/uzi.glb',
+          rifle:'assets/models/weapons/assault-rifle-a.glb',shotgun:'assets/models/weapons/shotgun.glb',
+          sniper:'assets/models/weapons/sniper-rifle.glb',heavy:'assets/models/weapons/rocket-launcher.glb',
+          knife:'assets/models/weapons/knife.glb'
+        };
+        window.__artyHeroWeaponRigReport={...weaponGripRig,assetCatalog:weaponAssetCatalog,heroReady:true};
         const ridePoseSupport={arms:rigRoleCandidates.leftArm.length>0&&rigRoleCandidates.rightArm.length>0,
           legs:rigRoleCandidates.leftLeg.length>0&&rigRoleCandidates.rightLeg.length>0,
           torso:rigRoleCandidates.hips.length>0&&(rigRoleCandidates.spine.length>0||rigRoleCandidates.neckHead.length>0)};
