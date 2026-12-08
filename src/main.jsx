@@ -2125,13 +2125,25 @@ function Game() {
             targets};
         });
         const boneHierarchy=heroBoneCatalog.map(name=>({name,matched:heroModel.getObjectByName(name)?.isBone===true}));
+        const boneRolePatterns={
+          hips:/hips|pelvis|root/i,spine:/spine|chest|torso/i,neckHead:/neck|head/i,
+          leftArm:/left.*(shoulder|arm|upperarm|forearm|hand)|^(shoulder|arm|upperarm|forearm|hand).*left/i,
+          rightArm:/right.*(shoulder|arm|upperarm|forearm|hand)|^(shoulder|arm|upperarm|forearm|hand).*right/i,
+          leftLeg:/left.*(thigh|upleg|leg|calf|shin|foot)|^(thigh|upleg|leg|calf|shin|foot).*left/i,
+          rightLeg:/right.*(thigh|upleg|leg|calf|shin|foot)|^(thigh|upleg|leg|calf|shin|foot).*right/i
+        };
+        const rigRoleCandidates=Object.fromEntries(Object.entries(boneRolePatterns).map(([role,pattern])=>[role,heroBoneCatalog.filter(name=>pattern.test(name))]));
+        const ridePoseSupport={arms:rigRoleCandidates.leftArm.length>0&&rigRoleCandidates.rightArm.length>0,
+          legs:rigRoleCandidates.leftLeg.length>0&&rigRoleCandidates.rightLeg.length>0,
+          torso:rigRoleCandidates.hips.length>0&&(rigRoleCandidates.spine.length>0||rigRoleCandidates.neckHead.length>0)};
         window.__artyHeroAnimationReport={
           available:Object.keys(playerAnimation.actions),
           clips:clips.map(clip=>clip.name),clipDiagnostics,
           missing:['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key]),
           coverage:Object.fromEntries(['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),
           clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones,
-          boneHierarchy,unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0)
+          boneHierarchy,rigRoleCandidates,ridePoseSupport,
+          unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0)
         };
         window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
       }
