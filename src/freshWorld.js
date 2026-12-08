@@ -2225,6 +2225,70 @@ export function createFreshWorld(host) {
     }
     return true;
   }
+  // Player injury presentation: lightweight, event-driven wound marks and blood droplets.
+  // Gameplay systems can dispatch game-player-damage with {bodyPart, severity, impulseX, impulseZ, cause}.
+  const playerWoundMaterials={
+    blood:new THREE.MeshStandardMaterial({color:0x3b080d,roughness:.94,metalness:0}),
+    fabric:new THREE.MeshStandardMaterial({color:0x211719,roughness:.98,metalness:0})
+  };
+  const playerBloodDrops=[];
+  const playerWoundBonePattern={
+    head:/head|neck/i, chest:/chest|spine|torso/i, leftArm:/left.*(arm|hand)|arm.*left|hand_l/i,
+    rightArm:/right.*(arm|hand)|arm.*right|hand_r/i, leftLeg:/left.*(leg|thigh|calf)|leg.*left/i,
+    rightLeg:/right.*(leg|thigh|calf)|leg.*right/i
+  };
+  function clearPlayerWounds(){
+    if(!activePlayerAvatar)return;
+    const wounds=activePlayerAvatar.userData.artyWounds||[];
+    for(const item of wounds){item.parent?.remove(item);item.geometry?.dispose?.();}
+    activePlayerAvatar.userData.artyWounds=[];
+    for(const drop of playerBloodDrops){scene.remove(drop.mesh);drop.mesh.geometry?.dispose?.();}
+    playerBloodDrops.length=0;
+    window.dispatchEvent(new CustomEvent('game-player-wounds-cleared'));
+  }
+  function addPlayerWound(bodyPart='chest',severity=.5){
+    if(!activePlayerAvatar)return;
+    const pattern=playerWoundBonePattern[bodyPart]||playerWoundBonePattern.chest;
+    let target=null;activePlayerAvatar.traverse(node=>{if(!target&&node.isBone&&pattern.test(node.name||''))target=node;});
+    if(!target){target=activePlayerAvatar;}
+    const radius=THREE.MathUtils.clamp(.018+severity*.022,.018,.042);
+    const mark=new THREE.Mesh(new THREE.SphereGeometry(radius,10,8),playerWoundMaterials.blood);
+    mark.name='ArtyPlayerWoundMark';mark.position.set((Math.random()-.5)*.08,.035+(Math.random()-.5)*.08,.045);
+    mark.scale.set(1,.72,.28);mark.renderOrder=5;target.add(mark);
+    const wounds=activePlayerAvatar.userData.artyWounds||(activePlayerAvatar.userData.artyWounds=[]);
+    wounds.push(mark);
+    while(wounds.length>12){const old=wounds.shift();old.parent?.remove(old);old.geometry?.dispose?.();}
+    // Short-lived droplets are stylized game VFX, not persistent terrain blood decals.
+    for(let i=0;i<Math.min(5,Math.ceil(severity*6));i++){
+      const drop=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.012,7,6),playerWoundMaterials.blood);
+      drop.position.copy(player.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3((Math.random()-.5)*.32,.65+Math.random()*.8,(Math.random()-.5)*.32));
+      scene.add(drop);playerBloodDrops.push({mesh:drop,life:1.2+Math.random()*.8,velocity:new THREE.Vector3((Math.random()-.5)*1.4,.7+Math.random()*1.2,(Math.random()-.5)*1.4)});
+    }
+  }
+  window.addEventListener('game-player-damage',event=>{
+    const detail=event.detail||{},severity=THREE.MathUtils.clamp(Number(detail.severity)||.35,0,1);
+    const bodyPart=String(detail.bodyPart||'chest');
+    const current=window.__artyPlayerVitals||{health:100,maxHealth:100};
+    const maxHealth=Math.max(1,Number(current.maxHealth)||100);
+    const health=THREE.MathUtils.clamp((Number(current.health)||100)-Math.max(1,severity*28),0,maxHealth);
+    window.__artyPlayerVitals={...current,health,maxHealth,lastHitBodyPart:bodyPart,lastDamageCause:String(detail.cause||'unknown')};
+    addPlayerWound(bodyPart,severity);
+    if(health<=0||severity>=.82){
+      startPlayerRagdoll(Number(detail.impulseX)||0,Number(detail.impulseZ)||0);
+      window.dispatchEvent(new CustomEvent('game-player-knocked-down',{detail:{bodyPart,cause:detail.cause||'damage',health}}));
+    }else if(playerActions.hitReact&&!activeVehicle){
+      setPlayerAction('hitReact',true,.06);
+      window.dispatchEvent(new CustomEvent('game-player-hit-react',{detail:{bodyPart,severity,health}}));
+    }
+    window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
+  });
+  window.addEventListener('game-player-heal',event=>{
+    const detail=event.detail||{},current=window.__artyPlayerVitals||{health:100,maxHealth:100};
+    const maxHealth=Math.max(1,Number(current.maxHealth)||100);
+    window.__artyPlayerVitals={...current,health:maxHealth,maxHealth,lastTreatment:String(detail.treatment||'first-aid')};
+    clearPlayerWounds();
+    window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
+  });
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
     const targetBones=new Map();
@@ -4338,6 +4402,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
     if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    // Advance short-lived blood droplets with gravity and ground fade.
+    for(let i=playerBloodDrops.length-1;i>=0;i--){
+      const item=playerBloodDrops[i];item.life-=dt;item.velocity.y-=7.8*dt;item.mesh.position.addScaledVector(item.velocity,dt);
+      if(item.mesh.position.y<.035){item.mesh.position.y=.035;item.velocity.set(0,0,0);}
+      item.mesh.material=playerWoundMaterials.blood;
+      item.mesh.scale.setScalar(THREE.MathUtils.clamp(item.life/.35,0,1));
+      if(item.life<=0){scene.remove(item.mesh);item.mesh.geometry?.dispose?.();playerBloodDrops.splice(i,1);}
+    }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:6.2),3.65+pitch*2.5,-Math.cos(yaw)*(activeVehicle?7.4:6.2));
     if(vehicleDoorMotion){
