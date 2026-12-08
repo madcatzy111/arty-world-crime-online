@@ -2351,6 +2351,10 @@ export function createFreshWorld(host) {
     setPlayerAction(key,e.detail?.once!==false,0.18);
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
+  // Inventory/interaction systems can toggle a carried-object locomotion pose.
+  let playerCarryActive=false;
+  const onPlayerCarryState=e=>{playerCarryActive=Boolean(e.detail?.active);};
+  window.addEventListener('game-player-carry',onPlayerCarryState);
   async function loadPlayerAnimationSet(avatar){
     const token=++playerAnimationLoadToken;
     try{
@@ -4388,7 +4392,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
         else if(isWalking){
-        const locomotion=forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':speed>4.2&&playerActions.jog?'jog':speed>3.2&&playerActions.walkBrisk?'walkBrisk':'walk';
+        const locomotion=playerCarryActive&&playerActions.walkCarry?'walkCarry':forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':speed>4.2&&playerActions.jog?'jog':speed>3.2&&playerActions.walkBrisk?'walkBrisk':'walk';
         setPlayerAction(locomotion,false,.14);
       }
         else setPlayerAction('idle');
