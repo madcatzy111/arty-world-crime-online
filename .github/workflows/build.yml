@@ -334,6 +334,9 @@ jobs:
       - name: Audit humanoid candidate geometry, PBR maps and animation clip inventory (report only)
         working-directory: source
         run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/innerscene/sam-locomotion.glb
+      - name: Audit realistic Mint human candidate geometry and texture inventory (report only)
+        working-directory: source
+        run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
