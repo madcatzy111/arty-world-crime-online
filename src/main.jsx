@@ -1992,7 +1992,7 @@ function Game() {
             const talking=expression==='talk'||expression==='talking';
             faceParts.mouth.scale.x=.052*(smiling?1+amount*.35:1);
             faceParts.mouth.scale.y=.009*(smiling?1+amount*1.5:expression==='surprised'||talking?1+amount*(talking?5:3):1);
-            faceParts.mouth.rotation.z=expression==='sad'?.0:0;
+            faceParts.mouth.rotation.z=smiling?-.025*amount:expression==='sad'?.018*amount:0;
           }
           return {ok:true,expression,weight:amount,procedural:true,meshBased:false};
         }
