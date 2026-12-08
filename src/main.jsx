@@ -2544,7 +2544,11 @@ function Game() {
             fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady&&faceMeshReady&&facialExpressionReady&&retargetWarmupReady
           };
           readiness.checks={
-            rigReady,rigGeometryReady,rigGeometryIssueCount:heroPbrReport.rig.geometryIssues?.length||0,
+            rigReady,rigGeometryReady,
+            rigGeometryIssueCount:heroPbrReport.rig.geometryIssues?.length||0,
+            rigGeometryIssues:heroPbrReport.rig.geometryIssues||[],
+            rigMeshGeometry:heroPbrReport.rig.meshGeometry||[],
+            rigModelBounds:heroPbrReport.rig.modelBounds||null,
             pbrReady:readiness.pbrReady,basicAnimationsReady,
             firearmAnimationsReady,meleeAnimationsReady,weaponGripCalibrated:gripReady,
             faceMeshReady,facialExpressionReady,retargetWarmupReady
