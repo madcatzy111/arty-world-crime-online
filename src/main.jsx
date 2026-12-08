@@ -2353,6 +2353,18 @@ function Game() {
           nativeCoverage:Object.fromEntries(['idle','walk','run','jump','land','crouch','ride','draw','aim','fire','reload','holster','hit','melee','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),
           unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0),
           rootMotionCandidates:clipDiagnostics.map(clip=>({name:clip.name,tracks:clip.targets.filter(track=>track.property==='position'&&/(root|hips|pelvis)/i.test(track.node||'' )).map(track=>track.track)})).filter(clip=>clip.tracks.length>0),
+          limbTrackCoverage:clipDiagnostics.map(clip=>{
+            const tracks=clip.targets.filter(track=>track.resolved&&track.node);
+            const count=pattern=>tracks.filter(track=>pattern.test(track.node)).length;
+            return {name:clip.name,
+              leftArm:count(/left.*(arm|shoulder|forearm|hand)|^(arm|shoulder|forearm|hand).*left/i),
+              rightArm:count(/right.*(arm|shoulder|forearm|hand)|^(arm|shoulder|forearm|hand).*right/i),
+              leftLeg:count(/left.*(leg|thigh|calf|foot)|^(leg|thigh|calf|foot).*left/i),
+              rightLeg:count(/right.*(leg|thigh|calf|foot)|^(leg|thigh|calf|foot).*right/i),
+              fingers:count(/finger|thumb|index|middle|ring|pinky/i),
+              animatedHandTracks:count(/hand|wrist|finger|thumb/i)
+            };
+          }),
           clipSummaries:clipDiagnostics.map(clip=>({name:clip.name,duration:clip.duration,trackCount:clip.trackCount,unresolvedTargets:clip.unresolvedTargets.length}))
         };
         window.__artyHeroDiagnostics.animationAudit=nativeAnimationAudit;
