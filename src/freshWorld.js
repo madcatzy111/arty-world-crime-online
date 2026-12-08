@@ -2184,10 +2184,10 @@ export function createFreshWorld(host) {
   function startPlayerRagdoll(impulseX=0,impulseZ=0){
     if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
     autoWalkActive=false;
-    ragdollActive=true;ragdollTimer=1.05;ragdollRecover=0;
+    ragdollActive=true;ragdollTimer=1.45;ragdollRecover=0;
     playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
-    ragdollRootVelocity.set(impulseZ*.055,-impulseX*.055);
-    ragdollRootRotation.set((Math.random()-.5)*.42,(Math.random()-.5)*.62);
+    ragdollRootVelocity.set(impulseZ*.075,-impulseX*.075);
+    ragdollRootRotation.set((Math.random()-.5)*.52,(Math.random()-.5)*.78);
     for(const bone of ragdollBones){
       const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
       bone.velocity.set((Math.random()-.5)*5,side*(1.2+Math.random()*2.2),(Math.random()-.5)*5);
@@ -2277,8 +2277,9 @@ export function createFreshWorld(host) {
     if(health<=0||severity>=.82){
       startPlayerRagdoll(Number(detail.impulseX)||0,Number(detail.impulseZ)||0);
       window.dispatchEvent(new CustomEvent('game-player-knocked-down',{detail:{bodyPart,cause:detail.cause||'damage',health}}));
-    }else if(playerActions.hitReact&&!activeVehicle){
-      setPlayerAction('hitReact',true,.06);
+    }else if(!activeVehicle){
+      const hitAction=bodyPart==='head'&&playerActions.hitReactHead?'hitReactHead':/Arm/.test(bodyPart)&&playerActions.hitReactArm?'hitReactArm':/Leg/.test(bodyPart)&&playerActions.hitReactLeg?'hitReactLeg':'hitReact';
+      if(playerActions[hitAction])setPlayerAction(hitAction,true,.06);
       window.dispatchEvent(new CustomEvent('game-player-hit-react',{detail:{bodyPart,severity,health}}));
     }
     window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
@@ -2407,6 +2408,7 @@ export function createFreshWorld(host) {
       actions.batSwing=findAction([/baseball.*swing/i,/bat.*swing/i,/swing.*bat/i,/club.*swing/i]);
       actions.cover=findAction([/cover.*idle/i,/idle.*cover/i,/block/i,/guard/i,/defend/i]);
       actions.coverWalk=findAction([/cover.*walk/i,/walk.*cover/i,/cover.*move/i,/move.*cover/i]);
+      actions.coverAim=findAction([/cover.*aim/i,/aim.*cover/i,/crouch.*aim/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
@@ -2417,6 +2419,9 @@ export function createFreshWorld(host) {
       actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
       actions.turnRight=findAction([/turn.*right/i,/rotate.*right/i]);
       actions.hitReact=findAction([/hit.*react/i,/take.*damage/i,/flinch/i]);
+      actions.hitReactHead=findAction([/head.*hit|hit.*head/i,/head.*flinch/i]);
+      actions.hitReactArm=findAction([/arm.*hit|hit.*arm/i,/arm.*flinch/i]);
+      actions.hitReactLeg=findAction([/leg.*hit|hit.*leg/i,/leg.*flinch/i]);
       actions.getUp=findAction([/get.*up/i,/stand.*up/i,/recover.*stand/i]);
       actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
       actions.sit=findAction([/sit.*idle/i,/sitting/i]);
@@ -3892,6 +3897,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     avatar.userData.artyBaseY=avatar.position.y;
     avatar.userData.artyBaseScaleY=avatar.scale.y;
+    avatar.updateMatrixWorld(true);
+    const avatarBounds=new THREE.Box3().setFromObject(avatar),avatarSize=avatarBounds.getSize(new THREE.Vector3());
+    avatar.userData.artyHumanDimensions={height:avatarSize.y,width:avatarSize.x,depth:avatarSize.z};
+    console.info('[ArtyWorld] Player avatar dimensions (meters after fit):',avatar.userData.artyHumanDimensions);
+    if(avatarSize.y<1.65||avatarSize.y>2.08||avatarSize.x<.34||avatarSize.x>.92)console.warn('[ArtyWorld] Avatar proportions need visual review against city scale:',avatar.userData.artyHumanDimensions);
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
@@ -4330,8 +4340,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if((punchCooldown>0&&/^(punch|punchBoxing|batSwing)$/.test(activePlayerActionName))||(kickCooldown>0&&/^(kick|taekwondoKick)$/.test(activePlayerActionName))){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
         else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
-        else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
+        else if(isCovering&&keys.ActionAim&&playerActions.coverAim)setPlayerAction('coverAim',false,.1);
         else if(isCovering)setPlayerAction(isCoverWalking?(playerActions.coverWalk?'coverWalk':'walk'):'cover');
+        else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
         else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
