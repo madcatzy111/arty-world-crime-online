@@ -1637,3 +1637,15 @@ transform:rotate(-9deg);opacity:.96}
 .pc-console-ui .stamina-hud,.pc-console-ui .weapon-current-label{border-radius:3px;background:#080d12dc;border-color:#ffffff26}
 .pc-console-ui .game-view canvas{image-rendering:auto}
 @media(min-width:900px){.pc-console-ui .panel-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pc-console-ui .panel-grid>button{min-height:78px}.pc-console-ui .panel-content{max-width:1040px}.pc-console-ui .top-hud{padding-left:28px;padding-right:28px}}
+
+/* Arty Bentley wardrobe preset manager */
+.pc-console-ui .wardrobe-preset-manager{display:grid;gap:9px;padding:13px;border:1px solid #c19a5b55;background:linear-gradient(145deg,#151c23f2,#080d12f5);border-radius:4px}
+.pc-console-ui .wardrobe-preset-manager>b{color:#e8d4b0;font-size:12px;letter-spacing:1px}
+.pc-console-ui .wardrobe-save-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:7px}
+.pc-console-ui .wardrobe-save-row input{min-width:0;padding:10px 11px;border:1px solid #c5d1dc45;border-radius:3px;background:#05090e;color:#f2f4f6}
+.pc-console-ui .wardrobe-save-row button,.pc-console-ui .wardrobe-preset-item button,.pc-console-ui .wardrobe-reset-button{padding:9px 11px;border:1px solid #c19a5b88;border-radius:3px;background:linear-gradient(145deg,#59452b,#211a10);color:#fff0d5;font-size:11px}
+.pc-console-ui .wardrobe-preset-list{display:grid;gap:6px}
+.pc-console-ui .wardrobe-preset-item{display:grid;grid-template-columns:minmax(0,1fr) auto auto;align-items:center;gap:6px;padding:7px;background:#080e14;border:1px solid #c5d1dc22}
+.pc-console-ui .wardrobe-preset-item span{overflow:hidden;text-overflow:ellipsis;color:#dce3e8;font-size:12px}
+.pc-console-ui .wardrobe-preset-item button:last-child{border-color:#a95d55;background:#351b1a}
+.pc-console-ui .wardrobe-reset-button{justify-self:start}
