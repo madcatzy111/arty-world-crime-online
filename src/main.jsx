@@ -434,7 +434,7 @@ function Game() {
       });
     };
     const onDamage=e=>{const amount=Math.max(0,Math.min(100,Number(e.detail?.amount)||0));if(amount){setSurvival(v=>({...v,health:Math.max(0,v.health-amount)}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{key:'hit',once:true}}));}};
-    const onRest=()=>{setSurvival(v=>({...v,energy:clampStat(v.energy+24)}));setStamina(100);staminaRef.current=100;};
+    const onRest=e=>{const hours=Math.max(.5,Math.min(12,Number(e.detail?.hours)||8));window.__artyWorldTimeOffset=(Number(window.__artyWorldTimeOffset)||0)+hours;setSurvival(v=>{const next={...v,energy:clampStat(v.energy+100),health:clampStat(v.health+18)};try{localStorage.setItem('arty-survival-state',JSON.stringify(next));}catch{}return next;});setStamina(100);staminaRef.current=100;try{localStorage.setItem('arty-world-time-offset',String(window.__artyWorldTimeOffset));localStorage.setItem('arty-world-profile',JSON.stringify(window.__artyProfile||{}));}catch{}window.dispatchEvent(new CustomEvent('game-world-time-advanced',{detail:{hours,totalOffset:window.__artyWorldTimeOffset}}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{key:'sleep',once:true}}));};
     window.addEventListener('game-survival-consume',onConsume);
     window.addEventListener('game-player-damage',onDamage);
     window.addEventListener('game-player-rest',onRest);
@@ -2360,6 +2360,7 @@ function Game() {
     const onStartMission=e=>{missionDestination={x:e.detail.x,z:e.detail.z};missionMarker.position.set(e.detail.x,0,e.detail.z);missionMarker.visible=true;};
     window.addEventListener('game-start-mission',onStartMission);
     const clock=new THREE.Clock();
+    try{window.__artyWorldTimeOffset=Number(localStorage.getItem('arty-world-time-offset'))||Number(window.__artyWorldTimeOffset)||0;}catch{}
     const hemiScene=scene;
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint',Space:'jump'};
     const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
@@ -2432,7 +2433,8 @@ function Game() {
       modelMixers.forEach(mixer=>mixer.update(dt));
       // Default to noon; an admin override can freeze the clock at a chosen time.
       const adminOverride=window.__artyAdminClock;
-      const gameHours=adminOverride?.enabled?adminOverride.hours:(12+clock.elapsedTime/20)%24;
+      const sleepOffset=Number(window.__artyWorldTimeOffset)||0;
+      const gameHours=adminOverride?.enabled?adminOverride.hours:(12+clock.elapsedTime/20+sleepOffset)%24;
       const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
       sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
       sun.intensity=.08+daylight*2.55;sun.color.setRGB(.58+.42*daylight,.66+.31*daylight,.94-.35*daylight);
