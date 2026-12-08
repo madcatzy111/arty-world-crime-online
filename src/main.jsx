@@ -1711,13 +1711,14 @@ function Game() {
         ['walkCrouched',/^walk.?crouch/],['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
         ['dodge',/dodge|roll/],['getup',/get.?up|stand.?up/],
+        ['pickup',/pick.?up|pickup/],['sitDown',/sit.?down/],['standUp',/stand.?up/],['talk',/talk|speaking/],['dance',/dance|dancing/],['interact',/interact/],['block',/block|guard/],['swordAttack',/sword.?slash|sword.?attack/],['death',/death|die|dead/],
         ['draw',/draw|weapon.?draw|unholster|equip/],['aim',/aim|target|holding.?weapon/],['fire',/fire|shoot|attack.?range/],
         ['reload',/reload|magazine/],['holster',/holster|weapon.?store|unequip/],['hit',/hit|hurt|damage|flinch|stagger|react/],['melee',/punch|melee|kick|combat|attack.?melee/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
       const action=match?.[0]||raw;
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched'];
+      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
@@ -1809,7 +1810,10 @@ function Game() {
     const heroRetargetClipNames={
       jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',melee:'Punch_jab_left_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
-      dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m'
+      dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
+      pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
+      talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
+      swordAttack:'Sword_slash',death:'Death_fall_backwards'
     };
     let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null;
     const heroRetargetPromises=new Map();
