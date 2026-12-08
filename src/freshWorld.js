@@ -3640,11 +3640,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     equippedWeaponVisual=group;
     group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
     const publishAttachmentState=(visual,offhand)=>{
+      const leftHand=activeFireStyle==='dual'?resolveHandBone('left'):null;
       const state={
         weapon:id,
         style:activeFireStyle,
-        mainHand:hand?'right-hand-bone':'avatar-root-fallback',
-        offhand:offhand?'left-hand-bone':(activeFireStyle==='dual'?'left-hand-unavailable':'not-required'),
+        mainHand:hand?.isBone?'right-hand-bone':'avatar-root-fallback',
+        mainHandBone:hand?.name||null,
+        offhand:offhand?.parent&&leftHand&&offhand.parent===leftHand?'left-hand-bone':(activeFireStyle==='dual'?'left-hand-unavailable':'not-required'),
+        offhandBone:leftHand?.name||null,
+        offhandAttached:!!(offhand?.parent&&leftHand&&offhand.parent===leftHand),
         model:visual?.name||group.name,
         timestamp:Date.now()
       };
