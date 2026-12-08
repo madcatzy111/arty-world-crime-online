@@ -3754,12 +3754,23 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     addWeaponFx(casing,.9,new THREE.Vector3(.65+Math.random()*.25,.9+Math.random()*.3,-.18));
   };
   const spawnWeaponReloadFx=weapon=>{
-    const mag=new THREE.Mesh(new THREE.BoxGeometry(.075,.19,.055),new THREE.MeshStandardMaterial({color:0x252b30,metalness:.48,roughness:.5}));
+    const handgun=['colt','deagle','eagle','glock17'].includes(weapon);
+    const revolver=weapon==='revolver38';
+    const smg=['uzi','mini_uzi','mp5'].includes(weapon);
+    const rifle=['ak47','m4a1','m16','sniper','minigun'].includes(weapon);
+    const shotgun=['shotgun','combat_shotgun'].includes(weapon);
+    const dimensions=handgun?[.065,.145,.045]:smg?[.085,.205,.055]:rifle?[.095,.245,.065]:shotgun?[.07,.27,.07]:[.075,.19,.055];
+    const magGeometry=revolver?new THREE.CylinderGeometry(.052,.052,.045,12):new THREE.BoxGeometry(...dimensions);
+    const magMaterial=new THREE.MeshStandardMaterial({color:weapon==='ak47'?0x514331:0x252b30,metalness:.48,roughness:.5});
+    const mag=new THREE.Mesh(magGeometry,magMaterial);
     mag.position.copy(player.position);mag.position.y+=.92;mag.position.x+=Math.cos(playerYaw)*.2;
-    mag.rotation.z=-.18;addWeaponFx(mag,.62,new THREE.Vector3(.08,-.42,.04));
-    const glint=new THREE.Mesh(new THREE.BoxGeometry(.045,.012,.025),new THREE.MeshBasicMaterial({color:0xd8e1e5}));
-    glint.position.copy(player.position);glint.y+=1.05;addWeaponFx(glint,.22,new THREE.Vector3(0,.06,0));
-    window.dispatchEvent(new CustomEvent('game-weapon-magazine-visual',{detail:{weapon,magazineStyle:weapon,cosmeticOnly:true}}));
+    if(weapon==='ak47')mag.rotation.z=-.28;
+    else if(shotgun)mag.rotation.z=.12;
+    else mag.rotation.z=-.18;
+    addWeaponFx(mag,.62,new THREE.Vector3(.08,-.42,.04));
+    const feedPart=new THREE.Mesh(new THREE.BoxGeometry(.045,.018,.035),new THREE.MeshStandardMaterial({color:0xb5b9bb,metalness:.8,roughness:.28}));
+    feedPart.position.copy(player.position);feedPart.y+=1.05;addWeaponFx(feedPart,.22,new THREE.Vector3(0,.06,0));
+    window.dispatchEvent(new CustomEvent('game-weapon-magazine-visual',{detail:{weapon,magazineStyle:revolver?'revolver-cylinder':shotgun?'shotgun-shells':handgun?'pistol-magazine':smg?'smg-magazine':rifle?'rifle-magazine':'weapon-magazine',cosmeticOnly:true}}));
   };
   const spawnWeaponImpactFx=(point,normal,kind='concrete')=>{
     const tint=kind==='glass'?0xa9e7f4:kind==='metal'?0xffc46b:kind==='road'||kind==='concrete'?0xb5a99a:0x9caa91;
