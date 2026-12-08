@@ -1689,10 +1689,20 @@ function Game() {
     };
     const playerAnimation={actions:{},active:null,oneShot:false,mixer:null,clips:[]};
     const switchPlayerAnimation=(name,{once=false,force=false}={})=>{
-      const next=playerAnimation.actions[name]||playerAnimation.actions.idle;
-      if(!next||(!force&&playerAnimation.oneShot)||next===playerAnimation.active)return;
+      const requested=String(name||'idle');
+      const requestedAvailable=!!playerAnimation.actions[requested];
+      const resolved=requestedAvailable?requested:(requested==='idle'?null:(playerAnimation.actions.idle?'idle':null));
+      const next=resolved?playerAnimation.actions[resolved]:null;
+      const diagnostic={requested,actual:resolved||null,available:requestedAvailable,fallback:!!resolved&&resolved!==requested,blocked:!!(!force&&playerAnimation.oneShot),timestamp:performance.now()};
+      const previous=window.__artyHeroLocomotionState;
+      window.__artyHeroLocomotionState=diagnostic;
+      if(!previous||previous.requested!==diagnostic.requested||previous.actual!==diagnostic.actual||previous.fallback!==diagnostic.fallback){
+        window.dispatchEvent(new CustomEvent('game-hero-locomotion-state',{detail:diagnostic}));
+      }
+      if(!next||diagnostic.blocked||next===playerAnimation.active)return diagnostic;
       next.reset();next.enabled=true;next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=!!once;
       next.fadeIn(.2).play();playerAnimation.active?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
+      return diagnostic;
     };
     const playHeroAction=(key,once=true)=>{
       const raw=String(key||'').toLowerCase().trim();
