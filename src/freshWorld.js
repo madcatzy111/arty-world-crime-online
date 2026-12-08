@@ -1964,6 +1964,64 @@ export function createFreshWorld(host) {
     });
   }
 
+  const artyHeroPbrTextureCache=new Map();
+  const createArtyHeroPbrTextures=(profile)=>{
+    if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
+    const size=mobile?192:384;
+    const palette={skin:'#bd866a',fabric:'#171b20',hair:'#56d9d0',gold:'#c99b3c',eye:'#293b49',light:'#d8d7cf'};
+    const base=document.createElement('canvas');base.width=base.height=size;
+    const ctx=base.getContext('2d',{willReadFrequently:true});
+    ctx.fillStyle=palette[profile]||palette.fabric;ctx.fillRect(0,0,size,size);
+    const image=ctx.getImageData(0,0,size,size),pixels=image.data;
+    let seed=profile.split('').reduce((n,c)=>n+c.charCodeAt(0),97);
+    const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
+    for(let i=0;i<pixels.length;i+=4){const noise=(random()-.5)*(profile==='skin'?15:profile==='fabric'?20:profile==='hair'?24:12);pixels[i]=THREE.MathUtils.clamp(pixels[i]+noise,0,255);pixels[i+1]=THREE.MathUtils.clamp(pixels[i+1]+noise,0,255);pixels[i+2]=THREE.MathUtils.clamp(pixels[i+2]+noise,0,255);}
+    ctx.putImageData(image,0,0);
+    if(profile==='fabric'||profile==='hair'){
+      ctx.globalAlpha=profile==='hair'?.24:.13;ctx.strokeStyle=profile==='hair'?'#c5fff6':'#89939a';ctx.lineWidth=profile==='hair'?2:1;
+      for(let i=-size;i<size*2;i+=profile==='hair'?9:5){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+size*.32,size);ctx.stroke();}
+      ctx.globalAlpha=1;
+    }else if(profile==='skin'){
+      ctx.fillStyle='rgba(88,47,35,.18)';for(let i=0;i<size*size/850;i++){const x=random()*size,y=random()*size;ctx.beginPath();ctx.arc(x,y,.45+random()*.55,0,Math.PI*2);ctx.fill();}
+    }else if(profile==='gold'){
+      const gradient=ctx.createLinearGradient(0,0,size,size);gradient.addColorStop(0,'rgba(255,236,160,.42)');gradient.addColorStop(.48,'rgba(255,255,255,.04)');gradient.addColorStop(1,'rgba(78,47,10,.28)');ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);
+    }
+    const normal=document.createElement('canvas');normal.width=normal.height=size;
+    const nctx=normal.getContext('2d');nctx.fillStyle='rgb(128,128,255)';nctx.fillRect(0,0,size,size);
+    nctx.globalAlpha=profile==='fabric'?.18:.11;nctx.strokeStyle='rgb(155,105,255)';nctx.lineWidth=1;
+    for(let i=0;i<size;i+=profile==='fabric'?5:11){nctx.beginPath();nctx.moveTo(i,0);nctx.lineTo(i+size*.12,size);nctx.stroke();}
+    nctx.globalAlpha=1;
+    const rough=document.createElement('canvas');rough.width=rough.height=size;
+    const rctx=rough.getContext('2d');rctx.fillStyle=profile==='gold'?'rgb(58,58,58)':profile==='skin'?'rgb(174,174,174)':profile==='hair'?'rgb(112,112,112)':'rgb(205,205,205)';rctx.fillRect(0,0,size,size);
+    const roughData=rctx.getImageData(0,0,size,size),rp=roughData.data;
+    for(let i=0;i<rp.length;i+=4){const v=(random()-.5)*(profile==='fabric'?28:16);rp[i]=rp[i+1]=rp[i+2]=THREE.MathUtils.clamp(rp[i]+v,0,255);}
+    rctx.putImageData(roughData,0,0);
+    const makeTexture=(canvas,colorSpace=false)=>{const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2,2);texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;if(colorSpace)texture.colorSpace=THREE.SRGBColorSpace;return texture;};
+    const result={map:makeTexture(base,true),normalMap:makeTexture(normal),roughnessMap:makeTexture(rough)};
+    if(profile==='gold'){const metal=document.createElement('canvas');metal.width=metal.height=size;const mctx=metal.getContext('2d');mctx.fillStyle='rgb(235,235,235)';mctx.fillRect(0,0,size,size);result.metalnessMap=makeTexture(metal);}
+    artyHeroPbrTextureCache.set(profile,result);return result;
+  };
+  const ensureArtyHeroUv=mesh=>{
+    if(!mesh?.geometry)return false;
+    if(mesh.geometry.getAttribute('uv'))return false;
+    const geometry=mesh.geometry.clone();geometry.computeBoundingBox();
+    const box=geometry.boundingBox,pos=geometry.getAttribute('position');
+    if(!pos||!box){geometry.dispose();return false;}
+    const normal=geometry.getAttribute('normal');if(!normal)geometry.computeVertexNormals();
+    const normals=geometry.getAttribute('normal'),size=new THREE.Vector3();box.getSize(size);
+    const uv=new Float32Array(pos.count*2);
+    for(let i=0;i<pos.count;i++){
+      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),nx=Math.abs(normals?.getX(i)||0),ny=Math.abs(normals?.getY(i)||0),nz=Math.abs(normals?.getZ(i)||0);
+      let u,v,du,dv;
+      if(ny>=nx&&ny>=nz){u=x;v=z;du=size.x;dv=size.z;}
+      else if(nx>=ny&&nx>=nz){u=z;v=y;du=size.z;dv=size.y;}
+      else{u=x;v=y;du=size.x;dv=size.y;}
+      uv[i*2]=(u-(ny>=nx&&ny>=nz?box.min.x:nx>=ny&&nx>=nz?box.min.z:box.min.x))/Math.max(.001,du);
+      uv[i*2+1]=(v-(ny>=nx&&ny>=nz?box.min.z:nx>=ny&&nx>=nz?box.min.y:box.min.y))/Math.max(.001,dv);
+    }
+    geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));geometry.computeBoundingSphere();
+    mesh.geometry=geometry;return true;
+  };
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
@@ -1993,8 +2051,21 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        if(isArtyHero){
-          // Hero GLB currently has a weighted 24-joint rig but no UV/image textures.
+        if(isArtyHero||isSamHero){
+          // Generate runtime UVs and PBR maps only where the source GLB lacks them.
+          // This keeps the original weighted skeleton and existing authored textures intact.
+          const generatedUv=ensureArtyHeroUv(node);
+          const profile=/skin|face|hand|arm/.test(label)?'skin':/gold|chain|watch|ring/.test(label)?'gold':/hair|mint/.test(label)?'hair':/eye/.test(label)?'eye':/shirt|jacket|cloth|fabric|pants|shoe|boot/.test(label)?'fabric':'fabric';
+          if(generatedUv||!material.map){
+            const maps=createArtyHeroPbrTextures(profile);
+            if(!material.map)material.map=maps.map;
+            if(!material.normalMap)material.normalMap=maps.normalMap;
+            if(!material.roughnessMap)material.roughnessMap=maps.roughnessMap;
+            if(profile==='gold'&&!material.metalnessMap)material.metalnessMap=maps.metalnessMap;
+            material.normalScale.set(profile==='fabric'?.34:.2,profile==='fabric'?.34:.2);
+          }
+          if(isArtyHero){
+          // Hero GLB currently has a weighted rig; retain subtle world-space micro-roughness response.
           // Add a restrained world-space micro-roughness response without inventing texture maps.
           let surfaceProfile='fabric',grain=0.12,frequency=132;
           if(/skin|face|hand/.test(label)){
@@ -2031,6 +2102,7 @@ export function createFreshWorld(host) {
             material.customProgramCacheKey=()=> 'arty-hero-micro-surface-v1-'+profile+'-'+amplitude+'-'+scale;
             material.userData.artyMicroSurface=true;
             material.userData.artySurfaceProfile=profile;
+          }
           }
         }
 
@@ -2483,6 +2555,23 @@ export function createFreshWorld(host) {
       actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
       actions.kick=findAction([/kick/i,/front.*kick/i]);
       actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
+      actions.punchLeft=findAction([/left.*jab/i,/jab.*left/i,/left.*punch/i,/punch.*left/i])||actions.punchBoxing||actions.punch;
+      actions.punchRight=findAction([/right.*cross/i,/cross.*right/i,/right.*punch/i,/punch.*right/i])||actions.punchBoxing||actions.punch;
+      actions.uppercut=findAction([/upper.?cut/i,/uppercut/i])||actions.punchBoxing||actions.punch;
+      actions.elbow=findAction([/elbow/i,/elbow.*strike/i])||actions.punch;
+      actions.meleeCombo=findAction([/melee.*combo/i,/combo.*attack/i,/combat.*combo/i,/boxing.*combo/i])||actions.punchBoxing||actions.punch;
+      actions.kickFront=findAction([/front.*kick/i,/kick.*front/i])||actions.kick;
+      actions.kickRoundhouse=findAction([/round.?house/i,/roundhouse.*kick/i,/turning.*kick/i])||actions.taekwondoKick||actions.kick;
+      actions.kickSide=findAction([/side.*kick/i,/kick.*side/i])||actions.kick;
+      actions.block=findAction([/block/i,/guard/i,/defend/i])||actions.cover;
+      actions.dodgeLeft=findAction([/dodge.*left/i,/evade.*left/i,/roll.*left/i]);
+      actions.dodgeRight=findAction([/dodge.*right/i,/evade.*right/i,/roll.*right/i]);
+      actions.weaponJam=findAction([/weapon.*jam/i,/clear.*jam/i,/malfunction/i])||actions.reload;
+      actions.weaponJamClear=findAction([/clear.*malfunction/i,/clear.*jam/i,/tap.*rack/i,/reload.*pistol/i])||actions.reload;
+      actions.reloadFast=findAction([/fast.*reload/i,/quick.*reload/i,/reload.*speed/i])||actions.reload;
+      actions.drawFast=findAction([/quick.*draw/i,/fast.*draw/i,/draw.*weapon/i])||actions.draw;
+      actions.meleeWeaponSwing=findAction([/sword.*slash/i,/melee.*swing/i,/knife.*slash/i,/weapon.*swing/i])||actions.batSwing||actions.punch;
+      actions.throwObject=findAction([/throw.*object/i,/throw.*grenade/i,/overhand.*throw/i,/throw/i]);
       actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
@@ -2522,6 +2611,9 @@ export function createFreshWorld(host) {
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
+      const combatKeys=['punch','punchBoxing','punchLeft','punchRight','uppercut','elbow','meleeCombo','kick','kickFront','kickRoundhouse','kickSide','taekwondoKick','block','cover','dodgeLeft','dodgeRight','batSwing','meleeWeaponSwing','aim','shoot','shootMilitary','shootDual','reload','reloadFast','draw','drawFast','holster','drop','throwObject','weaponJam','weaponJamClear'];
+      window.__artyCombatAnimationCatalog=combatKeys.map(key=>({key,available:Boolean(actions[key]),clip:actions[key]?.getClip?.().name||null,duration:actions[key]?.getClip?.().duration||0}));
+      window.dispatchEvent(new CustomEvent('game-combat-animation-catalog-ready',{detail:{avatarFile:activePlayerAvatarFile,available:window.__artyCombatAnimationCatalog.filter(item=>item.available),missing:window.__artyCombatAnimationCatalog.filter(item=>!item.available)}}));
       window.__artyAnimationLibrary=libraryEntries;
       window.__artyAnimationDiagnostics={
         avatarFile:activePlayerAvatarFile,
