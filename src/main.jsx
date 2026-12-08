@@ -45,6 +45,9 @@ function BuilderThumbnail({ type }) {
 
 // In-game schematic of the planned district. No external satellite tiles or map imagery.
 function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
+  const [mapZoom,setMapZoom]=useState(1);
+  const [mapPan,setMapPan]=useState({x:0,y:0});
+  const mapDrag=useRef(null);
   const mapX=x=>(x+1000)/2000*1000;
   const mapY=z=>(z+950)/2400*1200;
   const route3268X=z=>-980+160*((1250-z)/1510);
@@ -108,7 +111,9 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <small>แผนที่อ้างอิงพิกัดโลกในเกมเดียวกัน • ทิศเหนืออยู่ด้านบน • แสดงตำแหน่งผู้เล่นแบบเรียลไทม์</small>
     </div>
     <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
-    <svg className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
+    <div className="district-map-toolbar"><button onClick={()=>setMapZoom(v=>Math.max(.65,Number((v-.15).toFixed(2))))}>−</button><span>{Math.round(mapZoom*100)}%</span><button onClick={()=>setMapZoom(v=>Math.min(2.8,Number((v+.15).toFixed(2))))}>＋</button><button onClick={()=>{setMapZoom(1);setMapPan({x:0,y:0});}}>รีเซ็ต</button><small>ลากแผนที่เพื่อเลื่อน • ใช้ล้อเมาส์หรือปุ่มซูม</small></div>
+    <div className="district-map-viewport" onWheel={e=>{e.preventDefault();setMapZoom(v=>Math.max(.65,Math.min(2.8,Number((v+(e.deltaY<0?.1:-.1)).toFixed(2)))));}} onPointerDown={e=>{mapDrag.current={x:e.clientX,y:e.clientY,pan:mapPan};e.currentTarget.setPointerCapture?.(e.pointerId);}} onPointerMove={e=>{if(!mapDrag.current)return;setMapPan({x:mapDrag.current.pan.x+(e.clientX-mapDrag.current.x)/mapZoom,y:mapDrag.current.pan.y+(e.clientY-mapDrag.current.y)/mapZoom});}} onPointerUp={()=>{mapDrag.current=null;}} onPointerCancel={()=>{mapDrag.current=null;}}>
+    <svg style={{transform:`translate(${mapPan.x}px,${mapPan.y}px) scale(${mapZoom})`,transformOrigin:"center center"}} className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
       <defs>
         <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54734e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
         <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#586e5c"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
@@ -224,7 +229,7 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='d
       <circle r="25" fill="#35d9ff" fillOpacity=".24" stroke="#b7f5ff" strokeWidth="2"/>
       <path d="M0 -25L15 16L0 9L-15 16Z" fill="#f7fbff" stroke="#087b9d" strokeWidth="4"/>
     </g>
-  </svg></div>;
+  </svg></div></div>;
 }
 function WeaponGlyph({type='pistol',weaponId=''}){
   const previewMap={colt:'pistol.png',glock17:'pistol.png',eagle:'pistol.png',revolver38:'revolver.png',uzi:'uzi.png',mini_uzi:'uzi-long.png',mp5:'submachinegun.png',ak47:'assault-rifle-a.png',m4a1:'assault-rifle-b.png',m16:'assault-rifle-a.png',shotgun:'shotgun.png',combat_shotgun:'combat-shotgun.png',sniper:'sniper-rifle.png',rpg:'rocket-launcher.png',grenade:'grenade.png',flashbang:'flashbang.png',knife:'knife.png',minigun:'machinegun.png'};
