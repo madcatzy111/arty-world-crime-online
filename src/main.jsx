@@ -2520,6 +2520,8 @@ renderer.render(scene,camera);
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
           <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
+
+          <button className="action-btn gta-action-bag" aria-label="เปิดกระเป๋าสัมภาระ" title="กระเป๋าสัมภาระ" onClick={()=>{setWeaponShopOpen(false);setTrainingOpen(false);setInventoryPage(true);setWeaponWheelOpen(true);}}><span>🎒</span><small>BAG</small></button>
         </>}
       </div>
     </div>
