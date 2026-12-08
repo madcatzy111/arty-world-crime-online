@@ -2410,8 +2410,13 @@ export function createFreshWorld(host) {
         return null;
       };
       actions.idle=findAction([/idle.*relax/i,/idle/i],[/look.?around|sit|sleep/i]);
-      actions.walk=findAction([/walk.*forward/i,/forward.*walk/i,/walk/i],[/backward|backpedal|crouch|strafe|side.?step|run|sprint/i]);
-      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*forward/i,/sprint/i,/run/i],[/run.*back|backward|strafe/i]);
+      actions.walk=findAction([/walk.*relaxed/i,/walk.*forward/i,/forward.*walk/i,/walk/i],[/backward|backpedal|crouch|strafe|side.?step|run|sprint|brisk|carry/i]);
+      // Preserve distinct locomotion variants instead of collapsing every pace into walk/run.
+      actions.walkBrisk=findAction([/walk.*brisk/i,/brisk.*walk/i],[/backward|strafe|crouch/i]);
+      actions.jog=findAction([/^jog$/i,/jog.*forward/i,/forward.*jog/i],[/backward|strafe/i]);
+      actions.walkCarry=findAction([/walk.*carry/i,/carry.*walk/i],[/backward|strafe/i]);
+      actions.sitStand=findAction([/sit.*stand/i,/stand.*sit/i,/sit.?to.?stand/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*forward/i,/sprint/i,/^run$/i,/run/i],[/run.*back|backward|strafe/i]);
       actions.sprint=findAction([/run.*sprint/i,/sprint/i],[/backward|strafe/i]);
       actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
       actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
@@ -4363,7 +4368,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
-        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
+        else if(isWalking){
+        const locomotion=forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':speed>4.2&&playerActions.jog?'jog':speed>3.2&&playerActions.walkBrisk?'walkBrisk':'walk';
+        setPlayerAction(locomotion,false,.14);
+      }
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
