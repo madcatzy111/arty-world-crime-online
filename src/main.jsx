@@ -463,7 +463,7 @@ function Game() {
   },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
   useEffect(()=>{
-    const onRange=e=>setInteractionNearby(e.detail?.marker||null);
+    const onRange=e=>{const marker=e.detail?.marker||null;setInteractionNearby(marker);if(!marker)setInteractionMenu('');};
     const onKey=e=>{
       if(e.code!=='KeyE'||e.repeat||interactionMenu||!interactionNearby)return;
       if(e.target instanceof HTMLElement&&['INPUT','TEXTAREA','SELECT'].includes(e.target.tagName))return;
@@ -3563,8 +3563,9 @@ renderer.render(scene,camera);
       {interactionMenu&&<div className="world-interaction-backdrop" onClick={()=>setInteractionMenu('')}><section className="world-interaction-panel" onClick={e=>e.stopPropagation()}>
         <header><div><small>ARTY WORLD • INTERACTION</small><h2>{interactionMenu==='gas'?'สถานีบริการน้ำมัน':interactionMenu==='atm'?'ตู้ ATM':'บริการ'}</h2></div><button onClick={()=>setInteractionMenu('')}>✕</button></header>
         {interactionMenu==='gas'&&<div className="world-interaction-body">
+          {!driving&&<p className="interaction-warning">จอดรถไว้ใกล้หัวจ่ายก่อนยืนยัน ระบบจะเติมให้ยานพาหนะที่เลือกอยู่</p>}
           <p>เลือกชนิดน้ำมันและระบุยอดเงินที่ต้องการเติม ระบบคำนวณลิตรและหักเงินสดเมื่อยืนยัน</p>
-          <label>ชนิดน้ำมัน<select value={fuelGrade} onChange={e=>setFuelGrade(e.target.value)}><option value="91">แก๊สโซฮอล์ 91 • ฿36/ลิตร</option><option value="92">แก๊สโซฮอล์ 95 • ฿38/ลิตร</option><option value="diesel">ดีเซล • ฿33/ลิตร</option><option value="epower">E-Power • ฿30/ลิตร</option></select></label>
+          <label>ชนิดน้ำมัน<select value={fuelGrade} onChange={e=>setFuelGrade(e.target.value)}><option value="91">แก๊สโซฮอล์ 91 • ฿36/ลิตร</option><option value="92">แก๊สโซฮอล์ 92 • ฿38/ลิตร</option><option value="diesel">ดีเซล • ฿33/ลิตร</option><option value="epower">E-Power • ฿30/ลิตร</option></select></label>
           <label>ยอดเงินที่ต้องการจ่าย (บาท)<input type="number" min="1" max={profile.cash||0} value={fuelPayment} onChange={e=>setFuelPayment(e.target.value)}/></label>
           <div className="interaction-summary"><span>เงินสดคงเหลือ</span><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b><span>น้ำมันในถัง</span><b>{Math.round(vehicleFuel.fuel)}%</b><span>ประมาณการลิตร</span><b>{(Math.min(Math.max(0,100-vehicleFuel.fuel),(Number(fuelPayment)||0)/(({'91':36,'92':38,'diesel':33,'epower':30})[fuelGrade]||36))).toFixed(2)} L</b></div>
           <button className="interaction-primary" onClick={commitFuelPurchase}>ยืนยันเติมน้ำมันและชำระเงิน</button>
