@@ -2521,8 +2521,8 @@ function Game() {
         // Warm the core missing movement/combat clips after the hero rig is
         // attached. Sequential loading avoids a burst of large GLB requests,
         // especially on Android; each clip is retarget-validated before use.
-        const coreRetargetWarmup=['jump','land','hit','melee','crouch','sit','carry','walkCrouched','dodge','getup'];
-        window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[]};
+        const coreRetargetWarmup=['jump','land','hit','melee','crouch','sit','carry','walkCrouched','dodge','getup','climb','pickup','sitDown','standUp','talk','interact'];
+        window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[],required:coreRetargetWarmup.slice()};
         const warmCoreRetargets=async()=>{
           const report=window.__artyHeroRetargetWarmup;
           report.status='loading';
