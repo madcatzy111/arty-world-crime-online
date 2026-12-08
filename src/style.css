@@ -1681,3 +1681,20 @@ transform:rotate(-9deg);opacity:.96}
 .admin-weapon-grid button b{font-size:11px}.admin-weapon-grid button small{font-size:8px;letter-spacing:1px;color:#9eb5b5}
 @media(max-width:760px){.action-zone.on-foot-action-zone{gap:3px;max-width:82vw}.action-zone.on-foot-action-zone .action-btn{width:clamp(37px,8vw,48px);height:clamp(40px,8.8vw,52px);font-size:18px}.gta-action-weapon-select small,.gta-action-bag small{font-size:6px!important;letter-spacing:0}.admin-weapon-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(min-width:1100px){.action-zone.on-foot-action-zone .action-btn{width:62px;height:62px}}
+
+
+/* PC-class cinematic render profile and compact GTA-style radial weapon wheel */
+.weapon-wheel-quick{width:min(88vw,540px)!important;max-width:540px!important;min-height:0!important;aspect-ratio:1/1!important;height:auto!important;padding:26px!important;gap:0!important;border-radius:50%!important;overflow:visible!important;background:radial-gradient(circle at 50% 45%,#263640f5 0 24%,#17242eeF 25% 57%,#0a1119f2 58% 100%)!important;border:1px solid #d8e4d7a8!important;box-shadow:0 24px 90px #000e,0 0 42px #9eb9a533,inset 0 0 32px #ffffff0c!important}
+.weapon-wheel-quick .inventory-slots{width:100%!important;max-width:none!important;aspect-ratio:1/1!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;grid-template-rows:repeat(3,minmax(0,1fr))!important;gap:clamp(5px,1.2vw,12px)!important;margin:0!important}
+.weapon-wheel-quick .weapon-wheel-center{width:100%!important;aspect-ratio:1/1!important;align-self:center!important;justify-self:center!important;border:1px solid #d6e1d8a8!important;background:radial-gradient(circle,#40515a,#111a21 72%)!important;box-shadow:0 0 24px #000b,inset 0 0 16px #ffffff18!important}
+.weapon-wheel-quick .weapon-slot{border-radius:50%!important;background:radial-gradient(circle at 40% 25%,#f4f5edee,#8d9b9cdd 72%,#46545c)!important;border:1px solid #e4e9df!important;color:#111a20!important;box-shadow:0 5px 18px #000c,inset 0 1px 4px #fff9!important;min-height:0!important}
+.weapon-wheel-quick .weapon-slot.selected{background:radial-gradient(circle at 40% 25%,#fff8e8,#c4a66c 72%,#725b35)!important;border:2px solid #fff4d8!important;box-shadow:0 0 24px #f2d79a!important;transform:scale(1.05)}
+.weapon-wheel-quick .weapon-wheel-model{background:#17232b33!important;border-radius:50%!important}
+.weapon-wheel-quick .weapon-wheel-model .weapon-glyph,.weapon-wheel-quick .weapon-wheel-model .weapon-glyph-preview{max-height:clamp(34px,7vw,62px)!important}
+.weapon-wheel-quick .weapon-slot small{font-size:clamp(8px,1.4vw,11px)!important;font-weight:900!important}
+.weapon-wheel-quick .weapon-slot em{font-size:9px!important}
+.weapon-wheel-quick .weapon-wheel-close{right:2%;bottom:2%;width:36px;height:36px;border-radius:50%!important}
+.gta-action-weapon-select{border-color:#d6c18b!important;background:linear-gradient(145deg,#5a4c2ddd,#171c1be8)!important;box-shadow:0 5px 18px #000b,inset 0 1px 5px #ffffff24!important}
+.gta-action-weapon-select span{font-size:24px!important;color:#f3dfaa!important}
+.gta-action-weapon-select small{font-size:8px!important;letter-spacing:.7px}
+@media(max-width:760px){.weapon-wheel-quick{width:min(88vw,420px)!important;padding:18px!important}.weapon-wheel-quick .weapon-slot small{font-size:7px!important}.weapon-wheel-quick .weapon-wheel-close{width:32px;height:32px}}
