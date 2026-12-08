@@ -265,7 +265,6 @@ function Game() {
   const [panel, setPanel] = useState('');
   const [interactionNearby,setInteractionNearby]=useState(null);
   const [interactionMenu,setInteractionMenu]=useState('');
-  const [fuelGrade,setFuelGrade]=useState('91');
   const [fuelPayment,setFuelPayment]=useState('200');
   const [atmAmount,setAtmAmount]=useState('1000');
   const [atmTarget,setAtmTarget]=useState('');
