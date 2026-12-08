@@ -1877,12 +1877,33 @@ function Game() {
           else unresolvedTracks.push({track:track.name,node:nodeName});
         });
         if(!resolvedTracks.length)throw new Error('Retarget has no tracks compatible with the active hero rig: '+clipName);
+        // Structural compatibility alone can accept a clip whose tracks contain
+        // invalid numbers or no actual motion. Validate keyframes before making
+        // the action available to gameplay.
+        const animatedNodes=new Set(),invalidTracks=[];
+        let keyframeCount=0,animatedTrackCount=0;
+        resolvedTracks.forEach(track=>{
+          const times=track.times||[],values=track.values||[];
+          const itemSize=track.getValueSize?.()||0;
+          const finite=times.length>=2&&values.length>=itemSize*2&&
+            Array.from(times).every(Number.isFinite)&&Array.from(values).every(Number.isFinite);
+          if(!finite){invalidTracks.push({track:track.name,reason:'invalid-or-empty-keyframes'});return;}
+          keyframeCount+=times.length;
+          let moving=false;
+          for(let component=0;component<itemSize&&!moving;component++){
+            const first=values[component],last=values[values.length-itemSize+component];
+            if(Math.abs(last-first)>1e-5)moving=true;
+          }
+          if(moving){animatedTrackCount++;const parsed=THREE.PropertyBinding.parseTrackName(track.name);animatedNodes.add(parsed.nodeName||track.name);}
+        });
+        if(invalidTracks.length)throw new Error('Retarget contains invalid keyframes: '+invalidTracks.slice(0,3).map(item=>item.track).join(', '));
+        if(animatedTrackCount<3||keyframeCount<6)throw new Error('Retarget clip has insufficient motion data: '+clipName);
         retargeted.tracks=resolvedTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
         clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,duration:+retargeted.duration.toFixed(3),source:'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-and-motion-verified',source:'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
