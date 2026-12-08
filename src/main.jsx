@@ -2461,7 +2461,7 @@ function Game() {
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}
-          bikeFuel=Math.max(0,bikeFuel-Math.hypot(dx,dz)*.012);
+          bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
@@ -2473,7 +2473,7 @@ function Game() {
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
           if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}
-          carFuel=Math.max(0,carFuel-Math.hypot(dx,dz)*.009);
+          carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
           player.position.set(driveCar.position.x,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
