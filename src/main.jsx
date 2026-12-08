@@ -1708,7 +1708,7 @@ function Game() {
       const raw=String(key||'').toLowerCase().trim();
       if(!raw)return {ok:false,requested:key||'',reason:'empty-action'};
       const aliases=[
-        ['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint/],
+        ['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
         ['draw',/draw|weapon.?draw|unholster|equip/],['aim',/aim|target|holding.?weapon/],['fire',/fire|shoot|attack.?range/],
         ['reload',/reload|magazine/],['holster',/holster|weapon.?store|unequip/],['hit',/hit|hurt|damage|flinch|stagger|react/],['melee',/punch|melee|kick|combat|attack.?melee/],
@@ -1901,7 +1901,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.set(model.scale.x*1.10,model.scale.y*1.06,model.scale.z*1.10);
+      model.scale.set(model.scale.x*1.16,model.scale.y*1.12,model.scale.z*1.16);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -2100,7 +2100,7 @@ function Game() {
         const clips=gltf.animations;
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
-        bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
+        bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
         bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
         bind('draw',/draw.?weapon|unholster|equip|weapon.?pull/i);bind('aim',/aim|target|holding.?weapon/i);bind('fire',/fire|shoot|attack.?range|weapon.?attack/i);
         bind('reload',/reload|magazine|ammo/i);bind('holster',/holster|weapon.?store|unequip/i);bind('hit',/hit|hurt|damage|flinch|stagger|react/i);bind('melee',/punch|melee|kick|combat|attack.?melee|unarmed/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
