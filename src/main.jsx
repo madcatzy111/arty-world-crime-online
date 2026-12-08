@@ -1890,7 +1890,9 @@ function Game() {
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
-      console.info('[ArtyWorld] Arty Bentley PBR texture upgrade',heroPbrReport);
+      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:heroPbrReport.morphTargets};
+      window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
+      console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
