@@ -2475,7 +2475,7 @@ function Game() {
             const report=window.__artyHeroWeaponRigReport;
             report.models={...weaponModelDiagnostics};
             report.lastLoadedAsset=kind;
-            report.selectedAssetReady=report.selectedAsset===kind;
+            report.selectedAssetReady=report.selectedAsset===kind&&weaponModelDiagnostics[kind].validation?.valid===true;
             report.assetsReady=report.selectedAssetReady;
             window.dispatchEvent(new CustomEvent('game-hero-weapon-assets-ready',{detail:report}));
           },error=>{
@@ -2495,7 +2495,7 @@ function Game() {
           const report=window.__artyHeroWeaponRigReport;
           report.selectedWeapon=id;
           report.selectedAsset=kind;
-          report.selectedAssetReady=!!(kind&&weaponModelDiagnostics[kind]?.loaded);
+          report.selectedAssetReady=!!(kind&&weaponModelDiagnostics[kind]?.loaded&&weaponModelDiagnostics[kind]?.validation?.valid===true);
           report.assetsReady=report.selectedAssetReady;
           if(kind&&weaponModelDiagnostics[kind]&&!weaponModelDiagnostics[kind].loaded)delete weaponModelDiagnostics[kind];
           if(kind)inspectWeaponAsset(kind);
