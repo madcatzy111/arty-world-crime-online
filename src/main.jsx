@@ -2466,9 +2466,17 @@ function Game() {
           const native=animation.coverage||{};
           const retargeted=animation.retargeted||window.__artyHeroRetargetReport||{};
           const basicActions=['idle','walk','run'];
-          const combatActions=['draw','aim','fire','reload','holster'];
+          const firearmActions=['draw','aim','fire','reload','holster'];
+          const meleeActions=['hit','melee'];
           const basicAnimationsReady=basicActions.every(key=>!!native[key]);
-          const combatAnimationsReady=combatActions.every(key=>!!native[key]||!!retargeted[key]);
+          // Never count a generic punch, sword block or sword slash as a
+          // firearm animation. Gun handling is ready only when the actual
+          // hero GLB contains the matching native clips.
+          const firearmAnimationCoverage=Object.fromEntries(firearmActions.map(key=>[key,!!native[key]]));
+          const firearmAnimationsReady=firearmActions.every(key=>firearmAnimationCoverage[key]);
+          const meleeAnimationCoverage=Object.fromEntries(meleeActions.map(key=>[key,!!native[key]||!!retargeted[key]]));
+          const meleeAnimationsReady=meleeActions.every(key=>meleeAnimationCoverage[key]);
+          const combatAnimationsReady=firearmAnimationsReady&&meleeAnimationsReady;
           const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45;
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
           let faceMeshReady=false,facialExpressionReady=false;
@@ -2484,6 +2492,10 @@ function Game() {
             modelReady:rigReady,
             pbrReady:Number(heroPbrReport.upgradedMaterials)>0&&Number(heroPbrReport.resolution)>0,
             basicAnimationsReady,
+            firearmAnimationCoverage,
+            firearmAnimationsReady,
+            meleeAnimationCoverage,
+            meleeAnimationsReady,
             combatAnimationsReady,
             faceMeshReady,
             facialExpressionReady,
@@ -2509,7 +2521,8 @@ function Game() {
           readiness.blockers=[];
           if(!rigReady)readiness.blockers.push('hero-rig-not-ready');
           if(!basicAnimationsReady)readiness.blockers.push('idle-walk-run-animation-incomplete');
-          if(!combatAnimationsReady)readiness.blockers.push('weapon-combat-animation-incomplete');
+          if(!firearmAnimationsReady)readiness.blockers.push('firearm-draw-aim-fire-reload-holster-clips-missing');
+          if(!meleeAnimationsReady)readiness.blockers.push('melee-hit-animation-incomplete');
           if(!gripReady)readiness.blockers.push('weapon-grip-not-calibrated');
           if(!faceMeshReady)readiness.blockers.push('source-face-mesh-missing');
           if(!facialExpressionReady)readiness.blockers.push('source-facial-morph-targets-missing');
