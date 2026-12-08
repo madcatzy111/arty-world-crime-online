@@ -1445,8 +1445,8 @@ export function createFreshWorld(host) {
   // Procedural Thai neighbourhood surface atlas: subtle weathering, plaster grain and
   // repeating fired-clay roof courses. Canvas textures are shared by all instanced homes.
   const makeHouseSurface=(kind)=>{
-    const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
-    const ctx=canvas.getContext('2d');
+    const canvas=document.createElement('canvas');const atlasScale=!mobile&&activeGraphicsMode==='high'?2:1;canvas.width=canvas.height=512*atlasScale;
+    const ctx=canvas.getContext('2d');if(atlasScale>1)ctx.scale(atlasScale,atlasScale);
     if(kind==='wall'){
       ctx.fillStyle='#d5d0c4';ctx.fillRect(0,0,512,512);
       for(let i=0;i<2200;i++){
