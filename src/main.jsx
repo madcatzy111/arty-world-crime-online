@@ -613,7 +613,9 @@ function Game() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.16;
+    renderer.toneMappingExposure = 1.08;
+    // Modern physically based light response while retaining the classic PC-era contrast grade.
+    if ('useLegacyLights' in renderer) renderer.useLegacyLights = false;
     renderer.setClearColor(0x071126, 1);
     if (debugMaterialMode) {
       scene.overrideMaterial = new THREE.MeshNormalMaterial({side: THREE.DoubleSide});
@@ -1817,15 +1819,9 @@ function Game() {
         const ring=accessory(new THREE.TorusGeometry(.018,.006,7,16),0xd6d7da,.82,.2,'ring');
         ring.position.set(.39,.9,.055);ring.rotation.x=Math.PI/2;
       }
-      if(heroLookOptions.tattoo){
-        const ink=0x243b52;
-        for(let i=0;i<4;i++){
-          const mark=accessory(new THREE.TorusGeometry(.055+i*.006,.004,5,20,.95*Math.PI),ink,0,.72,'arm-tattoo');
-          mark.position.set(-.37,.99-i*.035,.02);mark.rotation.set(Math.PI/2,0,.35+i*.18);
-        }
-        const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink,0,.72,'neck');
-        neckMark.rotation.x=Math.PI/2;neckMark.position.set(0,1.48,.105);
-      }
+      // Tattoo ring meshes were intersecting the forearm/neck and reading as blue fragments.
+      // Keep the wardrobe flag for compatibility; do not generate those intersecting proxy meshes.
+      if(heroLookOptions.tattoo){ /* replaced by future UV/decal tattoos on the actual skin mesh */ }
       // Fine HD tailoring: jacket piping, zipper, pocket flap and swept mint hair strands.
       const detailLine=(points,radius,color,slot='spine',metalness=0,roughness=.55)=>{
         const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
@@ -1902,12 +1898,34 @@ function Game() {
     loadOptionalModel(modelAsset('assets/models/tevy/people/arty-hero-lod0.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
+      // Strip non-rendering authoring helpers and placeholder meshes from the shipped hero asset.
+      // Never remove skinned body meshes or alter the skeleton hierarchy.
+      const removedHeroHelpers=[];
+      gltf.scene.traverse(node=>{
+        if(node===gltf.scene||node.isBone||node.isSkinnedMesh)return;
+        const label=String(node.name||'').toLowerCase();
+        if(node.isMesh&&/(^|[_ .-])(helper|collision|collider|proxy|placeholder|debug|temp|template|rig.?guide|control.?shape)([_ .-]|$)/i.test(label)){
+          node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
+        }
+      });
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
       model.scale.set(model.scale.x*1.10,model.scale.y*1.06,model.scale.z*1.10);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
+      heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
+      heroPbrReport.opaqueMeshCount=0;
+      model.traverse(node=>{
+        if(!node.isMesh)return;
+        const mats=Array.isArray(node.material)?node.material:[node.material];
+        mats.forEach(material=>{
+          if(!material)return;
+          // Prevent unfinished alpha-blended body/clothing surfaces from exposing inner geometry.
+          if(material.transparent||material.opacity<1){material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.needsUpdate=true;}
+          heroPbrReport.opaqueMeshCount++;
+        });
+      });
       const morphEntries=[];
       model.traverse(node=>{
         if(!node.isMesh||!node.morphTargetDictionary||!node.morphTargetInfluences)return;
