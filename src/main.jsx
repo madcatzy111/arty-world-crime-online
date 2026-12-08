@@ -1917,6 +1917,17 @@ function Game() {
         morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});
         return {reset:true,count:morphEntries.length};
       };
+      const setHeroMorph=(targetName,weight=0)=>{
+        let applied=0;
+        morphEntries.forEach(entry=>{
+          if(entry.name.toLowerCase()===String(targetName||'').toLowerCase()){
+            entry.weights[entry.index]=THREE.MathUtils.clamp(Number(weight)||0,0,1);
+            applied++;
+          }
+        });
+        return {ok:applied>0,targetName,weight:THREE.MathUtils.clamp(Number(weight)||0,0,1),applied};
+      };
+      window.__artySetHeroMorph=setHeroMorph;
       window.__artySetHeroExpression=setHeroExpression;
       window.__artyResetHeroExpression=resetHeroExpression;
       window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))]))};
