@@ -2452,6 +2452,32 @@ export function createFreshWorld(host) {
   window.addEventListener('game-player-carry',onPlayerCarryState);
   async function loadPlayerAnimationSet(avatar){
     const token=++playerAnimationLoadToken;
+    // Start the authored hero's own animation clips immediately. The optional CC0
+    // library can take several seconds to download/retarget; never leave the player
+    // frozen in the GLB bind pose (arms-out/T-pose) while that work is happening.
+    const nativeClipsAtStart=modelAnimations.get(activePlayerAvatarFile)||[];
+    const bootstrapMixer=new THREE.AnimationMixer(avatar);
+    const bootstrapActions=Object.create(null);
+    const bindBootstrap=(key,pattern)=>{
+      const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
+      if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
+    };
+    bindBootstrap('idle',/^arty[_ -]?idle$/i);
+    bindBootstrap('walk',/^arty[_ -]?walk$/i);
+    bindBootstrap('run',/^arty[_ -]?run$/i);
+    bindBootstrap('jump',/^arty[_ -]?jump$/i);
+    bindBootstrap('crouch',/^arty[_ -]?crouch$/i);
+    bindBootstrap('aim',/^arty[_ -]?aim$/i);
+    bindBootstrap('drive',/^arty[_ -]?ride$/i);
+    if(bootstrapActions.idle&&bootstrapActions.walk){
+      playerMixer?.stopAllAction();
+      playerMixer=bootstrapMixer;playerMixerRoot=avatar;playerActions=bootstrapActions;
+      activePlayerAction=null;activePlayerActionName='idle';
+      setPlayerAction('idle',false,0);
+      console.info('[ArtyWorld] Native Arty Bentley locomotion started immediately:',Object.keys(bootstrapActions).join(', '));
+    }else{
+      console.warn('[ArtyWorld] Authored hero clips missing or empty; native bind-pose safeguard required.',nativeClipsAtStart.map(clip=>({name:clip.name,duration:clip.duration,tracks:clip.tracks?.length})));
+    }
     try{
       if(!playerAnimationManifestPromise){
         playerAnimationManifestPromise=(async()=>{
