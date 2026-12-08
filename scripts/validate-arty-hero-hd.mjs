@@ -80,6 +80,74 @@ for (const [i, animation] of clips.entries()) {
 }
 
 const names = clips.map(a => a.name || '');
+
+// Audit the actual humanoid anatomy rather than treating joint count alone as
+// proof that hands, fingers and facial controls are usable.
+const jointNames = [...new Set(skins.flatMap(skin =>
+  (skin.joints || []).map(index => nodes[index]?.name || '').filter(Boolean)
+))];
+const sideMatches = (name, side) => side === 'l'
+  ? /(?:_l$|[.]l$|left)/i.test(name)
+  : /(?:_r$|[.]r$|right)/i.test(name);
+const digitPatterns = {
+  thumb: /thumb|pollex/i,
+  index: /index/i,
+  middle: /middle/i,
+  ring: /ring/i,
+  little: /little|pinky/i
+};
+const fingerCoverage = Object.fromEntries(['l', 'r'].map(side => [side,
+  Object.fromEntries(Object.entries(digitPatterns).map(([digit, pattern]) => [
+    digit, jointNames.some(name => pattern.test(name) && sideMatches(name, side))
+  ]))
+]));
+const handCoverage = Object.fromEntries(['l', 'r'].map(side => [side,
+  jointNames.some(name => /hand|wrist/i.test(name) && sideMatches(name, side))
+]));
+const faceMorphNames = meshes.flatMap(mesh => {
+  const names = mesh.extras?.targetNames || [];
+  const targetCount = Math.max(0, ...(mesh.primitives || []).map(primitive => (primitive.targets || []).length));
+  return names.slice(0, targetCount || names.length);
+});
+const faceExpressionPatterns = {
+  blink: /blink|eye.?close|close.?eye/i,
+  smile: /smile|mouth.?smile|happy/i,
+  jaw: /jaw|mouth.?open|viseme|phoneme/i,
+  brow: /brow|frown|angry/i
+};
+const faceExpressionCoverage = Object.fromEntries(Object.entries(faceExpressionPatterns).map(([key, pattern]) => [
+  key, faceMorphNames.some(name => pattern.test(name))
+]));
+const anatomyReadiness = {
+  head: jointNames.some(name => /head/i.test(name)),
+  neck: jointNames.some(name => /neck/i.test(name)),
+  pelvis: jointNames.some(name => /hips|pelvis/i.test(name)),
+  leftHand: handCoverage.l,
+  rightHand: handCoverage.r,
+  handRigReady: handCoverage.l && handCoverage.r,
+  fingerCoverage,
+  fingerRigReady: ['l', 'r'].every(side => Object.values(fingerCoverage[side]).filter(Boolean).length >= 4)
+};
+const faceReadiness = {
+  faceMeshCandidates: meshes.filter(mesh => /face|head/i.test(mesh.name || '')).map(mesh => mesh.name),
+  morphTargetCount: faceMorphNames.length,
+  morphTargetNames: faceMorphNames,
+  expressionCoverage: faceExpressionCoverage,
+  facialExpressionReady: Object.values(faceExpressionCoverage).filter(Boolean).length >= 2,
+  customSculptVerified: false
+};
+const textureMapReadiness = {
+  baseColor: materials.filter(material => !!material.pbrMetallicRoughness?.baseColorTexture).length,
+  normal: materials.filter(material => !!material.normalTexture).length,
+  sourceMetallicRoughness: materials.filter(material => !!material.pbrMetallicRoughness?.metallicRoughnessTexture).length,
+  runtimeRoughnessGenerationRequired: materials.some(material => !material.pbrMetallicRoughness?.metallicRoughnessTexture)
+};
+if (!anatomyReadiness.handRigReady) warnings.push('One or both hand/wrist bones are missing; weapon grip cannot be considered ready.');
+if (!anatomyReadiness.fingerRigReady) warnings.push('Full finger articulation is not verified on both hands.');
+if (!faceReadiness.faceMeshCandidates.length) warnings.push('A named face/head mesh was not found in the source GLB.');
+if (!faceReadiness.facialExpressionReady) warnings.push('Facial expression morph targets are missing or incomplete; a bespoke animated face is not ready.');
+if (!faceReadiness.customSculptVerified) warnings.push('A bespoke Arty Bentley face sculpt has not been independently verified.');
+if (textureMapReadiness.runtimeRoughnessGenerationRequired) warnings.push('Source metallic-roughness maps are incomplete; runtime roughness detail is required.');
 const nativeActionCoverage = Object.fromEntries([
   ['idle', /idle|stand|breath|relax/i], ['walk', /walk|locomotion/i],
   ['run', /run|sprint|jog/i], ['carry-walk', /walk.?carry|carry/i],
@@ -128,6 +196,9 @@ const report = {
   roughnessTextures: materials.filter(m => !!m.pbrMetallicRoughness?.metallicRoughnessTexture).length,
   animations: names,
   animationTracks: clips.reduce((sum, clip) => sum + (clip.channels?.length || 0), 0),
+  anatomyReadiness,
+  faceReadiness,
+  textureMapReadiness,
   runtimeTextureTarget: '2K desktop / 1K mobile; existing UVs retained; missing roughness maps generated at runtime',
   rigReady: skins.some(s => (s.joints?.length || 0) >= 40) && weighted.length >= 5,
   uvReady: uvMapped.length >= 5,
