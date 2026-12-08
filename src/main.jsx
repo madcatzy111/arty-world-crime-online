@@ -1969,23 +1969,32 @@ function Game() {
       faceParts.mouth=mouth;
       window.__artyHeroFace={
         setExpression:(name='neutral',weight=0)=>{
+          const expression=String(name||'neutral').toLowerCase();
           const amount=THREE.MathUtils.clamp(Number(weight)||0,0,1);
-          const blink=name==='blink';
+          const blink=expression==='blink';
+          const wink=expression==='wink';
           for(const key of ['leftEye','rightEye']){
-            const eye=faceParts[key];if(eye)eye.scale.y=blink?Math.max(.035,.72*(1-amount*.96)):.72;
+            const eye=faceParts[key];if(!eye)continue;
+            const isWink=wink&&key==='rightEye';
+            eye.scale.y=(blink||isWink)?Math.max(.035,.72*(1-amount*.96)):.72;
           }
           for(const key of ['leftBrow','rightBrow']){
             const brow=faceParts[key];if(!brow)continue;
             const side=key==='leftBrow'?-1:1;
-            brow.rotation.z=side*(.08+(name==='angry'?amount*.34:name==='surprised'?-amount*.22:0));
-            brow.position.y=1.751+(name==='surprised'?amount*.012:0);
+            const angry=expression==='angry'?amount*.34:0;
+            const surprised=expression==='surprised'?-amount*.22:0;
+            const sad=expression==='sad'?side*amount*.13:0;
+            brow.rotation.z=side*(.08+angry+surprised)+sad;
+            brow.position.y=1.751+(expression==='surprised'?amount*.012:expression==='sad'?-amount*.008:0);
           }
           if(faceParts.mouth){
-            faceParts.mouth.scale.x=.052*(name==='smile'?1+amount*.35:1);
-            faceParts.mouth.scale.y=.009*(name==='smile'?1+amount*1.5:name==='surprised'?1+amount*3:1);
-            faceParts.mouth.rotation.z=0;
+            const smiling=expression==='smile'||expression==='happy';
+            const talking=expression==='talk'||expression==='talking';
+            faceParts.mouth.scale.x=.052*(smiling?1+amount*.35:1);
+            faceParts.mouth.scale.y=.009*(smiling?1+amount*1.5:expression==='surprised'||talking?1+amount*(talking?5:3):1);
+            faceParts.mouth.rotation.z=expression==='sad'?.0:0;
           }
-          return {ok:true,expression:name,weight:amount,procedural:true};
+          return {ok:true,expression,weight:amount,procedural:true,meshBased:false};
         }
       };
       // Beard proxy removed: facial hair must be part of the authored head texture/mesh, not a floating sphere.
