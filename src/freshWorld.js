@@ -3527,6 +3527,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       recoil:Math.max(.22,1-skill('stability')*.58-skill('twoHand')*.18-(activeFireStyle==='dual'?skill('oneHand')*.12:0)),
       scope:!!build.scope,build};
   };
+  const awardWeaponPractice=(id,kind)=>{
+    if(!id||id==='unarmed')return;
+    artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};
+    artyWeaponMastery.weaponXP[id]=Math.min(10000,Number(artyWeaponMastery.weaponXP[id]||0)+1);
+    const gain=kind==='reload'?'reload':kind==='draw'?'handling':kind==='fire'?'accuracy':null;
+    if(gain)artyWeaponMastery[gain]=THREE.MathUtils.clamp(Number(artyWeaponMastery[gain]||0)+.015,0,100);
+    if(kind==='fire'&&activeFireStyle==='dual')artyWeaponMastery.oneHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.oneHand||0)+.008,0,100);
+    if(kind==='fire'&&activeFireStyle!=='dual')artyWeaponMastery.twoHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.twoHand||0)+.008,0,100);
+    if(kind==='fire')artyWeaponMastery.stability=THREE.MathUtils.clamp(Number(artyWeaponMastery.stability||0)+.006,0,100);
+  };
   const publishWeaponProgress=(id,kind)=>{
     const state=artyWeaponStats(id);
     window.__artyWeaponRuntime={weapon:id,kind,...state,mastery:{...artyWeaponMastery},timestamp:Date.now()};
@@ -4283,7 +4293,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-stop-walk',onStopWalk);
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
-  const onGameWeaponChange=e=>{const savedStyle=window.__artyCombatStyle||{};activeFireStyle=savedStyle.fire||activeFireStyle;activeMeleeStyle=savedStyle.melee||activeMeleeStyle;activeKickStyle=savedStyle.kick||activeKickStyle;activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
+  const onGameWeaponChange=e=>{const savedStyle=window.__artyCombatStyle||{};activeFireStyle=savedStyle.fire||activeFireStyle;activeMeleeStyle=savedStyle.melee||activeMeleeStyle;activeKickStyle=savedStyle.kick||activeKickStyle;activeWeaponId=String(e.detail?.weapon||'unarmed');awardWeaponPractice(activeWeaponId,'draw');publishWeaponProgress(activeWeaponId,'draw');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
   const onCombatStyle=e=>{const d=e.detail||{};activeFireStyle=d.fire||'normal';activeMeleeStyle=d.melee||'normal';activeKickStyle=d.kick||'normal';if(activePlayerAvatar&&activeWeaponId!=='unarmed')equipWeaponVisual(activeWeaponId);};
   window.addEventListener('game-combat-style',onCombatStyle);
   window.addEventListener('game-weapon-change',onGameWeaponChange);
@@ -4577,7 +4587,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     updateWanted(dt);
     fireCooldown=Math.max(0,fireCooldown-dt);reloadCooldown=Math.max(0,reloadCooldown-dt);updateArtyWeaponFx(dt);
     if(keys.ActionReload&&reloadCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'){
-      keys.ActionReload=false;setPlayerAction('reload',true,.08);spawnWeaponReloadFx(activeWeaponId);{const stats=artyWeaponStats(activeWeaponId);reloadCooldown=Math.max(.45,(playerActions.reload?.getClip().duration||1.25)*stats.reloadMultiplier);publishWeaponProgress(activeWeaponId,'reload');}
+      keys.ActionReload=false;setPlayerAction('reload',true,.08);spawnWeaponReloadFx(activeWeaponId);{const stats=artyWeaponStats(activeWeaponId);reloadCooldown=Math.max(.45,(playerActions.reload?.getClip().duration||1.25)*stats.reloadMultiplier);awardWeaponPractice(activeWeaponId,'reload');publishWeaponProgress(activeWeaponId,'reload');}
     }
     if(keys.ActionDrop&&!activeVehicle&&activeWeaponId!=='unarmed'){
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
@@ -4588,7 +4598,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
       keys.ActionFire=false;
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
-      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
+      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
     }
     if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     if(keys.ActionAim&&artyWeaponStats(activeWeaponId).scope){camera.fov=THREE.MathUtils.damp(camera.fov,42,9,dt);camera.updateProjectionMatrix();}else if(Math.abs(camera.fov-62)>.1){camera.fov=THREE.MathUtils.damp(camera.fov,62,7,dt);camera.updateProjectionMatrix();}
