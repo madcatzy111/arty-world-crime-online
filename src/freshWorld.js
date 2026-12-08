@@ -4287,7 +4287,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
-    const avatar=fitModel(source,1.92);
+    const avatar=fitModel(source,2.02);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -4315,6 +4315,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
     applyRiggedAvatarDetails(avatar);
+    // Save natural leg alignment to suppress extreme split-leg jump poses.
+    avatar.traverse(node=>{if(node.isBone&&/(left|right).*(upperleg|thigh|lowerleg|calf)/i.test(node.name||''))node.userData.artyJumpNeutralQuaternion=node.quaternion.clone();});
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
@@ -4358,7 +4360,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   populateImportedModels();
 
   void initializeRapierPhysics();
-  let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
+  let yaw=0, playerYaw=0, pitch=0.035, speed=0, frame=0;
   const keys = Object.create(null);
   const weaponPickups=[],thrownProps=[];
   const spawnWeaponPickup=(weapon,ammo=0,spawnPosition=null)=>{
@@ -4454,7 +4456,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
-  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
+  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0028,-0.16,0.42);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
@@ -4786,6 +4788,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
+      // Keep thighs and calves close to their authored neutral alignment in mid-air.
+      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
@@ -4861,15 +4865,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(item.life<=0){scene.remove(item.mesh);item.mesh.geometry?.dispose?.();playerBloodDrops.splice(i,1);}
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
-    cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:6.2),3.65+pitch*2.5,-Math.cos(yaw)*(activeVehicle?7.4:6.2));
+    cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:5.05),activeVehicle?3.25:2.55+pitch*1.55,-Math.cos(yaw)*(activeVehicle?7.4:5.05));
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen&&motion.vehicle===activeVehicle){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
-    lookAt.x+=Math.sin(yaw)*1.5;lookAt.z+=Math.cos(yaw)*1.5;
+    lookAt.copy(player.position).add(new THREE.Vector3(0,1.36,0));
+    lookAt.x+=Math.sin(yaw)*2.05;lookAt.z+=Math.cos(yaw)*2.05;
     camera.lookAt(lookAt);
     worldBuilder.update();
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
