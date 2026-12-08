@@ -2221,9 +2221,23 @@ export function createFreshWorld(host) {
     activePlayerAction=action;activePlayerActionName=name;
   }
   const onGamePlayAnimation=e=>{
-    const key=String(e.detail?.key||'');
-    if(!key||!playerActions[key])return;
-    setPlayerAction(key,e.detail?.once!==false,0.18);
+    const requested=String(e.detail?.key||'').trim();
+    if(!requested)return;
+    const aliases={
+      stand:'idle',standing:'idle',move:'walk',walking:'walk',jog:'run',running:'run',
+      fastRun:'sprint',fast_run:'sprint',backward:'walkBackward',back:'walkBackward',
+      crouch_idle:'crouch',sneak:'crouchWalk',left:'strafeLeft',right:'strafeRight',
+      motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
+      fire:'shoot',weaponShoot:'shoot',weapon_shoot:'shoot',weaponReload:'reload',
+      weapon_reload:'reload',weaponDraw:'draw',weapon_draw:'draw',weaponHolster:'holster',
+      weapon_holster:'holster',damage:'hitReact',hurt:'hitReact',pickup:'interact'
+    };
+    const key=playerActions[requested]?requested:(aliases[requested]||aliases[requested.toLowerCase()]||requested);
+    if(!playerActions[key]){
+      window.dispatchEvent(new CustomEvent('game-animation-unavailable',{detail:{requested,key,available:window.__artyAnimationAvailability||{}}}));
+      return;
+    }
+    setPlayerAction(key,e.detail?.once!==false,Math.max(.06,Math.min(.35,Number(e.detail?.fade)||.18)));
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
   async function loadPlayerAnimationSet(avatar){
