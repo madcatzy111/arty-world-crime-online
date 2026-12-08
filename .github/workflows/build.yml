@@ -294,7 +294,7 @@ jobs:
           print(json.dumps({"sourceRig":"KinemIQ_Mannequin","sourceJoints":len(source_names),"sharedHeroJoints":len(shared_rig)},ensure_ascii=False))
           if len(shared_rig) < 45:
               raise SystemExit(f"Source rig has only {len(shared_rig)} compatible hero joints; expected at least 45")
-          for stem in ("Jump_in_the_air","Jump_landing","Hit_knockback","Punch_jab_left_2","Idle_crouching","Idle_sitting","Walk_carrying","Walk_crouched_forwards","Dodge_roll","Move_get_up_from_the_ground","Move_climb_up_1_m"):
+          for stem in ("Jump_in_the_air","Jump_landing","Hit_knockback","Punch_jab_left_2","Idle_crouching","Idle_sitting","Walk_carrying","Walk_crouched_forwards","Dodge_roll","Move_get_up_from_the_ground","Move_climb_up_1_m","Action_pick_up_from_a_table","Action_sit_down","Action_stand_up_from_sitting","Idle_talking","Action_dance","Action_interact","Block_with_the_sword","Sword_slash","Death_fall_backwards"):
               inspect_clip(stem)
           PY
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
