@@ -2347,6 +2347,17 @@ function Game() {
             unresolvedTargets:targets.filter(x=>!x.resolved).map(x=>x.track),
             targets};
         });
+        const nativeAnimationAudit={
+          clipCount:clipDiagnostics.length,
+          mappedActions:Object.fromEntries(Object.entries(playerAnimation.actions).map(([key,action])=>[key,action.getClip()?.name||null])),
+          nativeCoverage:Object.fromEntries(['idle','walk','run','jump','land','crouch','ride','draw','aim','fire','reload','holster','hit','melee','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),
+          unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0),
+          rootMotionCandidates:clipDiagnostics.map(clip=>({name:clip.name,tracks:clip.targets.filter(track=>track.property==='position'&&/(root|hips|pelvis)/i.test(track.node||'' )).map(track=>track.track)})).filter(clip=>clip.tracks.length>0),
+          clipSummaries:clipDiagnostics.map(clip=>({name:clip.name,duration:clip.duration,trackCount:clip.trackCount,unresolvedTargets:clip.unresolvedTargets.length}))
+        };
+        window.__artyHeroDiagnostics.animationAudit=nativeAnimationAudit;
+        window.dispatchEvent(new CustomEvent('game-hero-animation-audit-ready',{detail:nativeAnimationAudit}));
+        console.info('[ArtyWorld] Arty Bentley animation audit',nativeAnimationAudit);
         const boneHierarchy=heroBoneCatalog.map(name=>({name,matched:heroModel.getObjectByName(name)?.isBone===true}));
         const boneRolePatterns={
           hips:/hips|pelvis|root/i,spine:/spine|chest|torso/i,neckHead:/neck|head/i,
