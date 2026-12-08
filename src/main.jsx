@@ -1817,11 +1817,25 @@ function Game() {
         const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
         return accessory(new THREE.TubeGeometry(curve,Math.max(12,points.length*6),radius,7,false),color,metalness,roughness,slot);
       };
-      if(heroLookOptions.hair!=='none'&&heroLookOptions.hair!=='black'){
-        for(let i=0;i<5;i++){
-          const x=-.095+i*.045;
-          detailLine([[x,1.78,.02],[x+.035,1.81,.08],[x+.09,1.785,.13],[x+.16,1.75,.12]],.009,0x8bfff0,'hair',0,.42);
+      if(heroLookOptions.hair!=='none'){
+        const hairHighlight=heroLookOptions.hair==='black'?0x657078:0x9bfff1;
+        // Swept crest and separated locks create a more dimensional silhouette.
+        for(let i=0;i<7;i++){
+          const t=i/6, x=-.105+t*.21, lift=Math.sin(t*Math.PI)*.045;
+          detailLine([[x,1.755,.075],[x+.035,1.805+lift,.105],[x+.105,1.825+lift,.065],[x+.19,1.785,.005]],.012-(t*.0007),hairHighlight,'hair',0,.43);
         }
+        for(const side of [-1,1]){
+          detailLine([[side*.125,1.72,.005],[side*.15,1.68,.045],[side*.145,1.625,.055]],.014,palette.hair,'hair',0,.56);
+        }
+      }
+      // Subtle brow ridges and facial contour accents follow the head bone.
+      for(const side of [-1,1]){
+        detailLine([[side*.018,1.635,.145],[side*.052,1.648,.15],[side*.092,1.638,.137]],.009,0x354047,'head',0,.78);
+      }
+      // Jacket shoulder seams and cuff piping add tailored depth without bulky geometry.
+      for(const side of [-1,1]){
+        detailLine([[side*.12,1.39,.105],[side*.2,1.37,.09],[side*.29,1.31,.075]],.006,0x424950,'backpack',0,.76);
+        detailLine([[side*.285,1.035,.105],[side*.34,1.025,.105],[side*.37,1.005,.09]],.007,0x899196,'watch',.12,.58);
       }
       detailLine([[-.19,1.43,.12],[-.1,1.46,.145],[0,1.45,.15],[.1,1.46,.145],[.19,1.43,.12]],.012,0xd7b96c,'chain',.78,.24);
       detailLine([[0,1.34,.155],[0,1.2,.17],[0,1.08,.16]],.008,0xb7c0c4,'backpack',.55,.3);
