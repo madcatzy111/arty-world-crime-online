@@ -1967,7 +1967,7 @@ export function createFreshWorld(host) {
   const artyHeroPbrTextureCache=new Map();
   const createArtyHeroPbrTextures=(profile)=>{
     if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
-    const size=mobile?192:384;
+    const size=mobile?512:1024;
     const palette={skin:'#bd866a',fabric:'#171b20',hair:'#56d9d0',gold:'#c99b3c',eye:'#293b49',light:'#d8d7cf'};
     const base=document.createElement('canvas');base.width=base.height=size;
     const ctx=base.getContext('2d',{willReadFrequently:true});
@@ -1978,11 +1978,13 @@ export function createFreshWorld(host) {
     for(let i=0;i<pixels.length;i+=4){const noise=(random()-.5)*(profile==='skin'?15:profile==='fabric'?20:profile==='hair'?24:12);pixels[i]=THREE.MathUtils.clamp(pixels[i]+noise,0,255);pixels[i+1]=THREE.MathUtils.clamp(pixels[i+1]+noise,0,255);pixels[i+2]=THREE.MathUtils.clamp(pixels[i+2]+noise,0,255);}
     ctx.putImageData(image,0,0);
     if(profile==='fabric'||profile==='hair'){
-      ctx.globalAlpha=profile==='hair'?.24:.13;ctx.strokeStyle=profile==='hair'?'#c5fff6':'#89939a';ctx.lineWidth=profile==='hair'?2:1;
-      for(let i=-size;i<size*2;i+=profile==='hair'?9:5){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+size*.32,size);ctx.stroke();}
+      ctx.globalAlpha=profile==='hair'?.30:.19;ctx.strokeStyle=profile==='hair'?'#c5fff6':'#89939a';ctx.lineWidth=profile==='hair'?Math.max(1,size/420):Math.max(1,size/700);
+      for(let i=-size;i<size*2;i+=profile==='hair'?Math.max(5,size/105):Math.max(4,size/170)){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+size*.32,size);ctx.stroke();}
+      if(profile==='fabric'){ctx.globalAlpha=.10;ctx.strokeStyle='#d7dce0';ctx.lineWidth=Math.max(1,size/900);for(let y=size*.18;y<size;y+=size*.22){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y);ctx.stroke();}}
       ctx.globalAlpha=1;
     }else if(profile==='skin'){
-      ctx.fillStyle='rgba(88,47,35,.18)';for(let i=0;i<size*size/850;i++){const x=random()*size,y=random()*size;ctx.beginPath();ctx.arc(x,y,.45+random()*.55,0,Math.PI*2);ctx.fill();}
+      ctx.fillStyle='rgba(88,47,35,.16)';for(let i=0;i<size*size/430;i++){const x=random()*size,y=random()*size,r=.35+random()*.7;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
+      ctx.fillStyle='rgba(255,224,198,.12)';for(let i=0;i<size*size/2100;i++){const x=random()*size,y=random()*size;ctx.fillRect(x,y,Math.max(1,size/700),Math.max(1,size/700));}
     }else if(profile==='gold'){
       const gradient=ctx.createLinearGradient(0,0,size,size);gradient.addColorStop(0,'rgba(255,236,160,.42)');gradient.addColorStop(.48,'rgba(255,255,255,.04)');gradient.addColorStop(1,'rgba(78,47,10,.28)');ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);
     }
@@ -4399,6 +4401,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const removeWeaponPickup=record=>{scene.remove(record.mesh);record.mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose?.();});const i=weaponPickups.indexOf(record);if(i>=0)weaponPickups.splice(i,1);};
   const onDropWeapon=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
   const onEnemyWeaponDrop=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
+  const onAdminSpawnWeapon=e=>{
+    const d=e.detail||{},profile=window.__artyProfile||{};
+    if(!(profile.role==='admin'||profile.isAdmin===true)){window.dispatchEvent(new CustomEvent('game-admin-weapon-spawned',{detail:{ok:false,message:'ต้องใช้สิทธิ์แอดมินเพื่อสร้างอาวุธ'}}));return;}
+    const id=String(d.weapon||''),allowed=new Set(['knife','bat','folding_chair','plank','bottle','rock','katana','knuckles','colt','glock17','revolver38','uzi','mp5','mini_uzi','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','grenade','flashbang','molotov','eagle','minigun']);
+    if(!allowed.has(id)){window.dispatchEvent(new CustomEvent('game-admin-weapon-spawned',{detail:{ok:false,message:'ไม่พบอาวุธในคลังโมเดล'}}));return;}
+    const forward=new THREE.Vector3(Math.sin(playerYaw),0,Math.cos(playerYaw));
+    const point=player.position.clone().add(forward.multiplyScalar(2.15));point.y=.14;
+    const ammo=Number.isFinite(Number(d.ammo))?Math.max(0,Number(d.ammo)):(['knife','bat','folding_chair','plank','katana','knuckles'].includes(id)?0:30);
+    spawnWeaponPickup(id,ammo,point);
+    window.dispatchEvent(new CustomEvent('game-admin-weapon-spawned',{detail:{ok:true,weapon:id,ammo}}));
+  };
   const onPlayerThrow=e=>{
     const id=String(e.detail?.weapon||'bottle'),material=new THREE.MeshStandardMaterial({color:id==='rock'?0x777b77:id==='molotov'||id==='bottle'?0x477b61:0x65734c,roughness:.68,metalness:.12});
     const geometry=id==='rock'?new THREE.DodecahedronGeometry(.14,1):id==='bottle'||id==='molotov'?new THREE.CylinderGeometry(.065,.085,.25,12):new THREE.SphereGeometry(.13,14,12);
@@ -4407,6 +4420,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-drop-weapon',onDropWeapon);
   window.addEventListener('game-enemy-weapon-drop',onEnemyWeaponDrop);
+  window.addEventListener('game-admin-spawn-weapon',onAdminSpawnWeapon);
   window.addEventListener('game-player-throw',onPlayerThrow);
   // Nearby everyday objects can be picked up as improvised weapons with E.
   spawnWeaponPickup('folding_chair',0,new THREE.Vector3(player.position.x+2,.14,player.position.z+1));
@@ -4487,9 +4501,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onGraphicsChange=e=>{
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
-    renderer.shadowMap.enabled=activeGraphicsMode==='high'&&(!mobile||!mobilePerformanceTier);
+    renderer.shadowMap.enabled=activeGraphicsMode!=='low'&&(!mobile||(!mobilePerformanceTier&&activeGraphicsMode==='high'));
     sun.castShadow=renderer.shadowMap.enabled;
-    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1536):3072,mobile?(mobilePerformanceTier?512:1536):3072);
+    const shadowSize=mobile?(mobilePerformanceTier?512:1536):activeGraphicsMode==='high'?3072:activeGraphicsMode==='balanced'?2048:1024;
+    sun.shadow.mapSize.set(shadowSize,shadowSize);
     renderer.shadowMap.needsUpdate=true;
     resize();
   };
@@ -4986,6 +5001,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
+    window.removeEventListener('game-admin-spawn-weapon',onAdminSpawnWeapon);
     window.removeEventListener('game-analog-move',onAnalogMove);
     window.removeEventListener('game-fresh-input',onFreshInput);
     window.removeEventListener('game-auto-walk',onAutoWalk);
