@@ -2065,6 +2065,9 @@ export function createFreshWorld(host) {
             material.normalScale.set(profile==='fabric'?.34:.2,profile==='fabric'?.34:.2);
           }
           if(isArtyHero){
+          // Character surfaces are solid opaque layers. The torso coverage mask below removes the
+          // source skin shell under the jacket instead of letting overlapping anatomy show through.
+          material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.side=THREE.FrontSide;
           // Hero GLB currently has a weighted rig; retain subtle world-space micro-roughness response.
           // Add a restrained world-space micro-roughness response without inventing texture maps.
           let surfaceProfile='fabric',grain=0.12,frequency=132;
@@ -2094,9 +2097,11 @@ export function createFreshWorld(host) {
           if(!material.userData.artyMicroSurface){
             const profile=surfaceProfile,amplitude=grain,scale=frequency;
             material.onBeforeCompile=shader=>{
-              shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;');
+              shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\n'+(profile==='skin'?'varying vec3 vArtyLocalPosition;':''));
+              shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(profile==='skin'?'vArtyLocalPosition=transformed;':''));
               shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvArtyWorldPosition = (modelMatrix * vec4(transformed,1.0)).xyz;');
-              shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\nfloat artySurfaceNoise(vec3 p){vec3 cell=floor(p);return fract(sin(dot(cell,vec3(127.1,311.7,74.7)))*43758.5453);}');
+              shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\n'+(profile==='skin'?'varying vec3 vArtyLocalPosition;':'')+'\nfloat artySurfaceNoise(vec3 p){vec3 cell=floor(p);return fract(sin(dot(cell,vec3(127.1,311.7,74.7)))*43758.5453);}');
+              if(profile==='skin')shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n// The source skin shell runs underneath the jacket. Hide only the covered central torso so it cannot show through the outfit.\nif(abs(vArtyLocalPosition.x)<0.19 && vArtyLocalPosition.y>0.83 && vArtyLocalPosition.y<1.59) discard;');
               shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nfloat artyGrain=artySurfaceNoise(vArtyWorldPosition*'+scale.toFixed(1)+');\nroughnessFactor=clamp(roughnessFactor+(artyGrain-0.5)*'+amplitude.toFixed(3)+',0.08,1.0);');
             };
             material.customProgramCacheKey=()=> 'arty-hero-micro-surface-v1-'+profile+'-'+amplitude+'-'+scale;
