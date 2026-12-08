@@ -6,7 +6,7 @@ const fallbackCache = new Map();
 
 const fabricDetailCache = new Map();
 
-function fabricDetailTexture(kind, size) {
+function fabricDetailTexture(kind, size, anisotropy) {
   const key = kind + ':' + size;
   if (fabricDetailCache.has(key)) return fabricDetailCache.get(key);
   const canvas = document.createElement('canvas');
@@ -44,7 +44,7 @@ function fabricDetailTexture(kind, size) {
       ctx.fillRect(x, 0, 1, size);
     }
   }
-  const texture = configure(new THREE.CanvasTexture(canvas), kind, null, size, 8);
+  const texture = configure(new THREE.CanvasTexture(canvas), kind, null, size, anisotropy);
   texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
   texture.repeat.set(2, 2);
   fabricDetailCache.set(key, texture);
@@ -160,14 +160,15 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       const material = source ? source.clone() : new THREE.MeshStandardMaterial();
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
-        normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size) : upgradeTexture(null, 'normal', size, anisotropy),
-        roughnessMap: source?.roughnessMap ? upgradeTexture(source.roughnessMap, 'roughness', size, anisotropy) : isFabric ? fabricDetailTexture('roughness', size) : upgradeTexture(null, 'roughness', size, anisotropy)
+        normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size, anisotropy) : upgradeTexture(null, 'normal', size, anisotropy),
+        roughnessMap: source?.roughnessMap ? upgradeTexture(source.roughnessMap, 'roughness', size, anisotropy) : isFabric ? fabricDetailTexture('roughness', size, anisotropy) : upgradeTexture(null, 'roughness', size, anisotropy)
       };
       Object.assign(material, maps);
       material.roughness = isMetal ? 0.3 : isSkin ? 0.72 : isFabric ? 0.88 : 0.82;
       material.metalness = isMetal ? 0.72 : Math.min(material.metalness || 0, 0.08);
       if (material.normalScale) material.normalScale.set(isSkin ? 0.22 : isFabric ? 0.34 : 0.48, isSkin ? 0.22 : isFabric ? 0.34 : 0.48);
       if (isFabric && 'clearcoat' in material) material.clearcoat = 0.04;
+      if (isFabric) material.userData = { ...(material.userData || {}), artyProceduralFabric: true, artyFabricResolution: size };
       material.envMapIntensity = mobile ? 0.72 : 1;
       material.needsUpdate = true;
       return material;
