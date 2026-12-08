@@ -2359,7 +2359,7 @@ function Game() {
             resume.reset().fadeIn(.16).play();
             playerAnimation.active=resume;
           }
-          window.dispatchEvent(new CustomEvent('game-hero-action-finished',{detail:{action:event.action?.getClip?.()?.name||'unknown'}}));
+          window.dispatchEvent(new CustomEvent('game-hero-action-finished',{detail:{action:completedAction?.getClip?.()?.name||'unknown',resumedAction:resume?.getClip?.()?.name||null,returnedToLocomotion:!!resume,finishedAt:performance.now()}}));
         });
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
         switchPlayerAnimation('idle',{force:true});
