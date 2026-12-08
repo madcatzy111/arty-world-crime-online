@@ -1930,7 +1930,25 @@ function Game() {
       window.__artySetHeroMorph=setHeroMorph;
       window.__artySetHeroExpression=setHeroExpression;
       window.__artyResetHeroExpression=resetHeroExpression;
-      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))]))};
+      const heroMeshCatalog=[],heroBoneCatalog=[];
+      const seenMaterials=new Set(),seenBones=new Set();
+      model.traverse(node=>{
+        if(node.isMesh){
+          const mats=Array.isArray(node.material)?node.material:[node.material];
+          mats.forEach(mat=>{if(mat?.name)seenMaterials.add(mat.name);});
+          heroMeshCatalog.push({name:node.name||'unnamed',type:node.isSkinnedMesh?'skinned-mesh':'mesh',materials:mats.map(mat=>mat?.name||'unnamed'),vertices:node.geometry?.attributes?.position?.count||0,morphTargets:Object.keys(node.morphTargetDictionary||{})});
+        }
+        if(node.isBone&&!seenBones.has(node.uuid)){seenBones.add(node.uuid);heroBoneCatalog.push(node.name);}
+      });
+      const supportedWardrobeParts={
+        hair:heroMeshCatalog.filter(item=>/hair|headwear/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name),
+        jacket:heroMeshCatalog.filter(item=>/jacket|coat|hoodie|outerwear/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name),
+        shirt:heroMeshCatalog.filter(item=>/shirt|tee|top/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name),
+        pants:heroMeshCatalog.filter(item=>/pant|trouser|jean/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name),
+        shoes:heroMeshCatalog.filter(item=>/shoe|boot|footwear/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name)
+      };
+      window.__artyHeroWardrobe={getCatalog:()=>({parts:supportedWardrobeParts,meshes:heroMeshCatalog,bones:heroBoneCatalog,materials:[...seenMaterials]}),setOptions:options=>{applyHeroLook(options||{});return {applied:true,options:{...heroLookOptions},catalog:supportedWardrobeParts};}};
+      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0]))};
       window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
       console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
       model.name='ArtyBentleyRiggedHero';
