@@ -1730,7 +1730,18 @@ function Game() {
         result={ok:true,requested:raw,action,source:'mapped-action'};
       }else if(playerAnimation.mixer&&playerAnimation.clips.length){
         const clip=playerAnimation.clips.find(c=>c.name.toLowerCase()===raw||c.name.toLowerCase().includes(raw));
-        if(clip){const dynamic=playerAnimation.mixer.clipAction(clip);dynamic.reset();dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);dynamic.clampWhenFinished=!!once;dynamic.fadeIn(.18).play();playerAnimation.active?.fadeOut(.18);playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;result={ok:true,requested:raw,action:clip.name,source:'native-clip'};}
+        if(clip){
+          const previousAction=playerAnimation.active;
+          if(once&&previousAction&&!playerAnimation.oneShot)playerAnimation.returnAction=previousAction;
+          else if(!once)playerAnimation.returnAction=null;
+          const dynamic=playerAnimation.mixer.clipAction(clip);
+          dynamic.reset();dynamic.enabled=true;
+          dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);
+          dynamic.clampWhenFinished=!!once;
+          dynamic.fadeIn(.18).play();previousAction?.fadeOut(.18);
+          playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;
+          result={ok:true,requested:raw,action:clip.name,source:'native-clip'};
+        }
       }
       if(!result.ok&&heroRetargetClipNames[action]){
         result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
