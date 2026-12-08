@@ -268,6 +268,8 @@ function Game() {
   const [fuelPayment,setFuelPayment]=useState('200');
   const [atmAmount,setAtmAmount]=useState('1000');
   const [atmTarget,setAtmTarget]=useState('');
+  const [atmAccount,setAtmAccount]=useState('');
+  const [atmBill,setAtmBill]=useState('electric');
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
@@ -495,7 +497,16 @@ function Game() {
     }else if(atmTarget==='withdraw'){
       if(balance<amount){setNotice('ยอดเงินในบัญชีไม่เพียงพอ');return;}
       changeProfile({cash:cash+amount,bankBalance:balance-amount,bankLedger:[...(profile.bankLedger||[]),{type:'ถอนเงิน',amount,at:Date.now()}]});
-    }else{setNotice('เลือกฝากหรือถอนก่อน');return;}
+    }else if(atmTarget==='transfer'){
+      const account=atmAccount.replace(/\\D/g,'');
+      if(account.length<8){setNotice('กรุณากรอกเลขบัญชีปลายทางอย่างน้อย 8 หลัก');return;}
+      if(balance<amount){setNotice('ยอดเงินในบัญชีไม่เพียงพอ');return;}
+      changeProfile({bankBalance:balance-amount,bankLedger:[...(profile.bankLedger||[]),{type:'โอนเงินออก',account,amount,at:Date.now()}]});
+    }else if(atmTarget==='pay'){
+      if(balance<amount){setNotice('ยอดเงินในบัญชีไม่เพียงพอ');return;}
+      const billName=({electric:'ค่าไฟฟ้า',water:'ค่าน้ำประปา',internet:'ค่าอินเทอร์เน็ต'})[atmBill]||'ค่าบริการ';
+      changeProfile({bankBalance:balance-amount,bankLedger:[...(profile.bankLedger||[]),{type:'ชำระ'+billName,amount,at:Date.now()}]});
+    }else{setNotice('เลือกประเภทรายการก่อน');return;}
     setNotice((atmTarget==='deposit'?'ฝาก':'ถอน')+'เงิน ฿'+amount.toLocaleString('th-TH')+' สำเร็จ');
     setInteractionMenu('');
   };
@@ -2946,7 +2957,7 @@ function Game() {
     const builderPanOffset=new THREE.Vector2(0,0);
     const builderGrid=new THREE.GridHelper(2600,130,0x5bb9d4,0x47758b);builderGrid.position.y=.035;builderGrid.visible=false;scene.add(builderGrid);
     const builderRaycaster=new THREE.Raycaster(),builderPointer=new THREE.Vector2(),builderGround=new THREE.Plane(new THREE.Vector3(0,1,0),0),builderHit=new THREE.Vector3();
-    const prefabCatalog={road:{label:'ถนนคอนกรีต',w:12,d:12},bridge:{label:'สะพานข้ามคลอง',w:18,d:42},plaza:{label:'ลานคอนกรีต',w:18,d:18},shop:{label:'ร้านค้าไทย',w:10,d:8,height:11},house:{label:'บ้านไทย',w:12,d:10,height:8.2},apartment:{label:'อพาร์ตเมนต์',w:16,d:12,height:18},tower:{label:'อาคารสูง',w:22,d:18,height:28},supermarket:{label:'ซูเปอร์มาร์เก็ต',w:34,d:26,height:12},hospital:{label:'โรงพยาบาล',w:28,d:24,height:12},police:{label:'สถานีตำรวจ',w:24,d:20,height:10},warehouse:{label:'โกดังสินค้า',w:24,d:18,height:8},parking:{label:'ลานจอดรถ',w:18,d:18},water:{label:'แหล่งน้ำ/คลอง',w:24,d:24},park:{label:'สวนสาธารณะ',w:18,d:18},gasstation:{label:'ปั๊มน้ำมัน',w:24,d:20,height:8},streetlight:{label:'เสาไฟถนน',w:2,d:2},fence:{label:'รั้ว',w:12,d:1}};
+    const prefabCatalog={atm:{label:'ตู้ ATM',w:2,d:2,height:2.4},road:{label:'ถนนคอนกรีต',w:12,d:12},bridge:{label:'สะพานข้ามคลอง',w:18,d:42},plaza:{label:'ลานคอนกรีต',w:18,d:18},shop:{label:'ร้านค้าไทย',w:10,d:8,height:11},house:{label:'บ้านไทย',w:12,d:10,height:8.2},apartment:{label:'อพาร์ตเมนต์',w:16,d:12,height:18},tower:{label:'อาคารสูง',w:22,d:18,height:28},supermarket:{label:'ซูเปอร์มาร์เก็ต',w:34,d:26,height:12},hospital:{label:'โรงพยาบาล',w:28,d:24,height:12},police:{label:'สถานีตำรวจ',w:24,d:20,height:10},warehouse:{label:'โกดังสินค้า',w:24,d:18,height:8},parking:{label:'ลานจอดรถ',w:18,d:18},water:{label:'แหล่งน้ำ/คลอง',w:24,d:24},park:{label:'สวนสาธารณะ',w:18,d:18},gasstation:{label:'ปั๊มน้ำมัน',w:24,d:20,height:8},streetlight:{label:'เสาไฟถนน',w:2,d:2},fence:{label:'รั้ว',w:12,d:1}};
     const bmat=(color,ghost=false)=>new THREE.MeshStandardMaterial({color,roughness:.78,transparent:ghost,opacity:ghost?.48:1,depthWrite:!ghost});
     const part=(g,w,h,d,color,x,y,z,ghost=false)=>{const radius=Math.max(.0005,Math.min(.2,Math.min(w,h,d)*.42));const geometry=new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?10:7,radius);const m=new THREE.Mesh(geometry,bmat(color,ghost));m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;g.add(m);};
     const makePrefab=(type,ghost=false)=>{
@@ -2963,6 +2974,12 @@ function Game() {
         part(g,.18,.04,40,0xe9dcae,0,3.5,0,ghost);
       }else if(type==='plaza'){
         part(g,18,.2,18,0xaaa99e,0,.1,0,ghost);for(let x=-7;x<=7;x+=2)part(g,.035,.025,18,0xd3d0c6,x,.215,0,ghost);for(let z=-7;z<=7;z+=2)part(g,18,.025,.035,0xd3d0c6,0,.215,z,ghost);
+      }else if(type==='atm'){
+        part(g,1.7,2.25,.75,ghost?0x8fc9d9:0x344b5a,0,1.125,0,ghost);
+        part(g,1.15,.82,.08,ghost?0x9eeaff:0x152a35,0,1.55,.405,ghost);
+        part(g,.85,.16,.1,ghost?0xd5f7ff:0x72cbdc,0,1.05,.43,ghost);
+        part(g,.72,.09,.1,ghost?0xc4efff:0xd4dce0,0,.72,.43,ghost);
+        part(g,.26,.12,.12,0x4bd49b,-.48,.72,.44,ghost);
       }else if(type==='gasstation'){
         part(g,24,.18,20,0x777d7c,0,.09,0,ghost);part(g,16,.35,9,0xe7e5dc,0,4,0,ghost);for(const x of [-7,7])part(g,.35,4,.35,trim,x,2,0,ghost);part(g,15,.35,2.2,0xd73f35,0,4.3,0,ghost);
         for(const x of [-6,-2,2,6]){part(g,.8,1.5,.65,0xe8e9e6,x,.9,5,ghost);part(g,.5,.8,.2,0x2d5968,x,1.3,4.6,ghost);}
@@ -3238,12 +3255,17 @@ function Game() {
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
       if(frame%6===0){
-        const interactionMarkers=[
-          {id:'gas-west',type:'gas',label:'ตู้จ่ายน้ำมัน • ปั๊มฝั่งตะวันตก',x:-650,z:45},
-          {id:'gas-east',type:'gas',label:'ตู้จ่ายน้ำมัน • ปั๊มฝั่งตะวันออก',x:650,z:45},
-          {id:'atm-town',type:'atm',label:'ตู้ ATM • ย่านร้านค้าชุมชน',x:50,z:145}
-        ];
-        const nearest=interactionMarkers.map(m=>({...m,distance:Math.hypot(player.position.x-m.x,player.position.z-m.z)})).filter(m=>m.distance<=4.8).sort((a,b)=>a.distance-b.distance)[0]||null;
+        const interactionMarkers=[];
+        for(const build of placedBuilds.values()){
+          const type=build.userData.type;
+          const addPoint=(id,kind,label,lx,lz)=>{
+            const point=build.localToWorld(new THREE.Vector3(lx,.15,lz));
+            interactionMarkers.push({id:'build-'+build.userData.buildId+'-'+id,type:kind,label,x:point.x,z:point.z});
+          };
+          if(type==='gasstation')[-6,-2,2,6].forEach((x,i)=>addPoint('pump-'+i,'gas','ตู้จ่ายน้ำมัน • '+build.userData.label,x,6.1));
+          if(type==='atm')addPoint('atm','atm','ตู้ ATM • '+build.userData.label,0,1.25);
+        }
+        const nearest=interactionMarkers.map(m=>({...m,distance:Math.hypot(player.position.x-m.x,player.position.z-m.z)})).filter(m=>m.distance<=3.2).sort((a,b)=>a.distance-b.distance)[0]||null;
         const signature=nearest?.id||'';
         if(signature!==lastInteractionMarker){lastInteractionMarker=signature;window.dispatchEvent(new CustomEvent('game-interaction-range',{detail:{marker:nearest?{id:nearest.id,type:nearest.type,label:nearest.label}:null}}));}
       }
@@ -3549,7 +3571,9 @@ renderer.render(scene,camera);
         </div>}
         {interactionMenu==='atm'&&<div className="world-interaction-body">
           <p>เลือกบริการทางการเงิน • ยอดเงินในบัญชี ฿{Number(profile.bankBalance||0).toLocaleString('th-TH')}</p>
-          <div className="interaction-actions"><button className={atmTarget==='deposit'?'selected':''} onClick={()=>setAtmTarget('deposit')}>ฝากเงิน</button><button className={atmTarget==='withdraw'?'selected':''} onClick={()=>setAtmTarget('withdraw')}>ถอนเงิน</button><button disabled>โอนเงิน • เร็วๆ นี้</button><button disabled>จ่ายบิล • เร็วๆ นี้</button></div>
+          <div className="interaction-actions"><button className={atmTarget==='deposit'?'selected':''} onClick={()=>setAtmTarget('deposit')}>ฝากเงิน</button><button className={atmTarget==='withdraw'?'selected':''} onClick={()=>setAtmTarget('withdraw')}>ถอนเงิน</button><button className={atmTarget==='transfer'?'selected':''} onClick={()=>setAtmTarget('transfer')}>โอนเงิน</button><button className={atmTarget==='pay'?'selected':''} onClick={()=>setAtmTarget('pay')}>จ่ายบิล</button></div>
+          {atmTarget==='transfer'&&<label>เลขบัญชีปลายทาง<input inputMode="numeric" value={atmAccount} onChange={e=>setAtmAccount(e.target.value)} placeholder="กรอกเลขบัญชีผู้รับ"/></label>}
+          {atmTarget==='pay'&&<label>ประเภทบิล<select value={atmBill} onChange={e=>setAtmBill(e.target.value)}><option value="electric">ค่าไฟฟ้า</option><option value="water">ค่าน้ำประปา</option><option value="internet">ค่าอินเทอร์เน็ต</option></select></label>}
           <label>จำนวนเงิน (บาท)<input type="number" min="1" value={atmAmount} onChange={e=>setAtmAmount(e.target.value)}/></label>
           <div className="interaction-summary"><span>เงินสด</span><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b><span>เงินในบัญชี</span><b>฿{Number(profile.bankBalance||0).toLocaleString('th-TH')}</b></div>
           <button className="interaction-primary" onClick={commitAtmTransaction}>ยืนยันรายการ</button>
