@@ -3,7 +3,7 @@ import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
-import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
+import { clone as cloneSkinnedModel, retargetClip } from 'three/addons/utils/SkeletonUtils.js';
 import './style.css';
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
@@ -1710,22 +1710,36 @@ function Game() {
       const aliases=[
         ['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
+        ['dodge',/dodge|roll/],['getup',/get.?up|stand.?up/],['walkCrouched',/walk.?crouch/],
         ['draw',/draw|weapon.?draw|unholster|equip/],['aim',/aim|target|holding.?weapon/],['fire',/fire|shoot|attack.?range/],
         ['reload',/reload|magazine/],['holster',/holster|weapon.?store|unequip/],['hit',/hit|hurt|damage|flinch|stagger|react/],['melee',/punch|melee|kick|combat|attack.?melee/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
       const action=match?.[0]||raw;
+      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
-        switchPlayerAnimation(action,{once:once&&!['idle','walk','run','ride','crouch'].includes(action),force:true});
+        switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
         result={ok:true,requested:raw,action,source:'mapped-action'};
       }else if(playerAnimation.mixer&&playerAnimation.clips.length){
         const clip=playerAnimation.clips.find(c=>c.name.toLowerCase()===raw||c.name.toLowerCase().includes(raw));
         if(clip){const dynamic=playerAnimation.mixer.clipAction(clip);dynamic.reset();dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);dynamic.clampWhenFinished=!!once;dynamic.fadeIn(.18).play();playerAnimation.active?.fadeOut(.18);playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;result={ok:true,requested:raw,action:clip.name,source:'native-clip'};}
       }
+      if(!result.ok&&heroRetargetClipNames[action]){
+        result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
+        ensureRetargetedHeroAction(action).then(ok=>{
+          if(!ok)return;
+          switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
+          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted'};
+          window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
+        }).catch(error=>{
+          window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error)};
+          window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:window.__artyHeroLastActionResult}));
+        });
+      }
       window.__artyHeroLastActionResult=result;
-      if(!result.ok)window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:result}));
+      if(!result.ok&&!result.pending)window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:result}));
       return result;
     };
     const assetLodMeshes=[];
@@ -1792,6 +1806,48 @@ function Game() {
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    const heroRetargetClipNames={
+      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',melee:'Punch_jab_left_2',
+      crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
+      dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m'
+    };
+    let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null;
+    const heroRetargetPromises=new Map();
+    const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
+    const ensureRetargetedHeroAction=action=>{
+      if(playerAnimation.actions[action])return Promise.resolve(true);
+      if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
+      const clipName=heroRetargetClipNames[action];
+      if(!clipName||!heroModel||!playerAnimation.mixer)return Promise.resolve(false);
+      const task=(async()=>{
+        if(!heroRetargetManifestPromise)heroRetargetManifestPromise=fetch(modelAsset('assets/animations/manifest.json')).then(response=>{if(!response.ok)throw new Error('CC0 animation manifest unavailable');return response.json();});
+        const manifest=await heroRetargetManifestPromise;
+        const entry=(manifest.files||[]).find(item=>item.name===clipName);
+        if(!entry?.file)throw new Error('CC0 animation clip missing: '+clipName);
+        if(!heroRetargetSourcePromise){
+          const rigEntry=(manifest.files||[]).find(item=>item.name==='KinemIQ_Mannequin');
+          if(!rigEntry?.file)throw new Error('KinemIQ source rig missing');
+          heroRetargetSourcePromise=loadHeroGltf(modelAsset('assets/animations/cc0/'+rigEntry.file));
+        }
+        const [sourceRig,clipGltf]=await Promise.all([
+          heroRetargetSourcePromise,
+          loadHeroGltf(modelAsset('assets/animations/cc0/'+entry.file))
+        ]);
+        const sourceClip=clipGltf.animations?.[0];
+        if(!sourceClip)throw new Error('Animation has no native clip: '+clipName);
+        const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{hip:'pelvis',useFirstFramePosition:true,scale:1});
+        if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
+        const actionObject=playerAnimation.mixer.clipAction(retargeted);
+        playerAnimation.actions[action]=actionObject;
+        clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
+        window.__artyHeroRetargetReport??={};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,duration:+retargeted.duration.toFixed(3),source:'KinemIQ_Mannequin'};
+        window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
+        return true;
+      })().finally(()=>heroRetargetPromises.delete(action));
+      heroRetargetPromises.set(action,task);
+      return task;
+    };
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options,backpack:false};
@@ -1874,7 +1930,7 @@ function Game() {
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};if(d.down===false)return;
       const action=String(d.action||'').toLowerCase();
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb'};
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
       if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
     };
