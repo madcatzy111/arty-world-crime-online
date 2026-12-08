@@ -305,7 +305,13 @@ jobs:
           done
           test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
           test "$(stat -c%s dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb)" -ge 15000000
-          test "$(od -An -tx1 -N4 dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb | tr -d ' \\n')" = "676c5466"
+          python3 - "dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" <<'PY'
+          import struct,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); d=p.read_bytes()
+          assert d[:4] == b"glTF" and struct.unpack_from("<I",d,4)[0] == 2 and struct.unpack_from("<I",d,8)[0] == len(d), "Invalid built runtime hero GLB"
+          print(f"Built runtime hero GLB verified: {len(d)} bytes")
+          PY
           test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
