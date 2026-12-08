@@ -2359,7 +2359,7 @@ function Game() {
           report.assetsReady=report.selectedAssetReady;
           if(kind&&weaponModelDiagnostics[kind]&&!weaponModelDiagnostics[kind].loaded)delete weaponModelDiagnostics[kind];
           if(kind)inspectWeaponAsset(kind);
-          report.unsupportedWeapons=Object.keys(weaponCatalog||{}).filter(key=>!weaponIdToAsset[key]);
+          report.unsupportedWeapons=(weaponCatalog||[]).filter(item=>item.id!=='unarmed'&&!weaponIdToAsset[item.id]).map(item=>item.id);
           window.dispatchEvent(new CustomEvent('game-hero-weapon-selection-diagnostic',{detail:{weapon:id,asset:kind,loaded:report.selectedAssetReady,supported:!!kind}}));
         };
         window.__artyHeroRetryWeaponAsset=()=>{
