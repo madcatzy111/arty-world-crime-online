@@ -2225,14 +2225,15 @@ export function createFreshWorld(host) {
     if(!requested)return;
     const aliases={
       stand:'idle',standing:'idle',move:'walk',walking:'walk',jog:'run',running:'run',
-      fastRun:'sprint',fast_run:'sprint',backward:'walkBackward',back:'walkBackward',
+      fast_run:'sprint',backward:'walkBackward',back:'walkBackward',
       crouch_idle:'crouch',sneak:'crouchWalk',left:'strafeLeft',right:'strafeRight',
       motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
-      fire:'shoot',weaponShoot:'shoot',weapon_shoot:'shoot',weaponReload:'reload',
-      weapon_reload:'reload',weaponDraw:'draw',weapon_draw:'draw',weaponHolster:'holster',
+      fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',
       weapon_holster:'holster',damage:'hitReact',hurt:'hitReact',pickup:'interact'
     };
-    const key=playerActions[requested]?requested:(aliases[requested]||aliases[requested.toLowerCase()]||requested);
+    const normalized=requested.toLowerCase().replace(/[\\s-]+/g,'_');
+    const directKey=Object.keys(playerActions).find(key=>key.toLowerCase()===requested.toLowerCase());
+    const key=directKey||aliases[normalized]||requested;
     if(!playerActions[key]){
       window.dispatchEvent(new CustomEvent('game-animation-unavailable',{detail:{requested,key,available:window.__artyAnimationAvailability||{}}}));
       return;
@@ -2368,6 +2369,11 @@ export function createFreshWorld(host) {
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
+      mixer.addEventListener('finished',event=>{
+        if(event.action===activePlayerAction&&activePlayerActionName!=='idle'&&activePlayerActionName!=='motorcycle'){
+          setPlayerAction('idle',false,0.14);
+        }
+      });
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
       window.__artyAnimationAvailability=Object.fromEntries([
