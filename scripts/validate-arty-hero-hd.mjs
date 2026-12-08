@@ -80,7 +80,9 @@ for (const [i, animation] of clips.entries()) {
 
 const names = clips.map(a => a.name || '');
 const actionCoverage = Object.fromEntries([
-  ['run', /run|sprint/i], ['jump', /jump|leap/i], ['land', /land|landing/i],
+  ['idle', /idle|stand|breath|relax/i], ['walk', /walk|locomotion/i],
+  ['run', /run|sprint|jog/i], ['carry-walk', /walk.?carry|carry/i],
+  ['sit-stand', /sit|stand.?up/i], ['jump', /jump|leap/i], ['land', /land|landing/i],
   ['hit', /hit|hurt|damage|flinch|stagger|react/i], ['melee', /punch|melee|kick|combat/i],
   ['aim', /aim|target/i], ['fire', /fire|shoot/i], ['reload', /reload/i],
   ['crouch', /crouch|squat/i], ['ride', /ride|motorcycle|drive/i],
