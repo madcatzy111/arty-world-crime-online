@@ -2032,7 +2032,7 @@ function Game() {
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
-        bind('jump',/^jump|jump[_ -]/i);bind('land',/land|landing/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
+        bind('jump',/jump/i);bind('land',/land|landing/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
         bind('draw',/draw.?weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
         bind('reload',/reload/i);bind('holster',/holster|weapon.?store/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
@@ -2447,6 +2447,8 @@ function Game() {
       sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
       sun.intensity=.08+daylight*2.55;sun.color.setRGB(.58+.42*daylight,.66+.31*daylight,.94-.35*daylight);
       scene.background.setRGB(.006+daylight*.36,.012+daylight*.44,.035+daylight*.56);
+      // Match atmospheric haze to the changing sky so daylight scenes do not retain a night-blue fog tint.
+      scene.fog.color.copy(scene.background);
       skyMaterial.color.copy(scene.background);
       const hemi=scene.children.find(o=>o.isHemisphereLight);if(hemi)hemi.intensity=.22+daylight*.82;
       const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.10+daylight*.17;
