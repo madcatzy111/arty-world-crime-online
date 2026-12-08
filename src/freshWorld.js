@@ -1991,6 +1991,47 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
+        const isArtyHero=path.includes('artybentley_hero_complete_animations');
+        if(isArtyHero){
+          // Hero GLB currently has a weighted 24-joint rig but no UV/image textures.
+          // Add a restrained world-space micro-roughness response without inventing texture maps.
+          let surfaceProfile='fabric',grain=0.12,frequency=132;
+          if(/skin|face|hand/.test(label)){
+            surfaceProfile='skin';grain=0.075;frequency=92;
+            material.color?.setRGB?.(.78,.55,.43);
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=.68;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.62:.88;
+          }else if(/gold/.test(label)){
+            surfaceProfile='gold';grain=.045;frequency=145;
+            if('metalness' in material)material.metalness=.86;
+            if('roughness' in material)material.roughness=.23;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.8:1.18;
+          }else if(/hair|mint/.test(label)){
+            surfaceProfile='hair';grain=.065;frequency=165;
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=.43;
+          }else if(/eye/.test(label)){
+            surfaceProfile='eye';grain=.025;frequency=180;
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=.24;
+          }else{
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=/black|pants|shoe/.test(label)?.82:.76;
+          }
+          if(!material.userData.artyMicroSurface){
+            const profile=surfaceProfile,amplitude=grain,scale=frequency;
+            material.onBeforeCompile=shader=>{
+              shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\\nvarying vec3 vArtyWorldPosition;');
+              shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\\nvArtyWorldPosition = worldPosition.xyz;');
+              shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\\nvarying vec3 vArtyWorldPosition;\\nfloat artySurfaceNoise(vec3 p){vec3 cell=floor(p);return fract(sin(dot(cell,vec3(127.1,311.7,74.7)))*43758.5453);}');
+              shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\\nfloat artyGrain=artySurfaceNoise(vArtyWorldPosition*'+scale.toFixed(1)+');\\nroughnessFactor=clamp(roughnessFactor+(artyGrain-0.5)*'+amplitude.toFixed(3)+',0.08,1.0);');
+            };
+            material.customProgramCacheKey=()=> 'arty-hero-micro-surface-v1-'+profile+'-'+amplitude+'-'+scale;
+            material.userData.artyMicroSurface=true;
+            material.userData.artySurfaceProfile=profile;
+          }
+        }
 
         // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
