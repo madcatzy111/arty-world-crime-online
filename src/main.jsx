@@ -1845,11 +1845,27 @@ function Game() {
         if(!sourceClip)throw new Error('Animation has no native clip: '+clipName);
         const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{hip:'pelvis',useFirstFramePosition:true,scale:1});
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
+        // Validate every animation binding against the active hero rig before
+        // creating an action. Drop only unresolved tracks to prevent broken
+        // bindings from producing console errors or partial pose corruption.
+        const resolvedTracks=[],unresolvedTracks=[];
+        retargeted.tracks.forEach(track=>{
+          let resolved=false,nodeName=null;
+          try{
+            const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+            nodeName=parsed.nodeName;
+            resolved=!!THREE.PropertyBinding.findNode(heroModel,nodeName);
+          }catch{}
+          if(resolved)resolvedTracks.push(track);
+          else unresolvedTracks.push({track:track.name,node:nodeName});
+        });
+        if(!resolvedTracks.length)throw new Error('Retarget has no tracks compatible with the active hero rig: '+clipName);
+        retargeted.tracks=resolvedTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
         clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,duration:+retargeted.duration.toFixed(3),source:'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,duration:+retargeted.duration.toFixed(3),source:'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
