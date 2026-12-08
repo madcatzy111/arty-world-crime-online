@@ -1663,3 +1663,30 @@ transform:rotate(-9deg);opacity:.96}
 .pc-console-ui .wardrobe-shape-row input{width:100%;accent-color:#c6a36a}
 .pc-console-ui .wardrobe-shape-row input:disabled{opacity:.25}
 @media(max-width:520px){.pc-console-ui .wardrobe-shape-row{grid-template-columns:78px minmax(55px,1fr);}.pc-console-ui .wardrobe-shape-row small{grid-column:2}}
+
+
+/* Gameplay is designed for landscape. Keep the world visible but clearly request rotation on portrait phones. */
+@media (orientation: portrait) and (max-width: 900px) {
+  .game-shell:before {
+    content: "หมุนโทรศัพท์เป็นแนวนอนเพื่อเล่นเกม";
+    position: fixed;
+    z-index: 1000;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    padding: 28px;
+    text-align: center;
+    color: #f4ead6;
+    font-size: clamp(18px, 5vw, 26px);
+    font-weight: 900;
+    letter-spacing: .04em;
+    background: radial-gradient(ellipse at 50% 42%, rgba(35,48,58,.97), rgba(4,8,12,.99));
+    border: 10px solid #c19a5b;
+    pointer-events: none;
+  }
+  .game-shell:after { content: none !important; }
+}
+@media (orientation: landscape) {
+  .game-shell:before { content: none; }
+  .game-view { inset: 0; }
+}
