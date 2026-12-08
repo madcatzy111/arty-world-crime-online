@@ -257,6 +257,8 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       if (isHair) material.userData = { ...(material.userData || {}), artyHairPhysicalSurface: true };
       if (isEye) material.userData = { ...(material.userData || {}), artyEyeClearcoat: true };
       material.envMapIntensity = mobile ? 0.72 : 1;
+      // Dither alpha-to-coverage edges and preserve smooth gradients under ACES tone mapping.
+      material.dithering = true;
       material.needsUpdate = true;
       return material;
     });
