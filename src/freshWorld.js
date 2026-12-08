@@ -3537,7 +3537,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(gain)artyWeaponMastery[gain]=THREE.MathUtils.clamp(Number(artyWeaponMastery[gain]||0)+(gain==='reload'?.28:gain==='handling'?.22:.2),0,100);
     if(kind==='fire'&&activeFireStyle==='dual')artyWeaponMastery.oneHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.oneHand||0)+.16,0,100);
     if(kind==='fire'&&activeFireStyle!=='dual')artyWeaponMastery.twoHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.twoHand||0)+.16,0,100);
-    if(kind==='fire')artyWeaponMastery.stability=THREE.MathUtils.clamp(Number(artyWeaponMastery.stability||0)+.12,0,100);\n    saveArtyWeaponProgress();
+    if(kind==='fire')artyWeaponMastery.stability=THREE.MathUtils.clamp(Number(artyWeaponMastery.stability||0)+.12,0,100);
+    saveArtyWeaponProgress();
   };
   const publishWeaponProgress=(id,kind)=>{
     const state=artyWeaponStats(id);
