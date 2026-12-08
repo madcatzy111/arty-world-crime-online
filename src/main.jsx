@@ -2498,7 +2498,8 @@ function Game() {
           const meleeAnimationCoverage=Object.fromEntries(meleeActions.map(key=>[key,!!native[key]||!!retargeted[key]]));
           const meleeAnimationsReady=meleeActions.every(key=>meleeAnimationCoverage[key]);
           const combatAnimationsReady=firearmAnimationsReady&&meleeAnimationsReady;
-          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45;
+          const rigGeometryReady=heroPbrReport.rig.geometryReady===true;
+          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45&&rigGeometryReady;
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
           let faceMeshReady=false,facialExpressionReady=false;
           heroModel?.traverse(node=>{
@@ -2543,7 +2544,8 @@ function Game() {
             fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady&&faceMeshReady&&facialExpressionReady&&retargetWarmupReady
           };
           readiness.checks={
-            rigReady,pbrReady:readiness.pbrReady,basicAnimationsReady,
+            rigReady,rigGeometryReady,rigGeometryIssueCount:heroPbrReport.rig.geometryIssues?.length||0,
+            pbrReady:readiness.pbrReady,basicAnimationsReady,
             firearmAnimationsReady,meleeAnimationsReady,weaponGripCalibrated:gripReady,
             faceMeshReady,facialExpressionReady,retargetWarmupReady
           };
@@ -2552,6 +2554,7 @@ function Game() {
           readiness.completionPercent=Math.round(readiness.completedChecks/readiness.totalChecks*100);
           readiness.blockers=[];
           if(!rigReady)readiness.blockers.push('hero-rig-not-ready');
+          if(!rigGeometryReady)readiness.blockers.push('hero-skinned-geometry-invalid');
           if(!basicAnimationsReady)readiness.blockers.push('idle-walk-run-animation-incomplete');
           if(!firearmAnimationsReady)readiness.blockers.push('firearm-draw-aim-fire-reload-holster-clips-missing');
           if(!meleeAnimationsReady)readiness.blockers.push('melee-hit-animation-incomplete');
