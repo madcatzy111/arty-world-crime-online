@@ -179,13 +179,41 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
   let generatedRoughnessMaps = 0;
   const surfaceMaterialCounts = { skin: 0, hair: 0, eyes: 0, fabric: 0, leather: 0, metal: 0, other: 0 };
   let skinnedMeshes = 0, skeletonBones = 0, morphTargetMeshes = 0, morphTargetCount = 0;
+  const meshGeometryDiagnostics = [];
+  const rigGeometryIssues = [];
+  const modelBounds = new THREE.Box3().setFromObject(root);
+  const modelSize = modelBounds.getSize(new THREE.Vector3());
   const seenSkeletons = new Set();
   root.traverse((node) => {
     if (node.isSkinnedMesh && node.skeleton) {
       skinnedMeshes++;
       if (!seenSkeletons.has(node.skeleton)) { seenSkeletons.add(node.skeleton); skeletonBones = Math.max(skeletonBones, node.skeleton.bones?.length || 0); }
     }
-    if (node.isMesh && node.morphTargetDictionary) { morphTargetMeshes++; morphTargetCount += Object.keys(node.morphTargetDictionary).length; }
+    if (node.isMesh) {
+      if (node.morphTargetDictionary) { morphTargetMeshes++; morphTargetCount += Object.keys(node.morphTargetDictionary).length; }
+      const geometry = node.geometry;
+      const position = geometry?.attributes?.position;
+      const normal = geometry?.attributes?.normal;
+      const skinIndex = geometry?.attributes?.skinIndex;
+      const skinWeight = geometry?.attributes?.skinWeight;
+      const item = {
+        name: node.name || 'unnamed',
+        skinned: !!node.isSkinnedMesh,
+        vertices: position?.count || 0,
+        hasNormals: !!normal && normal.count === position?.count,
+        hasSkinIndex: !!skinIndex && skinIndex.count === position?.count,
+        hasSkinWeight: !!skinWeight && skinWeight.count === position?.count,
+        morphTargets: Object.keys(node.morphTargetDictionary || {}).length
+      };
+      meshGeometryDiagnostics.push(item);
+      if (node.isSkinnedMesh) {
+        if (!position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-position-attribute' });
+        if (!normal || normal.count !== position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-or-mismatched-normals' });
+        if (!skinIndex || skinIndex.count !== position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-or-mismatched-skin-indices' });
+        if (!skinWeight || skinWeight.count !== position?.count) rigGeometryIssues.push({ mesh: item.name, issue: 'missing-or-mismatched-skin-weights' });
+        if (skinWeight?.array && Array.from(skinWeight.array).some(value => !Number.isFinite(value) || value < -1e-5)) rigGeometryIssues.push({ mesh: item.name, issue: 'invalid-skin-weight-values' });
+      }
+    }
   });
   root.traverse((node) => {
     if (!node.isMesh || !node.material) return;
@@ -265,5 +293,21 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
     node.castShadow = !mobile;
     node.receiveShadow = true;
   });
-  return { resolution: size, upgradedMaterials, sourceBaseMaps, sourceNormalMaps, generatedRoughnessMaps, surfaceMaterialCounts, rig: { skinnedMeshes, skeletonBones }, morphTargets: { meshes: morphTargetMeshes, count: morphTargetCount }, proceduralFabricMaterials: fabricDetailCache.size ? 1 : 0, mobile };
+  return {
+    resolution: size, upgradedMaterials, sourceBaseMaps, sourceNormalMaps, generatedRoughnessMaps,
+    surfaceMaterialCounts,
+    rig: {
+      skinnedMeshes, skeletonBones,
+      meshGeometry: meshGeometryDiagnostics,
+      geometryIssues: rigGeometryIssues,
+      geometryReady: skinnedMeshes > 0 && rigGeometryIssues.length === 0,
+      modelBounds: {
+        min: { x: +modelBounds.min.x.toFixed(4), y: +modelBounds.min.y.toFixed(4), z: +modelBounds.min.z.toFixed(4) },
+        max: { x: +modelBounds.max.x.toFixed(4), y: +modelBounds.max.y.toFixed(4), z: +modelBounds.max.z.toFixed(4) },
+        size: { x: +modelSize.x.toFixed(4), y: +modelSize.y.toFixed(4), z: +modelSize.z.toFixed(4) }
+      }
+    },
+    morphTargets: { meshes: morphTargetMeshes, count: morphTargetCount },
+    proceduralFabricMaterials: fabricDetailCache.size ? 1 : 0, mobile
+  };
 }
