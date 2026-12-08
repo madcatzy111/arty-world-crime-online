@@ -1586,3 +1586,29 @@ transform:rotate(-9deg);opacity:.96}
  .gta-pause-fullscreen .pause-menu-tabs button{min-width:0!important;font-size:clamp(8px,2vw,11px)!important}
  .minimap-gta{width:clamp(190px,44vw,260px)!important;height:clamp(132px,20vh,170px)!important}
 }
+
+
+/* Console-style landscape HUD and GTA-inspired weapon radial */
+.weapon-quick-trigger{display:grid!important;place-items:center;gap:1px;width:54px;height:54px;min-width:54px;border:1px solid #e6f7ffb8!important;border-radius:50%!important;background:linear-gradient(145deg,#243d50ed,#07131bf2)!important;box-shadow:0 0 18px #38bde944,inset 0 1px 4px #ffffff55!important}
+.weapon-quick-trigger .weapon-glyph{width:29px;height:29px}
+.weapon-quick-trigger small{font-size:8px!important;font-weight:1000;letter-spacing:1px;color:#dff8ff!important}
+.weapon-current-label{display:flex;flex-direction:column;gap:2px;padding:6px 9px;border:1px solid #ffffff30;border-radius:8px;background:#07131bd9;color:#fff;text-shadow:0 2px 4px #000}
+.weapon-current-label b{font-size:10px}.weapon-current-label small{font-size:9px;color:#c9e7ee}
+.weapon-radial-wheel{position:relative;width:min(82vw,560px);height:min(82vw,560px);max-height:78vh;max-width:78vh;border:1px solid #ffffff5c;border-radius:50%;background:radial-gradient(circle,#1a2934f2 0 23%,#111d28e8 24% 58%,#07111bdc 59% 100%);box-shadow:0 20px 80px #000e,inset 0 0 0 8px #ffffff0b,inset 0 0 50px #4bb5d51c}
+.weapon-radial-wheel:before,.weapon-radial-wheel:after{content:"";position:absolute;inset:12%;border:1px solid #ffffff24;border-radius:50%;pointer-events:none}
+.weapon-radial-wheel:after{inset:29%;border-color:#8adfff35}
+.weapon-radial-center{position:absolute;left:50%;top:50%;z-index:2;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;gap:6px;width:35%;text-align:center;text-shadow:0 2px 6px #000}
+.weapon-radial-center b{font-size:clamp(12px,2vw,19px);letter-spacing:1px}.weapon-radial-center small{font-size:9px;color:#c5dce6}.weapon-radial-center span{font-size:8px;letter-spacing:2px;color:#80dfff}
+.weapon-radial-slot{position:absolute;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;width:23%;height:23%;border:1px solid #ffffff45;border-radius:16px;background:linear-gradient(145deg,#304555dc,#101b25ed);color:#fff;box-shadow:0 7px 20px #0008,inset 0 1px 4px #ffffff26;text-shadow:0 2px 4px #000}
+.weapon-radial-slot .weapon-glyph{width:55%;height:55%;max-height:62px;filter:drop-shadow(0 3px 5px #000)}
+.weapon-radial-slot b{font-size:clamp(8px,1.2vw,11px);max-width:95%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.weapon-radial-slot small{font-size:8px;color:#d8e8ed}
+.weapon-radial-slot.selected{border:2px solid #c6f4ff;background:linear-gradient(145deg,#8bc8d9e8,#31586beF);box-shadow:0 0 24px #5ed9ff88}
+.radial-slot-0{left:38.5%;top:2%}.radial-slot-1{right:7%;top:13%}.radial-slot-2{right:2%;top:39%}.radial-slot-3{right:17%;bottom:4%}.radial-slot-4{left:38.5%;bottom:2%}.radial-slot-5{left:17%;bottom:4%}.radial-slot-6{left:2%;top:39%}.radial-slot-7{left:7%;top:13%}
+.weapon-radial-close{position:absolute;z-index:5;right:15%;top:15%;width:32px;height:32px;border:1px solid #ffffff66;border-radius:50%;background:#101b25;color:#fff}
+.admin-weapon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(116px,1fr));gap:9px;margin:12px 0}
+.admin-weapon-grid button{min-height:100px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;border:1px solid #ffffff25;border-radius:9px;background:linear-gradient(145deg,#1c2b37,#0b141c);color:#fff}
+.admin-weapon-grid .weapon-glyph{width:64px;height:44px}.admin-weapon-grid span{font-size:11px;font-weight:800}.admin-weapon-grid small{font-size:8px;color:#8fdcf3;letter-spacing:1px}
+@media(orientation:landscape){.weapon-radial-wheel{width:min(76vh,560px);height:min(76vh,560px)}.gta-top-right{right:max(14px,env(safe-area-inset-right))}}
+@media(orientation:landscape) and (max-height:520px){.weapon-radial-wheel{width:min(80vh,460px);height:min(80vh,460px)}.weapon-radial-slot{border-radius:10px}.weapon-quick-trigger{width:44px;height:44px;min-width:44px}.weapon-quick-trigger .weapon-glyph{width:23px;height:23px}}
+@media(orientation:portrait){.weapon-radial-wheel{width:min(88vw,520px);height:min(88vw,520px)}}
