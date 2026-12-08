@@ -2111,12 +2111,27 @@ function Game() {
         });
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
         switchPlayerAnimation('idle',{force:true});
+        const clipDiagnostics=clips.map(clip=>{
+          const targets=clip.tracks.map(track=>{
+            let nodeName=null,property=null,resolved=false;
+            try{const parsed=THREE.PropertyBinding.parseTrackName(track.name);nodeName=parsed.nodeName;property=parsed.propertyName;resolved=!!THREE.PropertyBinding.findNode(heroModel,nodeName);}catch{}
+            return {track:track.name,node:nodeName,property,resolved};
+          });
+          return {name:clip.name,duration:+clip.duration.toFixed(3),trackCount:clip.tracks.length,
+            positionTracks:targets.filter(x=>x.property==='position').length,
+            rotationTracks:targets.filter(x=>x.property==='quaternion'||x.property==='rotation').length,
+            scaleTracks:targets.filter(x=>x.property==='scale').length,
+            unresolvedTargets:targets.filter(x=>!x.resolved).map(x=>x.track),
+            targets};
+        });
+        const boneHierarchy=heroBoneCatalog.map(name=>({name,matched:heroModel.getObjectByName(name)?.isBone===true}));
         window.__artyHeroAnimationReport={
           available:Object.keys(playerAnimation.actions),
-          clips:clips.map(clip=>clip.name),
+          clips:clips.map(clip=>clip.name),clipDiagnostics,
           missing:['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key]),
           coverage:Object.fromEntries(['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),
-          clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones
+          clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones,
+          boneHierarchy,unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0)
         };
         window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
       }
