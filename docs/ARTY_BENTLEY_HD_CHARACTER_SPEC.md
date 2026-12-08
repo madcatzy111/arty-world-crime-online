@@ -2,7 +2,7 @@
 
 ## Goal
 
-Replace the temporary Tevy-derived player with an original, human-proportioned, high-detail Arty Bentley hero GLB. The temporary avatar remains the safe runtime fallback until the replacement passes every gate below. A matching skeleton name count or a successful Vite build is not proof of visual quality.
+Replace the temporary Tevy-derived player with an original, human-proportioned, high-detail Arty Bentley hero GLB. A licensed detailed humanoid is being used as a staged runtime base while the custom Arty Bentley sculpt is completed. It is not considered the final art-approved hero until every gate below passes. A matching skeleton name count or a successful Vite build is not proof of visual quality.
 
 ## Character art direction
 
@@ -53,7 +53,8 @@ Each clip must be an authored animation, not just a renamed clip or procedural e
 
 ## Current candidate status (2026-12-08)
 
-- Tevy Casual Walker is still a temporary base, not a custom Arty sculpt.
-- Innerscene Sam is a CC0 locomotion candidate with seven clips; it is not a finished Arty character and is not approved as the runtime player.
-- Existing Sam-to-Tevy joint-name/track reports are preliminary. They do not validate hierarchy, bind pose, bone axes, weights, retargeted deformation or in-game appearance.
-- Do not promote either candidate to the default hero solely because CI passes.
+- Innerscene Sam is now the staged player runtime base on branch `artyworld-hero-hd-surface-pass`; its source is CC0 and CI verified a 21.9 MB GLB, 12 meshes, 13 materials, 91,610 estimated triangles, one 56-joint skin, 14 weighted primitives, 10 UV primitives, 8 base-color textures, 3 normal textures and seven embedded clips (Idle_Standing, Walk_Relaxed, Walk_Brisk, Jog, Run, Walk_Carry, Sit_Stand).
+- Runtime styling applies the mint hair silhouette, black outerwear palette, dark trousers, light shoes and gold accessories on the Sam skeleton. Native idle/walk/run clips are preferred for exact-skeleton motion; external CC0 clips fill actions that the base does not contain.
+- The separate Mint pedestrian GLB is not suitable as a player rig: its audit found one mesh, 19,204 estimated triangles, no skin, no weighted primitives and no clips. It remains an environment/NPC candidate only.
+- Sam is a staged integration base, not a newly sculpted Arty Bentley final model. The face/outfit still need visual review; the seven native clips do not satisfy the full combat, weapon and vehicle animation list.
+- CI success confirms packaging and static validation only. It does not replace visual review, runtime deformation tests, mobile performance checks or authored missing animation clips.
