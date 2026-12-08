@@ -2266,11 +2266,43 @@ function Game() {
         const weaponAssetCatalog={
           pistol:'assets/models/weapons/pistol.glb',revolver:'assets/models/weapons/revolver.glb',
           smg:'assets/models/weapons/submachinegun.glb',uzi:'assets/models/weapons/uzi.glb',
-          rifle:'assets/models/weapons/assault-rifle-a.glb',shotgun:'assets/models/weapons/shotgun.glb',
+          miniUzi:'assets/models/weapons/uzi-long.glb',
+          rifle:'assets/models/weapons/assault-rifle-a.glb',rifleB:'assets/models/weapons/assault-rifle-b.glb',
+          shotgun:'assets/models/weapons/shotgun.glb',combatShotgun:'assets/models/weapons/combat-shotgun.glb',
           sniper:'assets/models/weapons/sniper-rifle.glb',heavy:'assets/models/weapons/rocket-launcher.glb',
-          knife:'assets/models/weapons/knife.glb'
+          knife:'assets/models/weapons/knife.glb',grenade:'assets/models/weapons/grenade.glb'
         };
-        window.__artyHeroWeaponRigReport={...weaponGripRig,assetCatalog:weaponAssetCatalog,heroReady:true};
+        const weaponModelDiagnostics={};
+        window.__artyHeroWeaponRigReport={...weaponGripRig,assetCatalog:weaponAssetCatalog,models:weaponModelDiagnostics,heroReady:true,assetsReady:false};
+        // Inspect the real shipped GLBs before grip calibration. Bounds and mesh
+        // transforms provide the authored forward/length clues without guessing
+        // a hand offset or displaying a misaligned weapon on the character.
+        Object.entries(weaponAssetCatalog).forEach(([kind,relativePath])=>{
+          loadTrackedModel(modelAsset(relativePath),gltf=>{
+            const weaponRoot=gltf.scene;
+            weaponRoot.updateMatrixWorld(true);
+            const bounds=new THREE.Box3().setFromObject(weaponRoot);
+            const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+            const meshes=[];
+            weaponRoot.traverse(node=>{
+              if(!node.isMesh)return;
+              const materialList=Array.isArray(node.material)?node.material:[node.material];
+              meshes.push({name:node.name||'unnamed',vertices:node.geometry?.attributes?.position?.count||0,
+                position:{x:+node.position.x.toFixed(4),y:+node.position.y.toFixed(4),z:+node.position.z.toFixed(4)},
+                rotation:{x:+node.rotation.x.toFixed(4),y:+node.rotation.y.toFixed(4),z:+node.rotation.z.toFixed(4)},
+                materials:materialList.map(material=>material?.name||'unnamed')});
+            });
+            weaponModelDiagnostics[kind]={loaded:true,meshCount:meshes.length,
+              bounds:{min:{x:+bounds.min.x.toFixed(4),y:+bounds.min.y.toFixed(4),z:+bounds.min.z.toFixed(4)},
+                max:{x:+bounds.max.x.toFixed(4),y:+bounds.max.y.toFixed(4),z:+bounds.max.z.toFixed(4)}},
+              size:{x:+size.x.toFixed(4),y:+size.y.toFixed(4),z:+size.z.toFixed(4)},
+              center:{x:+center.x.toFixed(4),y:+center.y.toFixed(4),z:+center.z.toFixed(4)},meshes};
+            const report=window.__artyHeroWeaponRigReport;
+            report.models={...weaponModelDiagnostics};
+            report.assetsReady=Object.keys(weaponAssetCatalog).every(key=>weaponModelDiagnostics[key]?.loaded);
+            window.dispatchEvent(new CustomEvent('game-hero-weapon-assets-ready',{detail:report}));
+          });
+        });
         const ridePoseSupport={arms:rigRoleCandidates.leftArm.length>0&&rigRoleCandidates.rightArm.length>0,
           legs:rigRoleCandidates.leftLeg.length>0&&rigRoleCandidates.rightLeg.length>0,
           torso:rigRoleCandidates.hips.length>0&&(rigRoleCandidates.spine.length>0||rigRoleCandidates.neckHead.length>0)};
