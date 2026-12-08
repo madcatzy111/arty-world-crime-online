@@ -278,9 +278,11 @@ jobs:
               if not matches:
                   print(f"{stem}: file not found")
                   continue
-              doc=read_gltf(matches[0]); names=joint_names(doc)
-              shared=sorted(set(hero_names)&set(names))
-              print(json.dumps({"clip":stem,"sourceJoints":len(names),"sharedJointNames":len(shared),"shared":shared[:24]},ensure_ascii=False))
+              doc=read_gltf(matches[0])
+              nodes=doc.get("nodes",[])
+              targets=sorted({nodes[ch["target"]["node"]].get("name",f"node-{ch['target']['node']}") for anim in doc.get("animations",[]) for ch in anim.get("channels",[]) if ch.get("target",{}).get("node",-1)<len(nodes)})
+              shared=sorted(set(hero_names)&set(targets))
+              print(json.dumps({"clip":stem,"targetTracks":len(targets),"sharedHeroTargets":len(shared),"shared":shared[:24]},ensure_ascii=False))
           PY
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Innerscene - Locomotion collection, Sam 3D Person, Animated
