@@ -1649,3 +1649,9 @@ transform:rotate(-9deg);opacity:.96}
 .pc-console-ui .wardrobe-preset-item span{overflow:hidden;text-overflow:ellipsis;color:#dce3e8;font-size:12px}
 .pc-console-ui .wardrobe-preset-item button:last-child{border-color:#a95d55;background:#351b1a}
 .pc-console-ui .wardrobe-reset-button{justify-self:start}
+
+.pc-console-ui .wardrobe-preview-controls{display:grid;gap:8px;padding:13px;border:1px solid #c19a5b66;background:radial-gradient(ellipse at 50% 0%,#26323d,#080d12 72%);border-radius:4px}
+.pc-console-ui .wardrobe-preview-controls>b{color:#e8d4b0;font-size:12px;letter-spacing:1px}
+.pc-console-ui .wardrobe-preview-controls small{color:#9eabb5;font-size:10px;line-height:1.5}
+.pc-console-ui .wardrobe-preview-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
+.pc-console-ui .wardrobe-preview-buttons button{min-width:0;padding:9px 5px;border:1px solid #c19a5b77;border-radius:3px;background:linear-gradient(145deg,#3b3020,#111820);color:#f4e6cb;font-size:10px}
