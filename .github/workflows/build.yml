@@ -273,16 +273,29 @@ jobs:
           hero_names=joint_names(hero)
           print(f"Hero skeleton: {len(hero_names)} unique joint names")
           anim_root=Path("source/public/assets/animations/cc0")
-          for stem in ("KinemIQ_Mannequin","Jump_in_the_air","Punch_jab_left_2","Walk_carrying"):
+          def inspect_clip(stem):
               matches=list(anim_root.rglob(stem+".glb"))
               if not matches:
-                  print(f"{stem}: file not found")
-                  continue
+                  raise SystemExit(f"Required CC0 retarget clip missing: {stem}")
               doc=read_gltf(matches[0])
               nodes=doc.get("nodes",[])
-              targets=sorted({nodes[ch["target"]["node"]].get("name",f"node-{ch['target']['node']}") for anim in doc.get("animations",[]) for ch in anim.get("channels",[]) if ch.get("target",{}).get("node",-1)<len(nodes)})
+              targets=sorted({nodes[ch["target"]["node"]].get("name",f"node-{ch['target']['node']}") for anim in doc.get("animations",[]) for ch in anim.get("channels",[]) if 0 <= ch.get("target",{}).get("node",-1) < len(nodes)})
               shared=sorted(set(hero_names)&set(targets))
-              print(json.dumps({"clip":stem,"targetTracks":len(targets),"sharedHeroTargets":len(shared),"shared":shared[:24]},ensure_ascii=False))
+              report={"clip":stem,"targetTracks":len(targets),"sharedHeroTargets":len(shared),"shared":shared[:24]}
+              print(json.dumps(report,ensure_ascii=False))
+              if len(shared) < 45:
+                  raise SystemExit(f"{stem} has only {len(shared)} compatible hero bone targets; expected at least 45")
+              return report
+          rig_matches=list(anim_root.rglob("KinemIQ_Mannequin.glb"))
+          if not rig_matches:
+              raise SystemExit("CC0 source rig KinemIQ_Mannequin missing")
+          source_names=joint_names(read_gltf(rig_matches[0]))
+          shared_rig=sorted(set(hero_names)&set(source_names))
+          print(json.dumps({"sourceRig":"KinemIQ_Mannequin","sourceJoints":len(source_names),"sharedHeroJoints":len(shared_rig)},ensure_ascii=False))
+          if len(shared_rig) < 45:
+              raise SystemExit(f"Source rig has only {len(shared_rig)} compatible hero joints; expected at least 45")
+          for stem in ("Jump_in_the_air","Jump_landing","Hit_knockback","Punch_jab_left_2","Idle_crouching","Idle_sitting","Walk_carrying","Walk_crouched_forwards","Dodge_roll","Move_get_up_from_the_ground","Move_climb_up_1_m"):
+              inspect_clip(stem)
           PY
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Innerscene - Locomotion collection, Sam 3D Person, Animated
