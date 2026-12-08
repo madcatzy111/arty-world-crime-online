@@ -3253,7 +3253,7 @@ export function createFreshWorld(host) {
 
   // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=true;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
   const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
   const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
   const avatarHairMat=new THREE.MeshStandardMaterial({color:0x75e6d0,roughness:.36,metalness:.04});
@@ -3414,12 +3414,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'procedural-arty-hero',
-    'ชุดตำรวจ':'procedural-arty-hero',
-    'ชุดช่าง':'procedural-arty-hero',
-    'ชุดสตรีท':'procedural-arty-hero',
-    'ชุดนักกีฬา':'procedural-arty-hero',
-    'ชุดกู้ภัย':'procedural-arty-hero'
+    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
+    'ชุดตำรวจ':'tevy/people/arty-hero-lod0.glb',
+    'ชุดช่าง':'tevy/people/arty-hero-lod0.glb',
+    'ชุดสตรีท':'tevy/people/arty-hero-lod0.glb',
+    'ชุดนักกีฬา':'tevy/people/arty-hero-lod0.glb',
+    'ชุดกู้ภัย':'tevy/people/arty-hero-lod0.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -3866,16 +3866,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
-    if(file==='procedural-arty-hero'){
-      if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
-      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=true;equipWeaponVisual(activeWeaponId);
-      console.info('[ArtyWorld] Active custom procedural hero: mint hair / black bomber / white tee / olive cargo / white sneakers');
-      return true;
-    }
+    // Never use the block-built Roblox-like placeholder as the playable hero.
+    // Every wardrobe preset keeps the same weighted, textured Tevy human rig.
+    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb')file='tevy/people/arty-hero-lod0.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
-    if(!source){fallbackAvatarGroup.visible=true;return false;}
+    if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
     const avatar=fitModel(source,1.92);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
@@ -3898,7 +3895,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           node.geometry?.dispose?.();
         }
       });
-      if(!activePlayerAvatar)fallbackAvatarGroup.visible=true;
+      if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
     styleImportedModel(avatar,file);
