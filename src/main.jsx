@@ -1892,7 +1892,7 @@ function Game() {
         mats.forEach(material=>{
           if(!material)return;
           // Prevent unfinished alpha-blended body/clothing surfaces from exposing inner geometry.
-          if(material.transparent||material.opacity<1){material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.needsUpdate=true;}
+          if(material.transparent&&material.opacity>=0.98&&!material.alphaMap){material.transparent=false;material.opacity=1;material.depthWrite=true;material.needsUpdate=true;}else if(material.alphaTest>0){material.transparent=false;material.depthWrite=true;material.needsUpdate=true;}
           heroPbrReport.opaqueMeshCount++;
         });
       });
@@ -1937,6 +1937,36 @@ function Game() {
       window.__artySetHeroExpression=setHeroExpression;
       window.__artyResetHeroExpression=resetHeroExpression;
       const heroMeshCatalog=[],heroBoneCatalog=[];
+      const meshGeometryAudit=[];
+      model.updateMatrixWorld(true);
+      const heroWorldBounds=new THREE.Box3().setFromObject(model);
+      const heroWorldSize=heroWorldBounds.getSize(new THREE.Vector3());
+      model.traverse(node=>{
+        if(!node.isMesh)return;
+        if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+        const local=node.geometry.boundingBox;
+        const worldBox=local.clone().applyMatrix4(node.matrixWorld);
+        const dims=worldBox.getSize(new THREE.Vector3());
+        const center=worldBox.getCenter(new THREE.Vector3());
+        const positionCount=node.geometry.attributes.position?.count||0;
+        const hasSkin=node.isSkinnedMesh&&!!node.skeleton?.bones?.length;
+        const hasWeights=!!node.geometry.attributes.skinWeight&&!!node.geometry.attributes.skinIndex;
+        const maxDimension=Math.max(dims.x,dims.y,dims.z);
+        const outlier=maxDimension>Math.max(heroWorldSize.x,heroWorldSize.y,heroWorldSize.z)*.78
+          ||Math.abs(center.x)>heroWorldSize.x*.72||Math.abs(center.z)>heroWorldSize.z*.72
+          ||center.y<heroWorldBounds.min.y-.08||center.y>heroWorldBounds.max.y+.08;
+        meshGeometryAudit.push({name:node.name||'unnamed',skinned:hasSkin,skinAttributes:hasWeights,vertices:positionCount,
+          bounds:{x:+dims.x.toFixed(3),y:+dims.y.toFixed(3),z:+dims.z.toFixed(3)},
+          center:{x:+center.x.toFixed(3),y:+center.y.toFixed(3),z:+center.z.toFixed(3)},
+          outlier,empty:positionCount<3});
+      });
+      const geometryAuditSummary={
+        worldBounds:{x:+heroWorldSize.x.toFixed(3),y:+heroWorldSize.y.toFixed(3),z:+heroWorldSize.z.toFixed(3)},
+        meshCount:meshGeometryAudit.length,skinnedMeshCount:meshGeometryAudit.filter(x=>x.skinned).length,
+        unweightedSkinnedMeshes:meshGeometryAudit.filter(x=>x.skinned&&!x.skinAttributes).map(x=>x.name),
+        outlierMeshes:meshGeometryAudit.filter(x=>x.outlier||x.empty),
+        meshDetails:meshGeometryAudit
+      };
       const seenMaterials=new Set(),seenBones=new Set();
       model.traverse(node=>{
         if(node.isMesh){
@@ -2008,9 +2038,9 @@ function Game() {
         if(saved?.options)applyHeroLook(saved.options);
         Object.entries(saved?.bodyShape||{}).forEach(([category,weight])=>{const result=setMorphCategory(category,weight);if(result.ok)currentBodyShape[category]=result.weight;});
       }catch(error){console.warn('[ArtyWorld] avatar customization restore skipped',error);}
-      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0])),morphCategories:Object.fromEntries(Object.entries(morphCatalog).map(([key,value])=>[key,value.length>0]))};
+      window.__artyHeroDiagnostics={...heroPbrReport,geometryAudit:geometryAuditSummary,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0])),morphCategories:Object.fromEntries(Object.entries(morphCatalog).map(([key,value])=>[key,value.length>0]))};
       window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
-      console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
+      console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);\n      console.info('[ArtyWorld] hero geometry audit',geometryAuditSummary);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
@@ -2020,9 +2050,9 @@ function Game() {
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
-        bind('jump',/jump/i);bind('land',/land|landing/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
-        bind('draw',/draw.?weapon|unholster|equip/i);bind('aim',/aim|target|holding.?weapon/i);bind('fire',/fire|shoot|attack.?range/i);
-        bind('reload',/reload/i);bind('holster',/holster|weapon.?store|unequip/i);bind('hit',/hit|hurt|damage|flinch|stagger|react/i);bind('melee',/punch|melee|kick|combat|attack.?melee/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting/i);bind('sleep',/sleep|sleeping|lie.?down/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing/i);
+        bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
+        bind('draw',/draw.?weapon|unholster|equip|weapon.?pull/i);bind('aim',/aim|target|holding.?weapon/i);bind('fire',/fire|shoot|attack.?range|weapon.?attack/i);
+        bind('reload',/reload|magazine|ammo/i);bind('holster',/holster|weapon.?store|unequip/i);bind('hit',/hit|hurt|damage|flinch|stagger|react/i);bind('melee',/punch|melee|kick|combat|attack.?melee|unarmed/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{
           if(event.action!==playerAnimation.active)return;
