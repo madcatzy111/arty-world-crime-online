@@ -3687,6 +3687,66 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.014,.003,6,18),gold);
       ring.position.set(.018,-.025,.04);ring.rotation.x=Math.PI/2;ringBone.add(ring);
     }
+    // Extra close-up tailoring: shoulder panels, zipper teeth, belt hardware and cargo pockets.
+    // All pieces are parented to the same animated joints, never positioned as world-space props.
+    const stitchMat=new THREE.MeshStandardMaterial({color:0x788184,roughness:.92});
+    const darkLeather=new THREE.MeshStandardMaterial({color:0x171b1d,roughness:.72});
+    const silver=new THREE.MeshStandardMaterial({color:0xb7c0c2,metalness:.82,roughness:.28});
+    const hips=findBone(/hips|pelvis/);
+    if(chest){
+      for(const side of [-1,1]){
+        const shoulder=new THREE.Mesh(new THREE.BoxGeometry(.075,.018,.055),trimMat);
+        shoulder.position.set(side*.105,.065,.012);shoulder.rotation.z=side*-.16;chest.add(shoulder);
+        for(let k=0;k<4;k++){
+          const tooth=new THREE.Mesh(new THREE.BoxGeometry(.004,.006,.004),silver);
+          tooth.position.set(0,.068-k*.013,.093);chest.add(tooth);
+        }
+        const seam=new THREE.Mesh(new THREE.BoxGeometry(.002,.095,.002),stitchMat);
+        seam.position.set(side*.09,-.015,.073);seam.rotation.z=side*.12;chest.add(seam);
+      }
+      for(const side of [-1,1]){
+        const snap=new THREE.Mesh(new THREE.SphereGeometry(.006,8,6),silver);
+        snap.position.set(side*.045,-.045,.091);chest.add(snap);
+      }
+    }
+    if(hips){
+      const belt=new THREE.Mesh(new THREE.TorusGeometry(.105,.009,7,36),darkLeather);
+      belt.rotation.x=Math.PI/2;belt.position.set(0,-.025,0);hips.add(belt);
+      const buckle=new THREE.Mesh(new THREE.BoxGeometry(.035,.027,.009),gold);
+      buckle.position.set(0,-.025,.105);hips.add(buckle);
+      const buckleInset=new THREE.Mesh(new THREE.BoxGeometry(.019,.014,.003),darkLeather);
+      buckleInset.position.set(0,-.025,.111);hips.add(buckleInset);
+      for(const side of [-1,1]){
+        const pocket=new THREE.Group();pocket.name='ArtyCargoPocket';
+        const body=new THREE.Mesh(new THREE.BoxGeometry(.075,.082,.018),jacketMat);
+        const flap=new THREE.Mesh(new THREE.BoxGeometry(.079,.022,.022),trimMat);
+        flap.position.y=.052;pocket.add(body,flap);
+        const button=new THREE.Mesh(new THREE.SphereGeometry(.006,8,6),silver);
+        button.position.set(0,.052,.013);pocket.add(button);
+        pocket.position.set(side*.105,-.11,.055);pocket.rotation.z=side*-.08;hips.add(pocket);
+      }
+    }
+    // More swept fringe layers give the mint hairstyle a fuller silhouette in close camera shots.
+    if(head){
+      const fringe=[
+        [[-.105,.035,.055],[-.075,.085,.085],[-.015,.105,.09],[.045,.085,.075]],
+        [[-.075,.015,.072],[-.035,.065,.105],[.035,.078,.105],[.09,.045,.07]],
+        [[-.025,.075,-.055],[.025,.105,-.065],[.085,.075,-.055],[.12,.025,-.035]],
+        [[-.11,.005,-.025],[-.085,.055,-.06],[-.035,.08,-.075],[.025,.06,-.07]]
+      ];
+      fringe.forEach((points,index)=>{
+        const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+        const strand=new THREE.Mesh(new THREE.TubeGeometry(curve,24,.009,7,false),index%2?hairLight:hairMat);
+        strand.name='ArtyMintLayeredFringe';strand.castShadow=true;head.add(strand);
+      });
+    }
+    // Fine rolled-sleeve bands and cuff stitching emphasize the exposed forearms.
+    forearms.forEach(bone=>{
+      const band=new THREE.Mesh(new THREE.TorusGeometry(.047,.006,7,28),jacketMat);
+      band.rotation.x=Math.PI/2;band.position.y=.085;bone.add(band);
+      const piping=new THREE.Mesh(new THREE.TorusGeometry(.047,.0018,5,28),stitchMat);
+      piping.rotation.x=Math.PI/2;piping.position.y=.078;bone.add(piping);
+    });
     avatar.userData.artyDetailLayer=layer;
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
