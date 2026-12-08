@@ -262,7 +262,7 @@ jobs:
           https://tevy.dev/models/pit-crew
           Each model page declares CC0 1.0. Pinned v1 GLB files are used.
           EOF
-      - name: Audit Sam-to-Tevy humanoid skeleton compatibility (report only)
+      - name: Audit Sam-to-Tevy humanoid skeleton and animation-track compatibility (report only)
         run: |
           python3 - <<'PY'
           import json, re, struct
@@ -277,7 +277,11 @@ jobs:
                   raise SystemExit(f"Missing JSON chunk: {path}")
               return json.loads(data[20:20+size].decode("utf-8").rstrip("\\x00 "))
 
-          def bone_names(doc):
+          def normalize(name):
+              name=re.sub(r"^(mixamorig[:_ -]?|armature[:_ -]?|root[:_ -]?)","",name,flags=re.I)
+              return re.sub(r"[^a-z0-9]","",name.lower())
+
+          def skin_bones(doc):
               nodes=doc.get("nodes",[])
               names=set()
               for skin in doc.get("skins",[]):
@@ -286,24 +290,41 @@ jobs:
                           names.add(nodes[index]["name"])
               return names
 
-          def normalize(name):
-              name=re.sub(r"^(mixamorig[:_ -]?|armature[:_ -]?|root[:_ -]?)","",name,flags=re.I)
-              return re.sub(r"[^a-z0-9]","",name.lower())
-
           sam=read_gltf("source/public/assets/models/innerscene/sam-locomotion.glb")
           tevy=read_gltf("source/public/assets/models/tevy/people/arty-hero-lod0.glb")
-          sam_names=bone_names(sam); tevy_names=bone_names(tevy)
-          sam_norm={normalize(n):n for n in sam_names}
+          sam_names=skin_bones(sam); tevy_names=skin_bones(tevy)
           tevy_norm={normalize(n):n for n in tevy_names}
-          common=sorted(set(sam_norm)&set(tevy_norm))
+          common=sorted(set(normalize(n) for n in sam_names)&set(tevy_norm))
+          sam_nodes=sam.get("nodes",[])
+          clip_reports=[]
+          for animation in sam.get("animations",[]):
+              matched=set(); total=0; properties={}
+              for channel in animation.get("channels",[]):
+                  target=channel.get("target",{})
+                  node_index=target.get("node")
+                  if node_index is None or node_index>=len(sam_nodes): continue
+                  node_name=sam_nodes[node_index].get("name","")
+                  if not node_name: continue
+                  prop=target.get("path","unknown")
+                  total+=1
+                  properties[prop]=properties.get(prop,0)+1
+                  if normalize(node_name) in tevy_norm:
+                      matched.add((normalize(node_name),prop))
+              clip_reports.append({
+                  "clip":animation.get("name","unnamed"),
+                  "sourceChannels":total,
+                  "matchedBonePropertyTracks":len(matched),
+                  "matchedBones":len({bone for bone,_ in matched}),
+                  "properties":properties,
+                  "retargetMinimumMet":len(matched)>=6
+              })
           print(json.dumps({
               "samJointCount":len(sam_names),
               "tevyJointCount":len(tevy_names),
               "normalizedNameMatches":len(common),
-              "samMatchedNames":[sam_norm[n] for n in common],
-              "tevyMatchedNames":[tevy_norm[n] for n in common],
-              "samAnimationClips":[a.get("name","") for a in sam.get("animations",[])],
-              "decision":"report-only; do not retarget or replace the runtime player from this name check alone"
+              "matchedJointNames":[tevy_norm[n] for n in common],
+              "clipTrackAudit":clip_reports,
+              "decision":"report-only; track counts do not validate hierarchy, bind pose, axes, scale, or deformation"
           },indent=2))
           PY
       - name: Setup Node
