@@ -1963,12 +1963,41 @@ function Game() {
         morphEntries.forEach(entry=>{if(pattern.test(entry.name)){entry.weights[entry.index]=value;applied++;}});
         return {ok:applied>0,category,weight:value,applied,morphs:morphCatalog[category]||[]};
       };
-      window.__artyHeroSetBodyShape=setMorphCategory;
+      const wardrobeStorageKey='arty-world-avatar-customization-v1';
+      const currentBodyShape={};
+      const setBodyShapeAndRemember=(category,weight)=>{
+        const result=setMorphCategory(category,weight);
+        if(result.ok){currentBodyShape[category]=result.weight;try{localStorage.setItem(wardrobeStorageKey,JSON.stringify({options:heroLookOptions,bodyShape:currentBodyShape}));}catch{}}
+        return result;
+      };
+      const saveWardrobe=(name='ชุดของฉัน')=>{
+        const preset={name:String(name).slice(0,32)||'ชุดของฉัน',options:{...heroLookOptions},bodyShape:{...currentBodyShape},savedAt:new Date().toISOString()};
+        try{const all=JSON.parse(localStorage.getItem(wardrobeStorageKey+'_presets')||'{}');all[preset.name]=preset;localStorage.setItem(wardrobeStorageKey+'_presets',JSON.stringify(all));return {ok:true,preset,names:Object.keys(all)};}catch(error){return {ok:false,reason:'storage-unavailable',message:String(error)};}
+      };
+      const loadWardrobe=(name)=>{
+        try{
+          const all=JSON.parse(localStorage.getItem(wardrobeStorageKey+'_presets')||'{}'),preset=all[name];
+          if(!preset)return {ok:false,reason:'preset-not-found',names:Object.keys(all)};
+          applyHeroLook(preset.options||{});
+          Object.entries(preset.bodyShape||{}).forEach(([category,weight])=>{const result=setMorphCategory(category,weight);if(result.ok)currentBodyShape[category]=result.weight;});
+          return {ok:true,preset};
+        }catch(error){return {ok:false,reason:'invalid-preset',message:String(error)};}
+      };
+      const listWardrobes=()=>{try{return Object.values(JSON.parse(localStorage.getItem(wardrobeStorageKey+'_presets')||'{}')).map(({name,savedAt})=>({name,savedAt}));}catch{return [];}};
+      const removeWardrobe=name=>{try{const all=JSON.parse(localStorage.getItem(wardrobeStorageKey+'_presets')||'{}');if(!all[name])return false;delete all[name];localStorage.setItem(wardrobeStorageKey+'_presets',JSON.stringify(all));return true;}catch{return false;}};
+      window.__artyHeroSetBodyShape=setBodyShapeAndRemember;
       window.__artyHeroWardrobe={
         getCatalog:()=>({parts:supportedWardrobeParts,meshes:heroMeshCatalog,bones:heroBoneCatalog,materials:[...seenMaterials],morphs:morphCatalog}),
-        setOptions:options=>{applyHeroLook(options||{});return {applied:true,options:{...heroLookOptions},catalog:supportedWardrobeParts};},
-        setAccessory:(name,enabled)=>{const allowed=['beard','backpack','hat','watch','chain','ring','tattoo'];if(!allowed.includes(name))return {applied:false,reason:'unsupported-accessory',allowed};applyHeroLook({[name]:Boolean(enabled)});return {applied:true,name,enabled:Boolean(enabled)};}
+        setOptions:options=>{applyHeroLook(options||{});try{localStorage.setItem(wardrobeStorageKey,JSON.stringify({options:heroLookOptions,bodyShape:currentBodyShape}));}catch{}return {applied:true,options:{...heroLookOptions},catalog:supportedWardrobeParts};},
+        setAccessory:(name,enabled)=>{const allowed=['beard','backpack','hat','watch','chain','ring','tattoo'];if(!allowed.includes(name))return {applied:false,reason:'unsupported-accessory',allowed};applyHeroLook({[name]:Boolean(enabled)});try{localStorage.setItem(wardrobeStorageKey,JSON.stringify({options:heroLookOptions,bodyShape:currentBodyShape}));}catch{}return {applied:true,name,enabled:Boolean(enabled)};},
+        save:saveWardrobe,load:loadWardrobe,list:listWardrobes,remove:removeWardrobe,
+        reset:()=>{applyHeroLook({hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true});Object.keys(currentBodyShape).forEach(key=>delete currentBodyShape[key]);morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});try{localStorage.removeItem(wardrobeStorageKey);}catch{}return {ok:true,options:{...heroLookOptions}};}
       };
+      try{
+        const saved=JSON.parse(localStorage.getItem(wardrobeStorageKey)||'null');
+        if(saved?.options)applyHeroLook(saved.options);
+        Object.entries(saved?.bodyShape||{}).forEach(([category,weight])=>{const result=setMorphCategory(category,weight);if(result.ok)currentBodyShape[category]=result.weight;});
+      }catch(error){console.warn('[ArtyWorld] avatar customization restore skipped',error);}
       window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0])),morphCategories:Object.fromEntries(Object.entries(morphCatalog).map(([key,value])=>[key,value.length>0]))};
       window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
       console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
