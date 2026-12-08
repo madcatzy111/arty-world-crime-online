@@ -2462,14 +2462,14 @@ export function createFreshWorld(host) {
       actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i]);
-      // Prefer clips embedded in the imported player GLB when the external CC0
-      // animation pack is absent. Arty Bentley's GLB ships its own named clips.
+      // Prefer animations embedded in the active hero GLB for its core locomotion.
+      // These clips share the exact skeleton and avoid retarget drift; external CC0
+      // clips remain available to fill combat and traversal actions not shipped natively.
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
       const bindNative=(key,pattern)=>{
-        if(actions[key])return actions[key];
         const clip=nativeAction(pattern);
-        if(!clip)return null;
+        if(!clip)return actions[key]||null;
         actions[key]=mixer.clipAction(clip);
         libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
         return actions[key];
