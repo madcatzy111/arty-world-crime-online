@@ -1735,8 +1735,15 @@ function Game() {
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
         ['dodge',/dodge|roll/],['getup',/get.?up|rise.?from.?ground/],
         ['pickup',/pick.?up|pickup/],['talk',/talk|speaking/],['dance',/dance|dancing/],['interact',/interact/],['block',/block|guard/],['swordAttack',/sword.?slash|sword.?attack/],['death',/death|die|dead/],
-        ['draw',/draw|weapon.?draw|unholster|equip/],['aim',/aim|target|holding.?weapon/],['fire',/fire|shoot|attack.?range/],
-        ['reload',/reload|magazine/],['holster',/holster|weapon.?store|unequip/],['hit',/hit|hurt|damage|flinch|stagger|react/],['melee',/punch|melee|kick|combat|attack.?melee/],
+        // Weapon/combat aliases are deliberately explicit: generic "attack" or
+        // "combat" clip names must not be mistaken for firearm actions.
+        ['draw',/^(?:draw|weapon[ _-]?draw|unholster|equip)(?:$|[ _-])/],
+        ['aim',/^(?:aim|aiming|target|holding[ _-]?weapon)(?:$|[ _-])/],
+        ['fire',/^(?:fire|firing|shoot|shooting)(?:$|[ _-])/],
+        ['reload',/^(?:reload|reloading|magazine[ _-]?reload)(?:$|[ _-])/],
+        ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
+        ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
+        ['melee',/^(?:punch|melee|kick|attack[ _-]?melee)(?:$|[ _-])/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
