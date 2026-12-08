@@ -1648,8 +1648,23 @@ function Game() {
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
     motorcycle.position.set(2,.08,8);scene.add(motorcycle);
+    // Align each drivable vehicle from its actual wheel/body bounds, rather than
+    // assuming a fixed root height. This prevents different model sizes from
+    // clipping into the road surface and keeps the same contact height in motion.
+    const alignVehicleToRoad=(root,contactY=.025)=>{
+      root.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(root);
+      const bottomOffset=bounds.isEmpty()?0:bounds.min.y-root.position.y;
+      root.position.y+=contactY-bottomOffset;
+      root.userData.roadContactY=root.position.y;
+      root.userData.roadBottomOffset=bottomOffset;
+      root.updateMatrixWorld(true);
+      return root.userData.roadContactY;
+    };
+    alignVehicleToRoad(motorcycle,.025);
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
+    alignVehicleToRoad(driveCar,.025);
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
     let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
     const vehicleStateKey='arty-world-vehicle-state-v1';
@@ -3085,7 +3100,7 @@ function Game() {
           bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,.08,12,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
+          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,motorcycle.userData.roadContactY??.025,12,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
@@ -3097,7 +3112,7 @@ function Game() {
           carSteer=THREE.MathUtils.damp(carSteer,side,5.5,dt);driveCar.rotation.y+=carSteer*dt*Math.min(1,Math.abs(carVelocity)*.12)*(carVelocity<0?-1:1);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
-          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,.06,12,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
+          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,driveCar.userData.roadContactY??.025,12,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
