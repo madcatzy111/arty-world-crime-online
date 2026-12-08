@@ -1651,14 +1651,14 @@ function Game() {
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
-    let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
+    let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;\n    const vehicleStateKey='arty-world-vehicle-state-v1';\n    try{const saved=JSON.parse(localStorage.getItem(vehicleStateKey)||'{}');bikeFuel=THREE.MathUtils.clamp(Number(saved.bikeFuel??100),0,100);carFuel=THREE.MathUtils.clamp(Number(saved.carFuel??100),0,100);bikeCondition=THREE.MathUtils.clamp(Number(saved.bikeCondition??100),0,100);carCondition=THREE.MathUtils.clamp(Number(saved.carCondition??100),0,100);}catch{}\n    const persistVehicleState=()=>{try{localStorage.setItem(vehicleStateKey,JSON.stringify({bikeFuel,carFuel,bikeCondition,carCondition,updatedAt:Date.now()}));}catch{}};
     const currentCondition=()=>activeVehicle==='bike'?bikeCondition:carCondition;
-    const emitVehicleCondition=()=>window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:currentCondition(),kind:activeVehicle}}));
+    const emitVehicleCondition=()=>{persistVehicleState();window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:currentCondition(),kind:activeVehicle}}));};
     const applyVehicleDamage=amount=>{const damage=THREE.MathUtils.clamp(Number(amount)||0,0,100);if(activeVehicle==='bike')bikeCondition=Math.max(0,bikeCondition-damage);else carCondition=Math.max(0,carCondition-damage);emitVehicleCondition();window.dispatchEvent(new CustomEvent('game-character-action',{detail:{action:'hit',once:true}}));};
     const onRepairApply=()=>{if(activeVehicle==='bike')bikeCondition=100;else carCondition=100;emitVehicleCondition();};
     window.addEventListener('game-vehicle-repair-apply',onRepairApply);
     const currentFuel=()=>activeVehicle==='bike'?bikeFuel:carFuel;
-    const emitFuel=()=>window.dispatchEvent(new CustomEvent('game-vehicle-fuel',{detail:{fuel:currentFuel(),kind:activeVehicle}}));
+    const emitFuel=()=>{persistVehicleState();window.dispatchEvent(new CustomEvent('game-vehicle-fuel',{detail:{fuel:currentFuel(),kind:activeVehicle}}));};
     const onRefuelApply=e=>{const amount=THREE.MathUtils.clamp(Number(e.detail?.amount)||0,0,100);if(activeVehicle==='bike')bikeFuel=Math.min(100,bikeFuel+amount);else carFuel=Math.min(100,carFuel+amount);emitFuel();};
     window.addEventListener('game-refuel-apply',onRefuelApply);
     let jumpVelocity=0,isGrounded=true;
@@ -2499,7 +2499,7 @@ function Game() {
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
-          bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);
+          bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
@@ -2511,7 +2511,7 @@ function Game() {
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
           if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
-          carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);
+          carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
           player.position.set(driveCar.position.x,0,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
