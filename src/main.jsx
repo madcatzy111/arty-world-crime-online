@@ -1399,8 +1399,11 @@ function Game() {
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
-      const car=i===2?policeVehicle(i%2?-5.1:5.1,z,i%2?0:Math.PI):(i%4===1||i%4===3)?pickupVehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],i%2?0:Math.PI);
-      traffic.push({mesh:car,kind:i===2?'police':(i%4===1||i%4===3)?'pickup':'sedan',direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
+      const kind=i===2?'police':i%5===1?'pickup':i%5===2?'suv':i%5===3?'taxi':i%5===4?'delivery':'sedan';
+      const paint=kind==='taxi'?0xe8bd36:kind==='suv'?0x35434b:kind==='delivery'?0xe7e7df:[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5];
+      const car=kind==='police'?policeVehicle(i%2?-5.1:5.1,z,i%2?0:Math.PI):(kind==='pickup'||kind==='suv'||kind==='delivery')?pickupVehicle(i%2?-5.1:5.1,z,paint,i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,paint,i%2?0:Math.PI);
+      car.userData.vehicleType=kind;
+      traffic.push({mesh:car,kind,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
     }
     // Light ambient traffic on outer arterial roads, with independent district routes.
     const outerTrafficCount=mobileQuality?4:10;
@@ -1870,7 +1873,7 @@ function Game() {
       console.info('[ArtyWorld] Arty Bentley PBR texture upgrade',heroPbrReport);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
-      heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      heroModel=model;player.add(heroModel);addVehicleContactShadow(heroModel,{length:.9,width:.62,opacity:mobileQuality?.2:.34});applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
@@ -1904,7 +1907,9 @@ function Game() {
     loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85,1.98));
     // Distinct CC0 traffic silhouettes: compact sedan, SUV and delivery van variants.
     loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('pickup',gltf,4.85,2.02));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('suv',gltf,4.85,2.02));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-taxi.glb'),gltf=>replaceTrafficModels('taxi',gltf,4.45,1.9));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-delivery.glb'),gltf=>replaceTrafficModels('delivery',gltf,5.2,2.08));
     loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-police.glb'),gltf=>replaceTrafficModels('police',gltf,4.9,1.98));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
