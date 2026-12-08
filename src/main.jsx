@@ -3144,7 +3144,7 @@ function Game() {
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
       // Ground movement or entering a vehicle can interrupt ordinary one-shot
       // actions, but never cut off a jump/landing pose while airborne or landing.
-      const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land)/i.test(activeClipName);
+      const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land|draw|aim|fire|reload|holster|melee|punch|kick|hit|hurt)/i.test(activeClipName);
       switchPlayerAnimation(locomotionAction,{force:interruptAction});
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
