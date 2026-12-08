@@ -1947,8 +1947,29 @@ function Game() {
         pants:heroMeshCatalog.filter(item=>/pant|trouser|jean/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name),
         shoes:heroMeshCatalog.filter(item=>/shoe|boot|footwear/i.test(item.name+' '+item.materials.join(' '))).map(item=>item.name)
       };
-      window.__artyHeroWardrobe={getCatalog:()=>({parts:supportedWardrobeParts,meshes:heroMeshCatalog,bones:heroBoneCatalog,materials:[...seenMaterials]}),setOptions:options=>{applyHeroLook(options||{});return {applied:true,options:{...heroLookOptions},catalog:supportedWardrobeParts};}};
-      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0]))};
+      const morphCategories={
+        face:/face|jaw|chin|cheek|nose|brow|eye|mouth|lip|smile|blink/i,
+        torso:/chest|torso|body|waist|belly|abdomen|back/i,
+        arms:/arm|bicep|tricep|forearm|shoulder/i,
+        legs:/leg|thigh|calf|knee/i,
+        muscle:/muscle|bulk|strength|definition/i
+      };
+      const morphCatalog=Object.fromEntries(Object.entries(morphCategories).map(([category,pattern])=>[category,morphEntries.filter(entry=>pattern.test(entry.name)).map(entry=>({name:entry.name,mesh:entry.mesh}))]));
+      const setMorphCategory=(category,weight)=>{
+        const pattern=morphCategories[String(category||'').toLowerCase()];
+        if(!pattern)return {ok:false,reason:'unknown-category',available:Object.keys(morphCategories)};
+        const value=THREE.MathUtils.clamp(Number(weight)||0,0,1);
+        let applied=0;
+        morphEntries.forEach(entry=>{if(pattern.test(entry.name)){entry.weights[entry.index]=value;applied++;}});
+        return {ok:applied>0,category,weight:value,applied,morphs:morphCatalog[category]||[]};
+      };
+      window.__artyHeroSetBodyShape=setMorphCategory;
+      window.__artyHeroWardrobe={
+        getCatalog:()=>({parts:supportedWardrobeParts,meshes:heroMeshCatalog,bones:heroBoneCatalog,materials:[...seenMaterials],morphs:morphCatalog}),
+        setOptions:options=>{applyHeroLook(options||{});return {applied:true,options:{...heroLookOptions},catalog:supportedWardrobeParts};},
+        setAccessory:(name,enabled)=>{const allowed=['beard','backpack','hat','watch','chain','ring','tattoo'];if(!allowed.includes(name))return {applied:false,reason:'unsupported-accessory',allowed};applyHeroLook({[name]:Boolean(enabled)});return {applied:true,name,enabled:Boolean(enabled)};}
+      };
+      window.__artyHeroDiagnostics={...heroPbrReport,sourceAnimationClips:(gltf.animations||[]).map(clip=>clip.name),sourceMorphTargets:{...heroPbrReport.morphTargets,names:morphEntries.map(entry=>entry.name)},expressionSupport:Object.fromEntries(Object.entries(expressionPatterns).map(([key,pattern])=>[key,morphEntries.some(entry=>pattern.test(entry.name))])),meshCatalog:heroMeshCatalog,materials:[...seenMaterials],bones:heroBoneCatalog,wardrobeSupport:Object.fromEntries(Object.entries(supportedWardrobeParts).map(([key,value])=>[key,value.length>0])),morphCategories:Object.fromEntries(Object.entries(morphCatalog).map(([key,value])=>[key,value.length>0]))};
       window.dispatchEvent(new CustomEvent('game-hero-diagnostics-ready',{detail:window.__artyHeroDiagnostics}));
       console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
       model.name='ArtyBentleyRiggedHero';
