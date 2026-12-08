@@ -2203,13 +2203,17 @@ function Game() {
           if(event.action!==playerAnimation.active)return;
           playerAnimation.oneShot=false;
           playerAnimation.active=null;
-          // One-shot actions (jump, draw, reload, melee) must not leave the
-          // character frozen in their final pose. Blend back to idle smoothly.
+          // A clamped LoopOnce action keeps its final pose and weight after
+          // "finished". Fade it out explicitly before restoring locomotion,
+          // otherwise its frozen pose can blend with the resumed action.
+          const completedAction=event.action;
           const resume=playerAnimation.returnAction||playerAnimation.actions.idle;
           playerAnimation.returnAction=null;
-          if(resume){
+          completedAction.fadeOut(.16);
+          if(resume&&resume!==completedAction){
             resume.enabled=true;resume.setLoop(THREE.LoopRepeat,Infinity);
-            resume.clampWhenFinished=false;resume.paused=false;resume.fadeIn(.16).play();
+            resume.clampWhenFinished=false;resume.paused=false;
+            resume.reset().fadeIn(.16).play();
             playerAnimation.active=resume;
           }
           window.dispatchEvent(new CustomEvent('game-hero-action-finished',{detail:{action:event.action?.getClip?.()?.name||'unknown'}}));
