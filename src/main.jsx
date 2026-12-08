@@ -7,6 +7,7 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 import './style.css';
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
+import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -1302,14 +1303,14 @@ function Game() {
       const rollingWheels=[];
       const paint=new THREE.MeshPhysicalMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
       const glass=new THREE.MeshPhysicalMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
-      const body=new THREE.Mesh(new RoundedBoxGeometry(2.05,.68,4.15,6,.18),paint);body.position.y=.72;body.castShadow=true;car.add(body);
-      const hood=new THREE.Mesh(new RoundedBoxGeometry(1.9,.16,1.05,4,.07),paint);hood.position.set(0,1.08,1.38);car.add(hood);
-      const trunk=new THREE.Mesh(new RoundedBoxGeometry(1.88,.18,.82,4,.07),paint);trunk.position.set(0,1.06,-1.62);car.add(trunk);
-      const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.66,.82,2.08,6,.22),glass);cabin.position.set(0,1.38,-.18);cabin.castShadow=true;car.add(cabin);
-      const roof=new THREE.Mesh(new RoundedBoxGeometry(1.52,.12,1.62,4,.05),paint);roof.position.set(0,1.83,-.2);car.add(roof);
+      const body=new THREE.Mesh(new RoundedBoxGeometry(2.18,.72,4.5,6,.19),paint);body.position.y=.72;body.castShadow=true;car.add(body);
+      const hood=new THREE.Mesh(new RoundedBoxGeometry(2.02,.17,1.12,4,.07),paint);hood.position.set(0,1.1,1.5);car.add(hood);
+      const trunk=new THREE.Mesh(new RoundedBoxGeometry(2.0,.19,.9,4,.07),paint);trunk.position.set(0,1.08,-1.72);car.add(trunk);
+      const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.76,.86,2.18,6,.22),glass);cabin.position.set(0,1.4,-.18);cabin.castShadow=true;car.add(cabin);
+      const roof=new THREE.Mesh(new RoundedBoxGeometry(1.62,.13,1.72,4,.05),paint);roof.position.set(0,1.87,-.2);car.add(roof);
       const bumperMat=mat(0x262b2e,.55,.25),chrome=mat(0xb7c1c5,.32,.7);
-      for(const zf of [-2.08,2.08]){
-        const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.12,.18,.16),bumperMat);bumper.position.set(0,.48,zf);car.add(bumper);
+      for(const zf of [-2.28,2.28]){
+        const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.24,.19,.17),bumperMat);bumper.position.set(0,.48,zf);car.add(bumper);
         for(const xh of [-.68,.68]){
           const lamp=new THREE.Mesh(new THREE.BoxGeometry(.42,.22,.07),new THREE.MeshStandardMaterial({color:zf>0?0xfff0ce:0xd43b32,emissive:zf>0?0xffd58a:0x7a1010,emissiveIntensity:zf>0?1.35:1.05}));lamp.position.set(xh,.82,zf+(zf>0?.04:-.04));car.add(lamp);
         }
@@ -1317,13 +1318,13 @@ function Game() {
       const grille=new THREE.Mesh(new THREE.BoxGeometry(.72,.28,.055),chrome);grille.position.set(0,.68,2.13);car.add(grille);
       for(const sx of [-1,1]){
         const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.3),paint);mirror.position.set(sx*.95,1.35,.55);car.add(mirror);
-        for(const wz of [-1.35,1.35]){
-          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.02,.38,wz);tire.castShadow=true;car.add(tire);rollingWheels.push(tire);
-          const rim=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.255,16),chrome);rim.rotation.z=Math.PI/2;rim.position.set(sx*1.02,.38,wz);car.add(rim);
+        for(const wz of [-1.48,1.48]){
+          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.09,.4,wz);tire.castShadow=true;car.add(tire);rollingWheels.push(tire);
+          const rim=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.255,16),chrome);rim.rotation.z=Math.PI/2;rim.position.set(sx*1.09,.4,wz);car.add(rim);
         }
       }
-      const plate=new THREE.Mesh(new THREE.BoxGeometry(.62,.2,.035),mat(0xe9e8dc));plate.position.set(0,.56,2.17);car.add(plate);
-      car.position.set(x,0,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;scene.add(car);return car;
+      const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
+      car.position.set(x,0,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
     const policeVehicle=(x,z,rotation=0)=>{
@@ -1394,7 +1395,7 @@ function Game() {
         const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
         const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
       }
-      truck.position.set(x,0,z);truck.rotation.y=rotation;scene.add(truck);return truck;
+      truck.position.set(x,0,z);truck.rotation.y=rotation;enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
@@ -1547,10 +1548,11 @@ function Game() {
     const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x9aa2a4,.48,.35));bagHandle.rotation.z=Math.PI;bagHandle.position.set(-.38,1.37,-.18);player.add(bagHandle);
     for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.045,.64,.055,4,.018),mat(0x292e33,.8));strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
     player.position.set(0,0,8);
+    addVehicleContactShadow(player,{length:.9,width:.62,opacity:mobileQuality?.2:.34});
 
     // Detailed Thai street motorcycle with visible engine, exhaust, suspension and road equipment.
     const motorcycle=new THREE.Group();
-    const bikeFrame=mat(0xc52f2f,.4,.32),bikeBlack=mat(0x20252a,.76,.08),bikeMetal=mat(0x89969d,.3,.76);
+    const bikeFrame=new THREE.MeshPhysicalMaterial({color:0xc52f2f,roughness:.32,metalness:.38,clearcoat:.92,clearcoatRoughness:.16}),bikeBlack=mat(0x20252a,.76,.08),bikeMetal=mat(0x89969d,.3,.76);
     const bikeRubber=mat(0x111416,.96),bikeChrome=mat(0xb9c2c5,.24,.82),bikeDarkRed=mat(0x711f20,.42,.2);
     const bikeAdd=(geometry,material,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;motorcycle.add(m);return m;};
     const bikeRod=(a,b,r,material,segments=10)=>{
@@ -1692,13 +1694,18 @@ function Game() {
       texture.minFilter=THREE.LinearMipmapLinearFilter;
       texture.magFilter=THREE.LinearFilter;
     };
-    const prepareModel=(source,{height=2.1,length=null}={})=>{
+    const prepareModel=(source,{height=2.1,length=null,width=null}={})=>{
       const model=cloneSkinnedModel(source);
       model.updateMatrixWorld(true);
       const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
       const horizontal=Math.max(size.x,size.z)||1;
       const factor=length?length/horizontal:height/(size.y||1);
       model.scale.multiplyScalar(factor);
+      if(length&&width){
+        const longAxis=size.x>=size.z?'x':'z',shortAxis=longAxis==='x'?'z':'x';
+        const shortSize=size[shortAxis]*factor;
+        if(shortSize>0.001)model.scale[shortAxis]*=width/shortSize;
+      }
       model.updateMatrixWorld(true);
       const fitted=new THREE.Box3().setFromObject(model),center=fitted.getCenter(new THREE.Vector3());
       model.position.x-=center.x;model.position.z-=center.z;model.position.y-=fitted.min.y;
@@ -1802,6 +1809,25 @@ function Game() {
         const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink,0,.72,'neck');
         neckMark.rotation.x=Math.PI/2;neckMark.position.set(0,1.48,.105);
       }
+      // Fine HD tailoring: jacket piping, zipper, pocket flap and swept mint hair strands.
+      const detailLine=(points,radius,color,slot='spine',metalness=0,roughness=.55)=>{
+        const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
+        return accessory(new THREE.TubeGeometry(curve,Math.max(12,points.length*6),radius,7,false),color,metalness,roughness,slot);
+      };
+      if(heroLookOptions.hair!=='none'&&heroLookOptions.hair!=='black'){
+        for(let i=0;i<5;i++){
+          const x=-.095+i*.045;
+          detailLine([[x,1.78,.02],[x+.035,1.81,.08],[x+.09,1.785,.13],[x+.16,1.75,.12]],.009,0x8bfff0,'hair',0,.42);
+        }
+      }
+      detailLine([[-.19,1.43,.12],[-.1,1.46,.145],[0,1.45,.15],[.1,1.46,.145],[.19,1.43,.12]],.012,0xd7b96c,'chain',.78,.24);
+      detailLine([[0,1.34,.155],[0,1.2,.17],[0,1.08,.16]],.008,0xb7c0c4,'backpack',.55,.3);
+      for(const side of [-1,1]){
+        detailLine([[side*.18,1.31,.13],[side*.22,1.24,.15],[side*.25,1.15,.14]],.012,0x4a5055,'backpack',.18,.7);
+        detailLine([[side*.31,.99,.06],[side*.34,.95,.08],[side*.36,.91,.07]],.012,0xd3ad58,'watch',.84,.22);
+      }
+      const jacketButton=accessory(new THREE.SphereGeometry(.012,10,8),0xc1a05b,.82,.25,'spine');
+      jacketButton.position.set(.035,1.28,.165);
       // Keep modular accessories attached to the matching rig bones so they
       // follow the animated head, spine and arms instead of floating at the root.
       const bonePatterns={
@@ -1865,15 +1891,21 @@ function Game() {
       window.__artyHeroActions={play:playHeroAction,model:heroModel};
       console.info('[ArtyWorld] Arty Bentley rigged GLB base ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
     });
-    const replaceTrafficModels=(kind,gltf,length)=>{
+    const replaceTrafficModels=(kind,gltf,length,width)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
-        const model=prepareModel(gltf.scene,{length});
+        const model=prepareModel(gltf.scene,{length,width});
+        enhanceVehicleMaterials(model,{mobile:mobileQuality});
+        addVehicleContactShadow(model,{length,width,opacity:mobileQuality?.32:.52});
         item.mesh.clear();item.mesh.add(model);
       });
     };
-    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.45));
-    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.25));
-    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85));
+    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
+    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.35,2.05));
+    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85,1.98));
+    // Distinct CC0 traffic silhouettes: compact sedan, SUV and delivery van variants.
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('pickup',gltf,4.85,2.02));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-police.glb'),gltf=>replaceTrafficModels('police',gltf,4.9,1.98));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
@@ -1960,7 +1992,7 @@ function Game() {
     });
     loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
       const model=prepareModel(gltf.scene,{length:2.25});
-      motorcycle.clear();motorcycle.add(model);
+      motorcycle.clear();enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(model);
         mixer.clipAction(gltf.animations[0]).play();modelMixers.push(mixer);
