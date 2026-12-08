@@ -1711,18 +1711,19 @@ function Game() {
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     alignVehicleToRoad(driveCar,.025);
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
-    let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
+    let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,bikeFuelType='91',carFuelType='91',lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
     const vehicleStateKey='arty-world-vehicle-state-v1';
-    try{const saved=JSON.parse(localStorage.getItem(vehicleStateKey)||'{}');bikeFuel=THREE.MathUtils.clamp(Number(saved.bikeFuel??100),0,100);carFuel=THREE.MathUtils.clamp(Number(saved.carFuel??100),0,100);bikeCondition=THREE.MathUtils.clamp(Number(saved.bikeCondition??100),0,100);carCondition=THREE.MathUtils.clamp(Number(saved.carCondition??100),0,100);}catch{}
-    const persistVehicleState=()=>{try{localStorage.setItem(vehicleStateKey,JSON.stringify({bikeFuel,carFuel,bikeCondition,carCondition,updatedAt:Date.now()}));}catch{}};
+    try{const saved=JSON.parse(localStorage.getItem(vehicleStateKey)||'{}');bikeFuel=THREE.MathUtils.clamp(Number(saved.bikeFuel??100),0,100);carFuel=THREE.MathUtils.clamp(Number(saved.carFuel??100),0,100);bikeCondition=THREE.MathUtils.clamp(Number(saved.bikeCondition??100),0,100);carCondition=THREE.MathUtils.clamp(Number(saved.carCondition??100),0,100);bikeFuelType=String(saved.bikeFuelType||'91');carFuelType=String(saved.carFuelType||'91');}catch{}
+    const persistVehicleState=()=>{try{localStorage.setItem(vehicleStateKey,JSON.stringify({bikeFuel,carFuel,bikeCondition,carCondition,bikeFuelType,carFuelType,updatedAt:Date.now()}));}catch{}};
     const currentCondition=()=>activeVehicle==='bike'?bikeCondition:carCondition;
     const emitVehicleCondition=()=>{persistVehicleState();window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:currentCondition(),kind:activeVehicle}}));};
     const applyVehicleDamage=amount=>{const damage=THREE.MathUtils.clamp(Number(amount)||0,0,100);if(activeVehicle==='bike')bikeCondition=Math.max(0,bikeCondition-damage);else carCondition=Math.max(0,carCondition-damage);emitVehicleCondition();window.dispatchEvent(new CustomEvent('game-character-action',{detail:{action:'hit',once:true}}));};
     const onRepairApply=()=>{if(activeVehicle==='bike')bikeCondition=100;else carCondition=100;emitVehicleCondition();};
     window.addEventListener('game-vehicle-repair-apply',onRepairApply);
     const currentFuel=()=>activeVehicle==='bike'?bikeFuel:carFuel;
-    const emitFuel=()=>{persistVehicleState();window.dispatchEvent(new CustomEvent('game-vehicle-fuel',{detail:{fuel:currentFuel(),kind:activeVehicle}}));};
-    const onRefuelApply=e=>{const amount=THREE.MathUtils.clamp(Number(e.detail?.amount)||0,0,100);if(activeVehicle==='bike')bikeFuel=Math.min(100,bikeFuel+amount);else carFuel=Math.min(100,carFuel+amount);emitFuel();};
+    const currentFuelType=()=>activeVehicle==='bike'?bikeFuelType:carFuelType;
+    const emitFuel=()=>{persistVehicleState();window.dispatchEvent(new CustomEvent('game-vehicle-fuel',{detail:{fuel:currentFuel(),kind:activeVehicle,fuelType:currentFuelType()}}));};
+    const onRefuelApply=e=>{const amount=THREE.MathUtils.clamp(Number(e.detail?.amount)||0,0,100),type=String(e.detail?.fuelType||currentFuelType());if(activeVehicle==='bike'){bikeFuel=Math.min(100,bikeFuel+amount);bikeFuelType=type;}else{carFuel=Math.min(100,carFuel+amount);carFuelType=type;}emitFuel();};
     window.addEventListener('game-refuel-apply',onRefuelApply);
     let jumpVelocity=0,isGrounded=true;
 
