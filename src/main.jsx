@@ -2085,14 +2085,16 @@ function Game() {
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
     const onHeroGameplayAction=e=>{
-      const d=e.detail||{};if(d.down===false)return;
-      const action=String(d.action||'').toLowerCase();
+      const d=e.detail||{};const action=String(d.action||'').toLowerCase();
+      if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
+      if(action==='aim')window.__artyHeroAiming=true;
       const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
       if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
     };
     const onHeroWeaponChange=e=>{
       const weapon=String(e.detail?.weapon||'unarmed');
+      window.__artyHeroAiming=false;
       // Unarmed is a return-to-neutral transition, not a holster action.
       // Only request a draw/equip animation when an actual item is selected.
       const action=weapon==='unarmed'?'idle':'draw';
@@ -3138,7 +3140,7 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)):touch.current.x; // Right is positive for vehicle steering; on foot the analog pad strafes.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      const locomotionAction=drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
+      const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
       // Ground movement or entering a vehicle can interrupt ordinary one-shot
       // actions, but never cut off a jump/landing pose while airborne or landing.
