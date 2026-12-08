@@ -1690,3 +1690,13 @@ transform:rotate(-9deg);opacity:.96}
   .game-shell:before { content: none; }
   .game-view { inset: 0; }
 }
+
+
+/* Pause map: touch/mouse panning with bounded zoom controls. */
+.pc-console-ui .district-map-toolbar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;padding:7px 9px;border:1px solid #c19a5b55;background:#090e13}
+.pc-console-ui .district-map-toolbar button{min-width:34px;height:32px;border:1px solid #c19a5b88;border-radius:3px;background:#211a10;color:#f5e5c5;font-weight:900}
+.pc-console-ui .district-map-toolbar span{min-width:48px;text-align:center;font-size:10px;font-variant-numeric:tabular-nums;color:#e8d4b0}
+.pc-console-ui .district-map-toolbar small{margin-left:auto;color:#9eabb5;font-size:9px}
+.pc-console-ui .district-map-viewport{position:relative;overflow:hidden;min-height:260px;max-height:58vh;border:1px solid #c19a5b55;background:#17251d;touch-action:none;cursor:grab;overscroll-behavior:contain}
+.pc-console-ui .district-map-viewport:active{cursor:grabbing}
+.pc-console-ui .district-map-viewport .district-plan-svg{width:100%;height:auto;max-height:none;transition:transform .12s ease-out;user-select:none;pointer-events:none}
