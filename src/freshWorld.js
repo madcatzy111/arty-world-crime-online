@@ -2476,7 +2476,13 @@ export function createFreshWorld(host) {
       };
       bindNative('idle',/arty[_ -]?idle|idle/i);
       bindNative('walk',/arty[_ -]?walk|walk/i);
-      bindNative('run',/arty[_ -]?run|run/i);
+      // Keep the staged Sam's additional authored locomotion clips independently
+      // addressable so gameplay can select a natural pace/carry transition.
+      bindNative('walkBrisk',/walk[_ -]?brisk|brisk[_ -]?walk/i);
+      bindNative('jog',/^jog$|jog[_ -]?forward|forward[_ -]?jog/i);
+      bindNative('walkCarry',/walk[_ -]?carry|carry[_ -]?walk/i);
+      bindNative('sitStand',/sit[_ -]?stand|stand[_ -]?sit|sit[_ -]?to[_ -]?stand/i);
+      bindNative('run',/arty[_ -]?run|^run$|run[_ -]?forward/i);
       bindNative('jump',/arty[_ -]?jump|jump/i);
       bindNative('crouch',/arty[_ -]?crouch|crouch/i);
       bindNative('aim',/arty[_ -]?aim|aim/i);
@@ -2496,6 +2502,7 @@ export function createFreshWorld(host) {
         importedClipCount:libraryEntries.length,
         clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
         availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
+        nativeLocomotionActions:['idle','walk','walkBrisk','jog','walkCarry','run','sitStand'].filter(key=>Boolean(actions[key])&&libraryEntries.some(entry=>entry.key==='native_'+key)),
         missingCoreActions:['idle','walk','run','jump','crouch','aim','drive'].filter(key=>!actions[key])
       };
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
