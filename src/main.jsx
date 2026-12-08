@@ -2333,7 +2333,8 @@ function Game() {
             const report=window.__artyHeroWeaponRigReport;
             report.models={...weaponModelDiagnostics};
             report.lastLoadedAsset=kind;
-            report.assetsReady=Object.keys(weaponAssetCatalog).every(key=>weaponModelDiagnostics[key]?.loaded);
+            report.selectedAssetReady=report.selectedAsset===kind;
+            report.assetsReady=report.selectedAssetReady;
             window.dispatchEvent(new CustomEvent('game-hero-weapon-assets-ready',{detail:report}));
           });
         };
@@ -2343,8 +2344,37 @@ function Game() {
           const report=window.__artyHeroWeaponRigReport;
           report.selectedWeapon=id;
           report.selectedAsset=kind;
+          report.selectedAssetReady=!!(kind&&weaponModelDiagnostics[kind]?.loaded);
+          report.assetsReady=report.selectedAssetReady;
           if(kind)inspectWeaponAsset(kind);
-          window.dispatchEvent(new CustomEvent('game-hero-weapon-selection-diagnostic',{detail:{weapon:id,asset:kind,loaded:!!(kind&&weaponModelDiagnostics[kind])}}));
+          window.dispatchEvent(new CustomEvent('game-hero-weapon-selection-diagnostic',{detail:{weapon:id,asset:kind,loaded:report.selectedAssetReady}}));
+        };
+        // Sample the currently animated hand pose on demand. This lets grip
+        // calibration compare draw/aim/fire/reload poses without adding a
+        // guessed weapon offset or running continuous diagnostic work.
+        window.__artyHeroSampleWeaponPose=()=>{
+          heroModel.updateMatrixWorld(true);
+          const round=v=>({x:+v.x.toFixed(4),y:+v.y.toFixed(4),z:+v.z.toFixed(4)});
+          const sample=name=>{
+            if(!name)return null;
+            const bone=heroModel.getObjectByName(name);
+            if(!bone)return {name,found:false};
+            const p=bone.getWorldPosition(new THREE.Vector3());
+            const q=bone.getWorldQuaternion(new THREE.Quaternion());
+            const axis=v=>round(v.applyQuaternion(q));
+            return {name,found:true,position:round(p),axes:{
+              right:axis(new THREE.Vector3(1,0,0)),
+              up:axis(new THREE.Vector3(0,1,0)),
+              forward:axis(new THREE.Vector3(0,0,1))
+            }};
+          };
+          const report=window.__artyHeroWeaponRigReport;
+          const result={weapon:report?.selectedWeapon||'unarmed',
+            activeAction:playerAnimation.active?.getClip?.().name||null,
+            right:sample(report?.rightHand),left:sample(report?.leftHand),
+            sampledAt:performance.now()};
+          report.lastPoseSample=result;
+          return result;
         };
         const ridePoseSupport={arms:rigRoleCandidates.leftArm.length>0&&rigRoleCandidates.rightArm.length>0,
           legs:rigRoleCandidates.leftLeg.length>0&&rigRoleCandidates.rightLeg.length>0,
