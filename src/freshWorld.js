@@ -2414,12 +2414,15 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
-    // Honor a saved custom character asset on first boot. Place custom GLBs under
-    // public/assets/models/ and store their relative path in profile.characterAsset.
-    // Keep the procedural hero as a safe first-frame fallback when no asset is configured.
-    const heroFile=window.__artyProfile?.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb';
+    // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
+    // values are intentionally ignored because they can point to the retired blocky avatar.
+    const heroFile='characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
-    if(!heroReady)fallbackAvatarGroup.visible=true;
+    if(!heroReady){
+      fallbackAvatarGroup.visible=false;
+      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile}}));
+      console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; blocky fallback suppressed.');
+    }
     if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
@@ -3314,12 +3317,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'procedural-arty-hero',
-    'ชุดตำรวจ':'procedural-arty-hero',
-    'ชุดช่าง':'procedural-arty-hero',
-    'ชุดสตรีท':'procedural-arty-hero',
-    'ชุดนักกีฬา':'procedural-arty-hero',
-    'ชุดกู้ภัย':'procedural-arty-hero'
+    'ชุดพลเมือง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดช่าง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_Hero_Complete_Animations.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -3685,8 +3688,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
-    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
+    if(!file)file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    // Legacy saved profiles and outfit presets previously selected the blocky procedural fallback.
+    // Keep every outfit on the same rigged human GLB; wardrobe changes must never replace the body.
+    if(file==='mint/pedestrian.glb'||file==='procedural-arty-hero')file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     if(file==='procedural-arty-hero'){
@@ -3755,8 +3760,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'characters/ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb');
-    if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
+    // Never let a stale saved characterAsset replace Arty Bentley with a legacy blocky avatar.
+    const file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
