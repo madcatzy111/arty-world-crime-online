@@ -1687,7 +1687,7 @@ function Game() {
         console.warn('GLB load failed:',path,error);
       });
     };
-    const playerAnimation={actions:{},active:null,oneShot:false,mixer:null,clips:[]};
+    const playerAnimation={actions:{},active:null,returnAction:null,oneShot:false,mixer:null,clips:[]};
     const switchPlayerAnimation=(name,{once=false,force=false}={})=>{
       const requested=String(name||'idle');
       const requestedAvailable=!!playerAnimation.actions[requested];
@@ -1700,8 +1700,11 @@ function Game() {
         window.dispatchEvent(new CustomEvent('game-hero-locomotion-state',{detail:diagnostic}));
       }
       if(!next||diagnostic.blocked||next===playerAnimation.active)return diagnostic;
+      const previousAction=playerAnimation.active;
+      if(once&&previousAction&&previousAction!==next&&!playerAnimation.oneShot)playerAnimation.returnAction=previousAction;
+      else if(!once)playerAnimation.returnAction=null;
       next.reset();next.enabled=true;next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=!!once;
-      next.fadeIn(.2).play();playerAnimation.active?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
+      next.fadeIn(.2).play();previousAction?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
       return diagnostic;
     };
     let heroActionRequestId=0;
@@ -2191,11 +2194,12 @@ function Game() {
           playerAnimation.active=null;
           // One-shot actions (jump, draw, reload, melee) must not leave the
           // character frozen in their final pose. Blend back to idle smoothly.
-          const idle=playerAnimation.actions.idle;
-          if(idle){
-            idle.reset();idle.enabled=true;idle.setLoop(THREE.LoopRepeat,Infinity);
-            idle.clampWhenFinished=false;idle.fadeIn(.16).play();
-            playerAnimation.active=idle;
+          const resume=playerAnimation.returnAction||playerAnimation.actions.idle;
+          playerAnimation.returnAction=null;
+          if(resume){
+            resume.enabled=true;resume.setLoop(THREE.LoopRepeat,Infinity);
+            resume.clampWhenFinished=false;resume.paused=false;resume.fadeIn(.16).play();
+            playerAnimation.active=resume;
           }
           window.dispatchEvent(new CustomEvent('game-hero-action-finished',{detail:{action:event.action?.getClip?.()?.name||'unknown'}}));
         });
