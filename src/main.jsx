@@ -2662,7 +2662,12 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
       const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      switchPlayerAnimation(drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
+      const locomotionAction=drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
+      const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
+      // Ground movement or entering a vehicle can interrupt ordinary one-shot
+      // actions, but never cut off a jump/landing pose while airborne or landing.
+      const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land)/i.test(activeClipName);
+      switchPlayerAnimation(locomotionAction,{force:interruptAction});
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
