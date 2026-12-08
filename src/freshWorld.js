@@ -4013,9 +4013,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
         if(/skin|face|hand|body_skin|head_skin/.test(label)){
           if(Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
-        }else if(/hair|brow/.test(label)){
+        }else if(/hair|brow|mint/.test(label)){
           if(Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
-        }else if(!/eye|teeth|mouth|glass|lens/.test(label)&&Number.isFinite(Number(profile.outfitColor))){
+        }else if(!/eye|teeth|mouth|glass|lens|gold|pants|trouser|shoe|sole|black|white/.test(label)&&Number.isFinite(Number(profile.outfitColor))){
           // Generic material names are common in CC0 exports: tint all non-skin outfit meshes.
           material.color.setHex(Number(profile.outfitColor));
         }
@@ -4072,8 +4072,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(material.aoMap&&'aoMapIntensity' in material)material.aoMapIntensity=1.12;
       }
     });
-    // Swept mint hair is attached to the head joint and follows every animation.
-    if(head){
+    // Keep the authored Arty Bentley hairstyle when the GLB already contains hair meshes;
+    // only add the procedural fallback hairstyle to rigs that genuinely have no hair asset.
+    let hasAuthoredHair=false;
+    avatar.traverse(node=>{if(node.isMesh){const mats=Array.isArray(node.material)?node.material:[node.material];const label=((node.name||'')+' '+mats.map(material=>material?.name||'').join(' ')).toLowerCase();if(/hair|mint/.test(label))hasAuthoredHair=true;}});
+    if(head&&!hasAuthoredHair){
       const cap=new THREE.Mesh(new THREE.SphereGeometry(.108,24,16,0,Math.PI*2,0,Math.PI*.68),hairMat);
       cap.name='ArtyMintHairCap';cap.position.set(0,.035,0);cap.scale.set(1.12,.9,1.02);cap.castShadow=true;head.add(cap);
       const locks=[
@@ -4248,7 +4251,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     // Never use the block-built Roblox-like placeholder as the playable hero.
     // Every wardrobe preset keeps the same weighted, textured Sam human rig.
-    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
+    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
