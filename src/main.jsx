@@ -351,7 +351,7 @@ function Game() {
     const onAmmo=e=>{const d=e.detail||{};if(!d.weapon)return;setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===d.weapon?{...x,ammo:Math.max(0,Number(d.ammo)||0)}:x)}));};
     const onPickupBlocked=e=>setHint(e.detail?.reason==='duplicate'?'มีอาวุธชนิดนี้อยู่แล้ว':'ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธหรือซื้อกระเป๋าก่อน');
     const onPickupNone=()=>setHint('ไม่มีอาวุธหรือสิ่งของอยู่ใกล้พอให้หยิบ');
-    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:id,amount:1}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
+    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));window.dispatchEvent(new CustomEvent('game-weapon-shot',{detail:{weapon:id,ammo:next}}));window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:id,amount:1}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
     window.addEventListener('game-weapon-pickup',onPickup);window.addEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.addEventListener('game-pickup-none',onPickupNone);window.addEventListener('game-weapon-empty',onEmpty);window.addEventListener('game-weapon-ammo',onAmmo);window.addEventListener('game-player-fire',onFire);
     return()=>{window.removeEventListener('game-weapon-pickup',onPickup);window.removeEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.removeEventListener('game-pickup-none',onPickupNone);window.removeEventListener('game-weapon-empty',onEmpty);window.removeEventListener('game-weapon-ammo',onAmmo);window.removeEventListener('game-player-fire',onFire);};
   },[]);
@@ -2105,17 +2105,14 @@ function Game() {
     };
     const onHeroFire=e=>{
       const weapon=String(e.detail?.weapon||window.__artyHeroWeaponState?.weapon||'');
-      const inventory=window.__artyWeaponInventory;
-      // Do not play a firearm recoil/shot animation when the selected weapon is empty.
-      // If inventory data is not initialized yet, leave the existing input flow untouched.
-      if(weapon&&weapon!=='unarmed'&&inventory?.ammo&&Number(inventory.ammo[weapon])<=0)return;
+      if(!weapon||weapon==='unarmed')return;
       playHeroAction('fire',true);
     };
     window.addEventListener('game-character-action',onHeroAction);
     window.addEventListener('game-play-animation',onHeroAction);
     window.addEventListener('game-fresh-action',onHeroGameplayAction);
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
-    window.addEventListener('game-player-fire',onHeroFire);
+    window.addEventListener('game-weapon-shot',onHeroFire);
     loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_Hero_Complete_Animations.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] Arty Bentley complete animation GLB is not rigged; keeping procedural player.');return;}
