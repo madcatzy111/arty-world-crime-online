@@ -256,7 +256,7 @@ function Game() {
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -280,6 +280,12 @@ function Game() {
   const [weaponInventory,setWeaponInventory]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('arty-weapon-inventory')||'null');return Array.isArray(v?.items)?v:{items:[{id:'unarmed',ammo:null}],bag:false};}catch{return {items:[{id:'unarmed',ammo:null}],bag:false};}});
   const [weaponShopOpen,setWeaponShopOpen]=useState(false);
   const [weaponPage,setWeaponPage]=useState(0);
+  const [inventoryPage,setInventoryPage]=useState(false);
+  const [selectedBagItem,setSelectedBagItem]=useState(0);
+  const [bagItems,setBagItems]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('arty-player-items')||'null');return Array.isArray(v)?v:[{id:'water',name:'น้ำดื่ม',icon:'🧴',description:'ลดความกระหายน้ำ',duration:'2 วินาที',quantity:3,kind:'drink',amount:35},{id:'food',name:'อาหารกล่อง',icon:'🍱',description:'ฟื้นฟูความหิวและพลังงาน',duration:'3 วินาที',quantity:2,kind:'food',amount:30},{id:'medkit',name:'ชุดปฐมพยาบาล',icon:'🩹',description:'ฟื้นฟูสุขภาพ',duration:'4 วินาที',quantity:1,kind:'medkit',amount:35},{id:'bandage',name:'ผ้าพันแผล',icon:'🩺',description:'อุปกรณ์รักษาบาดแผล',duration:'3 วินาที',quantity:2,kind:'bandage',amount:15}];}catch{return []; }});
+  useEffect(()=>{try{localStorage.setItem('arty-player-items',JSON.stringify(bagItems));}catch{}},[bagItems]);
+  const useBagItem=()=>{const item=bagItems[selectedBagItem];if(!item||item.quantity<=0)return;window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:item.kind,amount:item.amount||0}}));setBagItems(v=>v.map((x,i)=>i===selectedBagItem?{...x,quantity:Math.max(0,x.quantity-1)}:x));setHint('ใช้งาน '+item.name+' แล้ว • '+item.duration);};
+  const dropBagItem=()=>{const item=bagItems[selectedBagItem];if(!item)return;setBagItems(v=>v.map((x,i)=>i===selectedBagItem?{...x,quantity:0}:x));setHint('ทิ้ง '+item.name+' แล้ว');};
   const [trainingOpen,setTrainingOpen]=useState(false);
   const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"sidearm":0,"melee":0,"kick":0}');}catch{return {fire:0,sidearm:0,melee:0,kick:0};}});
   const weaponCatalog=[
@@ -331,7 +337,7 @@ function Game() {
     const onAmmo=e=>{const d=e.detail||{};if(!d.weapon)return;setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===d.weapon?{...x,ammo:Math.max(0,Number(d.ammo)||0)}:x)}));};
     const onPickupBlocked=e=>setHint(e.detail?.reason==='duplicate'?'มีอาวุธชนิดนี้อยู่แล้ว':'ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธหรือซื้อกระเป๋าก่อน');
     const onPickupNone=()=>setHint('ไม่มีอาวุธหรือสิ่งของอยู่ใกล้พอให้หยิบ');
-    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
+    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}const next=ammo-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next}}));window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:id,amount:1}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
     window.addEventListener('game-weapon-pickup',onPickup);window.addEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.addEventListener('game-pickup-none',onPickupNone);window.addEventListener('game-weapon-empty',onEmpty);window.addEventListener('game-weapon-ammo',onAmmo);window.addEventListener('game-player-fire',onFire);
     return()=>{window.removeEventListener('game-weapon-pickup',onPickup);window.removeEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.removeEventListener('game-pickup-none',onPickupNone);window.removeEventListener('game-weapon-empty',onEmpty);window.removeEventListener('game-weapon-ammo',onAmmo);window.removeEventListener('game-player-fire',onFire);};
   },[]);
@@ -340,10 +346,43 @@ function Game() {
   useEffect(()=>{window.__artyCombatStyle={fire:skillStyle,melee:meleeStyle,kick:kickStyle};window.dispatchEvent(new CustomEvent('game-combat-style',{detail:window.__artyCombatStyle}));},[skillStyle,meleeStyle,kickStyle]);
 
   const staminaRef=useRef(stamina),staminaHideAt=useRef(0);
-  useEffect(()=>{staminaRef.current=stamina;},[stamina]);
-  useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23);setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{staminaRef.current=Math.min(100,staminaRef.current+dt*13);setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
+  const enduranceAwardAt=useRef(0);
   useEffect(()=>{
-    const onMap=e=>{const d=e.detail||{};setPlayerMapPosition({x:Number(d.x)||0,z:Number(d.z)||0,yaw:Number(d.yaw)||0});};
+    const id=window.setInterval(()=>{
+      const now=performance.now(),activelyTraining=!!(input.current?.sprint&&speedRef.current&&!drivingRef.current);
+      if(!activelyTraining||now-enduranceAwardAt.current<12000)return;
+      enduranceAwardAt.current=now;
+      setCombatSkills(v=>({...v,endurance:Math.min(300,(Number(v.endurance)||0)+.5)}));
+      window.dispatchEvent(new CustomEvent('game-endurance-progress',{detail:{amount:.5}}));
+    },1000);
+    return()=>window.clearInterval(id);
+  },[]);
+  useEffect(()=>{staminaRef.current=stamina;},[stamina]);
+  const survivalRef=useRef(survival);
+  useEffect(()=>{survivalRef.current=survival;},[survival]);
+  const enduranceSkillRef=useRef(Number(combatSkills.endurance)||0);
+  useEffect(()=>{enduranceSkillRef.current=Number(combatSkills.endurance)||0;},[combatSkills.endurance]);
+  useEffect(()=>{let last=performance.now();const show=()=>{setStaminaVisible(true);staminaHideAt.current=performance.now()+1800;};const tick=()=>{const now=performance.now(),dt=Math.min(.12,(now-last)/1000);last=now;const exerting=!!(speedRef.current||input.current?.sprint||input.current?.jump);const vitals=survivalRef.current||{hunger:100,thirst:100,energy:100};const depleted=Math.min(vitals.hunger??100,vitals.thirst??100,vitals.energy??100);const strain=depleted<15?1.65:depleted<35?1.3:1;const endurance=Math.min(300,Math.max(0,enduranceSkillRef.current));const trainingBenefit=endurance/300;if(exerting){staminaRef.current=Math.max(0,staminaRef.current-dt*23*strain*(1-trainingBenefit*.25));setStamina(staminaRef.current);setStaminaVisible(true);staminaHideAt.current=now+1400;}else{const recovery=(vitals.hunger<15||vitals.thirst<15||vitals.energy<15)?6.5:13;staminaRef.current=Math.min(100,staminaRef.current+dt*recovery*(1+trainingBenefit*.2));setStamina(staminaRef.current);if(now>staminaHideAt.current&&staminaRef.current>=99.5)setStaminaVisible(false);}};const id=window.setInterval(tick,100);window.addEventListener('game-stamina-use',show);return()=>{window.clearInterval(id);window.removeEventListener('game-stamina-use',show);};},[]);
+  const driveTrainingRef=useRef({x:null,z:null,at:0});
+  const drivingSkillRef=useRef(Number(profile.drivingSkill)||0);
+  useEffect(()=>{drivingSkillRef.current=Number(profile.drivingSkill)||0;},[profile.drivingSkill]);
+  useEffect(()=>{
+    const onMap=e=>{
+      const d=e.detail||{},x=Number(d.x)||0,z=Number(d.z)||0;
+      setPlayerMapPosition({x,z,yaw:Number(d.yaw)||0});
+      if(drivingRef.current){
+        const p=driveTrainingRef.current,now=performance.now();
+        if(p.x===null||p.z===null){p.x=x;p.z=z;p.at=now;}
+        else{
+          const distance=Math.hypot(x-p.x,z-p.z);
+          if(distance>=8&&now-p.at>=4000){
+            p.x=x;p.z=z;p.at=now;
+            const nextSkill=Math.min(100,drivingSkillRef.current+.5);drivingSkillRef.current=nextSkill;changeProfile({drivingSkill:nextSkill});
+            window.dispatchEvent(new CustomEvent('game-driving-progress',{detail:{distance,amount:.5}}));
+          }
+        }
+      }else{driveTrainingRef.current.x=null;driveTrainingRef.current.z=null;driveTrainingRef.current.at=0;}
+    };
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
     const onWanted=e=>{const d=e.detail||{};setWantedState({level:Math.max(0,Math.min(6,Number(d.level)||0)),heat:Math.max(0,Math.min(600,Number(d.heat)||0)),zone:d.zone||null,police:Array.isArray(d.police)?d.police:[],escaped:!!d.escaped});};
     window.addEventListener('game-map-position',onMap);
@@ -367,8 +406,65 @@ function Game() {
   useEffect(()=>{try{localStorage.setItem('arty-survival-state',JSON.stringify(survival));}catch{}const movementMultiplier=(survival.hunger<12||survival.thirst<12||survival.energy<10)?0.68:(survival.hunger<28||survival.thirst<25||survival.energy<25)?0.84:1;window.__artySurvival={...survival,movementMultiplier};window.dispatchEvent(new CustomEvent('game-survival-effects',{detail:window.__artySurvival}));},[survival]);
   useEffect(()=>{let previous=identityChangeRef.current;const now=Date.now();const outfit=profile.outfit||'ชุดพลเมือง',hat=profile.avatarParts?.hat||'none',vehicle=vehicleIdentity||'เดินเท้า';if(previous.outfit!==null&&previous.outfit!==outfit)previous.times.outfit=now;if(previous.hat!==null&&previous.hat!==hat)previous.times.hat=now;if(previous.vehicle!==null&&previous.vehicle!==vehicle)previous.times.vehicle=now;previous.outfit=outfit;previous.hat=hat;previous.vehicle=vehicle;const score=Object.values(previous.times).filter(t=>now-t<120000).length*34;setIdentityMask(Math.min(100,score));window.__artyDisguise={score:Math.min(100,score),outfit,hat,vehicle,changedAt:{...previous.times}};},[profile.outfit,profile.avatarParts?.hat,vehicleIdentity]);
   useEffect(()=>{const id=window.setInterval(()=>{const now=Date.now(),times=identityChangeRef.current.times,score=Object.values(times).filter(t=>now-t<120000).length*34;setIdentityMask(Math.min(100,score));window.__artyDisguise={...(window.__artyDisguise||{}),score:Math.min(100,score)};},5000);return()=>window.clearInterval(id);},[]);
-  useEffect(()=>{let last=Date.now();const id=window.setInterval(()=>{const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;setSurvival(v=>{const exertion=staminaRef.current<96;const hunger=Math.max(0,v.hunger-dt*.012);const thirst=Math.max(0,v.thirst-dt*.019);const energy=Math.max(0,Math.min(100,v.energy+(exertion?-dt*.12:dt*.035)));const starvation=(hunger<=0||thirst<=0)?dt*.22:0;const health=Math.max(0,Math.min(100,v.health-starvation+(hunger>15&&thirst>15&&energy>35?dt*.008:0)));return {hunger,thirst,energy,health};});},1000);return()=>window.clearInterval(id);},[]);
+  useEffect(()=>{
+    const clampStat=(value,fallback=100)=>Math.max(0,Math.min(100,Number.isFinite(Number(value))?Number(value):fallback));
+    const onConsume=e=>{
+      const d=e.detail||{},kind=String(d.kind||d.type||'').toLowerCase(),amount=clampStat(d.amount,0);
+      if(!amount)return;
+      setSurvival(v=>{
+        if(kind==='food'||kind==='meal')return {...v,hunger:clampStat(v.hunger+amount),energy:clampStat(v.energy+clampStat(d.energy,8))};
+        if(kind==='drink'||kind==='water')return {...v,thirst:clampStat(v.thirst+amount)};
+        if(kind==='energy'||kind==='rest')return {...v,energy:clampStat(v.energy+amount)};
+        if(kind==='medkit'||kind==='heal')return {...v,health:clampStat(v.health+amount)};
+        return v;
+      });
+    };
+    const onDamage=e=>{const amount=Math.max(0,Math.min(100,Number(e.detail?.amount)||0));if(amount){setSurvival(v=>({...v,health:Math.max(0,v.health-amount)}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{key:'hit',once:true}}));}};
+    const onRest=()=>{setSurvival(v=>({...v,energy:clampStat(v.energy+24)}));setStamina(100);staminaRef.current=100;};
+    window.addEventListener('game-survival-consume',onConsume);
+    window.addEventListener('game-player-damage',onDamage);
+    window.addEventListener('game-player-rest',onRest);
+    let last=Date.now();
+    const id=window.setInterval(()=>{
+      const now=Date.now(),dt=Math.min(5,(now-last)/1000);last=now;
+      setSurvival(v=>{
+        const exertion=staminaRef.current<96;
+        const hunger=Math.max(0,v.hunger-dt*(exertion?.018:.012));
+        const thirst=Math.max(0,v.thirst-dt*(exertion?.032:.019));
+        const energy=Math.max(0,Math.min(100,v.energy+(exertion?-dt*.16:dt*.045)));
+        const starvation=(hunger<=0||thirst<=0)?dt*.22:0;
+        const recovery=hunger>15&&thirst>15&&energy>35?dt*.008:0;
+        return {hunger,thirst,energy,health:Math.max(0,Math.min(100,v.health-starvation+recovery))};
+      });
+    },1000);
+    return()=>{window.clearInterval(id);window.removeEventListener('game-survival-consume',onConsume);window.removeEventListener('game-player-damage',onDamage);window.removeEventListener('game-player-rest',onRest);};
+  },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  const roleplayXpAwardAt=useRef(0);
+  useEffect(()=>{
+    const award=e=>{
+      const now=performance.now(),d=e.detail||{};
+      if(now-roleplayXpAwardAt.current<1800)return;
+      const kind=String(d.kind||'');
+      const xp=kind==='fire'?1:kind==='melee'||kind==='kick'?1.5:kind==='driving'?1:kind==='endurance'?1:0;
+      if(!xp)return;
+      roleplayXpAwardAt.current=now;
+      setProfile(p=>{
+        let level=Math.max(1,Number(p.level)||1),totalXp=Math.max(0,Number(p.xp)||0)+xp;
+        let required=level*100;
+        while(totalXp>=required&&level<100){totalXp-=required;level++;required=level*100;}
+        return {...p,xp:totalXp,level};
+      });
+    };
+    window.addEventListener('game-combat-progress',award);
+    window.addEventListener('game-driving-progress',award);
+    window.addEventListener('game-endurance-progress',award);
+    return()=>{
+      window.removeEventListener('game-combat-progress',award);
+      window.removeEventListener('game-driving-progress',award);
+      window.removeEventListener('game-endurance-progress',award);
+    };
+  },[]);
   const previousCash=useRef(profile.cash);
   useEffect(()=>{if(previousCash.current!==profile.cash){previousCash.current=profile.cash;setCashHudVisible(true);if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);cashHudTimer.current=window.setTimeout(()=>setCashHudVisible(false),4200);}return()=>{if(cashHudTimer.current)window.clearTimeout(cashHudTimer.current);};},[profile.cash]);
 
@@ -1555,8 +1651,30 @@ function Game() {
         console.warn('GLB load failed:',path,error);
       });
     };
-    const playerAnimation={actions:{},active:null};
-    const switchPlayerAnimation=name=>{const next=playerAnimation.actions[name]||playerAnimation.actions.idle;if(!next||next===playerAnimation.active)return;next.reset().fadeIn(.22).play();playerAnimation.active?.fadeOut(.22);playerAnimation.active=next;};
+    const playerAnimation={actions:{},active:null,oneShot:false,mixer:null,clips:[]};
+    const switchPlayerAnimation=(name,{once=false,force=false}={})=>{
+      const next=playerAnimation.actions[name]||playerAnimation.actions.idle;
+      if(!next||(!force&&playerAnimation.oneShot)||next===playerAnimation.active)return;
+      next.reset();next.enabled=true;next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=!!once;
+      next.fadeIn(.2).play();playerAnimation.active?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
+    };
+    const playHeroAction=(key,once=true)=>{
+      const raw=String(key||'').toLowerCase();
+      const aliases=[
+        ['idle',/idle|stand|breath/],['walk',/walk|locomotion/],['run',/run|sprint/],
+        ['jump',/jump|land/],['ride',/ride|motorcycle|drive/],['crouch',/crouch|squat/],
+        ['draw',/draw|weapon.?draw|unholster/],['aim',/aim|target/],['fire',/fire|shoot/],
+        ['reload',/reload|magazine/],['holster',/holster|weapon.?store/],['melee',/punch|melee|kick|combat/],
+        ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/]
+      ];
+      const match=aliases.find(([,pattern])=>pattern.test(raw));
+      const action=match?.[0]||raw;
+      if(playerAnimation.actions[action])switchPlayerAnimation(action,{once:once&&!['idle','walk','run','ride','crouch'].includes(action),force:true});
+      else if(playerAnimation.mixer&&playerAnimation.clips.length){
+        const clip=playerAnimation.clips.find(c=>c.name.toLowerCase()===raw||c.name.toLowerCase().includes(raw));
+        if(clip){const dynamic=playerAnimation.mixer.clipAction(clip);dynamic.reset();dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);dynamic.clampWhenFinished=!!once;dynamic.fadeIn(.18).play();playerAnimation.active?.fadeOut(.18);playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;}
+      }
+    };
     const assetLodMeshes=[];
     const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
@@ -1613,9 +1731,9 @@ function Game() {
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
-    // Rigged player hero: use the verified CC0 Tevy humanoid skeleton and its
-    // animation clips instead of the old rigid capsule mannequin.
-    let heroModel=null,heroLookGroup=null,heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    // Arty Bentley hero GLB: keep the existing procedural player visible until
+    // a real, skinned, validated player.glb has loaded successfully.
+    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options};
@@ -1628,7 +1746,7 @@ function Game() {
         const mats=Array.isArray(node.material)?node.material:[node.material];
         mats.forEach(material=>{
           if(/skin|face|body|head|hand|eye|mouth/.test(key))return;
-          if(/hair/.test(key)){heroMaterialColor(material,palette.hair);return;}
+          if(/hair/.test(key)){heroMaterialColor(material,palette.hair,0,.55,'hair');return;}
           if(/shoe|boot|footwear/.test(key)){heroMaterialColor(material,palette.shoes);return;}
           if(/pant|trouser|jean/.test(key)){heroMaterialColor(material,palette.pants);return;}
           if(/shirt|tee/.test(key)){heroMaterialColor(material,palette.shirt);return;}
@@ -1639,75 +1757,115 @@ function Game() {
           else if(center.y<.78&&center.y>.25)heroMaterialColor(material,center.y<.48?palette.pants:palette.jacket);
         });
       });
+      heroLookAttached.forEach(o=>{o.parent?.remove(o);o.geometry?.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m?.dispose?.());});heroLookAttached=[];
       if(heroLookGroup){heroModel.remove(heroLookGroup);heroLookGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
       heroLookGroup=new THREE.Group();heroLookGroup.name='ArtyHeroModularAccessories';heroModel.add(heroLookGroup);
-      const accessory=(geometry,color,metalness=0,roughness=.55)=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness}));mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
+      const accessory=(geometry,color,metalness=0,roughness=.55,slot='root')=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness}));mesh.name='ArtyAccessory_'+slot;mesh.userData.heroBoneSlot=slot;mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
       // Coordinates are fitted to the 1.84 m hero rig; all pieces follow the
       // animated character root and can be toggled independently in wardrobe.
       if(heroLookOptions.hair!=='none'){
-        const hair=accessory(new THREE.SphereGeometry(.145,24,16,0,Math.PI*2,0,Math.PI*.62),palette.hair);
+        const hair=accessory(new THREE.SphereGeometry(.145,24,16,0,Math.PI*2,0,Math.PI*.62),palette.hair,0,.55,'hair');
         hair.scale.set(1.12,.82,1.08);hair.position.set(0,1.72,-.005);
-        const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair);
+        const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair,0,.55,'hair');
         fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
       }
       if(heroLookOptions.beard){
-        const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052);
+        const stubble=accessory(new THREE.SphereGeometry(.074,18,12,0,Math.PI*2,Math.PI*.18,Math.PI*.34),0x465052,0,.8,'head');
         stubble.scale.set(1.15,.72,.62);stubble.position.set(0,1.535,.145);
       }
       if(heroLookOptions.backpack){
-        const bag=accessory(new RoundedBoxGeometry(.31,.39,.16,7,.055),0x15191e,.12,.76);
+        const bag=accessory(new RoundedBoxGeometry(.31,.39,.16,7,.055),0x15191e,.12,.76,'backpack');
         bag.position.set(0,1.04,-.19);bag.rotation.x=-.06;
-        for(const x of [-.13,.13]){const strap=accessory(new RoundedBoxGeometry(.035,.48,.035,4,.012),0x292f35);strap.position.set(x,1.16,-.105);strap.rotation.z=x*.18;}
+        for(const x of [-.13,.13]){const strap=accessory(new RoundedBoxGeometry(.035,.48,.035,4,.012),0x292f35,0,.55,'backpack');strap.position.set(x,1.16,-.105);strap.rotation.z=x*.18;}
       }
       if(heroLookOptions.hat){
-        const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832);
+        const cap=accessory(new THREE.SphereGeometry(.16,20,12,0,Math.PI*2,0,Math.PI*.5),0x202832,0,.6,'hat');
         cap.scale.set(1.1,.62,1.06);cap.position.set(0,1.79,0);
-        const brim=accessory(new THREE.CylinderGeometry(.15,.15,.025,24),0x151b22);brim.scale.set(1,.35,.8);brim.position.set(0,1.76,.035);
+        const brim=accessory(new THREE.CylinderGeometry(.15,.15,.025,24),0x151b22,0,.65,'hat');brim.scale.set(1,.35,.8);brim.position.set(0,1.76,.035);
       }
       if(heroLookOptions.chain){
-        const chain=accessory(new THREE.TorusGeometry(.105,.009,8,32),0xd8b55b,.86,.25);
+        const chain=accessory(new THREE.TorusGeometry(.105,.009,8,32),0xd8b55b,.86,.25,'chain');
         chain.rotation.x=Math.PI/2;chain.position.set(0,1.385,.105);
       }
       if(heroLookOptions.watch){
-        const watch=accessory(new THREE.TorusGeometry(.047,.012,8,20),0xd7ad45,.9,.2);
+        const watch=accessory(new THREE.TorusGeometry(.047,.012,8,20),0xd7ad45,.9,.2,'watch');
         watch.rotation.y=Math.PI/2;watch.position.set(-.36,.91,.015);
-        const face=accessory(new THREE.CylinderGeometry(.035,.035,.018,20),0xe5c36a,.85,.22);
+        const face=accessory(new THREE.CylinderGeometry(.035,.035,.018,20),0xe5c36a,.85,.22,'watch');
         face.rotation.z=Math.PI/2;face.position.set(-.36,.91,.015);
       }
       if(heroLookOptions.ring){
-        const ring=accessory(new THREE.TorusGeometry(.018,.006,7,16),0xd6d7da,.82,.2);
+        const ring=accessory(new THREE.TorusGeometry(.018,.006,7,16),0xd6d7da,.82,.2,'ring');
         ring.position.set(.39,.9,.055);ring.rotation.x=Math.PI/2;
       }
       if(heroLookOptions.tattoo){
         const ink=0x243b52;
         for(let i=0;i<4;i++){
-          const mark=accessory(new THREE.TorusGeometry(.055+i*.006,.004,5,20,.95*Math.PI),ink);
+          const mark=accessory(new THREE.TorusGeometry(.055+i*.006,.004,5,20,.95*Math.PI),ink,0,.72,'arm-tattoo');
           mark.position.set(-.37,.99-i*.035,.02);mark.rotation.set(Math.PI/2,0,.35+i*.18);
         }
-        const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink);
+        const neckMark=accessory(new THREE.TorusGeometry(.064,.004,5,20,Math.PI*1.25),ink,0,.72,'neck');
         neckMark.rotation.x=Math.PI/2;neckMark.position.set(0,1.48,.105);
       }
+      // Keep modular accessories attached to the matching rig bones so they
+      // follow the animated head, spine and arms instead of floating at the root.
+      const bonePatterns={
+        hair:/head/i,head:/head/i,hat:/head/i,neck:/neck/i,
+        backpack:/spine|chest/i,chain:/spine|chest/i,
+        watch:/left.?wrist|wrist|left.?hand|hand/i,
+        ring:/right.?hand|hand|finger/i,
+        'arm-tattoo':/left.?forearm|forearm|left.?arm|arm/i
+      };
+      const bones=[];heroModel.traverse(o=>{if(o.isBone)bones.push(o);});
+      heroModel.updateMatrixWorld(true);
+      const meshes=[];heroLookGroup.traverse(o=>{if(o.isMesh)meshes.push(o);});
+      meshes.forEach(mesh=>{
+        const pattern=bonePatterns[mesh.userData.heroBoneSlot||'root'];
+        const bone=pattern?bones.find(b=>pattern.test(b.name)):null;
+        if(bone){bone.attach(mesh);heroLookAttached.push(mesh);}
+      });
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
+    const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
+    const onHeroGameplayAction=e=>{
+      const d=e.detail||{};if(d.down===false)return;
+      const action=String(d.action||'').toLowerCase();
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'melee',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit'};
+      if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
+      if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
+    };
+    const onHeroWeaponChange=e=>playHeroAction(e.detail?.weapon&&e.detail.weapon!=='unarmed'?'draw':'holster',true);
+    const onHeroFire=()=>playHeroAction('fire',true);
+    window.addEventListener('game-character-action',onHeroAction);
+    window.addEventListener('game-play-animation',onHeroAction);
+    window.addEventListener('game-fresh-action',onHeroGameplayAction);
+    window.addEventListener('game-weapon-change',onHeroWeaponChange);
+    window.addEventListener('game-player-fire',onHeroFire);
     loadOptionalModel(modelAsset('assets/models/tevy/people/arty-hero-lod0.glb'),gltf=>{
+      const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
-      model.name='ArtyMintRiggedHero';
-      model.traverse(node=>{
-        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
-      });
-      // Retire the rigid procedural mannequin only after the rigged GLB is ready.
-      player.children.forEach(child=>{child.visible=false;});
+      model.name='ArtyBentleyRiggedHero';
+      model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
-        const pick=(pattern,fallback=clips[0])=>clips.find(clip=>pattern.test(clip.name))||fallback;
-        const idle=pick(/idle|stand|breath/i),walk=pick(/walk|locomotion/i,idle),run=pick(/run|sprint/i,walk),jump=pick(/jump/i,idle),ride=pick(/ride|motorcycle|drive/i,idle);
-        playerAnimation.actions={idle:mixer.clipAction(idle),walk:mixer.clipAction(walk),run:mixer.clipAction(run),jump:mixer.clipAction(jump),ride:mixer.clipAction(ride)};
+        const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
+        const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
+        bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);
+        bind('jump',/jump|land/i);bind('ride',/ride|motorcycle|drive/i);bind('crouch',/crouch|squat/i);
+        bind('draw',/draw.?weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
+        bind('reload',/reload/i);bind('holster',/holster|weapon.?store/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
+        if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
+        mixer.addEventListener('finished',event=>{if(event.action===playerAnimation.active){playerAnimation.oneShot=false;playerAnimation.active=null;}});
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
-        switchPlayerAnimation('idle');
-        console.info('[ArtyWorld] Rigged hero ready:',clips.map(c=>c.name).join(', '));
+        switchPlayerAnimation('idle',{force:true});
       }
+      // Hide only after the validated skinned model is attached.
+      player.children.forEach(child=>{if(child!==heroModel)child.visible=false;});
+      window.__artyHeroModel=heroModel;
+      window.__artyHeroActions={play:playHeroAction,model:heroModel};
+      console.info('[ArtyWorld] Arty Bentley rigged GLB base ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
     });
     const replaceTrafficModels=(kind,gltf,length)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
@@ -2097,7 +2255,7 @@ function Game() {
       const side=(keys.left?1:0)-(keys.right?1:0)-touch.current.x; // Positive input is screen-left; keep touch and keyboard steering consistent.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       switchPlayerAnimation(drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
-      const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt;
+      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       if(drivingRef.current){
@@ -2367,13 +2525,13 @@ renderer.render(scene,camera);
     </div>
     {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}><section className="weapon-wheel weapon-wheel-expanded weapon-inventory-wheel" onClick={e=>e.stopPropagation()}>
       <header className="weapon-wheel-head"><b>WEAPON WHEEL • {ownedWeapons.length}/{weaponCapacity}</b><span>{weaponInventory.bag?'BAG EQUIPPED':'NO WEAPON BAG'}</span></header>
-      <nav className="inventory-tabs"><button className={!weaponShopOpen&&!trainingOpen?'active':''} onClick={()=>{setWeaponShopOpen(false);setTrainingOpen(false);}}>คลังอาวุธ</button><button className={weaponShopOpen?'active':''} onClick={()=>{setWeaponShopOpen(true);setTrainingOpen(false);}}>ร้านค้า</button><button className={trainingOpen?'active':''} onClick={()=>{setTrainingOpen(true);setWeaponShopOpen(false);}}>ฝึกทักษะ</button></nav>
-      {trainingOpen?<div className="combat-training"><h3>COMBAT TRAINING</h3><p>ฝึกจากการใช้งานจริงเพื่อปลดล็อกท่าทางใหม่</p><div><b>การยิง</b><span>ยิงรวม {combatSkills.fire}/100 • ปืนพก {combatSkills.sidearm||0}/200 • {skillStyle==='dual'?'ยิงคู่ปลดล็อกแล้ว':skillStyle==='military'?'ท่ายิงทหารปลดล็อกแล้ว':'ฝึกต่อเพื่อปลดล็อกท่ายิงทหาร'}</span><i><em style={{width:Math.min(100,combatSkills.fire)+'%'}}/></i></div><div><b>การต่อย</b><span>{combatSkills.melee}/120 • {meleeStyle==='boxing'?'ท่านักมวยปลดล็อกแล้ว':meleeStyle==='trained'?'พื้นฐานนักมวยผ่านแล้ว':'ฝึกต่อยเพื่อพัฒนาทักษะ'}</span><i><em style={{width:Math.min(100,combatSkills.melee/1.2)+'%'}}/></i></div><div><b>การเตะ</b><span>{combatSkills.kick}/100 • {kickStyle==='taekwondo'?'ท่าเทควันโดปลดล็อกแล้ว':'ฝึกเตะเพื่อปลดล็อกเทควันโด'}</span><i><em style={{width:combatSkills.kick+'%'}}/></i></div><small>ท่ายิง: ปกติ → ทหารเมื่อฝึกครบ 100 → ยิงคู่เมื่อครบ 200 (ปืนพก) • ท่าต่อย: นักมวย 60 • เทควันโด 100</small></div>
+      <nav className="inventory-tabs"><button className={!inventoryPage&&!weaponShopOpen&&!trainingOpen?'active':''} onClick={()=>{setInventoryPage(false);setWeaponShopOpen(false);setTrainingOpen(false);}}>วงล้ออาวุธ</button><button className={inventoryPage?'active':''} onClick={()=>{setInventoryPage(true);setWeaponShopOpen(false);setTrainingOpen(false);}}>สัมภาระ 20 ช่อง</button><button className={weaponShopOpen?'active':''} onClick={()=>{setInventoryPage(false);setWeaponShopOpen(true);setTrainingOpen(false);}}>ร้านค้า</button><button className={trainingOpen?'active':''} onClick={()=>{setInventoryPage(false);setTrainingOpen(true);setWeaponShopOpen(false);}}>ฝึกทักษะ</button></nav>
+      {inventoryPage?<div className="player-inventory-page"><div className="player-inventory-hero"><div className="inventory-character-preview"><span>🧍🏻‍♂️</span><small>PLAYER</small></div><div><b>ARTY BENTLEY</b><small>STANDARD BAG • 20 SLOTS</small><small>ช่องอาวุธ 4 ช่องแยกจากสัมภาระ</small><strong>{bagItems.reduce((n,item)=>n+Math.max(0,Number(item.quantity)||0),0)} ITEMS</strong></div></div><div className="player-inventory-grid">{Array.from({length:20},(_,i)=>{const item=bagItems[i];return <button key={i} className={selectedBagItem===i&&item?'selected':''} onClick={()=>setSelectedBagItem(i)}>{item&&item.quantity>0?<><b>{item.icon}</b><small>{item.name}</small><em>×{item.quantity}</em></>:<><b className="inventory-empty-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}</div><div className="player-inventory-details">{bagItems[selectedBagItem]&&bagItems[selectedBagItem].quantity>0?<><div><b>{bagItems[selectedBagItem].icon} {bagItems[selectedBagItem].name}</b><small>{bagItems[selectedBagItem].description}</small><small>ระยะเวลาใช้งาน: {bagItems[selectedBagItem].duration} • จำนวน {bagItems[selectedBagItem].quantity}</small></div><button onClick={useBagItem}>ใช้งาน</button><button onClick={dropBagItem}>ทิ้งไอเทม</button></>:<small>เลือกช่องที่มีไอเทมเพื่อดูรายละเอียด หรือใช้งานสิ่งของ</small>}</div></div>:trainingOpen?<div className="combat-training"><h3>COMBAT TRAINING</h3><p>ฝึกจากการใช้งานจริงเพื่อปลดล็อกท่าทางใหม่</p><div><b>การยิง</b><span>ยิงรวม {combatSkills.fire}/100 • ปืนพก {combatSkills.sidearm||0}/200 • {skillStyle==='dual'?'ยิงคู่ปลดล็อกแล้ว':skillStyle==='military'?'ท่ายิงทหารปลดล็อกแล้ว':'ฝึกต่อเพื่อปลดล็อกท่ายิงทหาร'}</span><i><em style={{width:Math.min(100,combatSkills.fire)+'%'}}/></i></div><div><b>การต่อย</b><span>{combatSkills.melee}/120 • {meleeStyle==='boxing'?'ท่านักมวยปลดล็อกแล้ว':meleeStyle==='trained'?'พื้นฐานนักมวยผ่านแล้ว':'ฝึกต่อยเพื่อพัฒนาทักษะ'}</span><i><em style={{width:Math.min(100,combatSkills.melee/1.2)+'%'}}/></i></div><div><b>การเตะ</b><span>{combatSkills.kick}/100 • {kickStyle==='taekwondo'?'ท่าเทควันโดปลดล็อกแล้ว':'ฝึกเตะเพื่อปลดล็อกเทควันโด'}</span><i><em style={{width:combatSkills.kick+'%'}}/></i></div><small>ท่ายิง: ปกติ → ทหารเมื่อฝึกครบ 100 → ยิงคู่เมื่อครบ 200 (ปืนพก) • ท่าต่อย: นักมวย 60 • เทควันโด 100</small></div>
       :weaponShopOpen?<div className="weapon-shop-list"><div className="weapon-bag-offer"><div><b>กระเป๋าเก็บอาวุธ</b><small>เพิ่มความจุจาก 4 เป็น 8 ช่อง</small></div><button disabled={weaponInventory.bag||profile.cash<2500} onClick={buyWeaponBag}>{weaponInventory.bag?'ซื้อแล้ว':'ซื้อ ฿2,500'}</button></div><div className="weapon-shop-grid">{weaponCatalog.filter(w=>w.id!=='unarmed'&&!ownedWeapons.some(x=>x.id===w.id)).map(w=><button key={w.id} onClick={()=>buyWeapon(w.id)} disabled={ownedWeapons.length>=weaponCapacity||profile.cash<(weaponPrices[w.id]||500)}><WeaponGlyph type={w.icon} weaponId={w.id}/><span>{w.name}</span><b>฿{(weaponPrices[w.id]||500).toLocaleString('th-TH')}</b></button>)}</div></div>
       :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''}`}>
-      <header><div><small>{panel==='map'?'ARTY WORLD • CITY NAVIGATION':'ARTY WORLD CRIME ONLINE'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
       <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
         <button className={panel==='map'?'active':''} onClick={()=>setPanel('map')}>MAP</button>
@@ -2398,7 +2556,7 @@ renderer.render(scene,camera);
           <div className="stat-meter"><span>ความเคารพ / RESPECT</span><b>{Number(profile.respect||0).toLocaleString('th-TH')}</b><i><em style={{width:Math.min(100,Number(profile.respect||0)%101)+'%'}}/></i></div>
         </div>
         <div className="survival-stats-grid"><div><span>ความหิว</span><b>{Math.round(survival.hunger)}%</b><i><em style={{width:survival.hunger+'%'}}/></i></div><div><span>กระหายน้ำ</span><b>{Math.round(survival.thirst)}%</b><i><em style={{width:survival.thirst+'%'}}/></i></div><div><span>พลังงาน</span><b>{Math.round(survival.energy)}%</b><i><em style={{width:survival.energy+'%'}}/></i></div><div><span>สุขภาพ</span><b>{Math.round(survival.health)}%</b><i><em style={{width:survival.health+'%'}}/></i></div></div>
-        <div className="survival-consumables"><button onClick={()=>{if(profile.cash<60){setNotice("เงินไม่พอซื้ออาหาร");return;}changeProfile({cash:profile.cash-60});setSurvival(v=>({...v,hunger:Math.min(100,v.hunger+38),energy:Math.min(100,v.energy+8)}));setNotice("รับประทานอาหารแล้ว • ความหิวลดลง");}}>🍛 ซื้ออาหาร ฿60</button><button onClick={()=>{if(profile.cash<25){setNotice("เงินไม่พอซื้อน้ำ");return;}changeProfile({cash:profile.cash-25});setSurvival(v=>({...v,thirst:Math.min(100,v.thirst+45)}));setNotice("ดื่มน้ำแล้ว • ความกระหายลดลง");}}>🥤 ซื้อน้ำ ฿25</button></div>
+        <div className="survival-consumables"><button onClick={()=>{if(profile.cash<60){setNotice("เงินไม่พอซื้ออาหาร");return;}changeProfile({cash:profile.cash-60});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'food',amount:38,energy:8}}));setNotice("รับประทานอาหารแล้ว • ความหิวลดลง");}}>🍛 ซื้ออาหาร ฿60</button><button onClick={()=>{if(profile.cash<25){setNotice("เงินไม่พอซื้อน้ำ");return;}changeProfile({cash:profile.cash-25});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'drink',amount:45}}));setNotice("ดื่มน้ำแล้ว • ความกระหายลดลง");}}>🥤 ซื้อน้ำ ฿25</button><button onClick={()=>{if(profile.cash<180){setNotice("เงินไม่พอซื้อชุดปฐมพยาบาล");return;}changeProfile({cash:profile.cash-180});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'medkit',amount:30}}));setNotice("ใช้ชุดปฐมพยาบาลแล้ว • ฟื้นฟูสุขภาพ 30%");}}>🩹 ชุดปฐมพยาบาล ฿180</button><button onClick={()=>{if(driving){setNotice("ต้องลงจากรถก่อนพัก");return;}window.dispatchEvent(new Event('game-player-rest'));setNotice("พักฟื้นแล้ว • ฟื้นฟูพลังงานและความเหนื่อย");}}>🛏️ พักฟื้น</button></div>
         <div className="stats-facts"><div><small>อาชีพ</small><b>{profile.job||'อิสระ'}</b></div><div><small>บ้าน</small><b>{profile.home||'ยังไม่มีบ้าน'}</b></div><div><small>ภารกิจสำเร็จ</small><b>{profile.completed||0}</b></div><div><small>ทักษะต่อย</small><b>{meleeStyle==='boxing'?'นักมวย':meleeStyle==='trained'?'ฝึกแล้ว':'พื้นฐาน'}</b></div><div><small>ทักษะยิง</small><b>{skillStyle==='dual'?'ปืนคู่':skillStyle==='military'?'ท่าทหาร':'ปกติ'}</b></div><div><small>ทักษะเตะ</small><b>{kickStyle==='taekwondo'?'เทควันโด้':'พื้นฐาน'}</b></div><div><small>ยานพาหนะล่าสุด</small><b>{vehicleIdentity}</b></div><div><small>การพรางตัว</small><b>{identityMask}%</b></div></div>
         <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
       </div>}

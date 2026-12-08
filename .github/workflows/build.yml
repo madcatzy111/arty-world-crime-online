@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**']
+    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
     branches: [main]
 
@@ -156,6 +156,39 @@ jobs:
           print(f"Verified {len(files)} CC0 humanoid GLB assets")
           print("Animation clips: "+", ".join(p.stem for p in files))
           PY
+      - name: Download and validate CC0 Sam humanoid locomotion candidate
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/innerscene"
+          mkdir -p "$root"
+          file="$root/sam-locomotion.glb"
+          curl -fL --retry 4 --retry-delay 3 "https://www.innerscene.com/api/library/locomotion-collection-sam-3d-person-animated-dc23800f/download" -o "$file"
+          test "$(stat -c%s "$file")" -ge 15000000
+          python3 - "$file" <<'PY'
+          import json, struct, sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); b=p.read_bytes()
+          if b[:4] != b"glTF": raise SystemExit("Candidate is not a GLB")
+          version, total=struct.unpack_from("<II",b,4)
+          if version != 2 or total != len(b): raise SystemExit("Invalid GLB header/length")
+          n, kind=struct.unpack_from("<I4s",b,12)
+          if kind != b"JSON": raise SystemExit("Missing GLB JSON chunk")
+          g=json.loads(b[20:20+n].decode("utf-8").rstrip("\x00 "))
+          prim=[p.get("attributes",{}) for m in g.get("meshes",[]) for p in m.get("primitives",[])]
+          skins=g.get("skins",[]); anim=[a.get("name","") for a in g.get("animations",[])]
+          weighted=sum("JOINTS_0" in a and "WEIGHTS_0" in a for a in prim)
+          joints=max((len(s.get("joints",[])) for s in skins), default=0)
+          if not weighted or joints < 20: raise SystemExit(f"Not a usable skinned humanoid: weighted={weighted}, joints={joints}")
+          if len(anim) < 5: raise SystemExit(f"Expected locomotion clips; found {anim}")
+          if not any("idle" in x.lower() for x in anim): raise SystemExit(f"Missing idle clip: {anim}")
+          if not any("walk" in x.lower() for x in anim): raise SystemExit(f"Missing walk clip: {anim}")
+          print(json.dumps({"file":str(p),"bytes":len(b),"meshes":len(g.get("meshes",[])),"materials":len(g.get("materials",[])),"skins":len(skins),"maxJoints":joints,"weightedPrimitives":weighted,"uvPrimitives":sum("TEXCOORD_0" in a for a in prim),"animations":anim},indent=2))
+          PY
+          cat > "$root/ASSET-SOURCES.txt" <<'EOF'
+          Innerscene - Locomotion collection, Sam 3D Person, Animated
+          https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
+          License: CC0 1.0. This is a validated candidate asset only; it is not yet assigned to the player runtime.
+          EOF
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
           set -euo pipefail
@@ -229,10 +262,81 @@ jobs:
           https://tevy.dev/models/pit-crew
           Each model page declares CC0 1.0. Pinned v1 GLB files are used.
           EOF
+      - name: Audit Sam-to-Tevy humanoid skeleton and animation-track compatibility (report only)
+        run: |
+          python3 - <<'PY'
+          import json, re, struct
+          from pathlib import Path
+
+          def read_gltf(path):
+              data=Path(path).read_bytes()
+              if data[:4] != b"glTF" or struct.unpack_from("<I",data,4)[0] != 2:
+                  raise SystemExit(f"Invalid GLB: {path}")
+              size, kind=struct.unpack_from("<I4s",data,12)
+              if kind != b"JSON":
+                  raise SystemExit(f"Missing JSON chunk: {path}")
+              return json.loads(data[20:20+size].decode("utf-8").rstrip("\x00 "))
+
+          def normalize(name):
+              return re.sub(r"mixamorig|armature|skeleton|rig","",name.lower()).replace("upleg","upperleg").replace("loleg","lowerleg")
+              # Match the runtime normalizer exactly: remove punctuation after known prefixes.
+
+          def skin_bones(doc):
+              nodes=doc.get("nodes",[])
+              names=set()
+              for skin in doc.get("skins",[]):
+                  for index in skin.get("joints",[]):
+                      if index < len(nodes) and nodes[index].get("name"):
+                          names.add(nodes[index]["name"])
+              return names
+
+          sam=read_gltf("source/public/assets/models/innerscene/sam-locomotion.glb")
+          tevy=read_gltf("source/public/assets/models/tevy/people/arty-hero-lod0.glb")
+          sam_names=skin_bones(sam); tevy_names=skin_bones(tevy)
+          tevy_norm={normalize(n):n for n in tevy_names}
+          common=sorted(set(normalize(n) for n in sam_names)&set(tevy_norm))
+          sam_nodes=sam.get("nodes",[])
+          clip_reports=[]
+          for animation in sam.get("animations",[]):
+              matched=set(); total=0; properties={}
+              for channel in animation.get("channels",[]):
+                  target=channel.get("target",{})
+                  node_index=target.get("node")
+                  if node_index is None or node_index>=len(sam_nodes): continue
+                  node_name=sam_nodes[node_index].get("name","")
+                  if not node_name: continue
+                  prop=target.get("path","unknown")
+                  total+=1
+                  properties[prop]=properties.get(prop,0)+1
+                  if normalize(node_name) in tevy_norm:
+                      matched.add((normalize(node_name),prop))
+              clip_reports.append({
+                  "clip":animation.get("name","unnamed"),
+                  "sourceChannels":total,
+                  "matchedBonePropertyTracks":len(matched),
+                  "matchedBones":len({bone for bone,_ in matched}),
+                  "properties":properties,
+                  "retargetMinimumMet":len(matched)>=6
+              })
+          print(json.dumps({
+              "samJointCount":len(sam_names),
+              "tevyJointCount":len(tevy_names),
+              "normalizedNameMatches":len(common),
+              "matchedJointNames":[tevy_norm[n] for n in common],
+              "clipTrackAudit":clip_reports,
+              "decision":"report-only; track counts do not validate hierarchy, bind pose, axes, scale, or deformation"
+          },indent=2))
+          PY
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
           node-version: 20
+      - name: Audit humanoid candidate geometry, PBR maps and animation clip inventory (report only)
+        working-directory: source
+        run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/innerscene/sam-locomotion.glb
+      - name: Audit realistic Mint human candidate geometry and texture inventory (report only)
+        working-directory: source
+        run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only
       - name: Configure GitHub Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/configure-pages@v5
@@ -244,6 +348,15 @@ jobs:
       - name: Build
         working-directory: source
         run: npm run build
+      - name: Save human candidate geometry audit report in build artifact
+        working-directory: source
+        run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
+      - name: Validate Arty Bentley humanoid GLB rig and HD readiness
+        working-directory: source
+        run: node scripts/validate-arty-avatar.mjs
+      - name: Validate staged Sam hero UV and PBR texture readiness
+        working-directory: source
+        run: node scripts/validate-arty-hero-hd.mjs
       - name: Verify bundled 3D model files
         working-directory: source
         run: |

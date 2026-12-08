@@ -4,19 +4,30 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "runtimeId": "procedural-arty-hero",
-      "format": "Three.js articulated runtime model",
-      "targetHeightMeters": 2.12,
-      "appearance": "Mint swept hair, black bomber jacket, white T-shirt, olive cargo trousers, white sneakers, backpack, gold accessories",
+      "path": "/assets/models/tevy/people/arty-hero-lod0.glb",
+      "runtimeId": "arty-bentley-rigged-glb-base",
+      "format": "glTF 2.0 binary",
+      "status": "CC0 rigged humanoid base is generated and verified by the existing build workflow; custom Arty Bentley sculpt is a separate pending asset",
+      "targetHeightMeters": 1.84,
+      "appearance": "Runtime styling overlays mint swept hair, black jacket palette, white shirt, olive trousers, white footwear, backpack, tattoos and gold accessories on a rigged CC0 humanoid base",
+      "source": "Tevy CC0-1.0 casual-walker-lod0.glb, pinned by the existing build workflow and copied to arty-hero-lod0.glb",
+      "required": "SkinnedMesh with humanoid skeleton and animations; runtime validates a non-empty skeleton",
       "animations": [
-        "Idle breathing",
+        "Idle",
         "Walk",
         "Run",
         "Crouch",
         "Jump",
-        "Combat poses"
+        "Ride",
+        "DrawWeapon",
+        "Aim",
+        "Fire",
+        "Reload",
+        "Holster",
+        "UseZippo",
+        "SmokeIdle"
       ],
-      "glbOverride": "Optional /assets/models/player.glb; not bundled in current repository"
+      "validation": "Build workflow verifies GLB header, skins and animation clips; runtime rejects files without a SkinnedMesh and skeleton and keeps procedural fallback visible"
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
@@ -133,7 +144,8 @@
     "licenseRequired": true,
     "embeddedTextures": true,
     "preferPbr": true,
-    "noCommercialGameRips": true
+    "noCommercialGameRips": true,
+    "heroCharacter": "The current rigged CC0 base is a temporary playable hero. Replace it with a custom licensed Arty Bentley GLB only after full skeleton, animation, mobile-memory and in-game tests."
   },
   "realisticCitySet": {
     "runtimeFolder": "/assets/models/mint/",
