@@ -2326,8 +2326,15 @@ function Game() {
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
         bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
-        bind('draw',/draw.?weapon|unholster|equip|weapon.?pull/i);bind('aim',/aim|target|holding.?weapon/i);bind('fire',/fire|shoot|attack.?range|weapon.?attack/i);
-        bind('reload',/reload|magazine|ammo/i);bind('holster',/holster|weapon.?store|unequip/i);bind('hit',/hit|hurt|damage|flinch|stagger|react/i);bind('melee',/punch|melee|kick|combat|attack.?melee|unarmed/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
+        // Keep firearm clips semantically isolated from generic combat clips.
+        // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
+        bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon|weapon[ _.-]?pull)/i);
+        bind('aim',/(?:aim(?:ing)?[ _.-]?(?:weapon|gun)?|weapon[ _.-]?aim|gun[ _.-]?aim|target[ _.-]?weapon|holding[ _.-]?weapon)/i);
+        bind('fire',/(?:fire[ _.-]?(?:weapon|gun)?|weapon[ _.-]?fire|gun[ _.-]?fire|shoot(?:ing)?[ _.-]?(?:weapon|gun)?)/i);
+        bind('reload',/(?:reload[ _.-]?(?:weapon|gun|magazine)?|weapon[ _.-]?reload|gun[ _.-]?reload|magazine[ _.-]?reload)/i);
+        bind('holster',/(?:holster[ _.-]?(?:weapon|gun)?|weapon[ _.-]?(?:holster|store)|unequip[ _.-]?weapon)/i);
+        bind('hit',/hit|hurt|damage|flinch|stagger|react/i);
+        bind('melee',/(?:punch|melee|kick|unarmed[ _.-]?attack|attack[ _.-]?melee)/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{
           if(event.action!==playerAnimation.active)return;
