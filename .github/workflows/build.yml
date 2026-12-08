@@ -348,6 +348,9 @@ jobs:
       - name: Build
         working-directory: source
         run: npm run build
+      - name: Save human candidate geometry audit report in build artifact
+        working-directory: source
+        run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
         run: node scripts/validate-arty-avatar.mjs
