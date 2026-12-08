@@ -1695,7 +1695,8 @@ function Game() {
       next.fadeIn(.2).play();playerAnimation.active?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
     };
     const playHeroAction=(key,once=true)=>{
-      const raw=String(key||'').toLowerCase();
+      const raw=String(key||'').toLowerCase().trim();
+      if(!raw)return {ok:false,requested:key||'',reason:'empty-action'};
       const aliases=[
         ['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
@@ -1705,11 +1706,17 @@ function Game() {
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
       const action=match?.[0]||raw;
-      if(playerAnimation.actions[action])switchPlayerAnimation(action,{once:once&&!['idle','walk','run','ride','crouch'].includes(action),force:true});
-      else if(playerAnimation.mixer&&playerAnimation.clips.length){
+      let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
+      if(playerAnimation.actions[action]){
+        switchPlayerAnimation(action,{once:once&&!['idle','walk','run','ride','crouch'].includes(action),force:true});
+        result={ok:true,requested:raw,action,source:'mapped-action'};
+      }else if(playerAnimation.mixer&&playerAnimation.clips.length){
         const clip=playerAnimation.clips.find(c=>c.name.toLowerCase()===raw||c.name.toLowerCase().includes(raw));
-        if(clip){const dynamic=playerAnimation.mixer.clipAction(clip);dynamic.reset();dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);dynamic.clampWhenFinished=!!once;dynamic.fadeIn(.18).play();playerAnimation.active?.fadeOut(.18);playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;}
+        if(clip){const dynamic=playerAnimation.mixer.clipAction(clip);dynamic.reset();dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);dynamic.clampWhenFinished=!!once;dynamic.fadeIn(.18).play();playerAnimation.active?.fadeOut(.18);playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;result={ok:true,requested:raw,action:clip.name,source:'native-clip'};}
       }
+      window.__artyHeroLastActionResult=result;
+      if(!result.ok)window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:result}));
+      return result;
     };
     const assetLodMeshes=[];
     const builderModelTemplates=Object.create(null);
