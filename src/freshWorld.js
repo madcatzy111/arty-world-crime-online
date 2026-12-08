@@ -3543,8 +3543,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onWeaponMastery=e=>{
     const d=e.detail||{},key=String(d.skill||''),allowed=['reload','handling','accuracy','oneHand','twoHand','stability'];
     if(!allowed.includes(key))return;
-    artyWeaponMastery[key]=THREE.MathUtils.clamp(Number(d.value??artyWeaponMastery[key]||0),0,100);
-    if(d.weapon){artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};artyWeaponMastery.weaponXP[d.weapon]=Math.max(0,Number(d.xp??artyWeaponMastery.weaponXP[d.weapon]||0));}
+    artyWeaponMastery[key]=THREE.MathUtils.clamp(Number(d.value??(artyWeaponMastery[key]||0)),0,100);
+    if(d.weapon){artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};artyWeaponMastery.weaponXP[d.weapon]=Math.max(0,Number(d.xp??(artyWeaponMastery.weaponXP[d.weapon]||0)));}
     publishWeaponProgress(activeWeaponId,'mastery');
   };
   window.addEventListener('game-weapon-customize',onWeaponCustomization);
