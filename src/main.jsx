@@ -2592,7 +2592,11 @@ function Game() {
           readiness.completedChecks=Object.values(readiness.checks).filter(value=>value===true).length;
           readiness.totalChecks=Object.keys(readiness.checks).length;
           readiness.completionPercent=readiness.totalChecks?Math.round(readiness.completedChecks/readiness.totalChecks*100):0;
+          // Full readiness must mean every required check passed, including
+          // PBR and the head-attached face rig; avoid a partial-ready false positive.
+          readiness.fullyReady=readiness.totalChecks>0&&readiness.completedChecks===readiness.totalChecks;
           readiness.blockers=[];
+          if(!readiness.pbrReady)readiness.blockers.push('hero-pbr-materials-not-ready');
           if(!rigReady)readiness.blockers.push('hero-rig-not-ready');
           if(!rigGeometryReady)readiness.blockers.push('hero-skinned-geometry-invalid');
           if(!basicAnimationsReady)readiness.blockers.push('idle-walk-run-animation-incomplete');
