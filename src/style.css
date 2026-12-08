@@ -1645,3 +1645,27 @@ transform:rotate(-9deg);opacity:.96}
  .player-inventory-grid button small{font-size:8px}
  .player-inventory-details{padding:6px;gap:5px}
 }
+
+
+/* ArtyWorld 2026 TPS / GTA-style HUD refinement */
+.action-zone.on-foot-action-zone{display:flex;align-items:flex-end;justify-content:flex-end;gap:clamp(5px,.7vw,10px);flex-wrap:nowrap;max-width:min(72vw,720px)}
+.gta-action-bag{order:99;border-color:#b9d8c8!important;background:linear-gradient(145deg,#315b4aee,#10241fee)!important;box-shadow:0 5px 18px #000b,inset 0 1px 5px #ffffff24!important}
+.gta-action-bag span{font-size:clamp(18px,2.2vw,25px)!important}.gta-action-bag small{font-size:8px!important;letter-spacing:.7px}
+@media(max-width:760px){.action-zone.on-foot-action-zone{gap:4px;max-width:77vw}.gta-action-bag{width:clamp(38px,9vw,46px)!important;height:clamp(42px,10vw,50px)!important}.gta-action-bag span{font-size:18px!important}}
+/* Full-size city map viewport */
+.gta-map-panel .map-panel-content{min-height:0!important}
+.gta-map-panel .live-city-map{display:block!important;width:100%!important;height:auto!important;min-height:min(66dvh,720px)!important;flex:0 0 auto!important;max-height:none!important;overflow:visible!important}
+.gta-map-panel .live-city-map>svg{display:block!important;width:100%!important;height:auto!important;min-height:min(66dvh,720px)!important;max-height:none!important}
+.gta-map-panel .district-plan-map,.gta-map-panel .district-map-wrap{flex:0 0 auto!important;min-height:0!important}.gta-map-panel .map-toolbar{min-height:42px!important}
+@media(max-width:680px){.gta-map-panel .live-city-map,.gta-map-panel .live-city-map>svg{min-height:58dvh!important}.gta-map-panel .map-panel-content{overflow-y:auto!important}}
+/* Rebuilt pause overlay: clean dark city interface */
+.gta-pause-fullscreen{background:linear-gradient(145deg,rgba(7,13,19,.985),rgba(14,24,31,.975) 55%,rgba(8,17,23,.99))!important;border:1px solid #a9c6c655!important;border-radius:10px!important;box-shadow:0 26px 100px #000e,0 0 0 1px #ffffff0b inset!important;backdrop-filter:blur(18px) saturate(1.15)!important}
+.gta-pause-fullscreen>header{padding:clamp(12px,2vw,22px)!important;border-bottom:1px solid #ffffff20!important;background:linear-gradient(90deg,#1a2a35,#0c151d 72%,#17252b)!important}
+.gta-pause-fullscreen>header h2{font-size:clamp(19px,2.4vw,30px)!important;letter-spacing:.035em!important;color:#f4f4ed!important}.gta-pause-fullscreen>header small{color:#9db8b8!important;letter-spacing:.14em!important}
+.gta-pause-fullscreen>.pause-profile-strip{margin:10px 14px!important;padding:10px 14px!important;border:1px solid #ffffff20!important;border-radius:8px!important;background:linear-gradient(110deg,#20333cdd,#111d25dd)!important}
+.gta-pause-fullscreen .pause-menu-tabs{gap:6px!important;padding:8px 14px!important;border-bottom:1px solid #ffffff18!important;background:#09131bd9!important}
+.gta-pause-fullscreen .pause-menu-tabs button{min-height:38px!important;border:1px solid #ffffff1a!important;border-radius:5px!important;background:#17242c!important;color:#b7c4c5!important;font-weight:800!important;letter-spacing:.08em!important}
+.gta-pause-fullscreen .pause-menu-tabs button.active{background:linear-gradient(135deg,#b9a36a,#6d754f)!important;border-color:#e2d4a0!important;color:#101712!important;box-shadow:0 4px 14px #0007!important}
+.gta-pause-fullscreen .panel-content,.gta-pause-fullscreen>.panel-grid{padding:clamp(10px,1.8vw,20px)!important}
+.gta-pause-fullscreen .info-card,.gta-pause-fullscreen .panel-grid button{border:1px solid #ffffff20!important;border-radius:7px!important;background:linear-gradient(145deg,#1b2a32,#111c23)!important;color:#e8eeee!important}
+.gta-pause-fullscreen .panel-grid button:active,.gta-pause-fullscreen .panel-grid button.selected{border-color:#c8b77a!important;background:linear-gradient(145deg,#314238,#1a2926)!important}
