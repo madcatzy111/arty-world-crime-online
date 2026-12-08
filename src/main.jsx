@@ -172,7 +172,7 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       </g>
       <g transform="translate(945 48)"><circle r="25" fill="#0c1c23" stroke="#e7f5e6" strokeWidth="2"/><path d="M0 -18L7 7L0 3L-7 7Z" fill="#fff"/><text x="0" y="-29" fill="#fff" fontSize="12" textAnchor="middle" fontWeight="bold">N</text></g>
       <text x="18" y="28" fill="#fff" fontSize="12" fontWeight="bold">NORTH • BANG PHLI</text>
-    </svg>
+    </svg></div>
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
