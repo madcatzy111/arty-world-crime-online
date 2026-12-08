@@ -1958,9 +1958,26 @@ function Game() {
         const worldBox=local.clone().applyMatrix4(node.matrixWorld);
         const dims=worldBox.getSize(new THREE.Vector3());
         const center=worldBox.getCenter(new THREE.Vector3());
-        const positionCount=node.geometry.attributes.position?.count||0;
+        const position=node.geometry.attributes.position;
+        const skinWeight=node.geometry.attributes.skinWeight;
+        const skinIndex=node.geometry.attributes.skinIndex;
+        const positionCount=position?.count||0;
         const hasSkin=node.isSkinnedMesh&&!!node.skeleton?.bones?.length;
-        const hasWeights=!!node.geometry.attributes.skinWeight&&!!node.geometry.attributes.skinIndex;
+        const hasWeights=!!skinWeight&&!!skinIndex;
+        let nonFinitePositions=0,invalidSkinWeights=0,zeroWeightVertices=0,invalidJointIndices=0;
+        if(position){
+          for(let vertex=0;vertex<position.count;vertex++){
+            if(!Number.isFinite(position.getX(vertex))||!Number.isFinite(position.getY(vertex))||!Number.isFinite(position.getZ(vertex)))nonFinitePositions++;
+            if(hasWeights){
+              const weights=[skinWeight.getX(vertex),skinWeight.getY(vertex),skinWeight.getZ(vertex),skinWeight.getW(vertex)];
+              const joints=[skinIndex.getX(vertex),skinIndex.getY(vertex),skinIndex.getZ(vertex),skinIndex.getW(vertex)];
+              const sum=weights.reduce((total,value)=>total+value,0);
+              if(weights.some(value=>!Number.isFinite(value)||value<-.0001))invalidSkinWeights++;
+              if(sum<.0001)zeroWeightVertices++;
+              if(joints.some(value=>!Number.isInteger(value)||value<0||value>=(node.skeleton?.bones?.length||0)))invalidJointIndices++;
+            }
+          }
+        }
         const maxDimension=Math.max(dims.x,dims.y,dims.z);
         const outlier=maxDimension>Math.max(heroWorldSize.x,heroWorldSize.y,heroWorldSize.z)*.78
           ||Math.abs(center.x)>heroWorldSize.x*.72||Math.abs(center.z)>heroWorldSize.z*.72
@@ -1968,12 +1985,13 @@ function Game() {
         meshGeometryAudit.push({name:node.name||'unnamed',skinned:hasSkin,skinAttributes:hasWeights,vertices:positionCount,
           bounds:{x:+dims.x.toFixed(3),y:+dims.y.toFixed(3),z:+dims.z.toFixed(3)},
           center:{x:+center.x.toFixed(3),y:+center.y.toFixed(3),z:+center.z.toFixed(3)},
-          outlier,empty:positionCount<3});
+          outlier,empty:positionCount<3,nonFinitePositions,invalidSkinWeights,zeroWeightVertices,invalidJointIndices});
       });
       const geometryAuditSummary={
         worldBounds:{x:+heroWorldSize.x.toFixed(3),y:+heroWorldSize.y.toFixed(3),z:+heroWorldSize.z.toFixed(3)},
         meshCount:meshGeometryAudit.length,skinnedMeshCount:meshGeometryAudit.filter(x=>x.skinned).length,
         unweightedSkinnedMeshes:meshGeometryAudit.filter(x=>x.skinned&&!x.skinAttributes).map(x=>x.name),
+        vertexDataIssues:meshGeometryAudit.filter(x=>x.nonFinitePositions||x.invalidSkinWeights||x.zeroWeightVertices||x.invalidJointIndices),
         outlierMeshes:meshGeometryAudit.filter(x=>x.outlier||x.empty),
         meshDetails:meshGeometryAudit
       };
