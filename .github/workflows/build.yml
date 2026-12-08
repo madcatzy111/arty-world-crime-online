@@ -247,8 +247,13 @@ jobs:
           mkdir -p source/public/assets/models/characters
           cp "$root/arty-hero-lod0.glb" "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb"
           test "$(stat -c%s "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb")" -ge 15000000
-          test "$(od -An -tx1 -N4 "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" | tr -d ' \\n')" = "676c5466"
-          echo "Active Arty Bentley runtime model wired: $(stat -c%s "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb") bytes"
+          python3 - "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" <<'PY'
+          import struct,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); d=p.read_bytes()
+          assert d[:4] == b"glTF" and struct.unpack_from("<I",d,4)[0] == 2 and struct.unpack_from("<I",d,8)[0] == len(d), "Invalid runtime hero GLB"
+          print(f"Active Arty Bentley runtime model wired: {len(d)} bytes")
+          PY
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Innerscene - Locomotion collection, Sam 3D Person, Animated
           https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
