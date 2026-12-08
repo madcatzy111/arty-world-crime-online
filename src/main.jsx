@@ -2488,6 +2488,8 @@ function Game() {
             faceMeshReady,
             facialExpressionReady,
             proceduralFaceDetailReady,
+            faceGeometrySource:faceMeshReady?'source-glb':'procedural-details-only',
+            facialExpressionSource:facialExpressionReady?'source-glb-morph-targets':proceduralFaceDetailReady?'procedural-runtime-details':'missing',
             faceSculptComplete:faceMeshReady&&facialExpressionReady,
             retargetWarmupStatus:warmup.status,
             retargetWarmupTotal:warmup.total||0,
@@ -2504,6 +2506,14 @@ function Game() {
             readyForCombat:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady,
             fullyReady:rigReady&&basicAnimationsReady&&combatAnimationsReady&&gripReady&&faceMeshReady&&facialExpressionReady&&retargetWarmupReady
           };
+          readiness.blockers=[];
+          if(!rigReady)readiness.blockers.push('hero-rig-not-ready');
+          if(!basicAnimationsReady)readiness.blockers.push('idle-walk-run-animation-incomplete');
+          if(!combatAnimationsReady)readiness.blockers.push('weapon-combat-animation-incomplete');
+          if(!gripReady)readiness.blockers.push('weapon-grip-not-calibrated');
+          if(!faceMeshReady)readiness.blockers.push('source-face-mesh-missing');
+          if(!facialExpressionReady)readiness.blockers.push('source-facial-morph-targets-missing');
+          if(!retargetWarmupReady)readiness.blockers.push('retarget-animation-warmup-incomplete');
           window.__artyHeroReadinessReport=readiness;
           window.dispatchEvent(new CustomEvent('game-hero-readiness-updated',{detail:readiness}));
           return readiness;
