@@ -1939,6 +1939,7 @@ function Game() {
         const brow=accessory(new RoundedBoxGeometry(.052,.012,.012,4,.005),browMat,0,.72,'head');
         brow.position.set(side*.052,1.751,.119);brow.rotation.z=side*.08;
         faceParts[side<0?'leftEye':'rightEye']=eye;
+        faceParts[side<0?'leftBrow':'rightBrow']=brow;
       }
       const nose=accessory(new THREE.SphereGeometry(.018,16,12),0xb77f68,0,.58,'head');
       nose.scale.set(.72,1.18,.8);nose.position.set(0,1.681,.139);
@@ -1950,13 +1951,20 @@ function Game() {
           const amount=THREE.MathUtils.clamp(Number(weight)||0,0,1);
           const blink=name==='blink';
           for(const key of ['leftEye','rightEye']){
-            const eye=faceParts[key];if(eye)eye.scale.y=blink?Math.max(.08,.72*(1-amount*.92)):.72;
+            const eye=faceParts[key];if(eye)eye.scale.y=blink?Math.max(.035,.72*(1-amount*.96)):.72;
+          }
+          for(const key of ['leftBrow','rightBrow']){
+            const brow=faceParts[key];if(!brow)continue;
+            const side=key==='leftBrow'?-1:1;
+            brow.rotation.z=side*(.08+(name==='angry'?amount*.34:name==='surprised'?-amount*.22:0));
+            brow.position.y=1.751+(name==='surprised'?amount*.012:0);
           }
           if(faceParts.mouth){
-            faceParts.mouth.scale.y=name==='smile'?1+amount*1.5:name==='surprised'?1+amount*2:1;
-            faceParts.mouth.rotation.z=name==='smile'?0:0;
+            faceParts.mouth.scale.x=.052*(name==='smile'?1+amount*.35:1);
+            faceParts.mouth.scale.y=.009*(name==='smile'?1+amount*1.5:name==='surprised'?1+amount*3:1);
+            faceParts.mouth.rotation.z=0;
           }
-          return {ok:true,expression:name,weight:amount};
+          return {ok:true,expression:name,weight:amount,procedural:true};
         }
       };
       // Beard proxy removed: facial hair must be part of the authored head texture/mesh, not a floating sphere.
@@ -2067,13 +2075,15 @@ function Game() {
         const pattern=expressionPatterns[String(expression||'').toLowerCase()];
         if(!pattern)return {ok:false,reason:'unknown-expression',available:Object.keys(expressionPatterns)};
         let applied=0;
+        const amount=THREE.MathUtils.clamp(Number(intensity)||0,0,1);
         morphEntries.forEach(entry=>{
           if(pattern.test(entry.name)){
-            entry.weights[entry.index]=THREE.MathUtils.clamp(Number(intensity)||0,0,1);
+            entry.weights[entry.index]=amount;
             applied++;
           }
         });
-        return {ok:applied>0,expression,intensity:THREE.MathUtils.clamp(Number(intensity)||0,0,1),applied,availableMorphs:morphEntries.map(entry=>entry.name)};
+        const procedural=window.__artyHeroFace?.setExpression?.(String(expression).toLowerCase(),amount)||null;
+        return {ok:applied>0||!!procedural?.ok,expression,intensity:amount,applied,procedural,availableMorphs:morphEntries.map(entry=>entry.name)};
       };
       const resetHeroExpression=()=>{
         morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});
