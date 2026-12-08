@@ -3639,15 +3639,28 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     group.rotation.set(0,Math.PI,Math.PI/2);
     equippedWeaponVisual=group;
     group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
+    const publishAttachmentState=(visual,offhand)=>{
+      const state={
+        weapon:id,
+        style:activeFireStyle,
+        mainHand:hand?'right-hand-bone':'avatar-root-fallback',
+        offhand:offhand?'left-hand-bone':(activeFireStyle==='dual'?'left-hand-unavailable':'not-required'),
+        model:visual?.name||group.name,
+        timestamp:Date.now()
+      };
+      window.__artyWeaponAttachmentDiagnostics=state;
+      window.dispatchEvent(new CustomEvent('game-weapon-attachment-ready',{detail:state}));
+    };
     const attachDualVisual=visual=>{
-      // The placeholder is equipped immediately, then replaced asynchronously by the
-      // matching CC0 GLB. Remove its offhand clone before attaching the final visual,
-      // otherwise dual-wield mode leaves two pistols on the left hand.
+      // Remove the previous offhand before replacing the placeholder with the final GLB.
       if(equippedOffhandVisual){
         equippedOffhandVisual.parent?.remove(equippedOffhandVisual);
         equippedOffhandVisual=null;
       }
-      if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id))return;
+      if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id)){
+        publishAttachmentState(visual,null);
+        return;
+      }
       const left=resolveHandBone('left');
       if(left){
         equippedOffhandVisual=visual.clone(true);
@@ -3656,6 +3669,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         equippedOffhandVisual.position.set(0,0,0);
         equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);
       }
+      publishAttachmentState(visual,equippedOffhandVisual);
     };
     attachDualVisual(group);
     // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
