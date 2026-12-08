@@ -2073,7 +2073,7 @@ function Game() {
         window.__artyHeroAnimationReport={
           available:Object.keys(playerAnimation.actions),
           clips:clips.map(clip=>clip.name),
-          missing:['walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key])
+          missing:['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key]),\n          coverage:Object.fromEntries(['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),\n          clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones
         };
         window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
       }
