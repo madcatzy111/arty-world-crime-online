@@ -270,6 +270,7 @@ function Game() {
   const saveCurrentWardrobe=()=>{const result=window.__artyHeroWardrobe?.save?.(wardrobePresetName);if(result?.ok){refreshWardrobePresets();setNotice('บันทึก '+result.preset.name+' แล้ว');}else setNotice('ยังบันทึกชุดไม่ได้ กรุณารอโมเดลตัวละครโหลด');};
   const loadSavedWardrobe=name=>{const result=window.__artyHeroWardrobe?.load?.(name);if(result?.ok){changeProfile({avatarParts:result.preset.options||{}});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:result.preset.options||{}}));refreshWardrobePresets();setNotice('โหลดชุด '+name+' แล้ว');}else setNotice('ไม่พบชุดที่บันทึกไว้');};
   const deleteSavedWardrobe=name=>{if(window.__artyHeroWardrobe?.remove?.(name)){refreshWardrobePresets();setNotice('ลบชุด '+name+' แล้ว');}};
+  useEffect(()=>{if(panel==='wardrobe')refreshWardrobePresets();},[panel]);
   const [rainMode, setRainMode] = useState(false);
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
