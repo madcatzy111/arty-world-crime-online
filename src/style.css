@@ -1700,3 +1700,30 @@ transform:rotate(-9deg);opacity:.96}
 .pc-console-ui .district-map-viewport{position:relative;overflow:hidden;min-height:260px;max-height:58vh;border:1px solid #c19a5b55;background:#17251d;touch-action:none;cursor:grab;overscroll-behavior:contain}
 .pc-console-ui .district-map-viewport:active{cursor:grabbing}
 .pc-console-ui .district-map-viewport .district-plan-svg{width:100%;height:auto;max-height:none;transition:transform .12s ease-out;user-select:none;pointer-events:none}
+
+
+/* Vehicle fuel HUD — compact PC-era dashboard styling for the Three.js driving view. */
+.vehicle-fuel-hud{
+  position:fixed;right:max(84px,calc(env(safe-area-inset-right) + 84px));top:max(14px,env(safe-area-inset-top));
+  z-index:75;display:grid;grid-template-columns:auto auto;align-items:center;gap:3px 10px;
+  min-width:108px;padding:8px 11px;border:1px solid rgba(255,255,255,.2);border-radius:7px;
+  background:linear-gradient(180deg,rgba(13,19,24,.88),rgba(4,8,12,.78));color:#f3f5f6;
+  box-shadow:0 5px 18px rgba(0,0,0,.3);font:700 11px/1.1 system-ui,sans-serif;letter-spacing:.12em;
+  pointer-events:none;
+}
+.vehicle-fuel-hud span{color:#aebbc2;font-size:9px}
+.vehicle-fuel-hud b{text-align:right;font-size:14px;font-variant-numeric:tabular-nums}
+.vehicle-fuel-hud>i{grid-column:1/-1;height:5px;overflow:hidden;border-radius:8px;background:rgba(255,255,255,.16)}
+.vehicle-fuel-hud>i>em{display:block;height:100%;border-radius:8px;background:linear-gradient(90deg,#e45c38,#e9bd4c,#66c78a);transition:width .25s}
+.vehicle-fuel-hud small{grid-column:1/-1;color:#ffb35c;font-size:9px;letter-spacing:.08em}
+.fuel-refill-button{
+  position:fixed;right:max(84px,calc(env(safe-area-inset-right) + 84px));top:max(76px,calc(env(safe-area-inset-top) + 76px));
+  z-index:76;padding:9px 13px;border:1px solid rgba(255,218,125,.55);border-radius:7px;
+  background:linear-gradient(180deg,#a87527,#684515);color:#fff5db;font-weight:800;font-size:12px;
+  box-shadow:0 4px 14px rgba(0,0,0,.3)
+}
+.fuel-refill-button:disabled{opacity:.5}
+@media(max-width:700px){
+  .vehicle-fuel-hud{right:max(12px,env(safe-area-inset-right));top:max(12px,env(safe-area-inset-top));min-width:88px;padding:6px 8px}
+  .fuel-refill-button{right:max(12px,env(safe-area-inset-right));top:max(68px,calc(env(safe-area-inset-top) + 68px));}
+}
