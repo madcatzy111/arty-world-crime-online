@@ -1669,3 +1669,15 @@ transform:rotate(-9deg);opacity:.96}
 .gta-pause-fullscreen .panel-content,.gta-pause-fullscreen>.panel-grid{padding:clamp(10px,1.8vw,20px)!important}
 .gta-pause-fullscreen .info-card,.gta-pause-fullscreen .panel-grid button{border:1px solid #ffffff20!important;border-radius:7px!important;background:linear-gradient(145deg,#1b2a32,#111c23)!important;color:#e8eeee!important}
 .gta-pause-fullscreen .panel-grid button:active,.gta-pause-fullscreen .panel-grid button.selected{border-color:#c8b77a!important;background:linear-gradient(145deg,#314238,#1a2926)!important}
+
+
+/* Console-inspired close-up materials and combat controls */
+.action-zone.on-foot-action-zone .action-btn{width:clamp(42px,5.6vw,66px);height:clamp(44px,5.8vw,68px);font-size:21px;flex:0 0 auto}
+.gta-action-weapon-select{order:98;border-color:#d2c58e!important;background:linear-gradient(145deg,#65562b,#25241b)!important;box-shadow:0 5px 18px #000b,inset 0 1px 5px #ffffff24!important}
+.gta-action-weapon-select span{font-size:clamp(18px,2.2vw,25px)!important}.gta-action-weapon-select small{font-size:7px!important;letter-spacing:.5px}.gta-action-bag{order:99}
+.admin-weapon-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(112px,1fr));gap:9px;margin-top:12px}
+.admin-weapon-grid button{min-height:104px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;padding:9px;border:1px solid #ffffff22;border-radius:9px;background:linear-gradient(145deg,#1c2a31,#101920);color:#f2f5f3}
+.admin-weapon-grid button:active{border-color:#d5c184;background:linear-gradient(145deg,#394332,#17251f)}.admin-weapon-preview{width:100%;height:46px;display:grid;place-items:center;overflow:hidden}.admin-weapon-preview .weapon-glyph{max-width:92px;max-height:42px;object-fit:contain}
+.admin-weapon-grid button b{font-size:11px}.admin-weapon-grid button small{font-size:8px;letter-spacing:1px;color:#9eb5b5}
+@media(max-width:760px){.action-zone.on-foot-action-zone{gap:3px;max-width:82vw}.action-zone.on-foot-action-zone .action-btn{width:clamp(37px,8vw,48px);height:clamp(40px,8.8vw,52px);font-size:18px}.gta-action-weapon-select small,.gta-action-bag small{font-size:6px!important;letter-spacing:0}.admin-weapon-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(min-width:1100px){.action-zone.on-foot-action-zone .action-btn{width:62px;height:62px}}
