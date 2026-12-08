@@ -3754,7 +3754,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       root.userData.artyWeaponBuild={...build};
     };
-    attachDualVisual(group);\n    applyWeaponAttachmentMeshes(group,id);
+    attachDualVisual(group);
+    applyWeaponAttachmentMeshes(group,id);
     // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
     // remains a safe immediate fallback for unsupported variants such as Molotov/katana.
     const weaponAssetById={
