@@ -2317,9 +2317,11 @@ export function createFreshWorld(host) {
       const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
       const targetName=targetBones.get(normalizeBoneName(sourceBone));
       if(!targetName)continue;
-      // Keep locomotion in place; the game controller owns world-space translation and jumping.
-      if(property==='position'&&/hips|pelvis|root/i.test(targetName))continue;
-      const cloned=track.clone();cloned.name=targetName+'.'+property;tracks.push(cloned);
+      // Retarget local rotations only. Source translations can overwrite the target rig's
+      // different bone offsets, and source scales can squash the target mesh. The game
+      // controller owns world motion, while Tevy keeps its own bind-pose bone positions.
+      if(property!=='quaternion')continue;
+      const cloned=track.clone();cloned.name=targetName+'.quaternion';tracks.push(cloned);
     }
     if(tracks.length<6){
       console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
@@ -2393,7 +2395,7 @@ export function createFreshWorld(host) {
               const clip=retargetPlayerClip(sourceClip,gltf.root,avatar,key);
               if(!clip)continue;
               actions[key]=mixer.clipAction(clip);
-              libraryEntries.push({name:label,key,duration:sourceClip.duration});
+              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length});
             }
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
         }
@@ -2487,7 +2489,15 @@ export function createFreshWorld(host) {
       previousMixer?.stopAllAction();
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
-      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
+      window.__artyAnimationDiagnostics={
+        avatarFile:activePlayerAvatarFile,
+        retargetMode:'local-quaternion-only',
+        importedClipCount:libraryEntries.length,
+        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
+        availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
+        missingCoreActions:['idle','walk','run','jump','crouch','aim','drive'].filter(key=>!actions[key])
+      };
+      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
       console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
