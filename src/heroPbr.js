@@ -5,6 +5,38 @@ const fallbackCache = new Map();
 
 
 const fabricDetailCache = new Map();
+const skinDetailCache = new Map();
+
+function skinDetailTexture(kind, size, anisotropy) {
+  const key = kind + ':' + size;
+  if (skinDetailCache.has(key)) return skinDetailCache.get(key);
+  const canvas = document.createElement('canvas');
+  const resolution = Math.min(size, 1024);
+  canvas.width = canvas.height = resolution;
+  const ctx = canvas.getContext('2d', { alpha: false });
+  const image = ctx.createImageData(resolution, resolution);
+  // Fine, low-contrast pore breakup adds skin response without painting color
+  // over the authored albedo or creating a plastic/waxy appearance.
+  for (let y = 0; y < resolution; y++) {
+    for (let x = 0; x < resolution; x++) {
+      const i = (y * resolution + x) * 4;
+      const wave = Math.sin(x * .31 + Math.sin(y * .07) * 1.8) * Math.cos(y * .27) * 2.2
+        + Math.sin((x + y) * .83) * 1.1;
+      const pore = Math.sin(x * .091) * Math.cos(y * .103);
+      const value = kind === 'bump'
+        ? Math.max(0, Math.min(255, 128 + wave * 2.2 + pore * 2.4))
+        : Math.max(0, Math.min(255, 190 + wave * 2.1 + pore * 2.8));
+      image.data[i] = image.data[i + 1] = image.data[i + 2] = value;
+      image.data[i + 3] = 255;
+    }
+  }
+  ctx.putImageData(image, 0, 0);
+  const texture = configure(new THREE.CanvasTexture(canvas), kind === 'bump' ? 'roughness' : 'roughness', null, resolution, anisotropy);
+  texture.wrapS = texture.wrapT = THREE.RepeatWrapping;
+  texture.repeat.set(3, 3);
+  skinDetailCache.set(key, texture);
+  return texture;
+}
 
 function fabricDetailTexture(kind, size, anisotropy) {
   const key = kind + ':' + size;
@@ -161,14 +193,28 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
         normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size, anisotropy) : upgradeTexture(null, 'normal', size, anisotropy),
-        roughnessMap: source?.roughnessMap ? upgradeTexture(source.roughnessMap, 'roughness', size, anisotropy) : isFabric ? fabricDetailTexture('roughness', size, anisotropy) : upgradeTexture(null, 'roughness', size, anisotropy)
+        roughnessMap: source?.roughnessMap ? upgradeTexture(source.roughnessMap, 'roughness', size, anisotropy) : isFabric ? fabricDetailTexture('roughness', size, anisotropy) : isSkin ? skinDetailTexture('roughness', size, anisotropy) : upgradeTexture(null, 'roughness', size, anisotropy)
       };
       Object.assign(material, maps);
-      material.roughness = isMetal ? 0.3 : isSkin ? 0.72 : isFabric ? 0.88 : 0.82;
+      material.roughness = isMetal ? 0.3 : isSkin ? 0.76 : isFabric ? 0.88 : 0.82;
       material.metalness = isMetal ? 0.72 : Math.min(material.metalness || 0, 0.08);
-      if (material.normalScale) material.normalScale.set(isSkin ? 0.22 : isFabric ? 0.34 : 0.48, isSkin ? 0.22 : isFabric ? 0.34 : 0.48);
+      if (isSkin) {
+        material.bumpMap = skinDetailTexture('bump', size, anisotropy);
+        material.bumpScale = 0.012;
+        if ('clearcoat' in material) {
+          material.clearcoat = 0.035;
+          material.clearcoatRoughness = 0.62;
+        }
+        if ('sheen' in material) {
+          material.sheen = 0.12;
+          material.sheenRoughness = 0.82;
+          material.sheenColor?.set?.(0xb88775);
+        }
+      }
+      if (material.normalScale) material.normalScale.set(isSkin ? 0.16 : isFabric ? 0.34 : 0.48, isSkin ? 0.16 : isFabric ? 0.34 : 0.48);
       if (isFabric && 'clearcoat' in material) material.clearcoat = 0.04;
       if (isFabric) material.userData = { ...(material.userData || {}), artyProceduralFabric: true, artyFabricResolution: size };
+      if (isSkin) material.userData = { ...(material.userData || {}), artySkinMicrodetail: true, artySkinDetailResolution: Math.min(size, 1024) };
       material.envMapIntensity = mobile ? 0.72 : 1;
       material.needsUpdate = true;
       return material;
