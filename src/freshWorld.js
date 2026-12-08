@@ -2155,14 +2155,14 @@ export function createFreshWorld(host) {
   // joint with limits, impact impulses and a controlled recovery to the animation pose.
   let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0,ragdollFallDirection=1;
   // Procedural motorcycle pose for the actual player avatar skeleton.
-  let riderPoseBones=[],riderPoseActive=false;
+  let riderPoseBones=[],weaponPoseBones=[],riderPoseActive=false;
   const riderPoseEuler=new THREE.Euler(),riderPoseQuat=new THREE.Quaternion();
   const resetMotorcycleRiderPose=()=>{for(const item of riderPoseBones)item.node.quaternion.copy(item.base);riderPoseActive=false;};
   const applyMotorcycleRiderPose=()=>{if(!riderPoseActive)return;for(const item of riderPoseBones)item.node.quaternion.copy(item.base).multiply(riderPoseQuat.setFromEuler(riderPoseEuler.set(item.pose.x,item.pose.y,item.pose.z,'XYZ')));if(fallbackAvatarGroup.visible){avatarArms.forEach((arm,i)=>{arm.rotation.x=-.88;arm.rotation.z=i===0?-.08:.08;});avatarLegs.forEach((leg,i)=>{leg.rotation.x=-.82;leg.rotation.z=i===0?-.2:.2;});}};
   const ragdollRootVelocity=new THREE.Vector2(),ragdollRootRotation=new THREE.Vector2();
   const ragdollEuler=new THREE.Euler(),ragdollQuat=new THREE.Quaternion();
   function preparePlayerRagdoll(avatar){
-    ragdollBones=[];riderPoseBones=[];
+    ragdollBones=[];riderPoseBones=[];weaponPoseBones=[];
     avatar.traverse(node=>{
       if(node.isBone){
         const name=(node.name||'').toLowerCase(),side=/left|\.l\b|_l\b/.test(name)?-1:1;let pose=null;
@@ -2174,6 +2174,9 @@ export function createFreshWorld(host) {
         else if(/lower.?leg|calf|shin|leg.?lower/.test(name))pose={x:1.28,y:0,z:side*.06};
         else if(/foot|ankle/.test(name))pose={x:-.18,y:0,z:0};
         if(pose)riderPoseBones.push({node,base:node.quaternion.clone(),pose});
+      const isLeft=/left|\\.l\\b|_l\\b/.test(name);
+      const armSegment=/upper.?arm|armupper|shoulder|leftarm|rightarm/.test(name)&&!/forearm|lower/.test(name)?'upper':/forearm|lower.?arm|arm.?lower/.test(name)?'forearm':/hand|wrist/.test(name)?'hand':null;
+      if(armSegment)weaponPoseBones.push({node,base:node.quaternion.clone(),side:isLeft?'left':'right',segment:armSegment});
       }
       if(!node.isBone)return;
       const name=(node.name||'').toLowerCase();
@@ -2182,6 +2185,26 @@ export function createFreshWorld(host) {
       ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:isRoot?13:18,limit:isRoot?.62:1.05});
     });
   }
+  const updateRiggedWeaponPose=dt=>{
+    if(!activePlayerAvatar||!weaponPoseBones.length||ragdollActive||ragdollRecover>0)return;
+    const active=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload','draw'].includes(activePlayerActionName));
+    const dual=activeFireStyle==='dual';
+    const blend=active?(keys.ActionAim||activePlayerActionName==='aim'?1:.82):0;
+    const q=new THREE.Quaternion(),e=new THREE.Euler();
+    for(const item of weaponPoseBones){
+      let x=0,y=0,z=0;
+      if(active){
+        if(item.segment==='upper'){x=item.side==='right'?-0.88:-0.78;z=item.side==='right'?.22:-.2;}
+        else if(item.segment==='forearm'){x=item.side==='right'?-.76:-.66;z=item.side==='right'?.14:-.1;}
+        else{x=-.16;z=item.side==='right'?.04:-.04;}
+        if(dual&&item.side==='left'){x+=.08;z-=.04;}
+        if(!dual&&item.side==='left'&&item.segment==='upper'){x+=.28;z-=.18;}
+      }
+      q.setFromEuler(e.set(x*blend,y*blend,z*blend,'XYZ'));
+      const target=item.base.clone().multiply(q);
+      item.node.quaternion.slerp(target,1-Math.exp(-Math.max(0,dt)*13));
+    }
+  };
   function startPlayerRagdoll(impulseX=0,impulseZ=0,cause='damage'){
     if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
     autoWalkActive=false;
@@ -4635,7 +4658,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
         else setPlayerAction('idle');
       }
-      playerMixer.update(dt);
+      playerMixer.update(dt);\n      updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
