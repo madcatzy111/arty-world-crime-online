@@ -2174,7 +2174,7 @@ export function createFreshWorld(host) {
         else if(/lower.?leg|calf|shin|leg.?lower/.test(name))pose={x:1.28,y:0,z:side*.06};
         else if(/foot|ankle/.test(name))pose={x:-.18,y:0,z:0};
         if(pose)riderPoseBones.push({node,base:node.quaternion.clone(),pose});
-      const isLeft=/left|\\.l\\b|_l\\b/.test(name);
+      const isLeft=/left|\.l\b|_l\b/.test(name);
       const armSegment=/upper.?arm|armupper|shoulder|leftarm|rightarm/.test(name)&&!/forearm|lower/.test(name)?'upper':/forearm|lower.?arm|arm.?lower/.test(name)?'forearm':/hand|wrist/.test(name)?'hand':null;
       if(armSegment)weaponPoseBones.push({node,base:node.quaternion.clone(),side:isLeft?'left':'right',segment:armSegment});
       }
