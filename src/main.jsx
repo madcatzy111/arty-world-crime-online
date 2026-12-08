@@ -1710,7 +1710,7 @@ function Game() {
       const aliases=[
         ['walkCrouched',/^walk.?crouch/],['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
-        ['dodge',/dodge|roll/],['getup',/get.?up|stand.?up/],
+        ['dodge',/dodge|roll/],['getup',/get.?up|rise.?from.?ground/],
         ['pickup',/pick.?up|pickup/],['sitDown',/sit.?down/],['standUp',/stand.?up/],['talk',/talk|speaking/],['dance',/dance|dancing/],['interact',/interact/],['block',/block|guard/],['swordAttack',/sword.?slash|sword.?attack/],['death',/death|die|dead/],
         ['draw',/draw|weapon.?draw|unholster|equip/],['aim',/aim|target|holding.?weapon/],['fire',/fire|shoot|attack.?range/],
         ['reload',/reload|magazine/],['holster',/holster|weapon.?store|unequip/],['hit',/hit|hurt|damage|flinch|stagger|react/],['melee',/punch|melee|kick|combat|attack.?melee/],
