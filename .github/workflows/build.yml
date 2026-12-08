@@ -354,7 +354,7 @@ jobs:
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
         run: node scripts/validate-arty-avatar.mjs
-      - name: Validate rigged Tevy hero UV and PBR texture readiness
+      - name: Validate staged Sam hero UV and PBR texture readiness
         working-directory: source
         run: node scripts/validate-arty-hero-hd.mjs
       - name: Verify bundled 3D model files
