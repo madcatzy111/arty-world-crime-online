@@ -180,41 +180,63 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
   root.traverse((node) => {
     if (!node.isMesh || !node.material) return;
     const originals = Array.isArray(node.material) ? node.material : [node.material];
-    const label = (node.name + ' ' + originals.map((m) => m?.name || '').join(' ')).toLowerCase();
+    const nodeLabel = String(node.name || '').toLowerCase();
+    const materialLabel = originals.map((m) => m?.name || '').join(' ').toLowerCase();
+    const label = nodeLabel + ' ' + materialLabel;
     const isMetal = /metal|chrome|gold|watch|chain|ring|buckle/.test(label);
-    const isSkin = /skin|face|body|head|hand|arm|leg/.test(label);
+    const isHair = /hair|brow|eyebrow|lash|beard|mustache/.test(label);
+    const isEye = /eye|iris|pupil|cornea/.test(label);
+    const isSkin = !isHair && !isEye && (/skin|face|body|hand|arm|leg|neck/.test(materialLabel) || /skin|face|head|hand|arm|leg|neck/.test(nodeLabel));
     const isFabric = /jacket|coat|shirt|tee|pant|trouser|jean|hoodie|sleeve|cloth|fabric/.test(label);
+    const isLeather = /leather|boot|shoe|belt|glove/.test(label);
     node.material = originals.map((source) => {
       if (source?.map) sourceBaseMaps++;
       if (source?.normalMap) sourceNormalMaps++;
       if (!source?.roughnessMap) generatedRoughnessMaps++;
       upgradedMaterials++;
-      const material = source ? source.clone() : new THREE.MeshStandardMaterial();
+      const physicalSurface = isSkin || isHair || isEye || isLeather;
+      const material = physicalSurface
+        ? new THREE.MeshPhysicalMaterial().copy(source || new THREE.MeshStandardMaterial())
+        : source ? source.clone() : new THREE.MeshStandardMaterial();
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
         normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size, anisotropy) : upgradeTexture(null, 'normal', size, anisotropy),
         roughnessMap: source?.roughnessMap ? upgradeTexture(source.roughnessMap, 'roughness', size, anisotropy) : isFabric ? fabricDetailTexture('roughness', size, anisotropy) : isSkin ? skinDetailTexture('roughness', size, anisotropy) : upgradeTexture(null, 'roughness', size, anisotropy)
       };
       Object.assign(material, maps);
-      material.roughness = isMetal ? 0.3 : isSkin ? 0.76 : isFabric ? 0.88 : 0.82;
+      material.roughness = isMetal ? 0.3 : isSkin ? 0.76 : isEye ? 0.2 : isHair ? 0.56 : isLeather ? 0.64 : isFabric ? 0.88 : 0.82;
       material.metalness = isMetal ? 0.72 : Math.min(material.metalness || 0, 0.08);
       if (isSkin) {
         material.bumpMap = skinDetailTexture('bump', size, anisotropy);
         material.bumpScale = 0.012;
-        if ('clearcoat' in material) {
-          material.clearcoat = 0.035;
-          material.clearcoatRoughness = 0.62;
-        }
-        if ('sheen' in material) {
-          material.sheen = 0.12;
-          material.sheenRoughness = 0.82;
-          material.sheenColor?.set?.(0xb88775);
-        }
+        material.clearcoat = 0.035;
+        material.clearcoatRoughness = 0.62;
+        material.sheen = 0.12;
+        material.sheenRoughness = 0.82;
+        material.sheenColor.set(0xb88775);
+      }
+      if (isHair) {
+        material.clearcoat = 0.16;
+        material.clearcoatRoughness = 0.48;
+        material.sheen = 0.24;
+        material.sheenRoughness = 0.56;
+        material.sheenColor.set(0x6ca99e);
+      }
+      if (isEye) {
+        material.clearcoat = 0.72;
+        material.clearcoatRoughness = 0.12;
+        material.envMapIntensity = mobile ? 0.9 : 1.2;
+      }
+      if (isLeather) {
+        material.clearcoat = 0.22;
+        material.clearcoatRoughness = 0.48;
       }
       if (material.normalScale) material.normalScale.set(isSkin ? 0.16 : isFabric ? 0.34 : 0.48, isSkin ? 0.16 : isFabric ? 0.34 : 0.48);
       if (isFabric && 'clearcoat' in material) material.clearcoat = 0.04;
       if (isFabric) material.userData = { ...(material.userData || {}), artyProceduralFabric: true, artyFabricResolution: size };
       if (isSkin) material.userData = { ...(material.userData || {}), artySkinMicrodetail: true, artySkinDetailResolution: Math.min(size, 1024) };
+      if (isHair) material.userData = { ...(material.userData || {}), artyHairPhysicalSurface: true };
+      if (isEye) material.userData = { ...(material.userData || {}), artyEyeClearcoat: true };
       material.envMapIntensity = mobile ? 0.72 : 1;
       material.needsUpdate = true;
       return material;
