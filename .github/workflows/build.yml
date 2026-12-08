@@ -244,6 +244,9 @@ jobs:
       - name: Build
         working-directory: source
         run: npm run build
+      - name: Validate Arty Bentley humanoid GLB rig and HD readiness
+        working-directory: source
+        run: node scripts/validate-arty-avatar.mjs
       - name: Verify bundled 3D model files
         working-directory: source
         run: |
