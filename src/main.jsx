@@ -1748,7 +1748,7 @@ function Game() {
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
       const action=match?.[0]||raw;
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance'];
+      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
