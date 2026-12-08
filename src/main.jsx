@@ -2042,6 +2042,23 @@ function Game() {
           :pattern?bones.find(b=>pattern.test(b.name)):null;
         if(bone){bone.attach(mesh);heroLookAttached.push(mesh);}
       });
+      // Publish face-rig attachment diagnostics so facial detail alignment can
+      // be checked against the imported head bone without guessing new offsets.
+      const headBone=bones.find(b=>/head/i.test(b.name))||null;
+      const faceAccessoryReport={headBone:headBone?.name||null,parts:{},attachedCount:0,unattached:[]};
+      Object.entries(faceParts).forEach(([part,mesh])=>{
+        mesh.updateMatrixWorld(true);
+        const worldPosition=mesh.getWorldPosition(new THREE.Vector3());
+        const localToHead=headBone?headBone.worldToLocal(worldPosition.clone()):null;
+        const round=v=>({x:+v.x.toFixed(4),y:+v.y.toFixed(4),z:+v.z.toFixed(4)});
+        const attachedToHead=!!headBone&&mesh.parent===headBone;
+        faceAccessoryReport.parts[part]={attachedToHead,parentBone:mesh.parent?.name||null,
+          worldPosition:round(worldPosition),headLocalPosition:localToHead?round(localToHead):null};
+        if(attachedToHead)faceAccessoryReport.attachedCount++;
+        else faceAccessoryReport.unattached.push(part);
+      });
+      faceAccessoryReport.ready=!!headBone&&faceAccessoryReport.attachedCount===Object.keys(faceParts).length;
+      window.__artyHeroFaceRigReport=faceAccessoryReport;
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
