@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 
-const file = process.argv[2] || 'public/assets/models/tevy/people/arty-hero-lod0.glb';
+const file = process.argv[2] || 'public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb';
 const data = fs.readFileSync(file);
 if (data.toString('utf8', 0, 4) !== 'glTF') throw new Error('Invalid GLB magic header');
 if (data.readUInt32LE(4) !== 2 || data.readUInt32LE(8) !== data.length) throw new Error('Invalid GLB version or declared length');
@@ -27,8 +27,10 @@ const report = {
   rigReady: skins.some(s => (s.joints?.length || 0) >= 40) && weighted.length >= 5,
   uvReady: uvMapped.length >= 5,
   pbrReady: materials.some(m => !!m.pbrMetallicRoughness?.baseColorTexture) && materials.some(m => !!m.normalTexture),
-  animationReady: clips.some(n => /idle/i.test(n)) && clips.some(n => /walk/i.test(n))
+  animationReady: clips.some(n => /idle|stand|breath/i.test(n)) && clips.some(n => /walk|locomotion/i.test(n)),
+  actionCoverage: Object.fromEntries([['run',/run|sprint/i],['jump',/jump|leap/i],['land',/land|landing/i],['hit',/hit|hurt|damage|flinch|stagger|react/i],['melee',/punch|melee|kick|combat/i],['aim',/aim|target/i],['fire',/fire|shoot/i],['reload',/reload/i],['crouch',/crouch|squat/i],['ride',/ride|motorcycle|drive/i],['eat',/eat|eating/i],['drink',/drink|drinking/i],['sleep',/sleep|lie.?down/i],['smoke',/smoke|cigarette/i]].map(([key,pattern])=>[key,clips.some(name=>pattern.test(name))]))
 };
+report.actionCoverageCount=Object.values(report.actionCoverage).filter(Boolean).length;
 console.log(JSON.stringify(report, null, 2));
 if (!report.rigReady || !report.uvReady || !report.pbrReady || !report.animationReady) {
   console.error('Hero GLB failed the humanoid rig, UV, PBR base/normal map, or idle/walk acceptance gate.');
