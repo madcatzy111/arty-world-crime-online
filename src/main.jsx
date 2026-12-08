@@ -229,7 +229,7 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='d
       <circle r="25" fill="#35d9ff" fillOpacity=".24" stroke="#b7f5ff" strokeWidth="2"/>
       <path d="M0 -25L15 16L0 9L-15 16Z" fill="#f7fbff" stroke="#087b9d" strokeWidth="4"/>
     </g>
-  </svg></div></div>;
+  </svg></div>;
 }
 function WeaponGlyph({type='pistol',weaponId=''}){
   const previewMap={colt:'pistol.png',glock17:'pistol.png',eagle:'pistol.png',revolver38:'revolver.png',uzi:'uzi.png',mini_uzi:'uzi-long.png',mp5:'submachinegun.png',ak47:'assault-rifle-a.png',m4a1:'assault-rifle-b.png',m16:'assault-rifle-a.png',shotgun:'shotgun.png',combat_shotgun:'combat-shotgun.png',sniper:'sniper-rifle.png',rpg:'rocket-launcher.png',grenade:'grenade.png',flashbang:'flashbang.png',knife:'knife.png',minigun:'machinegun.png'};
