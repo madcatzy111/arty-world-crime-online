@@ -156,6 +156,39 @@ jobs:
           print(f"Verified {len(files)} CC0 humanoid GLB assets")
           print("Animation clips: "+", ".join(p.stem for p in files))
           PY
+      - name: Download and validate CC0 Sam humanoid locomotion candidate
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/innerscene"
+          mkdir -p "$root"
+          file="$root/sam-locomotion.glb"
+          curl -fL --retry 4 --retry-delay 3 "https://www.innerscene.com/api/library/locomotion-collection-sam-3d-person-animated-dc23800f/download" -o "$file"
+          test "$(stat -c%s "$file")" -ge 15000000
+          python3 - "$file" <<'PY'
+          import json, struct, sys
+          from pathlib import Path
+          p=Path(sys.argv[1]); b=p.read_bytes()
+          if b[:4] != b"glTF": raise SystemExit("Candidate is not a GLB")
+          version, total=struct.unpack_from("<II",b,4)
+          if version != 2 or total != len(b): raise SystemExit("Invalid GLB header/length")
+          n, kind=struct.unpack_from("<I4s",b,12)
+          if kind != b"JSON": raise SystemExit("Missing GLB JSON chunk")
+          g=json.loads(b[20:20+n].decode("utf-8").rstrip("\\x00 "))
+          prim=[p.get("attributes",{}) for m in g.get("meshes",[]) for p in m.get("primitives",[])]
+          skins=g.get("skins",[]); anim=[a.get("name","") for a in g.get("animations",[])]
+          weighted=sum("JOINTS_0" in a and "WEIGHTS_0" in a for a in prim)
+          joints=max((len(s.get("joints",[])) for s in skins), default=0)
+          if not weighted or joints < 20: raise SystemExit(f"Not a usable skinned humanoid: weighted={weighted}, joints={joints}")
+          if len(anim) < 5: raise SystemExit(f"Expected locomotion clips; found {anim}")
+          if not any("idle" in x.lower() for x in anim): raise SystemExit(f"Missing idle clip: {anim}")
+          if not any("walk" in x.lower() for x in anim): raise SystemExit(f"Missing walk clip: {anim}")
+          print(json.dumps({"file":str(p),"bytes":len(b),"meshes":len(g.get("meshes",[])),"materials":len(g.get("materials",[])),"skins":len(skins),"maxJoints":joints,"weightedPrimitives":weighted,"uvPrimitives":sum("TEXCOORD_0" in a for a in prim),"animations":anim},indent=2))
+          PY
+          cat > "$root/ASSET-SOURCES.txt" <<'EOF'
+          Innerscene - Locomotion collection, Sam 3D Person, Animated
+          https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
+          License: CC0 1.0. This is a validated candidate asset only; it is not yet assigned to the player runtime.
+          EOF
       - name: Download realistic Mint CC0 hero models with embedded PBR textures
         run: |
           set -euo pipefail
