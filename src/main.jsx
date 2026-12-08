@@ -2428,7 +2428,7 @@ function Game() {
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
           const readiness={
             modelReady:rigReady,
-            pbrReady:!!heroPbrReport.pbr?.ready,
+            pbrReady:Number(heroPbrReport.upgradedMaterials)>0&&Number(heroPbrReport.resolution)>0,
             basicAnimationsReady,
             combatAnimationsReady,
             rightHandFound:!!weapons.rightHand,
