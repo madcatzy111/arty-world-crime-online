@@ -2332,7 +2332,8 @@ export function createFreshWorld(host) {
       actions.jump=findAction([/jump/i]);
       actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
       actions.batSwing=findAction([/baseball.*swing/i,/bat.*swing/i,/swing.*bat/i,/club.*swing/i]);
-      actions.cover=findAction([/cover.*idle/i,/block/i,/guard/i,/defend/i]);
+      actions.cover=findAction([/cover.*idle/i,/idle.*cover/i,/block/i,/guard/i,/defend/i]);
+      actions.coverWalk=findAction([/cover.*walk/i,/walk.*cover/i,/cover.*move/i,/move.*cover/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
@@ -4236,11 +4237,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if(punchCooldown>0&&activePlayerActionName==='punch'){}
+        else if((punchCooldown>0&&/^(punch|punchBoxing|batSwing)$/.test(activePlayerActionName))||(kickCooldown>0&&/^(kick|taekwondoKick)$/.test(activePlayerActionName))){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
         else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
         else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
-        else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
+        else if(isCovering)setPlayerAction(isCoverWalking?(playerActions.coverWalk?'coverWalk':'walk'):'cover');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
         else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
@@ -4252,6 +4253,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
+      if(activePlayerActionName==='coverWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.0,0.62,1.0);
     }
     // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
     // until a custom weighted version of this exact hero is exported with a skeleton.
