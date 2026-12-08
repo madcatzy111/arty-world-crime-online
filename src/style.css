@@ -1655,3 +1655,11 @@ transform:rotate(-9deg);opacity:.96}
 .pc-console-ui .wardrobe-preview-controls small{color:#9eabb5;font-size:10px;line-height:1.5}
 .pc-console-ui .wardrobe-preview-buttons{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}
 .pc-console-ui .wardrobe-preview-buttons button{min-width:0;padding:9px 5px;border:1px solid #c19a5b77;border-radius:3px;background:linear-gradient(145deg,#3b3020,#111820);color:#f4e6cb;font-size:10px}
+
+.pc-console-ui .wardrobe-body-shape{display:grid;gap:10px;padding:13px;border:1px solid #8c9da744;background:linear-gradient(145deg,#18232c,#0a1016);border-radius:4px}
+.pc-console-ui .wardrobe-body-shape>b{color:#e8d4b0;font-size:12px;letter-spacing:.7px}
+.pc-console-ui .wardrobe-body-shape>small,.pc-console-ui .wardrobe-shape-row small{color:#98a7b2;font-size:10px}
+.pc-console-ui .wardrobe-shape-row{display:grid;grid-template-columns:95px minmax(60px,1fr) 110px;align-items:center;gap:8px;color:#d8e0e5;font-size:11px}
+.pc-console-ui .wardrobe-shape-row input{width:100%;accent-color:#c6a36a}
+.pc-console-ui .wardrobe-shape-row input:disabled{opacity:.25}
+@media(max-width:520px){.pc-console-ui .wardrobe-shape-row{grid-template-columns:78px minmax(55px,1fr);}.pc-console-ui .wardrobe-shape-row small{grid-column:2}}
