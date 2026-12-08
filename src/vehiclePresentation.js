@@ -35,7 +35,7 @@ export function addVehicleContactShadow(root, { length = 4, width = 2, opacity =
     previous.material?.dispose();
   }
   const shadow = new THREE.Mesh(
-    new THREE.PlaneGeometry(Math.max(0.45, width * 1.3), Math.max(0.7, length * 1.22)),
+    new THREE.PlaneGeometry(Math.max(0.45, width * 1.3) / (Math.abs(root.scale.x) || 1), Math.max(0.7, length * 1.22) / (Math.abs(root.scale.z) || 1)),
     new THREE.MeshBasicMaterial({
       map: getContactShadowTexture(),
       color: 0x111820,
