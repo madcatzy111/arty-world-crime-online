@@ -2487,8 +2487,11 @@ function Game() {
             faceMeshReady,
             facialExpressionReady,
             retargetWarmupStatus:warmup.status,
+            retargetWarmupTotal:warmup.total||0,
             retargetWarmupLoaded:warmup.loaded?.length||0,
             retargetWarmupFailed:warmup.failed?.length||0,
+            retargetWarmupPercent:warmup.total?Math.round(((warmup.loaded?.length||0)/warmup.total)*100):0,
+            retargetWarmupMissing:(warmup.failed||[]).map(item=>({action:item.action,reason:item.reason})),
             retargetWarmupReady,
             rightHandFound:!!weapons.rightHand,
             leftHandFound:!!weapons.leftHand,
@@ -2521,7 +2524,7 @@ function Game() {
         // Warm the core missing movement/combat clips after the hero rig is
         // attached. Sequential loading avoids a burst of large GLB requests,
         // especially on Android; each clip is retarget-validated before use.
-        const coreRetargetWarmup=['jump','land','hit','melee','crouch','sit','carry','walkCrouched','dodge','getup','climb','pickup','sitDown','standUp','talk','interact'];
+        const coreRetargetWarmup=['jump','land','hit','melee','crouch','sit','carry','walkCrouched','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
         window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[],required:coreRetargetWarmup.slice()};
         const warmCoreRetargets=async()=>{
           const report=window.__artyHeroRetargetWarmup;
