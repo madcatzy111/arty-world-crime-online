@@ -2492,6 +2492,37 @@ function Game() {
         window.addEventListener('game-hero-weapon-assets-ready',updateHeroReadiness);
         window.addEventListener('game-hero-weapon-selection-diagnostic',updateHeroReadiness);
         updateHeroReadiness();
+        // Warm the core missing movement/combat clips after the hero rig is
+        // attached. Sequential loading avoids a burst of large GLB requests,
+        // especially on Android; each clip is retarget-validated before use.
+        const coreRetargetWarmup=['jump','land','hit','melee','crouch','sit','carry','walkCrouched','dodge','getup'];
+        window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[]};
+        const warmCoreRetargets=async()=>{
+          const report=window.__artyHeroRetargetWarmup;
+          report.status='loading';
+          for(const action of coreRetargetWarmup){
+            try{
+              const ready=await ensureRetargetedHeroAction(action);
+              if(ready)report.loaded.push(action);
+              else report.failed.push({action,reason:'retarget-not-available'});
+            }catch(error){
+              report.failed.push({action,reason:String(error?.message||error)});
+            }
+            report.completed=report.loaded.length+report.failed.length;
+            report.progress=report.completed/report.total;
+            window.__artyHeroCheckReadiness?.();
+            window.dispatchEvent(new CustomEvent('game-hero-retarget-warmup-progress',{detail:{...report}}));
+            // Yield between downloads so gameplay and city assets retain priority.
+            await new Promise(resolve=>setTimeout(resolve,140));
+          }
+          report.status=report.failed.length?'completed-with-gaps':'completed';
+          window.dispatchEvent(new CustomEvent('game-hero-retarget-warmup-ready',{detail:{...report}}));
+        };
+        setTimeout(()=>{warmCoreRetargets().catch(error=>{
+          window.__artyHeroRetargetWarmup.status='failed';
+          window.__artyHeroRetargetWarmup.error=String(error?.message||error);
+          window.dispatchEvent(new CustomEvent('game-hero-retarget-warmup-ready',{detail:{...window.__artyHeroRetargetWarmup}}));
+        });},1100);
       }
       // Hide only after the validated skinned model is attached.
       player.children.forEach(child=>{if(child!==heroModel&&child.name!=='ArtyVehicleContactShadow')child.visible=false;});
