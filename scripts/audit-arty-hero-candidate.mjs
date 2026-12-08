@@ -3,7 +3,9 @@ import fs from 'node:fs';
 
 const args = process.argv.slice(2);
 const geometryOnly = args.includes('--geometry-only');
-const file = args.find(value => !value.startsWith('--')) || 'public/assets/models/innerscene/sam-locomotion.glb';
+const outputIndex = args.indexOf('--output');
+const outputFile = outputIndex >= 0 ? args[outputIndex + 1] : null;
+const file = args.find((value, index) => !value.startsWith('--') && index !== outputIndex + 1) || 'public/assets/models/innerscene/sam-locomotion.glb';
 const data = fs.readFileSync(file);
 if (data.toString('utf8', 0, 4) !== 'glTF') throw new Error('Invalid GLB magic header');
 if (data.readUInt32LE(4) !== 2 || data.readUInt32LE(8) !== data.length) throw new Error('Invalid GLB version or declared length');
@@ -75,7 +77,12 @@ const report = {
   geometryOnly,
   decision: 'Audit inventory only. This report does not prove anatomy, hierarchy compatibility, skin deformation, animation quality, or runtime readiness.'
 };
-console.log(JSON.stringify(report, null, 2));
+const serialized = JSON.stringify(report, null, 2) + '\\n';
+console.log(serialized);
+if (outputFile) {
+  fs.mkdirSync(outputFile.split('/').slice(0, -1).join('/') || '.', { recursive: true });
+  fs.writeFileSync(outputFile, serialized);
+}
 if (!geometryOnly && (!skins.some(skin => (skin.joints?.length || 0) >= 20) || !report.weightedPrimitives)) {
   console.error('Candidate is not a weighted humanoid GLB.');
   process.exitCode = 1;
