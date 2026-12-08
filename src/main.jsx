@@ -1704,9 +1704,11 @@ function Game() {
       next.fadeIn(.2).play();playerAnimation.active?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
       return diagnostic;
     };
+    let heroActionRequestId=0;
     const playHeroAction=(key,once=true)=>{
       const raw=String(key||'').toLowerCase().trim();
       if(!raw)return {ok:false,requested:key||'',reason:'empty-action'};
+      const requestId=++heroActionRequestId;
       const aliases=[
         ['walkCrouched',/^walk.?crouch/],['idle',/idle|stand|breath|relax/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
@@ -1730,12 +1732,14 @@ function Game() {
       if(!result.ok&&heroRetargetClipNames[action]){
         result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
-          if(!ok)return;
+          if(!ok||requestId!==heroActionRequestId)return;
+          // Do not let a slow, on-demand retarget override a newer player input.
           switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
-          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted'};
+          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted',requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
         }).catch(error=>{
-          window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error)};
+          if(requestId!==heroActionRequestId)return;
+          window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error),requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:window.__artyHeroLastActionResult}));
         });
       }
