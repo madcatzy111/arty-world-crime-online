@@ -643,8 +643,9 @@ function Game() {
     const detectedGraphicsTier = memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced');
     const graphicsProfiles = {
       low: {pixelRatio: mobileQuality ? 0.72 : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? 0.98 : 1.35, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
-      high: {pixelRatio: mobileQuality ? 1.15 : 1.8, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+      balanced: {pixelRatio: mobileQuality ? 0.98 : 1.5, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      // Desktop High uses sharper native-resolution rendering; adaptive pacing lowers it only when frame time requires it.
+      high: {pixelRatio: mobileQuality ? 1.15 : 1.85, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
     let activeGraphicsTier = 'balanced';
     const applyGraphicsMode = mode => {
@@ -1900,6 +1901,10 @@ function Game() {
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
+      // Slightly broader, more substantial PC-proportioned hero silhouette.
+      // Keep the skeleton and animation clips intact by scaling the model root only.
+      model.scale.set(model.scale.x*1.10,model.scale.y*1.06,model.scale.z*1.10);
+      model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       const morphEntries=[];
       model.traverse(node=>{
@@ -2559,10 +2564,10 @@ function Game() {
         p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.62:.32):0);
         p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
       });
-      cameraTarget.set(player.position.x,drivingRef.current?1.65:1.12,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:6.25, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      cameraTarget.set(player.position.x,drivingRef.current?1.7:1.18,player.position.z);
+      const distance=builderTopDown?builderCameraHeight:5.72, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw+.38;
-      const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+1.55+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
+      const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+1.42+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
       const lookTarget=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget;
       if(debug3d){
