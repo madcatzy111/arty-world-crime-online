@@ -1833,3 +1833,46 @@ transform:rotate(-9deg);opacity:.96}
  .weapon-radial-slot{border-radius:12px!important}
  .gta-pause-fullscreen{border-radius:12px!important}
 }
+
+
+/* Touch controls sit directly above the minimap; grid items must remain in flow. */
+.minimap-steering-controls{
+  display:grid!important;
+  grid-template-columns:repeat(5,42px);
+  grid-template-rows:34px 34px;
+  align-items:center;
+  justify-items:center;
+  gap:5px!important;
+  width:max-content;
+  pointer-events:auto;
+}
+.minimap-steering-controls .dir-btn{
+  position:relative!important;
+  inset:auto!important;
+  transform:none;
+  width:42px!important;
+  height:34px!important;
+  min-height:34px!important;
+}
+.minimap-steering-controls .dir-btn:active{transform:scale(.94)!important}
+.minimap-steering-controls .vehicle-forward{grid-column:3;grid-row:1}
+.minimap-steering-controls .vehicle-left{grid-column:2;grid-row:2}
+.minimap-steering-controls .vehicle-brake{grid-column:3;grid-row:2}
+.minimap-steering-controls .vehicle-right{grid-column:4;grid-row:2}
+.minimap-steering-controls .vehicle-reverse{grid-column:5;grid-row:2}
+.minimap-steering-controls .player-turn-left{grid-column:2;grid-row:1}
+.minimap-steering-controls .player-turn-right{grid-column:4;grid-row:1}
+@media(max-width:760px){
+ .minimap-steering-controls{grid-template-columns:repeat(5,38px);grid-template-rows:38px 38px;gap:4px!important}
+ .minimap-steering-controls .dir-btn{width:38px!important;height:38px!important;min-height:38px!important}
+}
+@media(orientation:portrait){
+ .minimap-steering-controls{grid-template-columns:repeat(3,38px);grid-template-rows:38px 38px 38px}
+ .minimap-steering-controls .vehicle-forward{grid-column:2;grid-row:1}
+ .minimap-steering-controls .vehicle-left{grid-column:1;grid-row:2}
+ .minimap-steering-controls .vehicle-brake{grid-column:2;grid-row:2}
+ .minimap-steering-controls .vehicle-right{grid-column:3;grid-row:2}
+ .minimap-steering-controls .vehicle-reverse{grid-column:2;grid-row:3}
+ .minimap-steering-controls .player-turn-left{grid-column:1;grid-row:2}
+ .minimap-steering-controls .player-turn-right{grid-column:3;grid-row:2}
+}
