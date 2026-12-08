@@ -1904,9 +1904,28 @@ function Game() {
         bind('draw',/draw.?weapon|unholster/i);bind('aim',/aim|target/i);bind('fire',/fire|shoot/i);
         bind('reload',/reload/i);bind('holster',/holster|weapon.?store/i);bind('melee',/punch|melee|kick|combat/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
-        mixer.addEventListener('finished',event=>{if(event.action===playerAnimation.active){playerAnimation.oneShot=false;playerAnimation.active=null;}});
+        mixer.addEventListener('finished',event=>{
+          if(event.action!==playerAnimation.active)return;
+          playerAnimation.oneShot=false;
+          playerAnimation.active=null;
+          // One-shot actions (jump, draw, reload, melee) must not leave the
+          // character frozen in their final pose. Blend back to idle smoothly.
+          const idle=playerAnimation.actions.idle;
+          if(idle){
+            idle.reset();idle.enabled=true;idle.setLoop(THREE.LoopRepeat,Infinity);
+            idle.clampWhenFinished=false;idle.fadeIn(.16).play();
+            playerAnimation.active=idle;
+          }
+          window.dispatchEvent(new CustomEvent('game-hero-action-finished',{detail:{action:event.action?.getClip?.()?.name||'unknown'}}));
+        });
         Object.values(playerAnimation.actions).forEach(action=>action.enabled=true);
         switchPlayerAnimation('idle',{force:true});
+        window.__artyHeroAnimationReport={
+          available:Object.keys(playerAnimation.actions),
+          clips:clips.map(clip=>clip.name),
+          missing:['run','ride','crouch','draw','aim','fire','reload','holster','melee'].filter(key=>!playerAnimation.actions[key])
+        };
+        window.dispatchEvent(new CustomEvent('game-hero-animation-ready',{detail:window.__artyHeroAnimationReport}));
       }
       // Hide only after the validated skinned model is attached.
       player.children.forEach(child=>{if(child!==heroModel&&child.name!=='ArtyVehicleContactShadow')child.visible=false;});
