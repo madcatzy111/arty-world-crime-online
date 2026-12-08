@@ -1766,7 +1766,7 @@ function Game() {
       heroLookAttached.forEach(o=>{o.parent?.remove(o);o.geometry?.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m?.dispose?.());});heroLookAttached=[];
       if(heroLookGroup){heroModel.remove(heroLookGroup);heroLookGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
       heroLookGroup=new THREE.Group();heroLookGroup.name='ArtyHeroModularAccessories';heroModel.add(heroLookGroup);
-      const accessory=(geometry,color,metalness=0,roughness=.55,slot='root')=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness}));mesh.name='ArtyAccessory_'+slot;mesh.userData.heroBoneSlot=slot;mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
+      const accessory=(geometry,color,metalness=0,roughness=.55,slot='root')=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshPhysicalMaterial({color,metalness,roughness,clearcoat:metalness>.55?.68:.12,clearcoatRoughness:.22}));mesh.name='ArtyAccessory_'+slot;mesh.userData.heroBoneSlot=slot;mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
       // Coordinates are fitted to the 1.84 m hero rig; all pieces follow the
       // animated character root and can be toggled independently in wardrobe.
       if(heroLookOptions.hair!=='none'){
@@ -1825,6 +1825,12 @@ function Game() {
       }
       detailLine([[-.19,1.43,.12],[-.1,1.46,.145],[0,1.45,.15],[.1,1.46,.145],[.19,1.43,.12]],.012,0xd7b96c,'chain',.78,.24);
       detailLine([[0,1.34,.155],[0,1.2,.17],[0,1.08,.16]],.008,0xb7c0c4,'backpack',.55,.3);
+      // Tailored jacket front: zipper teeth line, lapel edges and cuff stitching.
+      detailLine([[0,1.38,.17],[0,1.28,.19],[0,1.16,.18],[0,1.04,.15]],.006,0x9da6aa,'backpack',.62,.32);
+      for(const side of [-1,1]){
+        detailLine([[side*.035,1.38,.16],[side*.095,1.31,.18],[side*.14,1.22,.17]],.009,0x3b4249,'backpack',.12,.68);
+        detailLine([[side*.22,1.03,.11],[side*.28,1.01,.12],[side*.32,.99,.1]],.006,0x777f85,'watch',.28,.62);
+      }
       for(const side of [-1,1]){
         detailLine([[side*.18,1.31,.13],[side*.22,1.24,.15],[side*.25,1.15,.14]],.012,0x4a5055,'backpack',.18,.7);
         detailLine([[side*.31,.99,.06],[side*.34,.95,.08],[side*.36,.91,.07]],.012,0xd3ad58,'watch',.84,.22);
@@ -1897,6 +1903,7 @@ function Game() {
     const replaceTrafficModels=(kind,gltf,length,width)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
         const model=prepareModel(gltf.scene,{length,width});
+        model.name='ArtyTraffic_'+kind;
         enhanceVehicleMaterials(model,{mobile:mobileQuality});
         addVehicleContactShadow(model,{length,width,opacity:mobileQuality?.32:.52});
         item.mesh.clear();item.mesh.add(model);
@@ -1996,7 +2003,7 @@ function Game() {
       });
     });
     loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
-      const model=prepareModel(gltf.scene,{length:2.25});
+      const model=prepareModel(gltf.scene,{length:2.25,width:.92});
       motorcycle.clear();enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(model);
