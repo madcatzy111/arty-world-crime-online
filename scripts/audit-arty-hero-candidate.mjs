@@ -77,7 +77,7 @@ const report = {
   geometryOnly,
   decision: 'Audit inventory only. This report does not prove anatomy, hierarchy compatibility, skin deformation, animation quality, or runtime readiness.'
 };
-const serialized = JSON.stringify(report, null, 2) + '\\n';
+const serialized = JSON.stringify(report, null, 2) + '\n';
 console.log(serialized);
 if (outputFile) {
   fs.mkdirSync(outputFile.split('/').slice(0, -1).join('/') || '.', { recursive: true });
