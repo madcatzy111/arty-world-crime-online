@@ -324,7 +324,7 @@ jobs:
         run: |
           # Re-resolve platform-specific optional binaries on the Linux runner.
           # npm can omit Rollup's native optional package when reusing a stale lockfile.
-          rm -f package-lock.json
+          rm -rf node_modules package-lock.json
           npm install --include=optional --no-audit --no-fund
           node -e "import('rollup').then(() => console.log('Rollup native platform package loaded'))"
       - name: Build
