@@ -3513,8 +3513,10 @@ export function createFreshWorld(host) {
     if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
   };
 let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0,weaponVisualToken=0;
-  const artyWeaponMastery=window.__artyWeaponMastery||(window.__artyWeaponMastery={reload:0,handling:0,accuracy:0,oneHand:0,twoHand:0,stability:0,weaponXP:{}});
-  const artyWeaponBuilds=window.__artyWeaponBuilds||(window.__artyWeaponBuilds={});
+  const artyWeaponSaved=(()=>{try{return JSON.parse(localStorage.getItem('arty-world-weapon-progress-v1')||'{}')||{};}catch{return {};}})();
+  const artyWeaponMastery=window.__artyWeaponMastery||(window.__artyWeaponMastery={reload:0,handling:0,accuracy:0,oneHand:0,twoHand:0,stability:0,weaponXP:{},...(artyWeaponSaved.mastery||{})});
+  const artyWeaponBuilds=window.__artyWeaponBuilds||(window.__artyWeaponBuilds=artyWeaponSaved.builds||{});
+  const saveArtyWeaponProgress=()=>{try{localStorage.setItem('arty-world-weapon-progress-v1',JSON.stringify({mastery:artyWeaponMastery,builds:artyWeaponBuilds}));}catch(error){console.warn('[ArtyWorld] Weapon progress could not be saved:',error);}};
   const artyWeaponStats=id=>{
     const build=artyWeaponBuilds[id]||{},mastery=Number(artyWeaponMastery.weaponXP?.[id]||0);
     const skill=(key)=>THREE.MathUtils.clamp(Number(artyWeaponMastery[key]||0)/100,0,1);
@@ -3532,10 +3534,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};
     artyWeaponMastery.weaponXP[id]=Math.min(10000,Number(artyWeaponMastery.weaponXP[id]||0)+1);
     const gain=kind==='reload'?'reload':kind==='draw'?'handling':kind==='fire'?'accuracy':null;
-    if(gain)artyWeaponMastery[gain]=THREE.MathUtils.clamp(Number(artyWeaponMastery[gain]||0)+.015,0,100);
-    if(kind==='fire'&&activeFireStyle==='dual')artyWeaponMastery.oneHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.oneHand||0)+.008,0,100);
-    if(kind==='fire'&&activeFireStyle!=='dual')artyWeaponMastery.twoHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.twoHand||0)+.008,0,100);
-    if(kind==='fire')artyWeaponMastery.stability=THREE.MathUtils.clamp(Number(artyWeaponMastery.stability||0)+.006,0,100);
+    if(gain)artyWeaponMastery[gain]=THREE.MathUtils.clamp(Number(artyWeaponMastery[gain]||0)+(gain==='reload'?.28:gain==='handling'?.22:.2),0,100);
+    if(kind==='fire'&&activeFireStyle==='dual')artyWeaponMastery.oneHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.oneHand||0)+.16,0,100);
+    if(kind==='fire'&&activeFireStyle!=='dual')artyWeaponMastery.twoHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.twoHand||0)+.16,0,100);
+    if(kind==='fire')artyWeaponMastery.stability=THREE.MathUtils.clamp(Number(artyWeaponMastery.stability||0)+.12,0,100);\n    saveArtyWeaponProgress();
   };
   const publishWeaponProgress=(id,kind)=>{
     const state=artyWeaponStats(id);
@@ -3548,14 +3550,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const prior=artyWeaponBuilds[id]||{};
     artyWeaponBuilds[id]={...prior,...d.upgrades,scope:d.upgrades?.scope??prior.scope,optic:d.upgrades?.optic??prior.optic,grip:d.upgrades?.grip??prior.grip,barrel:d.upgrades?.barrel??prior.barrel,stock:d.upgrades?.stock??prior.stock,magazine:d.upgrades?.magazine??prior.magazine};
     if(id===activeWeaponId)equipWeaponVisual(id);
-    publishWeaponProgress(id,'customization');
+    saveArtyWeaponProgress();publishWeaponProgress(id,'customization');
   };
   const onWeaponMastery=e=>{
     const d=e.detail||{},key=String(d.skill||''),allowed=['reload','handling','accuracy','oneHand','twoHand','stability'];
     if(!allowed.includes(key))return;
     artyWeaponMastery[key]=THREE.MathUtils.clamp(Number(d.value??(artyWeaponMastery[key]||0)),0,100);
     if(d.weapon){artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};artyWeaponMastery.weaponXP[d.weapon]=Math.max(0,Number(d.xp??(artyWeaponMastery.weaponXP[d.weapon]||0)));}
-    publishWeaponProgress(activeWeaponId,'mastery');
+    saveArtyWeaponProgress();publishWeaponProgress(activeWeaponId,'mastery');
   };
   window.addEventListener('game-weapon-customize',onWeaponCustomization);
   window.addEventListener('game-weapon-mastery',onWeaponMastery);
