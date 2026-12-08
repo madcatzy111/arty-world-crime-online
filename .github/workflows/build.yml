@@ -241,6 +241,14 @@ jobs:
           print(json.dumps({"file":str(path),"bytes":len(data),"joints":joints,"weightedPrimitives":weighted,"uvPrimitives":uv,"baseColorMaterials":base,"normalMaterials":normal,"animations":clips},indent=2))
           PY
           cp "$root/arty-bentley-hd-source.glb" "$root/arty-hero-lod0.glb"
+          # Publish the validated rigged/PBR hero to the exact URL requested by the
+          # runtime loader. Previously this 15MB+ source was validated but never used:
+          # the game still loaded the small legacy character GLB from this path.
+          mkdir -p source/public/assets/models/characters
+          cp "$root/arty-hero-lod0.glb" "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb"
+          test "$(stat -c%s "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb")" -ge 15000000
+          test "$(od -An -tx1 -N4 "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" | tr -d ' \\n')" = "676c5466"
+          echo "Active Arty Bentley runtime model wired: $(stat -c%s "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb") bytes"
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Innerscene - Locomotion collection, Sam 3D Person, Animated
           https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
@@ -291,6 +299,8 @@ jobs:
             test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
           done
           test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
+          test "$(stat -c%s dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb)" -ge 15000000
+          test "$(od -An -tx1 -N4 dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb | tr -d ' \\n')" = "676c5466"
           test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
