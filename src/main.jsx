@@ -3063,9 +3063,9 @@ function Game() {
       const timeNode=document.getElementById('world-clock');
       if(timeNode&&frame%12===0){const hh=Math.floor(gameHours),mm=Math.floor((gameHours-hh)*60);timeNode.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
-      const keys=input.current;
+      const keys=input.current;if(!drivingRef.current){if(keys.left)yaw-=dt*1.9;if(keys.right)yaw+=dt*1.9;}
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
-      const side=(keys.right?1:0)-(keys.left?1:0)+touch.current.x; // Positive input consistently means right for touch, keyboard and vehicle steering.
+      const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)):touch.current.x; // Right is positive for vehicle steering; on foot the analog pad strafes.
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
@@ -3349,7 +3349,7 @@ renderer.render(scene,camera);
         </div>
       </div>}
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
-        {driving?<><button className="action-btn brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)}>▼<small>BRAKE</small></button><button className="action-btn reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)}>R<small>REV</small></button><button className="action-btn throttle" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></button></>:<>
+        {driving?<><button className="action-btn interact" onClick={toggleVehicle}>E<small>EXIT</small></>:<>
           <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>
           <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
