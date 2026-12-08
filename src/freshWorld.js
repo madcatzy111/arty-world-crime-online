@@ -34,10 +34,10 @@ export function createFreshWorld(host) {
   });
   // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.0),
-    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.5,
+    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.25),
+    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.65,
     low:mobile?0.72:1.0,
-    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.65
+    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.8
   };
   let activeGraphicsMode=window.__artyGraphicsMode||'high';
   const getGraphicsPixelRatio=()=>graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high;
@@ -114,7 +114,7 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : 3072, mobile ? (mobilePerformanceTier?512:1536) : 3072);
+  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : activeGraphicsMode==='high'?4096:2048, mobile ? (mobilePerformanceTier?512:1536) : activeGraphicsMode==='high'?4096:2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -1967,7 +1967,7 @@ export function createFreshWorld(host) {
   const artyHeroPbrTextureCache=new Map();
   const createArtyHeroPbrTextures=(profile)=>{
     if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
-    const size=mobile?512:1024;
+    const size=mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?2048:1024);
     const palette={skin:'#bd866a',fabric:'#171b20',hair:'#56d9d0',gold:'#c99b3c',eye:'#293b49',light:'#d8d7cf'};
     const base=document.createElement('canvas');base.width=base.height=size;
     const ctx=base.getContext('2d',{willReadFrequently:true});
@@ -4510,7 +4510,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     renderer.setPixelRatio(getGraphicsPixelRatio());
     renderer.shadowMap.enabled=activeGraphicsMode!=='low'&&(!mobile||(!mobilePerformanceTier&&activeGraphicsMode==='high'));
     sun.castShadow=renderer.shadowMap.enabled;
-    const shadowSize=mobile?(mobilePerformanceTier?512:1536):activeGraphicsMode==='high'?3072:activeGraphicsMode==='balanced'?2048:1024;
+    const shadowSize=mobile?(mobilePerformanceTier?512:1536):activeGraphicsMode==='high'?4096:activeGraphicsMode==='balanced'?2048:1024;
     sun.shadow.mapSize.set(shadowSize,shadowSize);
     renderer.shadowMap.needsUpdate=true;
     resize();
