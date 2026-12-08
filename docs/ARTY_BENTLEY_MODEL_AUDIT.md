@@ -38,3 +38,16 @@ A true HD replacement must be authored as a new sculpted humanoid GLB with:
 5. Dedicated, tested clips for idle, walk, run, jump takeoff/air/land, crouch, punch, kick, guard/cover, baseball-bat swing, aim, and motorcycle riding.
 
 Run `node scripts/validate-arty-avatar.mjs` to audit the current GLB. The script deliberately distinguishes runtime-rig readiness from HD texture readiness.
+
+
+## CC0 Sam locomotion candidate — compatibility audit (2026-12-08)
+
+The build workflow successfully downloaded and validated the Innerscene Sam locomotion GLB:
+
+- 21,872,144 bytes; 12 meshes; 13 materials; one skin with 56 joints.
+- 14 weighted primitives; 10 primitives expose UV coordinates.
+- Seven clips: `Idle_Standing`, `Walk_Relaxed`, `Walk_Brisk`, `Jog`, `Run`, `Walk_Carry`, and `Sit_Stand`.
+- The report-only name comparison found 41 normalized joint-name matches between Sam (56 joints) and the Tevy player base (55 joints).
+
+**Decision: do not retarget or replace the player yet.** A name overlap is only an initial signal; it does not verify parent hierarchy, bind/rest pose, bone orientation, scale, root-motion conventions, or deformation. Those checks and a visual in-engine retarget test are still required. The Sam file remains a CI-downloaded candidate and is not assigned to the player runtime.
+
