@@ -2207,6 +2207,8 @@ function Game() {
           clips:clips.map(clip=>clip.name),clipDiagnostics,
           missing:['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].filter(key=>!playerAnimation.actions[key]),
           coverage:Object.fromEntries(['idle','walk','run','jump','land','ride','crouch','draw','aim','fire','reload','holster','hit','melee','zippo','smoke','drink','eat','sit','sleep','swim','climb'].map(key=>[key,!!playerAnimation.actions[key]])),
+          retargetable:Object.fromEntries(Object.entries(heroRetargetClipNames).map(([key,clip])=>[key,{clip,available:true}])),
+          retargeted:Object.fromEntries(Object.entries(window.__artyHeroRetargetReport||{}).map(([key,value])=>[key,value])),
           clipCount:clips.length,riggedMeshCount:heroPbrReport.rig.skinnedMeshes,skeletonBoneCount:heroPbrReport.rig.skeletonBones,
           boneHierarchy,rigRoleCandidates,ridePoseSupport,
           unresolvedTrackCount:clipDiagnostics.reduce((sum,clip)=>sum+clip.unresolvedTargets.length,0)
