@@ -3973,8 +3973,28 @@ try{
         <button className={panel==='graphics'?'active':''} onClick={()=>setPanel('graphics')}>SETTINGS</button>
         <button className={panel==='main'?'active':''} onClick={()=>setPanel('main')}>GAME</button>
         <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
+        <button className={panel==='builder'?'active':''} onClick={()=>setPanel('builder')}>🏗 CITY BUILDER</button>
         <button className={panel==='admin-weapons'?'active':''} onClick={()=>setPanel('admin-weapons')}>🔫 WEAPON SPAWNER</button>
       </nav>
+      {panel==='builder' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>ARTY ENGINE • CITY SOURCE EDITOR</b><p>โหมดมุมมองด้านบน • เลือกสินทรัพย์แล้วคลิกตำแหน่งในฉากเพื่อวาง ลากวัตถุเพื่อย้าย และใช้เครื่องมือด้านล่างเพื่อหมุน/ปรับขนาด/บันทึกผังเมือง</p><span className="connection-state">● EDIT MODE • {builderSelection?.label||'ยังไม่ได้เลือกวัตถุ'}</span></div>
+        <div className="city-builder-toolbar">
+          <button onClick={()=>{setBuilderTopDown(v=>{const next=!v;window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:next}}));return next;});}}>{builderTopDown?'มุมมอง 3D':'มุมมองผังเมือง 2D'}</button>
+          <button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-zoom',{detail:{delta:-18}}))}>＋ ซูมเข้า</button>
+          <button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-zoom',{detail:{delta:18}}))}>－ ซูมออก</button>
+          <button onClick={()=>window.dispatchEvent(new Event('game-builder-reset-view'))}>จัดมุมมองใหม่</button>
+        </div>
+        <div className="city-builder-categories">{[{id:'all',label:'ทั้งหมด'},{id:'road',label:'ถนน/ทางเท้า'},{id:'shop',label:'ร้านค้า/บ้าน'},{id:'service',label:'บริการเมือง'},{id:'street',label:'ของริมถนน'},{id:'light',label:'ป้าย/ไฟ'},{id:'bridge',label:'สะพาน'},{id:'green',label:'สวน/ต้นไม้'},{id:'water',label:'น้ำ/คลอง'}].map(c=><button key={c.id} className={builderCategory===c.id?'active':''} onClick={()=>setBuilderCategory(c.id)}>{c.label}</button>)}</div>
+        <div className="city-builder-assets">{[
+          ['road','ถนนเมือง','road'],['sidewalk','ฟุตบาท','road'],['crosswalk','ทางม้าลาย','road'],['speedbump','ลูกระนาด','road'],['bridge','สะพานข้ามคลอง','bridge'],['overpass','สะพานลอย','bridge'],['elevatedRoad','สะพานทางด่วน','bridge'],['tollbooth','ด่านเก็บเงินทางด่วน','service'],
+          ['shop','ร้านค้าชุมชน','shop'],['townhouse','ตึกแถวไทย','shop'],['house','บ้านพักอาศัย','shop'],['restaurant','ร้านอาหาร','shop'],['seven','7-ELEVEN','shop'],['bigc','BIG C','shop'],['lotus','Lotus’s','shop'],['freshmarket','ตลาดสด','shop'],['snooker','โต๊ะสนุ๊กเกอร์','shop'],
+          ['hospital','โรงพยาบาล','service'],['police','สถานีตำรวจ','service'],['school','โรงเรียน','service'],['gasstation','ปั๊มน้ำมัน','service'],['autoshop','อู่ซ่อมรถ','service'],['busStop','ที่รอรถเมล์','street'],['foodcart','รถพ่วงขายของ','street'],['marketKiosk','ซุ้มตลาดสด','street'],['tuktuk','รถตุ๊กตุ๊กไทย','street'],['japanesePickup','รถกระบะเล็กญี่ปุ่น','street'],
+          ['payphone','ตู้โทรศัพท์','street'],['extinguisher','ตู้ดับเพลิง','street'],['postbox','ตู้ไปรษณีย์','street'],['atm','ตู้ ATM','street'],['jobBoard','ป้ายรับสมัครงาน','street'],['highwaySign','ป้ายทางหลวง','light'],['soiSign','ป้ายบอกซอย','light'],['trafficLight','ไฟจราจร','light'],['billboard','ป้ายโฆษณา','light'],['lcd','จอ LCD ห้าง','light'],['streetlight','ไฟถนน','light'],
+          ['park','สวนสาธารณะ','green'],['tree','ต้นไม้','green'],['shrub','พุ่มไม้','green'],['grass','แปลงหญ้า','green'],['canal','คลอง/แหล่งน้ำ','water'],['water','บ่อน้ำ','water'],['pool','สระว่ายน้ำ','water']
+        ].filter(item=>builderCategory==='all'||item[2]===builderCategory).map(([type,label])=><button key={type} className={builderType===type?'active':''} onClick={()=>{setBuilderType(type);window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));}}><b>{label}</b><small>{type.toUpperCase()}</small></button>)}</div>
+        <div className="city-builder-transform"><b>เครื่องมือวัตถุ</b><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate90'}}))}>หมุน 90°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:.1}}))}>ขยาย</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:-.1}}))}>ย่อ</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'duplicate'}}))}>ทำสำเนา</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'delete'}}))}>ลบวัตถุ</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-export'))}>ส่งออกผังเมือง JSON</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'save'}}))}>บันทึก</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-clear'))}>ล้างวัตถุที่สร้างเอง</button></div>
+        <small>คำแนะนำ: เลือกชิ้นส่วนจากคลัง แล้วคลิก/ลากบนฉากเพื่อวาง • ใช้ล้อเมาส์หรือปุ่มซูม • การบันทึกผังเมืองเก็บไว้ในอุปกรณ์นี้</small>
+      </div>}
       {panel==='stats' && <div className="panel-content gta-stats-panel">
         <div className="stats-profile-banner"><div className="stats-avatar">AW</div><div><small>CHARACTER STATUS</small><h3>{profile.characterName||'Arty Citizen'}</h3><span>LEVEL {profile.level||1} • {profile.job||'อิสระ'}</span></div><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>
         <div className="stats-bars-grid">
