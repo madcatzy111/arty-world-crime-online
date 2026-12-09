@@ -3010,9 +3010,21 @@ export function createFreshWorld(host) {
     else if(type==='market'){for(const px of [-2,2])for(const pz of [-1.2,1.2])pole(px,1.55,pz,3.1);b(4.6,.14,3,mat(0xe0b34e,.72),0,3.15,0);b(4.1,.1,2.6,mat(0x8d3c37,.74),0,1.45,0);makeCitySign(0,2.55,1.48,3.8,.62,'ตลาดสด • FRESH MARKET','#a13e32','#fff','OPEN DAILY');}
     else if(type==='toll'){b(5,.32,3.4,mat(0x7d8583,.8),0,.16,0);b(2.5,2.6,2.2,cityPropWhite,-1.45,1.3,0);b(2.1,1.15,.08,cityPropGlass,-1.45,1.7,1.14);pole(1.5,2.1,-.2,4.2);b(5,.12,.16,mat(0xf2e9d6,.62),4,3.9,-.2);b(3.6,.16,.18,mat(0xe4c04c,.58),3.9,3.9,-.2);}
     else if(type==='lamp'){pole(0,4.5,0,9);b(1.55,.12,.14,cityPropMetal,.68,8.7,0);const bulb=new THREE.Mesh(new THREE.BoxGeometry(.58,.18,.32),new THREE.MeshStandardMaterial({color:0xffc36b,emissive:0xff9c35,emissiveIntensity:1.2}));bulb.position.set(1.25,8.58,0);g.add(bulb);}
+    else if(type==='tuktuk'||type==='jpickup'){
+      const body=type==='tuktuk'?mat(0x248b72,.48):mat(0xd9d7cc,.52),glass=cityPropGlass;
+      b(type==='tuktuk'?1.55:1.85,.72,type==='tuktuk'?2.55:3.7,body,0,.88,0);
+      b(type==='tuktuk'?1.42:.1,.68,.1,glass,0,1.45,-.65);
+      if(type==='tuktuk'){b(1.65,.12,2.7,mat(0x27383b,.7),0,1.78,0);b(1.42,.55,.1,glass,0,1.38,.95);}
+      else{b(1.7,.72,1.35,body,0,1.62,-.9);b(1.68,.62,1.05,mat(0x7c8582,.78),0,1.55,1.3);}
+      for(const px of [-.72,.72])for(const pz of (type==='tuktuk'?[-.8,.8]:[-1.35,1.35])){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.12,8,16),mat(0x1b1d1f,.98));wheel.rotation.y=Math.PI/2;wheel.position.set(px,.36,pz);g.add(wheel);}
+    }else if(type==='bicycle'){
+      const rubber=mat(0x191d20,.98),frame=mat(0x286e8d,.48,{metalness:.3});
+      for(const pz of [-.92,.92]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.48,pz);g.add(wheel);}
+      b(.08,.08,1.65,frame,0,.86,0);b(.08,.72,.08,frame,0,.82,-.42);b(.08,.08,.62,frame,0,1.16,.18);b(.08,.08,.42,cityPropMetal,0,1.36,-.3);b(.62,.08,.08,cityPropDark,0,1.43,-.3);b(.55,.09,.12,cityPropDark,0,1.03,.1);
+    }
     g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);cityPropRoots.push(g);if(g.userData.worldSolid)registerWorldSolid(g);return g;
   }
-  const cityPropPlacements=[['payphone',-176,278,Math.PI/2],['payphone',426,278,-Math.PI/2],['extinguisher',-170,278,0],['extinguisher',430,278,0],['mailbox',-82,178,Math.PI/2],['mailbox',82,478,-Math.PI/2],['atm',225,278,Math.PI/2],['atm',-405,578,-Math.PI/2],['bus',-465,278,Math.PI/2],['bus',465,478,-Math.PI/2],['billboard',-440,-95,0],['lcd',390,345,0],['direction',-770,-92,Math.PI/2],['direction',740,735,-Math.PI/2],['traffic',-255,-100,Math.PI/2],['traffic',255,-56,-Math.PI/2],['market',-465,578,Math.PI/2],['market',465,578,-Math.PI/2],['toll',-820,-320,Math.PI/2],['soi',-65,92,0],['soi',65,392,Math.PI],['lamp',-185,192,0],['lamp',185,392,Math.PI],['lamp',-465,392,0],['lamp',465,192,Math.PI]];
+  const cityPropPlacements=[['payphone',-176,278,Math.PI/2],['payphone',426,278,-Math.PI/2],['extinguisher',-170,278,0],['extinguisher',430,278,0],['mailbox',-82,178,Math.PI/2],['mailbox',82,478,-Math.PI/2],['atm',225,278,Math.PI/2],['atm',-405,578,-Math.PI/2],['bus',-465,278,Math.PI/2],['bus',465,478,-Math.PI/2],['billboard',-440,-95,0],['lcd',390,345,0],['direction',-770,-92,Math.PI/2],['direction',740,735,-Math.PI/2],['traffic',-255,-100,Math.PI/2],['traffic',255,-56,-Math.PI/2],['market',-465,578,Math.PI/2],['market',465,578,-Math.PI/2],['toll',-820,-320,Math.PI/2],['soi',-65,92,0],['soi',65,392,Math.PI],['lamp',-185,192,0],['lamp',185,392,Math.PI],['lamp',-465,392,0],['lamp',465,192,Math.PI],['tuktuk',642.5,366,Math.PI/2],['jpickup',-480,278,Math.PI/2],['bicycle',-70,278,Math.PI/2],['bicycle',70,478,-Math.PI/2]];
   for(const args of cityPropPlacements)makeCityProp(...args);
   // Give the small corner shops in residential rows real street-facing shopfronts.
   for(const p of housePlots){
