@@ -3352,7 +3352,7 @@ function Game() {
       // Touch input is implemented with pointer capture; no third-party runtime dependency or remote script is injected.
       const turnInput=drivingRef.current?0:THREE.MathUtils.clamp(touch.current.x,-1,1);
       if(!drivingRef.current){if(keys.left)yaw-=dt*1.9;if(keys.right)yaw+=dt*1.9;if(Math.abs(turnInput)>.06)yaw+=turnInput*dt*2.35;player.rotation.y=yaw;}
-      const forward=(keys.forward?1:0)-(keys.back?1:0)+touch.current.y+(Math.abs(turnInput)>.16?.82:0);
+      const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
       const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)+touch.current.x):0;
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
