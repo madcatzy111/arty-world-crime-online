@@ -46,28 +46,8 @@ const CATALOG = {
   foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
   school:{label:'โรงเรียน',w:24,d:30,h:13,kind:'service'},
   carwash:{label:'ศูนย์ล้างรถ',w:28,d:22,h:8,kind:'service'},
-  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'},
-  payphone:{label:'ตู้โทรศัพท์สาธารณะ',w:1.2,d:1,h:2.4,kind:'street'},
-  extinguisher:{label:'ตู้ถังดับเพลิง',w:.9,d:.8,h:1.6,kind:'street'},
-  billboard:{label:'ป้ายโฆษณาขนาดใหญ่',w:12,d:1,h:7,kind:'light'},
-  lcd:{label:'จอ LCD ห้างสรรพสินค้า',w:8,d:1,h:5,kind:'light'},
-  highwaySign:{label:'ป้ายบอกทางหลวง',w:12,d:1,h:6,kind:'road'},
-  soiSign:{label:'ป้ายบอกซอย',w:3,d:1,h:3,kind:'road'},
-  trafficLight:{label:'ไฟจราจร',w:1.2,d:1,h:5,kind:'light'},
-  crosswalk:{label:'ทางม้าลาย',w:12,d:8,h:.05,kind:'road'},
-  busStop:{label:'ป้ายและศาลารอรถเมล์',w:8,d:4,h:3.6,kind:'street'},
-  postbox:{label:'ตู้ไปรษณีย์',w:1,d:1,h:1.8,kind:'street'},
-  jobBoard:{label:'ป้ายรับสมัครงาน',w:3,d:1,h:2.6,kind:'street'},
-  snooker:{label:'โต๊ะสนุ๊กเกอร์',w:3.2,d:1.8,h:.9,kind:'shop'},
-  tollbooth:{label:'ด่านเก็บเงินทางด่วน',w:8,d:6,h:5,kind:'service'},
-  overpass:{label:'สะพานลอยข้ามถนน',w:22,d:5,h:6,kind:'bridge'},
-  elevatedRoad:{label:'สะพานทางด่วนยกระดับ',w:30,d:12,h:8,kind:'bridge'},
-  tuktuk:{label:'รถตุ๊กตุ๊กไทย',w:2.1,d:3.4,h:2.2,kind:'street'},
-  bicycle:{label:'รถจักรยาน',w:1.2,d:2.2,h:1.6,kind:'street'},
-  japanesePickup:{label:'รถกระบะเล็กญี่ปุ่น',w:2.1,d:4.1,h:1.9,kind:'street'},
-  house:{label:'บ้านพักอาศัยไทย',w:12,d:10,h:7,kind:'home'},
-  construction:{label:'ไซต์งานก่อสร้าง',w:22,d:18,h:8,kind:'factory'},
-  marketKiosk:{label:'ซุ้มขายของตลาดสด',w:5,d:4,h:3.5,kind:'market'}
+  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'}
+};
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
 
@@ -485,33 +465,14 @@ function makeAsset(type,ghost=false){
       box(group,def.w*.48,.12,.18,metal,0,def.h+.12,-def.d*.38);
     }
   }
-  if(type==='payphone'||type==='extinguisher'||type==='postbox'||type==='jobBoard'||type==='highwaySign'||type==='soiSign'||type==='trafficLight'||type==='billboard'||type==='lcd'||type==='busStop'||type==='tollbooth'||type==='snooker'||type==='crosswalk'||type==='overpass'||type==='elevatedRoad'||type==='tuktuk'||type==='japanesePickup'||type==='bicycle'||type==='construction'||type==='marketKiosk'){
-    const steel=mat(0x56646a,.52,.58),red=mat(0xc9322c,.48),blue=mat(0x175b82,.5),green=mat(0x1d6849,.5),glassProp=mat(0x8fc6d1,.2,.12),yellow=mat(0xe5bd45,.55),rubber=mat(0x202326,.96);
-    const post=(x,y,z,h)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,h,8),steel);m.position.set(x,y,z);group.add(m);};
-    if(type==='payphone'){box(group,1,2.15,.45,green,0,1.08,0);box(group,.78,.82,.07,glassProp,0,1.48,.25);box(group,1.08,.14,.62,green,0,2.22,0);}
-    if(type==='extinguisher'){box(group,.8,1.4,.42,red,0,.7,0);box(group,.35,.18,.22,steel,0,1.48,0);}
-    if(type==='postbox'){post(0,.85,0,1.7);box(group,.9,.8,.65,blue,0,1.65,0);box(group,.55,.06,.04,rubber,0,1.82,.34);}
-    if(type==='jobBoard'){post(-1.2,1.2,0,2.4);post(1.2,1.2,0,2.4);box(group,2.8,1.6,.18,mat(0xf0e4c9,.9),0,2.2,0);box(group,2.35,.1,.06,red,0,2.75,.12);}
-    if(type==='highwaySign'||type==='soiSign'||type==='billboard'||type==='lcd'){post(-def.w*.35,def.h/2,0,def.h);post(def.w*.35,def.h/2,0,def.h);box(group,def.w,def.h*.58,.25,type==='soiSign'?green:blue,0,def.h*.72,0);box(group,def.w*.84,def.h*.38,.035,glassProp,0,def.h*.72,.15);}
-    if(type==='trafficLight'){post(0,2.3,0,4.6);box(group,.82,2.25,.45,rubber,0,3.35,0);for(let i=0;i<3;i++){const c=[0xd72d2d,0xe4b43b,0x35a65a][i],m=new THREE.Mesh(new THREE.CircleGeometry(.2,16),new THREE.MeshBasicMaterial({color:c}));m.position.set(0,4.05-i*.68,.24);group.add(m);}}
-    if(type==='busStop'){for(const x of [-3.2,3.2])post(x,1.65,0,3.3);box(group,7,.18,3.2,blue,0,3.35,0);box(group,6.3,1.45,.08,glassProp,0,2.2,-1.35);box(group,6.2,.14,.7,steel,0,1.25,-.4);}
-    if(type==='tollbooth'){box(group,4.2,3.4,4,wall,0,1.7,0);box(group,3.1,1.2,.1,glassProp,0,2.35,2.05);post(4,2.1,-.4,4.2);box(group,5,.16,.2,yellow,4,4.1,-.4);}
-    if(type==='snooker'){box(group,3.1,.25,1.7,mat(0x17633f,.35),0,.78,0);for(const x of [-1.45,1.45])for(const z of [-.75,.75])box(group,.12,.75,.12,steel,x,.37,z);}
-    if(type==='crosswalk'){box(group,def.w,.035,def.d,mat(0x30383d,.98),0,.02,0);for(let x=-def.w/2+.7;x<def.w/2;x+=1.6)box(group,.85,.045,def.d*.82,mat(0xf1eee5,.82),x,.05,0);}
-    if(type==='overpass'||type==='elevatedRoad'){box(group,def.w,.55,def.d,mat(0x626d70,.86),0,def.h,0);for(const x of [-def.w*.42,def.w*.42]){box(group,.4,1.2,def.d,steel,x,def.h+.85,0);for(let z=-def.d/2;z<=def.d/2;z+=2.5)box(group,.12,.9,.12,steel,x,def.h+.7,z);}for(const x of [-def.w*.35,def.w*.35])for(const z of [-def.d*.35,def.d*.35])box(group,.65,def.h, .65,steel,x,def.h/2,z);}
-    if(type==='tuktuk'||type==='japanesePickup'){const body=type==='tuktuk'?mat(0x2d8b73,.48):mat(0xddd7c8,.55);box(group,def.w,def.h*.38,def.d*.78,body,0,def.h*.38,0);box(group,def.w*.86,def.h*.4,def.d*.34,glassProp,0,def.h*.78,-def.d*.12);for(const x of [-def.w*.4,def.w*.4])for(const z of [-def.d*.28,def.d*.28]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.12,8,16),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(x,.34,z);group.add(wheel);}}
-    if(type==='bicycle'){const frame=mat(0x286e8d,.48,.3);for(const z of [-.82,.82]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.48,z);group.add(wheel);}box(group,.08,.08,1.5,frame,0,.86,0);box(group,.08,.7,.08,frame,0,.82,-.4);box(group,.08,.08,.6,frame,0,1.16,.18);box(group,.62,.08,.08,steel,0,1.4,-.3);box(group,.5,.08,.12,dark,0,1.03,.1);}
-    if(type==='construction'){box(group,def.w,.18,def.d,mat(0x9b8b70,.98),0,.1,0);for(const x of [-def.w*.45,def.w*.45])for(const z of [-def.d*.45,def.d*.45])post(x,def.h/2,z,def.h);box(group,def.w*.8,.2,.2,yellow,0,def.h,0);for(let x=-def.w*.4;x<def.w*.4;x+=2.5)box(group,2,.8,.25,red,x,.5,def.d*.46);}
-    if(type==='marketKiosk'){box(group,def.w,.95,def.d*.72,mat(0xb77a3e,.75),0,1,0);box(group,def.w*1.08,.16,def.d,mat(0xe0b34e,.7),0,2.15,0);for(const x of [-def.w*.42,def.w*.42])for(const z of [-def.d*.42,def.d*.42])post(x,1.2,z,2.4);}
-  }
-    group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
+  group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
   return group;
 }
 
 export function createWorldBuilder({scene,camera,renderer,host,player}){
   const storageKey='arty-world-builder-v3',legacyKey='arty-world-builder-v2';
   const placed=new Map(),existingByKey=new Map(),removedKeys=new Set(),removedBuildIds=new Set();
-  let nextId=1,active=false,topDown=false,preview=null,selected=null,drag=null,roadDrawMode=false;
+  let nextId=1,active=false,topDown=false,preview=null,selected=null,drag=null;
   let cameraHeight=115,panX=0,panZ=0;
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
   const grid=new THREE.GridHelper(3000,150,0x55c9e7,0x365b70);grid.position.y=.025;grid.visible=false;scene.add(grid);
@@ -688,7 +649,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     }
     return null;
   };
-  const choose=type=>{removePreview();if(!CATALOG[type])return;roadDrawMode=type==='road'||type==='sidewalk';preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();};
+  const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();};
   const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;gizmoRoot.visible=false;drag=null;announceSelection();}};
   const setView=e=>{topDown=!!e.detail?.topDown;};
   const removeSelected=()=>{if(!selected)return;const key=selected.userData.editorKey;if(key){removedKeys.add(key);existingByKey.delete(key);}if(selected.userData.editorSource==='seed')removedBuildIds.add(selected.userData.buildId);if(selected.userData.editorProxy)scene.remove(selected.userData.editorProxy);scene.remove(selected);placed.delete(selected.userData.buildId);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;save();announceSelection();};
@@ -716,7 +677,6 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
       }
     }
     const point=getPoint(e);if(!point)return;e.preventDefault();e.stopImmediatePropagation();renderer.domElement.setPointerCapture?.(e.pointerId);
-    if(preview&&roadDrawMode){drag={id:e.pointerId,mode:'road',start:point.clone(),end:point.clone()};preview.position.set(snap(point.x),0,snap(point.z));return;}
     const hitObject=raycaster.intersectObjects(pickRoots(),true).find(h=>resolveEditorRoot(h.object));
     if(hitObject){
       let root=resolveEditorRoot(hitObject.object);
@@ -729,7 +689,6 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const move=e=>{
     if(!active||!drag||drag.id!==e.pointerId)return;
     if(drag.mode==='pan'){const scale=cameraHeight/renderer.domElement.clientHeight;panX=drag.originX-(e.clientX-drag.startX)*scale;panZ=drag.originZ+(e.clientY-drag.startY)*scale;return;}
-    if(drag.mode==='road'){const point=getPoint(e);if(point&&preview){drag.end.copy(point);const dx=point.x-drag.start.x,dz=point.z-drag.start.z;preview.position.set((point.x+drag.start.x)/2,0,(point.z+drag.start.z)/2);if(Math.hypot(dx,dz)>.2)preview.rotation.y=Math.atan2(-dz,dx);}return;}
     if(drag.mode==='axis'){
       const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;raycaster.setFromCamera(pointer,camera);
       const point=raycaster.ray.intersectPlane(drag.plane,new THREE.Vector3());
@@ -738,15 +697,14 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     }
     const point=getPoint(e);if(point&&selected){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);syncProxy(selected);selectionBox.box.setFromObject(selected);tint(selected,!overlaps(selected,selected));updateGizmo();}
   };
-  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.mode==='road'&&preview){const dx=drag.end.x-drag.start.x,dz=drag.end.z-drag.start.z,length=Math.hypot(dx,dz),spacing=preview.userData.type==='sidewalk'?16:16,count=Math.max(1,Math.ceil(length/spacing)),rotation=length>.2?Math.atan2(-dz,dx):preview.rotation.y;for(let i=0;i<count;i++){const t=(i+.5)/count,x=drag.start.x+dx*t,z=drag.start.z+dz*t;const object=add({id:nextId++,type:preview.userData.type,x:snap(x),y:0,z:snap(z),rotation,scale:1});if(object)object.userData.editorNoOverlap=true;}removePreview();selected=[...placed.values()].at(-1)||null;if(selected){selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();}save();announceSelection();drag=null;return;}if((drag.mode==='move'||drag.mode==='axis')&&selected){if(overlaps(selected,selected)){if(drag.mode==='axis')selected.position.copy(drag.origin);else{selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;}syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}drag=null;};
+  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if((drag.mode==='move'||drag.mode==='axis')&&selected){if(overlaps(selected,selected)){if(drag.mode==='axis')selected.position.copy(drag.origin);else{selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;}syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}drag=null;};
   const wheel=e=>{if(active&&topDown){e.preventDefault();cameraHeight=THREE.MathUtils.clamp(cameraHeight+Math.sign(e.deltaY)*8,32,320);}};
-  const zoom=e=>{if(!active)return;cameraHeight=THREE.MathUtils.clamp(cameraHeight+(Number(e.detail?.delta)||0),32,320);};
   const exportMap=()=>{const data={format:'arty-world-map',version:3,items:[...placed.values()].map(record),removed:[...removedKeys]};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='arty-world-map.json';a.click();URL.revokeObjectURL(url);};
   const importMap=e=>{const items=e.detail?.items||e.detail?.buildings;if(!Array.isArray(items))return;for(const [id,o] of [...placed]){if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);placed.delete(id);}}for(const item of items.slice(0,700)){if(item.source==='world'&&item.editorKey){const object=existingByKey.get(item.editorKey);if(object){object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));syncProxy(object);}}else if(CATALOG[item.type])add(item);}selected=null;save();};
   const clear=()=>{for(const [id,o] of [...placed]){if(o.userData.editorSource!=='custom')continue;scene.remove(o);disposeObject(o);placed.delete(id);}selected=null;save();selectionBox.visible=false;};
   const onContext=e=>{if(active)e.preventDefault();};
   const resetView=()=>{cameraHeight=115;panX=0;panZ=0;};
-  const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-zoom',zoom],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
+  const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
   listeners.forEach(([name,fn])=>window.addEventListener(name,fn));
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);renderer.domElement.addEventListener('wheel',wheel,{passive:false});renderer.domElement.addEventListener('contextmenu',onContext);
   const update=()=>{if(!active)return;if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}if(selected&&selectionBox.visible){selectionBox.box.setFromObject(selected);updateGizmo();}};
