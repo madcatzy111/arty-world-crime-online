@@ -3469,6 +3469,42 @@ function Game() {
         });
       }
 try{
+        // Mobile WebGL compatibility: some drivers fail while refreshing physical-only
+        // uniforms for late-loaded MeshPhysicalMaterial programs. Preserve core PBR maps
+        // but downgrade physical-only layers to the stable standard material pipeline.
+        if((frame%30)===0){
+          scene.traverse(object=>{
+            if(!object.isMesh||!object.material)return;
+            const normalize=material=>{
+              if(!material?.isMeshPhysicalMaterial)return material;
+              const safe=new THREE.MeshStandardMaterial({
+                name:material.name,color:material.color?.clone?.()||new THREE.Color(0xffffff),
+                map:material.map,lightMap:material.lightMap,lightMapIntensity:material.lightMapIntensity,
+                aoMap:material.aoMap,aoMapIntensity:material.aoMapIntensity,
+                emissive:material.emissive?.clone?.()||new THREE.Color(0x000000),emissiveMap:material.emissiveMap,
+                emissiveIntensity:material.emissiveIntensity,metalness:material.metalness,metalnessMap:material.metalnessMap,
+                roughness:material.roughness,roughnessMap:material.roughnessMap,
+                bumpMap:material.bumpMap,bumpScale:material.bumpScale,normalMap:material.normalMap,normalMapType:material.normalMapType,
+                normalScale:material.normalScale?.clone?.(),displacementMap:material.displacementMap,
+                displacementScale:material.displacementScale,displacementBias:material.displacementBias,
+                alphaMap:material.alphaMap,envMap:material.envMap,envMapIntensity:material.envMapIntensity,
+                side:material.side,vertexColors:material.vertexColors,flatShading:material.flatShading,
+                transparent:material.transparent,opacity:material.opacity,depthWrite:material.depthWrite,
+                depthTest:material.depthTest,alphaTest:material.alphaTest,blending:material.blending,
+                wireframe:material.wireframe,visible:material.visible
+              });
+              safe.userData={...material.userData};
+              safe.name=material.name;
+              material.dispose();
+              return safe;
+            };
+            if(Array.isArray(object.material)){
+              let changed=false;
+              const next=object.material.map(material=>{const safe=normalize(material);if(safe!==material)changed=true;return safe;});
+              if(changed)object.material=next;
+            }else object.material=normalize(object.material);
+          });
+        }
         renderer.render(scene,camera);
         window.__artyRenderRecoveryState={failures:0,lastError:null};
       }catch(renderError){
