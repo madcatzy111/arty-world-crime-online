@@ -18,57 +18,77 @@ export function createFreshWorld(host) {
   scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
 
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
-  // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
+  // Treat narrow preview windows as constrained render targets too: the CI/browser
+  // preview commonly reports a desktop user agent at 1152 px, despite using a
+  // software renderer with far less headroom than a physical desktop GPU.
+  let mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1280px)').matches || (host.clientWidth||window.innerWidth||0)<=1280;
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
-  const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
+  let mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
     antialias: !mobile,
     alpha: false,
-    powerPreference: mobile ? 'high-performance' : 'high-performance',
-    precision: 'highp',
+    powerPreference: 'low-power',
+    precision: 'mediump',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
+  // Detect SwiftShader/llvmpipe before building the dense city. Software GL can
+  // lose its context even at desktop sizes; move it onto the compact, low-cost path.
+  let gpuRendererName='unknown',softwareRenderer=false;
+  try{
+    const gl=renderer.getContext();
+    const debugInfo=gl.getExtension('WEBGL_debug_renderer_info');
+    gpuRendererName=debugInfo?String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)||'unknown'):String(gl.getParameter(gl.RENDERER)||'unknown');
+    softwareRenderer=/swiftshader|llvmpipe|softpipe|software rasterizer|software renderer/i.test(gpuRendererName);
+  }catch{}
+  if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
+  window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
-    // Keep texture and material quality high while capping framebuffer cost on dense city scenes.
-    high:mobile?(mobilePerformanceTier?0.95:1.12):Math.min(window.devicePixelRatio||1,1.35),
-    balanced:mobile?(mobilePerformanceTier?0.82:0.98):1.15,
-    low:mobile?(mobilePerformanceTier?0.68:0.8):0.9,
-    auto:mobile?(mobilePerformanceTier?0.78:0.92):1.2
+    high:mobile?(mobilePerformanceTier?0.78:0.9):Math.min(window.devicePixelRatio||1,1.2),
+    balanced:mobile?(mobilePerformanceTier?0.62:0.78):1.0,
+    low:mobile?(mobilePerformanceTier?0.44:0.58):0.78,
+    auto:mobile?(mobilePerformanceTier?0.56:0.72):1.0
   };
-  let activeGraphicsMode=window.__artyGraphicsMode||'balanced';
-  const getGraphicsPixelRatio=()=>Math.min(graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,mobile?(mobilePerformanceTier?0.98:1.12):1.35);
+  let activeGraphicsMode=softwareRenderer?'low':(window.__artyGraphicsMode||'balanced');
+  const getGraphicsPixelRatio=()=>Math.min(
+    graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,
+    softwareRenderer?0.42:(mobile?(mobilePerformanceTier?0.82:0.98):1.2)
+  );
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04; // Preserve highlight detail while keeping a cinematic, less washed-out image.
-  // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
-  const pmremGenerator=new THREE.PMREMGenerator(renderer);
-  pmremGenerator.compileEquirectangularShader();
+  renderer.toneMappingExposure = 1.04;
   let hdriEnvironmentTarget=null;
+  let pmremGenerator=null;
   let worldDisposed=false;
   const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
-  scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
-  new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
-    if(worldDisposed){texture.dispose();return;}
-    try{
-      texture.mapping=THREE.EquirectangularReflectionMapping;
-      hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
-      scene.environment=hdriEnvironmentTarget.texture;
-      scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
-      scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
-      console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
-    }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
-    texture.dispose();
-  },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
+  // SwiftShader's PMREM shader compilation can exhaust software WebGL contexts.
+  // Preserve the procedural sky and PBR fallback there; hardware GPUs keep full HDRI.
+  scene.environmentIntensity=softwareRenderer?0.28:(mobile?(mobilePerformanceTier?0.48:0.68):1.0);
+  if(!softwareRenderer){
+    pmremGenerator=new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
+      if(worldDisposed){texture.dispose();return;}
+      try{
+        texture.mapping=THREE.EquirectangularReflectionMapping;
+        hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
+        scene.environment=hdriEnvironmentTarget.texture;
+        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.68):1.0;
+        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
+        console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
+      }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
+      texture.dispose();
+    },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
+  }else{
+    console.warn('[ArtyWorld] Software WebGL renderer detected; using compact low-resolution city mode without PMREM/HDRI.',gpuRendererName);
+  }
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  const realtimeShadowsAllowed=!mobile||!mobilePerformanceTier;
+  const realtimeShadowsAllowed=!softwareRenderer&&(!mobile||!mobilePerformanceTier);
   renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
@@ -4244,7 +4264,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onGraphicsChange=e=>{
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
-    renderer.shadowMap.enabled=(!mobile||!mobilePerformanceTier)&&activeGraphicsMode!=='low';
+    renderer.shadowMap.enabled=!softwareRenderer&&(!mobile||!mobilePerformanceTier)&&activeGraphicsMode!=='low';
     renderer.shadowMap.type=mobile?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.castShadow=renderer.shadowMap.enabled;
     sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1024):2048,mobile?(mobilePerformanceTier?512:1024):2048);
@@ -4268,7 +4288,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onContextLost=event=>{
     event.preventDefault();contextLost=true;cancelAnimationFrame(raf);
-    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
+    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU: '+gpuRendererName+' | Software: '+softwareRenderer+' | GPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
   };
   const onContextRestored=()=>{
     try{
@@ -4806,7 +4826,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     worldDisposed=true;
     if(rapierWorld){try{rapierWorld.free();}catch{}}
     if(hdriEnvironmentTarget)hdriEnvironmentTarget.dispose();
-    pmremGenerator.dispose();
+    if(pmremGenerator)pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
