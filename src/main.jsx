@@ -2405,7 +2405,7 @@ function Game() {
         const semanticLabel=(meshName+' '+materialNames).toLowerCase();
         const helperCandidate=/(^|[_ .-])(helper|collision|collider|proxy|placeholder|debug|temp|template|rig.?guide|control.?shape)([_ .-]|$)/i.test(semanticLabel);
         const bodyPartCandidate=/head|face|hair|eye|brow|teeth|tongue|neck|torso|chest|body|spine|arm|hand|finger|leg|foot|shoe|boot|jacket|coat|shirt|sleeve|pant|trouser|belt|watch|chain|ring|accessory/i.test(semanticLabel);
-        const artifactCandidate=helperCandidate||empty||nonFinitePositions>0||invalidSkinWeights>0||invalidJointIndices>0||(outlier&&!bodyPartCandidate);
+        const artifactCandidate=helperCandidate||positionCount<3||nonFinitePositions>0||invalidSkinWeights>0||invalidJointIndices>0||(outlier&&!bodyPartCandidate);
         meshGeometryAudit.push({name:meshName,materials:materialNames,skinned:hasSkin,skinAttributes:hasWeights,vertices:positionCount,
           bounds:{x:+dims.x.toFixed(3),y:+dims.y.toFixed(3),z:+dims.z.toFixed(3)},
           center:{x:+center.x.toFixed(3),y:+center.y.toFixed(3),z:+center.z.toFixed(3)},
