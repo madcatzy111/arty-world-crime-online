@@ -718,7 +718,7 @@ function Game() {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
     // Bound the initial GPU workload: the legacy scene contains 10k+ meshes and can exhaust mobile/driver contexts.
-    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.78:0.92):1.25);
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.96:1.15):1.35);
     renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     // Avoid synchronous shadow-map allocation for the very dense procedural scene; keep baked/contact shading and all material detail.
@@ -757,10 +757,10 @@ function Game() {
 
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
-      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.76 : 0.88) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? 0.96 : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
-      // Desktop High uses sharper native-resolution rendering; adaptive pacing lowers it only when frame time requires it.
-      high: {pixelRatio: mobileQuality ? 1.08 : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.92 : 1.0) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
+      balanced: {pixelRatio: mobileQuality ? 1.18 : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      // Mobile balanced now renders at or above native resolution on typical phones; adaptive pacing only steps down on sustained GPU pressure.
+      high: {pixelRatio: mobileQuality ? 1.28 : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
     let activeGraphicsTier = 'balanced';
     const applyGraphicsMode = mode => {
@@ -789,7 +789,7 @@ function Game() {
     let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
     let adaptivePixelRatio = renderer.getPixelRatio();
     let adaptiveShadowsReduced = false;
-    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.68 : 0.78) : 0.95;
+    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.86 : 0.98) : 0.95;
     const adaptivePixelCeiling = () => Math.min(window.devicePixelRatio || 1, graphicsProfiles[activeGraphicsTier].pixelRatio);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -1783,7 +1783,10 @@ function Game() {
       root.updateMatrixWorld(true);
       const bounds=new THREE.Box3().setFromObject(root);
       const bottomOffset=bounds.isEmpty()?0:bounds.min.y-root.position.y;
-      root.position.y+=contactY-bottomOffset;
+      // bounds.min.y is a WORLD-space coordinate. Correct the root by the
+      // difference between the desired tyre contact plane and that world bound;
+      // subtracting only the local offset repeatedly lifts the vehicle on every fit.
+      if(!bounds.isEmpty())root.position.y+=contactY-bounds.min.y;
       root.userData.roadContactY=root.position.y;
       root.userData.roadBottomOffset=bottomOffset;
       root.updateMatrixWorld(true);
@@ -1887,6 +1890,7 @@ function Game() {
       const requestedAvailable=!!playerAnimation.actions[requested];
       const resolved=requestedAvailable?requested:(requested==='idle'?null:(playerAnimation.actions.idle?'idle':null));
       const next=resolved?playerAnimation.actions[resolved]:null;
+      if(next)next.timeScale=requested==='run'?1.38:1;
       const diagnostic={requested,actual:resolved||null,available:requestedAvailable,fallback:!!resolved&&resolved!==requested,blocked:!!(!force&&playerAnimation.oneShot),timestamp:performance.now()};
       const previous=window.__artyHeroLocomotionState;
       window.__artyHeroLocomotionState=diagnostic;
@@ -1986,7 +1990,7 @@ function Game() {
     const assetLodMeshes=[];
     const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
-    const mobileTextureLimit=lowEndDevice?384:mobileQuality?640:2048;
+    const mobileTextureLimit=lowEndDevice?768:mobileQuality?1024:2048;
     const optimizeAssetTexture=texture=>{
       if(!texture?.isTexture||optimizedTextures.has(texture))return;
       optimizedTextures.add(texture);
@@ -2567,6 +2571,10 @@ function Game() {
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
+        // The validated Arty source guarantees a walk clip but not a run clip.
+        // Reuse its locomotion cycle at a faster playback rate instead of falling
+        // back to idle while the player is physically sprinting.
+        if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
         bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
         // Keep firearm clips semantically isolated from generic combat clips.
         // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
@@ -3084,7 +3092,8 @@ function Game() {
     });
     loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
       const model=prepareModel(gltf.scene,{length:2.25,width:.92});
-      motorcycle.clear();model.position.y=.08;enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
+      motorcycle.clear();model.position.y=0;enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
+      alignVehicleToRoad(motorcycle,.025);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(model);
         mixer.clipAction(gltf.animations[0]).play();modelMixers.push(mixer);
@@ -3549,8 +3558,8 @@ function Game() {
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
-      // Keep the avatar facing the direction produced by the camera-relative movement vector.
-      if(!drivingRef.current&&!window.__artyHeroAiming&&(Math.abs(dx)+Math.abs(dz))>.0005)player.rotation.y=Math.atan2(dx,dz);
+      // The avatar turns into the movement direction with a short GTA-style body turn,
+      // rather than snapping or free-spinning independently of the walking vector.
       if(drivingRef.current){
         const fuelEmpty=currentFuel()<=0,vehicleBroken=currentCondition()<=0;
         const targetSpeed=(fuelEmpty||vehicleBroken)?0:((keys.reverse||keys.back||forward<-.18)?-(activeVehicle==='bike'?6:9):((keys.gas||keys.forward||keys.sprint||speedRef.current||forward>.18)?(activeVehicle==='bike'?19:27):0));
@@ -3584,7 +3593,11 @@ function Game() {
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
         if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-1320,1320);player.position.z=THREE.MathUtils.clamp(nz,-1320,1320);}
         player.position.y=THREE.MathUtils.damp(player.position.y,.02+sidewalkRiseAt(player.position.x,player.position.z,.12),10,dt);
-        if(moving&&!window.__artyHeroAiming)player.rotation.y=Math.atan2(dx,dz);
+        if(moving&&!window.__artyHeroAiming&&(Math.abs(dx)+Math.abs(dz))>.0005){
+          const targetYaw=Math.atan2(dx,dz);
+          const yawDelta=THREE.MathUtils.euclideanModulo(targetYaw-player.rotation.y+Math.PI,Math.PI*2)-Math.PI;
+          player.rotation.y+=yawDelta*(1-Math.exp(-dt*13));
+        }
       }
       if(frame%6===0){
         const interactionMarkers=[];
