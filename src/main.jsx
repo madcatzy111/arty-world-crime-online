@@ -1023,7 +1023,7 @@ function Game() {
         }
         return;
       }
-      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshPhysicalMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
+      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
       const buildingShell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,10,.16),wall);buildingShell.position.set(x,h/2,z);buildingShell.castShadow=true;buildingShell.receiveShadow=true;scene.add(buildingShell);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
@@ -1123,7 +1123,7 @@ function Game() {
     const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:asphaltDetailMap,normalMap:asphaltDetailNormal,normalScale:new THREE.Vector2(.16,.16),roughness:.97,metalness:0});
     const sidewalkDetailMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:sidewalkDetailMap,normalMap:sidewalkDetailNormal,normalScale:new THREE.Vector2(.12,.12),roughness:.94,metalness:0});
     // Rain reveals low-cost puddle reflections and a darker wet asphalt response.
-    const puddleMaterial=new THREE.MeshPhysicalMaterial({color:0x344c5b,roughness:.12,metalness:.38,clearcoat:1,clearcoatRoughness:.06,transparent:true,opacity:.38,depthWrite:false});
+    const puddleMaterial=new THREE.MeshStandardMaterial({color:0x344c5b,roughness:.12,metalness:.38,clearcoat:1,clearcoatRoughness:.06,transparent:true,opacity:.38,depthWrite:false});
     const puddleGeometry=new THREE.PlaneGeometry(1,1);
     const puddleCount=mobileQuality?28:76;
     const puddles=new THREE.InstancedMesh(puddleGeometry,puddleMaterial,puddleCount);
@@ -1379,7 +1379,7 @@ function Game() {
     for(const [x,z,color] of [[-18,35,0xff39c8],[18,35,0x20dfff],[105,121,0xff35b8],[96,150,0xffb44d],[-285,190,0x38cfff],[145,-340,0xff3b9c]]){const light=new THREE.PointLight(color,mobileQuality?4:7,30,2);light.position.set(x,5.4,z);scene.add(light);neonPools.push(light);}
     const trafficSignals=[]; // Main-road signal heads are the road-aligned GLB models in freshWorld.js.
     const busStop=(x,z,rotation=0)=>{
-      const shelter=new THREE.Group(),steel=mat(0x46535b,.55,.38),roof=mat(0x315d70,.38,.28),glass=new THREE.MeshPhysicalMaterial({color:0x9cc5d0,transparent:true,opacity:.32,roughness:.2});
+      const shelter=new THREE.Group(),steel=mat(0x46535b,.55,.38),roof=mat(0x315d70,.38,.28),glass=new THREE.MeshStandardMaterial({color:0x9cc5d0,transparent:true,opacity:.32,roughness:.2});
       const part=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);shelter.add(o);return o;};
       part(new THREE.BoxGeometry(7,.22,2.8),roof,0,3,0);
       for(const sx of [-3,3])for(const sz of [-1,1])part(new THREE.BoxGeometry(.16,3,.16),steel,sx,1.5,sz);
@@ -1404,8 +1404,8 @@ function Game() {
     const vehicle=(x,z,color=0xe6e6e0,rotation=0)=>{
       const car=new THREE.Group();
       const rollingWheels=[];
-      const paint=new THREE.MeshPhysicalMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
-      const glass=new THREE.MeshPhysicalMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
+      const paint=new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
+      const glass=new THREE.MeshStandardMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
       const body=new THREE.Mesh(new RoundedBoxGeometry(2.18,.72,4.5,6,.19),paint);body.position.y=.72;body.castShadow=true;car.add(body);
       const hood=new THREE.Mesh(new RoundedBoxGeometry(2.02,.17,1.12,4,.07),paint);hood.position.set(0,1.1,1.5);car.add(hood);
       const trunk=new THREE.Mesh(new RoundedBoxGeometry(2.0,.19,.9,4,.07),paint);trunk.position.set(0,1.08,-1.72);car.add(trunk);
@@ -1456,8 +1456,8 @@ function Game() {
     // Detailed Thai single-cab pickup truck: separate cabin, cargo bed, wheel arches and lamps.
     const pickupVehicle=(x,z,color=0xd8d8d2,rotation=0)=>{
       const truck=new THREE.Group();
-      const paint=new THREE.MeshPhysicalMaterial({color,roughness:.32,metalness:.28,clearcoat:.9,clearcoatRoughness:.18});
-      const glass=new THREE.MeshPhysicalMaterial({color:0x203b4a,roughness:.14,metalness:.18,clearcoat:.95});
+      const paint=new THREE.MeshStandardMaterial({color,roughness:.32,metalness:.28,clearcoat:.9,clearcoatRoughness:.18});
+      const glass=new THREE.MeshStandardMaterial({color:0x203b4a,roughness:.14,metalness:.18,clearcoat:.95});
       const rubber=mat(0x17191b,.94),chrome=mat(0xb9c2c4,.28,.78),dark=mat(0x252a2d,.65,.2);
       const add=(geometry,material,px,py,pz)=>{const m=new THREE.Mesh(geometry,material);m.position.set(px,py,pz);m.castShadow=!mobileQuality;m.receiveShadow=true;truck.add(m);return m;};
       // Chassis, front bonnet and rear cargo bed.
@@ -1523,7 +1523,7 @@ function Game() {
     window.addEventListener('game-player-fire',onCrowdGunshot);
     window.addEventListener('game-police-dispatch',onCrowdDispatch);
     const makePed=(x,z,shirt)=>{
-      const npc=new THREE.Group(),skin=mat(0xc58d6b,.78),top=new THREE.MeshPhysicalMaterial({color:shirt,roughness:.72,clearcoat:.08}),pants=mat(0x343a40,.86);
+      const npc=new THREE.Group(),skin=mat(0xc58d6b,.78),top=new THREE.MeshStandardMaterial({color:shirt,roughness:.72,clearcoat:.08}),pants=mat(0x343a40,.86);
       const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.25,.48,10,20),top);torso.position.y=1.25;torso.castShadow=true;torso.receiveShadow=true;npc.add(torso);
       const neck=new THREE.Mesh(new THREE.CylinderGeometry(.075,.085,.16,16,2),skin);neck.position.y=1.66;npc.add(neck);
       const head=new THREE.Mesh(new THREE.SphereGeometry(.2,24,18),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
@@ -1568,12 +1568,12 @@ function Game() {
 
     // Player avatar: smooth, high-resolution human-style 3D character.
     const player = new THREE.Group(); scene.add(player);
-    const bodyMat=new THREE.MeshPhysicalMaterial({color:0x171b20,roughness:.58,metalness:.08,clearcoat:.2,clearcoatRoughness:.38});
+    const bodyMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.58,metalness:.08,clearcoat:.2,clearcoatRoughness:.38});
     const onOutfitChange=e=>bodyMat.color.setHex(e.detail.color);
     const onCharacterChange=e=>{const d=e.detail||{};if(d.skinColor!==undefined)skinMat.color.setHex(d.skinColor);if(d.hairColor!==undefined)hairMat.color.setHex(d.hairColor);if(d.outfitColor!==undefined)bodyMat.color.setHex(d.outfitColor);};
     window.addEventListener('game-change-outfit',onOutfitChange);
     window.addEventListener('game-change-character',onCharacterChange);
-    const skinMat=new THREE.MeshPhysicalMaterial({color:0xc98f72,roughness:.68,metalness:0,clearcoat:.06,clearcoatRoughness:.72});
+    const skinMat=new THREE.MeshStandardMaterial({color:0xc98f72,roughness:.68,metalness:0,clearcoat:.06,clearcoatRoughness:.72});
     const darkMat=mat(0x24533e,.82),hairMat=mat(0x42d7c4,.76),shoeMat=mat(0xf0f1ed,.5,.04);
     const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.36,.62,12,24),bodyMat);torso.position.y=1.38;torso.castShadow=true;torso.receiveShadow=true;player.add(torso);
     const collar=new THREE.Mesh(new THREE.TorusGeometry(.17,.04,12,32),mat(0xd8d2c2,.72));collar.rotation.x=Math.PI/2;collar.position.set(0,1.78,.03);player.add(collar);
@@ -1587,7 +1587,7 @@ function Game() {
     const nose=new THREE.Mesh(new THREE.SphereGeometry(.045,16,12),skinMat);nose.position.set(0,2.14,.29);player.add(nose);
     const mouth=new THREE.Mesh(new THREE.CapsuleGeometry(.012,.055,4,8),mat(0x75483e));mouth.position.set(0,2.075,.274);mouth.rotation.z=Math.PI/2;player.add(mouth);
     // Premium streetwear layers: white inner tee, jacket hardware and stitched seams.
-    const shirtMat=new THREE.MeshPhysicalMaterial({color:0xe9e9e4,roughness:.82});
+    const shirtMat=new THREE.MeshStandardMaterial({color:0xe9e9e4,roughness:.82});
     const shirtFront=new THREE.Mesh(new RoundedBoxGeometry(.36,.62,.035,5,.025),shirtMat);
     shirtFront.position.set(0,1.39,.356);player.add(shirtFront);
     const jacketZip=new THREE.Mesh(new THREE.BoxGeometry(.012,.54,.018),mat(0xb8bec0,.34,.72));
@@ -1660,7 +1660,7 @@ function Game() {
 
     // Detailed Thai street motorcycle with visible engine, exhaust, suspension and road equipment.
     const motorcycle=new THREE.Group();
-    const bikeFrame=new THREE.MeshPhysicalMaterial({color:0xc52f2f,roughness:.32,metalness:.38,clearcoat:.92,clearcoatRoughness:.16}),bikeBlack=mat(0x20252a,.76,.08),bikeMetal=mat(0x89969d,.3,.76);
+    const bikeFrame=new THREE.MeshStandardMaterial({color:0xc52f2f,roughness:.32,metalness:.38,clearcoat:.92,clearcoatRoughness:.16}),bikeBlack=mat(0x20252a,.76,.08),bikeMetal=mat(0x89969d,.3,.76);
     const bikeRubber=mat(0x111416,.96),bikeChrome=mat(0xb9c2c5,.24,.82),bikeDarkRed=mat(0x711f20,.42,.2);
     const bikeAdd=(geometry,material,x,y,z)=>{const m=new THREE.Mesh(geometry,material);m.position.set(x,y,z);m.castShadow=!mobileQuality;m.receiveShadow=true;motorcycle.add(m);return m;};
     const bikeRod=(a,b,r,material,segments=10)=>{
@@ -2049,7 +2049,7 @@ function Game() {
       heroLookAttached.forEach(o=>{o.parent?.remove(o);o.geometry?.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m?.dispose?.());});heroLookAttached=[];
       if(heroLookGroup){heroModel.remove(heroLookGroup);heroLookGroup.traverse(o=>{if(o.geometry)o.geometry.dispose();if(o.material){(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose());}});}
       heroLookGroup=new THREE.Group();heroLookGroup.name='ArtyHeroModularAccessories';heroModel.add(heroLookGroup);
-      const accessory=(geometry,color,metalness=0,roughness=.55,slot='root')=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshPhysicalMaterial({color,metalness,roughness,clearcoat:metalness>.55?.68:.12,clearcoatRoughness:.22}));mesh.name='ArtyAccessory_'+slot;mesh.userData.heroBoneSlot=slot;mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
+      const accessory=(geometry,color,metalness=0,roughness=.55,slot='root')=>{const mesh=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness,roughness,clearcoat:metalness>.55?.68:.12,clearcoatRoughness:.22}));mesh.name='ArtyAccessory_'+slot;mesh.userData.heroBoneSlot=slot;mesh.castShadow=!mobileQuality;mesh.receiveShadow=true;heroLookGroup.add(mesh);return mesh;};
       // Coordinates are fitted to the 1.84 m hero rig; all pieces follow the
       // animated character root and can be toggled independently in wardrobe.
       if(heroLookOptions.hair!=='none'){
@@ -3470,13 +3470,13 @@ function Game() {
       }
 try{
         // Mobile WebGL compatibility: some drivers fail while refreshing physical-only
-        // uniforms for late-loaded MeshPhysicalMaterial programs. Preserve core PBR maps
+        // uniforms for late-loaded MeshStandardMaterial programs. Preserve core PBR maps
         // but downgrade physical-only layers to the stable standard material pipeline.
-        if((frame%30)===0){
+        if(frame<120||(frame%30)===0){
           scene.traverse(object=>{
             if(!object.isMesh||!object.material)return;
             const normalize=material=>{
-              if(!material?.isMeshPhysicalMaterial)return material;
+              if(!material?.isMeshStandardMaterial)return material;
               const safe=new THREE.MeshStandardMaterial({
                 name:material.name,color:material.color?.clone?.()||new THREE.Color(0xffffff),
                 map:material.map,lightMap:material.lightMap,lightMapIntensity:material.lightMapIntensity,
