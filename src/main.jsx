@@ -430,7 +430,7 @@ function Game() {
   const [adminClock,setAdminClock]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-world-admin-clock')||'{"enabled":false,"hours":12}');}catch{return {enabled:false,hours:12};}});
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
   useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
-  const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'high';}catch{return 'high';}});
+  const [graphicsMode,setGraphicsMode]=useState(()=>{try{return localStorage.getItem('arty-world-graphics')||'balanced';}catch{return 'balanced';}});
   useEffect(()=>{try{localStorage.setItem('arty-world-graphics',graphicsMode);}catch{}window.__artyGraphicsMode=graphicsMode;window.dispatchEvent(new CustomEvent('game-graphics-change',{detail:{mode:graphicsMode}}));},[graphicsMode]);
   useEffect(() => { try { localStorage.setItem('arty-world-profile', JSON.stringify(profile)); } catch {} window.__artyProfile=profile; window.dispatchEvent(new CustomEvent('game-profile-change',{detail:profile})); }, [profile]);
   useEffect(()=>{try{localStorage.setItem('arty-survival-state',JSON.stringify(survival));}catch{}const movementMultiplier=(survival.hunger<12||survival.thirst<12||survival.energy<10)?0.68:(survival.hunger<28||survival.thirst<25||survival.energy<25)?0.84:1;window.__artySurvival={...survival,movementMultiplier};window.dispatchEvent(new CustomEvent('game-survival-effects',{detail:window.__artySurvival}));},[survival]);
