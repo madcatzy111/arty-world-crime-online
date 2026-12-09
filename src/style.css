@@ -2292,3 +2292,25 @@ transform:rotate(-9deg);opacity:.96}
     width:134px!important;height:134px!important
   }
 }
+
+
+/* Last-rule guarantee: the left touch surface remains hit-testable but paints no pixels. */
+.gta-controls .direction-pad{
+  opacity:0!important;visibility:visible!important;display:block!important;
+  pointer-events:auto!important;touch-action:none!important;
+  filter:none!important;background:transparent!important;border:0!important;
+  box-shadow:none!important
+}
+.gta-controls .direction-pad .nipple-zone{
+  opacity:0!important;visibility:visible!important;display:block!important;
+  pointer-events:auto!important;touch-action:none!important;
+  background:transparent!important;background-image:none!important;
+  border:0!important;box-shadow:none!important;filter:none!important
+}
+.gta-controls .direction-pad .nipple-zone .nipple,
+.gta-controls .direction-pad .nipple-zone .nipple *,
+.gta-controls .direction-pad .nipple-zone:before,
+.gta-controls .direction-pad .nipple-zone:after{
+  opacity:0!important;visibility:hidden!important;display:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important
+}
