@@ -2607,3 +2607,19 @@ transform:rotate(-9deg);opacity:.96}
 .gta-action-throw{border-color:#ffbd72!important;background:linear-gradient(145deg,#6d3e1d,#20140d)!important;color:#fff4e8!important;box-shadow:0 4px 14px #000b,inset 0 1px 4px #ffd5a544!important}
 .gta-action-throw span{font-size:22px!important}
 @media(orientation:landscape) and (max-height:600px){.gta-action-throw{transform:scale(.92);transform-origin:center}}
+
+
+/* ArtyEngine city source editor */
+.city-builder-workspace{display:flex;flex-direction:column;gap:12px;max-height:min(68vh,760px);overflow:auto;padding:12px!important}
+.city-builder-workspace .info-card{margin:0}
+.city-builder-toolbar,.city-builder-transform,.city-builder-categories{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.city-builder-toolbar button,.city-builder-transform button,.city-builder-categories button{border:1px solid #ffffff24;border-radius:9px;background:linear-gradient(145deg,#243b4a,#111e2b);color:#eaf7fa;padding:9px 12px;font-weight:750;font-size:12px}
+.city-builder-categories button.active,.city-builder-assets button.active{border-color:#69d9f3;background:linear-gradient(145deg,#17627a,#18394d);box-shadow:0 0 0 1px #69d9f366,inset 0 0 14px #56d5ef22}
+.city-builder-assets{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px}
+.city-builder-assets button{min-height:62px;display:flex;flex-direction:column;align-items:flex-start;justify-content:center;gap:5px;border:1px solid #ffffff20;border-radius:10px;background:linear-gradient(145deg,#1d2e3a,#101a24);color:#edf7fa;padding:10px;text-align:left}
+.city-builder-assets button b{font-size:12px;line-height:1.25}
+.city-builder-assets button small{font-size:9px;color:#86a8b6;letter-spacing:.7px}
+.city-builder-transform{padding:10px;border:1px solid #ffffff18;border-radius:12px;background:#0d1822}
+.city-builder-transform>b{width:100%;font-size:12px;color:#8ed9eb;letter-spacing:.7px}
+.city-builder-workspace>small{color:#a8c3ce;line-height:1.5}
+@media(max-width:700px){.city-builder-workspace{max-height:62vh;padding:8px!important}.city-builder-assets{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.city-builder-assets button{min-height:58px;padding:7px}.city-builder-assets button b{font-size:10px}.city-builder-toolbar button,.city-builder-transform button,.city-builder-categories button{padding:8px 9px;font-size:10px}}
