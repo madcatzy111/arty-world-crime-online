@@ -1827,6 +1827,8 @@ function Game() {
         ['reload',/^(?:reload|reloading|magazine[ _-]?reload)(?:$|[ _-])/],
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
+        ['punchLeft',/^(?:punch|jab|melee)[ _-]?(?:left|l)(?:$|[ _-])/],
+        ['punchRight',/^(?:punch|jab|melee)[ _-]?(?:right|r)(?:$|[ _-])/],
         ['kick',/^(?:kick|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
         ['melee',/^(?:punch|melee|attack[ _-]?melee)(?:$|[ _-])/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
@@ -1838,9 +1840,9 @@ function Game() {
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
         result={ok:true,requested:raw,action,source:'mapped-action'};
-      }else if(action==='kick'&&playerAnimation.actions.melee){
+      }else if(['kick','punchLeft','punchRight'].includes(action)&&playerAnimation.actions.melee){
         switchPlayerAnimation('melee',{once:true,force:true});
-        result={ok:true,requested:raw,action:'melee',source:'melee-fallback'};
+        result={ok:true,requested:raw,action:'melee',source:action+'-melee-fallback'};
       }else if(playerAnimation.mixer&&playerAnimation.clips.length){
         const clip=playerAnimation.clips.find(c=>c.name.toLowerCase()===raw||c.name.toLowerCase().includes(raw));
         if(clip){
@@ -2437,6 +2439,8 @@ function Game() {
         bind('reload',/(?:reload[ _.-]?(?:weapon|gun|magazine)?|weapon[ _.-]?reload|gun[ _.-]?reload|magazine[ _.-]?reload)/i);
         bind('holster',/(?:holster[ _.-]?(?:weapon|gun)?|weapon[ _.-]?(?:holster|store)|unequip[ _.-]?weapon)/i);
         bind('hit',/hit|hurt|damage|flinch|stagger|react/i);
+        bind('punchLeft',/(?:punch|jab|melee)[ _.-]?(?:left|l)(?:$|[ _.-])/i);
+        bind('punchRight',/(?:punch|jab|melee)[ _.-]?(?:right|r)(?:$|[ _.-])/i);
         bind('melee',/(?:punch|melee|unarmed[ _.-]?attack|attack[ _.-]?melee)/i);bind('kick',/(?:kick|roundhouse|side[ _.-]?kick|front[ _.-]?kick)/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{
