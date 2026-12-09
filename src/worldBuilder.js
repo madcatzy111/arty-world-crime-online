@@ -46,8 +46,27 @@ const CATALOG = {
   foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
   school:{label:'โรงเรียน',w:24,d:30,h:13,kind:'service'},
   carwash:{label:'ศูนย์ล้างรถ',w:28,d:22,h:8,kind:'service'},
-  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'}
-};
+  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'},
+  payphone:{label:'ตู้โทรศัพท์สาธารณะ',w:1.2,d:1,h:2.4,kind:'street'},
+  extinguisher:{label:'ตู้ถังดับเพลิง',w:.9,d:.8,h:1.6,kind:'street'},
+  billboard:{label:'ป้ายโฆษณาขนาดใหญ่',w:12,d:1,h:7,kind:'light'},
+  lcd:{label:'จอ LCD ห้างสรรพสินค้า',w:8,d:1,h:5,kind:'light'},
+  highwaySign:{label:'ป้ายบอกทางหลวง',w:12,d:1,h:6,kind:'road'},
+  soiSign:{label:'ป้ายบอกซอย',w:3,d:1,h:3,kind:'road'},
+  trafficLight:{label:'ไฟจราจร',w:1.2,d:1,h:5,kind:'light'},
+  crosswalk:{label:'ทางม้าลาย',w:12,d:8,h:.05,kind:'road'},
+  busStop:{label:'ป้ายและศาลารอรถเมล์',w:8,d:4,h:3.6,kind:'street'},
+  postbox:{label:'ตู้ไปรษณีย์',w:1,d:1,h:1.8,kind:'street'},
+  jobBoard:{label:'ป้ายรับสมัครงาน',w:3,d:1,h:2.6,kind:'street'},
+  snooker:{label:'โต๊ะสนุ๊กเกอร์',w:3.2,d:1.8,h:.9,kind:'shop'},
+  tollbooth:{label:'ด่านเก็บเงินทางด่วน',w:8,d:6,h:5,kind:'service'},
+  overpass:{label:'สะพานลอยข้ามถนน',w:22,d:5,h:6,kind:'bridge'},
+  elevatedRoad:{label:'สะพานทางด่วนยกระดับ',w:30,d:12,h:8,kind:'bridge'},
+  tuktuk:{label:'รถตุ๊กตุ๊กไทย',w:2.1,d:3.4,h:2.2,kind:'street'},
+  japanesePickup:{label:'รถกระบะเล็กญี่ปุ่น',w:2.1,d:4.1,h:1.9,kind:'street'},
+  house:{label:'บ้านพักอาศัยไทย',w:12,d:10,h:7,kind:'home'},
+  construction:{label:'ไซต์งานก่อสร้าง',w:22,d:18,h:8,kind:'factory'},
+  marketKiosk:{label:'ซุ้มขายของตลาดสด',w:5,d:4,h:3.5,kind:'market'}
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
 
@@ -465,7 +484,25 @@ function makeAsset(type,ghost=false){
       box(group,def.w*.48,.12,.18,metal,0,def.h+.12,-def.d*.38);
     }
   }
-  group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
+  if(type==='payphone'||type==='extinguisher'||type==='postbox'||type==='jobBoard'||type==='highwaySign'||type==='soiSign'||type==='trafficLight'||type==='billboard'||type==='lcd'||type==='busStop'||type==='tollbooth'||type==='snooker'||type==='crosswalk'||type==='overpass'||type==='elevatedRoad'||type==='tuktuk'||type==='japanesePickup'||type==='construction'||type==='marketKiosk'){
+    const steel=mat(0x56646a,.52,.58),red=mat(0xc9322c,.48),blue=mat(0x175b82,.5),green=mat(0x1d6849,.5),glassProp=mat(0x8fc6d1,.2,.12),yellow=mat(0xe5bd45,.55),rubber=mat(0x202326,.96);
+    const post=(x,y,z,h)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,h,8),steel);m.position.set(x,y,z);group.add(m);};
+    if(type==='payphone'){box(group,1,2.15,.45,green,0,1.08,0);box(group,.78,.82,.07,glassProp,0,1.48,.25);box(group,1.08,.14,.62,green,0,2.22,0);}
+    if(type==='extinguisher'){box(group,.8,1.4,.42,red,0,.7,0);box(group,.35,.18,.22,steel,0,1.48,0);}
+    if(type==='postbox'){post(0,.85,0,1.7);box(group,.9,.8,.65,blue,0,1.65,0);box(group,.55,.06,.04,rubber,0,1.82,.34);}
+    if(type==='jobBoard'){post(-1.2,1.2,0,2.4);post(1.2,1.2,0,2.4);box(group,2.8,1.6,.18,mat(0xf0e4c9,.9),0,2.2,0);box(group,2.35,.1,.06,red,0,2.75,.12);}
+    if(type==='highwaySign'||type==='soiSign'||type==='billboard'||type==='lcd'){post(-def.w*.35,def.h/2,0,def.h);post(def.w*.35,def.h/2,0,def.h);box(group,def.w,def.h*.58,.25,type==='soiSign'?green:blue,0,def.h*.72,0);box(group,def.w*.84,def.h*.38,.035,glassProp,0,def.h*.72,.15);}
+    if(type==='trafficLight'){post(0,2.3,0,4.6);box(group,.82,2.25,.45,rubber,0,3.35,0);for(let i=0;i<3;i++){const c=[0xd72d2d,0xe4b43b,0x35a65a][i],m=new THREE.Mesh(new THREE.CircleGeometry(.2,16),new THREE.MeshBasicMaterial({color:c}));m.position.set(0,4.05-i*.68,.24);group.add(m);}}
+    if(type==='busStop'){for(const x of [-3.2,3.2])post(x,1.65,0,3.3);box(group,7,.18,3.2,blue,0,3.35,0);box(group,6.3,1.45,.08,glassProp,0,2.2,-1.35);box(group,6.2,.14,.7,steel,0,1.25,-.4);}
+    if(type==='tollbooth'){box(group,4.2,3.4,4,wall,0,1.7,0);box(group,3.1,1.2,.1,glassProp,0,2.35,2.05);post(4,2.1,-.4,4.2);box(group,5,.16,.2,yellow,4,4.1,-.4);}
+    if(type==='snooker'){box(group,3.1,.25,1.7,mat(0x17633f,.35),0,.78,0);for(const x of [-1.45,1.45])for(const z of [-.75,.75])box(group,.12,.75,.12,steel,x,.37,z);}
+    if(type==='crosswalk'){box(group,def.w,.035,def.d,mat(0x30383d,.98),0,.02,0);for(let x=-def.w/2+.7;x<def.w/2;x+=1.6)box(group,.85,.045,def.d*.82,mat(0xf1eee5,.82),x,.05,0);}
+    if(type==='overpass'||type==='elevatedRoad'){box(group,def.w,.55,def.d,mat(0x626d70,.86),0,def.h,0);for(const x of [-def.w*.42,def.w*.42]){box(group,.4,1.2,def.d,steel,x,def.h+.85,0);for(let z=-def.d/2;z<=def.d/2;z+=2.5)box(group,.12,.9,.12,steel,x,def.h+.7,z);}for(const x of [-def.w*.35,def.w*.35])for(const z of [-def.d*.35,def.d*.35])box(group,.65,def.h, .65,steel,x,def.h/2,z);}
+    if(type==='tuktuk'||type==='japanesePickup'){const body=type==='tuktuk'?mat(0x2d8b73,.48):mat(0xddd7c8,.55);box(group,def.w,def.h*.38,def.d*.78,body,0,def.h*.38,0);box(group,def.w*.86,def.h*.4,def.d*.34,glassProp,0,def.h*.78,-def.d*.12);for(const x of [-def.w*.4,def.w*.4])for(const z of [-def.d*.28,def.d*.28]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.12,8,16),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(x,.34,z);group.add(wheel);}}
+    if(type==='construction'){box(group,def.w,.18,def.d,mat(0x9b8b70,.98),0,.1,0);for(const x of [-def.w*.45,def.w*.45])for(const z of [-def.d*.45,def.d*.45])post(x,def.h/2,z,def.h);box(group,def.w*.8,.2,.2,yellow,0,def.h,0);for(let x=-def.w*.4;x<def.w*.4;x+=2.5)box(group,2,.8,.25,red,x,.5,def.d*.46);}
+    if(type==='marketKiosk'){box(group,def.w,.95,def.d*.72,mat(0xb77a3e,.75),0,1,0);box(group,def.w*1.08,.16,def.d,mat(0xe0b34e,.7),0,2.15,0);for(const x of [-def.w*.42,def.w*.42])for(const z of [-def.d*.42,def.d*.42])post(x,1.2,z,2.4);}
+  }
+    group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
   return group;
 }
 
