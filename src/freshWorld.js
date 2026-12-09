@@ -2140,8 +2140,16 @@ export function createFreshWorld(host) {
           // Fine plaster grain and realistic matte response prevent large facades
           // from reading as smooth, untextured plastic while retaining source albedo.
           const detail=getFacadeMicroMaps();
-          if(!material.normalMap){material.normalMap=detail.normalMap;material.normalScale?.set?.(.12,.12);}
-          if(!material.roughnessMap)material.roughnessMap=detail.roughnessMap;
+          // Only PBR-capable shaders expose these uniforms. Imported GLBs may
+          // contain MeshBasicMaterial; assigning normalMap/roughnessMap to those
+          // materials leaves refreshMaterialUniforms with missing uniform slots.
+          if((material.isMeshStandardMaterial||material.isMeshPhongMaterial)&&!material.normalMap){
+            material.normalMap=detail.normalMap;
+            material.normalScale?.set?.(.12,.12);
+          }
+          if(material.isMeshStandardMaterial&&!material.roughnessMap){
+            material.roughnessMap=detail.roughnessMap;
+          }
           if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.82,.72,.96);
           if('metalness' in material)material.metalness=0;
           if('envMapIntensity' in material)material.envMapIntensity=mobile?.58:.82;
