@@ -1916,6 +1916,7 @@ export function createFreshWorld(host) {
   const driveableVehicles=[];
   let activeVehicle=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
+  let playerGroundY=0,playerGroundVelocity=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
@@ -4221,7 +4222,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // must not overwrite the seat position after the vehicle controller updates it.
       player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
     }else{
-      player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+      // Smooth foot contact over road-to-sidewalk transitions. The raised sidewalk
+      // is a real walkable surface; a damped spring prevents snapping or foot sinking.
+      const targetPlayerGroundY=getDriveSurfaceHeight(player.position.x,player.position.z);
+      const groundAcceleration=(targetPlayerGroundY-playerGroundY)*52-playerGroundVelocity*13;
+      playerGroundVelocity+=groundAcceleration*dt;
+      playerGroundY+=playerGroundVelocity*dt;
+      playerGroundY=THREE.MathUtils.clamp(playerGroundY,-.015,.15);
+      if(isGrounded&&Math.abs(targetPlayerGroundY-playerGroundY)<.002&&Math.abs(playerGroundVelocity)<.015){playerGroundY=targetPlayerGroundY;playerGroundVelocity=0;}
+      player.position.y=-0.1+playerGroundY+jumpHeight-(ragdollActive?0.24:0);
     }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
