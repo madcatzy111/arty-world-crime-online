@@ -2232,7 +2232,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.set(model.scale.x*1.22,model.scale.y*1.14,model.scale.z*1.22);
+      model.scale.set(model.scale.x*1.30,model.scale.y*1.16,model.scale.z*1.30);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3468,7 +3468,19 @@ function Game() {
           mesh.visible=dx*dx+dz*dz<range*range;
         });
       }
-renderer.render(scene,camera);
+try{
+        renderer.render(scene,camera);
+        window.__artyRenderRecoveryState={failures:0,lastError:null};
+      }catch(renderError){
+        // Keep input, physics and animation updates alive if a single material/program fails on mobile WebGL.
+        const state=window.__artyRenderRecoveryState||(window.__artyRenderRecoveryState={failures:0,lastError:null});
+        state.failures++;
+        state.lastError=String(renderError?.message||renderError);
+        if(state.failures===1){
+          console.error('[ArtyWorld] 3D render pass failed; gameplay loop retained for recovery:',renderError);
+          window.dispatchEvent(new CustomEvent('game-render-warning',{detail:{message:state.lastError,failures:state.failures}}));
+        }
+      }
       if (debugPanel && frame % 30 === 0) {
         const gl = renderer.getContext();
         const rect = renderer.domElement.getBoundingClientRect();
