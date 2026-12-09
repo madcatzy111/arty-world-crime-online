@@ -199,6 +199,46 @@ if (retargetLibraryCoverageCount !== Object.keys(retargetActionFiles).length) {
   errors.push(`Missing retarget animation assets for actions: ${missing.join(', ')}`);
 }
 
+// Validate the separate Quaternius UAL runtime library and the code path that
+// loads its clips on demand. These clips are not embedded in the hero GLB, so
+// native-clip coverage alone would incorrectly report firearm/drive actions absent.
+const ualPath = path.resolve(path.dirname(file), '../../animations/ual/UAL1_Standard.glb');
+const runtimeMainPath = path.resolve(path.dirname(file), '../../../../src/main.jsx');
+const requiredUalClips = {
+  pistolIdle: 'Pistol_Idle_Loop',
+  aim: 'Pistol_Aim_Neutral',
+  fire: 'Pistol_Shoot',
+  reload: 'Pistol_Reload',
+  ride: 'Driving_Loop'
+};
+let ualClipNames = new Set();
+let runtimeUalRoutingReady = false;
+try {
+  const ualData = fs.readFileSync(ualPath);
+  if (ualData.toString('utf8', 0, 4) !== 'glTF' || ualData.readUInt32LE(4) !== 2 || ualData.readUInt32LE(8) !== ualData.length) {
+    throw new Error('Invalid UAL GLB header or declared length');
+  }
+  const ualJsonLength = ualData.readUInt32LE(12);
+  if (ualData.readUInt32LE(16) !== 0x4e4f534a) throw new Error('Missing UAL JSON chunk');
+  const ualGltf = JSON.parse(ualData.toString('utf8', 20, 20 + ualJsonLength).trim());
+  ualClipNames = new Set((ualGltf.animations || []).map(clip => clip.name).filter(Boolean));
+  const runtimeSource = fs.readFileSync(runtimeMainPath, 'utf8');
+  runtimeUalRoutingReady =
+    runtimeSource.includes("heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'}") &&
+    runtimeSource.includes('if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action]))') &&
+    runtimeSource.includes("heroUalSourcePromise=loadHeroGltf(modelAsset('assets/animations/ual/UAL1_Standard.glb'))");
+} catch (error) {
+  errors.push(`Unable to validate Quaternius UAL runtime routing: ${error.message}`);
+}
+const runtimeUalActionCoverage = Object.fromEntries(
+  Object.entries(requiredUalClips).map(([action, clip]) => [action, ualClipNames.has(clip) && runtimeUalRoutingReady])
+);
+const runtimeUalActionCoverageCount = Object.values(runtimeUalActionCoverage).filter(Boolean).length;
+if (runtimeUalActionCoverageCount !== Object.keys(requiredUalClips).length) {
+  const missing = Object.entries(runtimeUalActionCoverage).filter(([, present]) => !present).map(([action]) => action);
+  errors.push(`Missing runtime UAL action routing: ${missing.join(', ')}`);
+}
+
 const report = {
   file, bytes: data.length, meshCount: meshes.length, nodeCount: nodes.length,
   primitiveCount: primitives.length, materialCount: materials.length, textureCount: textures.length,
@@ -222,6 +262,8 @@ const report = {
   playableMovementProfile,
   retargetLibraryCoverage,
   retargetLibraryCoverageCount,
+  runtimeUalActionCoverage,
+  runtimeUalActionCoverageCount,
   structuralErrors: errors,
   warnings
 };
