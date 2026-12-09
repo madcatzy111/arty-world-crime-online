@@ -2314,3 +2314,120 @@ transform:rotate(-9deg);opacity:.96}
   opacity:0!important;visibility:hidden!important;display:none!important;
   background:transparent!important;border:0!important;box-shadow:none!important
 }
+
+
+/* Reference HUD layout: wanted stars, status glyphs, ammunition, then the weapon silhouette. */
+.gta-top-right{
+  position:fixed!important;top:max(10px,env(safe-area-inset-top))!important;
+  right:max(14px,env(safe-area-inset-right))!important;
+  display:flex!important;flex-direction:column!important;align-items:flex-end!important;
+  justify-content:flex-start!important;gap:5px!important;z-index:98!important;
+  width:auto!important;max-width:min(34vw,210px)!important;
+  padding:0!important;border:0!important;border-radius:0!important;
+  background:transparent!important;box-shadow:none!important;backdrop-filter:none!important
+}
+.gta-top-right .gta-wanted-stack{order:1!important;align-self:flex-end!important;text-align:right!important}
+.gta-top-right .gta-wanted-stars{display:flex!important;justify-content:flex-end!important;gap:4px!important}
+.gta-top-right .gta-wanted-stars i{font-size:clamp(15px,2.1vw,22px)!important;color:#777b7d!important;font-style:normal!important}
+.gta-top-right .gta-wanted-stars i.wanted-lit{color:#f4f1e9!important}
+.gta-top-right .gta-status-icons{
+  order:2!important;display:flex!important;align-items:center!important;
+  justify-content:flex-end!important;gap:clamp(8px,1.25vw,14px)!important;
+  height:24px!important;color:#f4eee8!important;text-shadow:0 2px 5px #000!important;
+  font-size:clamp(15px,1.9vw,20px)!important;line-height:1!important
+}
+.gta-top-right .gta-status-icons span{
+  display:grid!important;place-items:center!important;min-width:16px!important;
+  height:20px!important;opacity:.9!important
+}
+.gta-top-right .weapon-current-label{
+  order:3!important;display:grid!important;grid-template-columns:auto!important;
+  grid-template-rows:auto auto!important;justify-items:end!important;align-items:center!important;
+  gap:2px!important;padding:0!important;margin:0!important;min-width:0!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;backdrop-filter:none!important
+}
+.gta-top-right .weapon-current-copy{
+  order:1!important;display:flex!important;flex-direction:row!important;
+  align-items:baseline!important;justify-content:flex-end!important;gap:9px!important;
+  padding:0!important;margin:0!important;text-align:right!important
+}
+.gta-top-right .weapon-current-copy>b{
+  display:none!important
+}
+.gta-top-right .weapon-current-copy>small{
+  display:flex!important;align-items:baseline!important;gap:7px!important;
+  margin:0!important;line-height:1!important
+}
+.gta-top-right .weapon-current-copy>small strong{
+  font-family:Impact,'Arial Narrow',sans-serif!important;
+  font-size:clamp(27px,4vw,42px)!important;font-weight:900!important;
+  letter-spacing:.5px!important;color:#f5f2ed!important;
+  text-shadow:0 2px 5px #000c!important
+}
+.gta-top-right .weapon-current-copy>small em{
+  font-size:7px!important;color:#d2d1ce!important;letter-spacing:.8px!important
+}
+.gta-top-right .weapon-current-copy>small span{
+  font-family:Impact,'Arial Narrow',sans-serif!important;
+  font-size:clamp(22px,3.2vw,34px)!important;font-weight:900!important;
+  color:#aeb3b5!important;text-shadow:0 2px 5px #000c!important
+}
+.gta-top-right .weapon-current-label>.weapon-glyph,
+.gta-top-right .weapon-current-label>img{
+  order:2!important;display:block!important;object-fit:contain!important;
+  width:clamp(82px,11vw,124px)!important;height:clamp(42px,6vw,62px)!important;
+  margin:0!important;filter:drop-shadow(0 3px 4px #000b)!important
+}
+.gta-top-right .weapon-reload-button{
+  position:absolute!important;right:0!important;top:100%!important;
+  width:19px!important;height:19px!important;opacity:.65!important
+}
+.gta-top-right .weapon-cash-hud{order:0!important;align-self:flex-end!important}
+.gta-top-right .survival-circles{order:4!important;display:flex!important;gap:4px!important}
+.gta-top-right .gta-menu-trigger{order:5!important}
+.gta-top-right .wanted-heat-label,.gta-top-right .wanted-heat-track,
+.gta-top-right .wanted-status{display:none!important}
+.gta-controls .direction-pad{
+  opacity:0!important;visibility:visible!important;display:block!important;
+  pointer-events:auto!important;touch-action:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important
+}
+.gta-controls .direction-pad .nipple-zone{
+  opacity:0!important;visibility:visible!important;display:block!important;
+  pointer-events:auto!important;touch-action:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important
+}
+.gta-controls .nipple,
+.gta-controls .nipple .back,
+.gta-controls .nipple .front,
+.gta-controls .nipple *{
+  opacity:0!important;visibility:hidden!important;
+  background:transparent!important;background-image:none!important;
+  border:0!important;box-shadow:none!important;filter:none!important
+}
+.minimap.minimap-gta{
+  top:max(46px,calc(env(safe-area-inset-top) + 38px))!important;
+  left:max(10px,env(safe-area-inset-left))!important;
+  width:clamp(94px,10vw,124px)!important;height:clamp(62px,8vh,78px)!important;
+  border:1px solid rgba(235,242,240,.10)!important;
+  background:rgba(18,24,29,.10)!important;box-shadow:0 1px 5px #0002!important
+}
+@media(max-width:760px){
+  .gta-top-right{top:max(7px,env(safe-area-inset-top))!important;right:max(8px,env(safe-area-inset-right))!important;gap:3px!important;max-width:38vw!important}
+  .gta-top-right .gta-status-icons{height:19px!important;gap:7px!important;font-size:15px!important}
+  .gta-top-right .weapon-current-copy>small strong{font-size:25px!important}
+  .gta-top-right .weapon-current-copy>small span{font-size:21px!important}
+  .gta-top-right .weapon-current-label>.weapon-glyph,
+  .gta-top-right .weapon-current-label>img{width:82px!important;height:42px!important}
+  .minimap.minimap-gta{top:max(46px,calc(env(safe-area-inset-top) + 38px))!important;width:102px!important;height:66px!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .gta-top-right{top:4px!important;right:8px!important;gap:2px!important}
+  .gta-top-right .gta-status-icons{height:17px!important;font-size:13px!important}
+  .gta-top-right .weapon-current-copy>small strong{font-size:22px!important}
+  .gta-top-right .weapon-current-copy>small span{font-size:19px!important}
+  .gta-top-right .weapon-current-label>.weapon-glyph,
+  .gta-top-right .weapon-current-label>img{width:72px!important;height:34px!important}
+  .minimap.minimap-gta{top:42px!important;width:96px!important;height:60px!important}
+}
