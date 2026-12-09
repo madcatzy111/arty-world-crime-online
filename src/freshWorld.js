@@ -1876,7 +1876,7 @@ export function createFreshWorld(host) {
   const npcControllers=[];
   const driveableVehicles=[];
   let activeVehicle=null,vehiclePromptElapsed=0,lastNearbyVehicleId=null;
-  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0,lastVehicleDamageAt=0;
   let playerGroundY=0,playerGroundVelocity=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
@@ -1884,6 +1884,58 @@ export function createFreshWorld(host) {
     if(!parts.length)return;
     vehicleDoorMotion={vehicle,opening,closeAfterOpen,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
   };
+  // Deform the front/rear body panel on significant impacts. Each source geometry is
+  // cloned once, so shared GLB meshes on other vehicles remain undamaged.
+  const deformVehicleBody=(vehicle,impact,reverse=false)=>{
+    if(!vehicle||vehicle.userData?.vehicleType==='motorcycle')return false;
+    const selected=[];
+    vehicle.traverse(node=>{
+      if(!node.isMesh||node.isSkinnedMesh||!node.geometry||node.userData?.artyDamageBaseGeometry)return;
+      const label=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material?.name||'')).toLowerCase();
+      if(/body|paint|bonnet|hood|bumper|fender|panel|chassis/i.test(label)&&!/wheel|tire|tyre|glass|window|seat|interior/i.test(label))selected.push(node);
+    });
+    if(!selected.length){
+      let largest=null,largestArea=0;
+      vehicle.traverse(node=>{if(!node.isMesh||node.isSkinnedMesh||!node.geometry||node.userData?.artyDamageBaseGeometry)return;const label=(node.name||'').toLowerCase();if(/wheel|tire|tyre|glass|window|seat|interior|light/i.test(label))return;const box=node.geometry.boundingBox||new THREE.Box3().setFromBufferAttribute(node.geometry.attributes.position);const size=box.getSize(new THREE.Vector3());const area=size.x*size.y*size.z;if(area>largestArea){largest=node;largestArea=area;}});
+      if(largest)selected.push(largest);
+    }
+    let changed=false;
+    for(const node of selected){
+      const source=node.geometry;
+      source.computeBoundingBox();
+      const base=source.clone(),damaged=source.clone();
+      node.userData.artyDamageBaseGeometry=base;node.geometry=damaged;
+      const attribute=damaged.attributes.position,original=base.attributes.position;
+      const bounds=base.boundingBox,size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+      const edge=reverse?bounds.min.z:bounds.max.z,sign=reverse?-1:1;
+      const dentDepth=Math.min(.055,.012+Math.max(0,impact-4.5)*.0032);
+      for(let index=0;index<attribute.count;index++){
+        const x=original.getX(index),y=original.getY(index),z=original.getZ(index);
+        const edgeDistance=Math.abs(edge-z),sideDistance=Math.abs(x-center.x);
+        if(edgeDistance>.34||sideDistance>Math.max(.18,size.x*.34)||y<bounds.min.y+size.y*.22||y>bounds.min.y+size.y*.82)continue;
+        const weight=(1-edgeDistance/.34)*(1-sideDistance/Math.max(.18,size.x*.34));
+        attribute.setXYZ(index,x,y-dentDepth*.28*weight,z-sign*dentDepth*weight);
+      }
+      attribute.needsUpdate=true;damaged.computeVertexNormals();damaged.computeBoundingBox();damaged.computeBoundingSphere();node.userData.artyDamageDent=true;changed=true;
+    }
+    vehicle.userData.damageVisualStage=(vehicle.userData.damageVisualStage||0)+1;
+    return changed;
+  };
+  const resetVehicleDamageVisuals=vehicle=>{
+    vehicle?.traverse?.(node=>{
+      const base=node.userData?.artyDamageBaseGeometry;
+      if(!base)return;
+      node.geometry?.dispose?.();node.geometry=base.clone();base.dispose();
+      delete node.userData.artyDamageBaseGeometry;delete node.userData.artyDamageDent;
+    });
+    if(vehicle?.userData)vehicle.userData.damageVisualStage=0;
+  };
+  const onRepairVehicle=()=>{
+    if(!activeVehicle)return;
+    activeVehicle.userData.condition=100;activeVehicle.userData.driveable=true;resetVehicleDamageVisuals(activeVehicle);
+    window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:100,kind:activeVehicle.userData?.vehicleType||'car',repaired:true}}));
+  };
+  window.addEventListener('game-vehicle-repair-apply',onRepairVehicle);
   const onToggleVehicle=()=>{
     autoWalkActive=false;
     if(activeVehicle){
@@ -1910,7 +1962,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -2210,7 +2262,7 @@ export function createFreshWorld(host) {
         const wheelBounds=new THREE.Box3();let wheelCount=0;model.updateMatrixWorld(true);
         model.traverse(node=>{if(!node.isMesh||!/(wheel|tyre|tire)/i.test(node.name||''))return;const bounds=new THREE.Box3().setFromObject(node);if(!bounds.isEmpty()){wheelBounds.union(bounds);wheelCount++;}});
         const wheelLift=wheelCount&&!wheelBounds.isEmpty()?THREE.MathUtils.clamp(.025-wheelBounds.min.y,-.02,.1):.025;
-        model.userData.driveGroundOffset=wheelLift;model.position.y=wheelLift;driveableVehicles.push(model);}
+        model.userData.driveGroundOffset=wheelLift;model.position.y=wheelLift;model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -4196,12 +4248,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
       const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
+      const engineDisabled=Number(activeVehicle.userData?.condition??100)<=0||activeVehicle.userData?.driveable===false;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
       const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
       const changingToForward=wantsForward&&vehicleSpeed<-.35;
-      const targetSpeed=handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
+      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
       const accel=handbrake?38:brakeHeld?22:reverseRequested?(changingToReverse?17:3.6):wantsForward?(changingToForward?17:4.8):2.4;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
@@ -4226,7 +4279,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       let trafficImpact=null;
       if(!vehicleHit&&Math.abs(vehicleSpeed)>.55){for(const other of driveableVehicles){if(!other||other===activeVehicle||!other.visible)continue;const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;const gap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);if(Math.hypot(dx,dz)<gap){trafficImpact=other;other.position.x-=dx*.04;other.position.z-=dz*.04;break;}}}
-      if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}}
+      if(vehicleHit||trafficImpact){
+         const impact=Math.abs(vehicleSpeed),now=performance.now();
+         if(impact>4.5&&now-lastVehicleDamageAt>650){
+           lastVehicleDamageAt=now;
+           const damage=impact>=10?32+(impact-10)*7:(impact-4.5)*5;
+           const condition=Math.max(0,Number(activeVehicle.userData.condition??100)-damage);
+           activeVehicle.userData.condition=condition;
+           deformVehicleBody(activeVehicle,impact,vehicleSpeed<0);
+           if(condition<=0){activeVehicle.userData.driveable=false;vehicleSpeed=0;vehicleLateralSpeed=0;}
+           window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition,kind:activeVehicle.userData?.vehicleType||'car',impact,disabled:condition<=0}}));
+         }
+         vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
+         if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&now-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=now;wantedHeat=0;raiseWanted('police-vehicle-collision');}
+       }
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
       activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
       activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028+(vehicleSurfaceVelocity*.035),3.5,dt);
@@ -4551,6 +4617,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
+    window.removeEventListener('game-vehicle-repair-apply',onRepairVehicle);
     window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:{nearby:false}}));
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
     window.removeEventListener('game-analog-move',onAnalogMove);
