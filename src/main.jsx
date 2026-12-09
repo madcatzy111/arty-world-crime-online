@@ -1689,7 +1689,7 @@ function Game() {
     const bagEnd=new THREE.Mesh(new THREE.CylinderGeometry(.145,.145,.04,24),mat(0x353a40,.62));bagEnd.visible=false;bagEnd.rotation.z=Math.PI/2;bagEnd.position.set(-.68,1.16,-.18);player.add(bagEnd);
     const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x9aa2a4,.48,.35));bagHandle.visible=false;bagHandle.rotation.z=Math.PI;bagHandle.position.set(-.38,1.37,-.18);player.add(bagHandle);
     for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.045,.64,.055,4,.018),mat(0x292e33,.8));strap.visible=false;strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
-    player.scale.set(1.06,1.06,1.06);
+    player.scale.set(1.09,1.09,1.09);
     player.position.set(0,0,8);
     const playerContactShadow=addVehicleContactShadow(player,{length:.96,width:.66,opacity:mobileQuality?.2:.34});
     // Keep the hero's contact shadow on the ground plane instead of letting it rise with the jump.
@@ -2270,13 +2270,14 @@ function Game() {
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
-    let nextPunchHand='punchLeft';
+    let punchComboIndex=0;
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
       if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
       if(action==='aim')window.__artyHeroAiming=true;
-      const punchAction=action==='punch'?nextPunchHand:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
-      if(action==='punch')nextPunchHand=nextPunchHand==='punchLeft'?'punchRight':'punchLeft';
+      const punchCombo=['punchLeft','punchRight','punchHookRight'];
+      const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
+      if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
       const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       const requested=punchAction||map[action];
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
@@ -2319,7 +2320,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.set(model.scale.x*1.30,model.scale.y*1.16,model.scale.z*1.30);
+      model.scale.set(model.scale.x*1.34,model.scale.y*1.18,model.scale.z*1.34);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3281,6 +3282,42 @@ function Game() {
     const markerBeam=new THREE.Mesh(new THREE.CylinderGeometry(.18,.18,9,8),new THREE.MeshBasicMaterial({color:0xffd45e,transparent:true,opacity:.48}));markerBeam.position.y=5;missionMarker.add(markerBeam);missionMarker.visible=false;scene.add(missionMarker);
     const onStartMission=e=>{missionDestination={x:e.detail.x,z:e.detail.z};missionMarker.position.set(e.detail.x,0,e.detail.z);missionMarker.visible=true;};
     window.addEventListener('game-start-mission',onStartMission);
+    // Lightweight mobile combat VFX: short muzzle flash, sparks and grenade/molotov blast.
+    const combatFx=[];
+    const fxMaterial=(color,emissive=color)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
+    const spawnCombatBurst=(kind,position)=>{
+      const center=new THREE.Vector3(position.x,position.y??.9,position.z);
+      const duration=kind==='muzzle'?0.12:kind==='bottle'?0.48:1.05;
+      const radius=kind==='muzzle'?.32:kind==='bottle'?2.8:kind==='molotov'?6.5:5.2;
+      const color=kind==='muzzle'?0xffe49a:kind==='molotov'?0xff6a1a:kind==='bottle'?0x9eeeff:0xffb34d;
+      const glow=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.12:.55,12,8),fxMaterial(color));
+      glow.position.copy(center);scene.add(glow);
+      const light=new THREE.PointLight(color,kind==='muzzle'?4:kind==='bottle'?7:12,radius*2,2);
+      light.position.copy(center);scene.add(light);
+      const sparks=[];
+      const count=kind==='muzzle'?5:kind==='bottle'?12:24;
+      for(let i=0;i<count;i++){
+        const mesh=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.025:.055,6,5),fxMaterial(i%3===0?0xffe9a4:color));
+        mesh.position.copy(center);
+        const angle=(i/count)*Math.PI*2,spread=kind==='muzzle'?.7:2.1;
+        sparks.push({mesh,v:new THREE.Vector3(Math.cos(angle)*spread*(.45+Math.random()),.5+Math.random()*2,Math.sin(angle)*spread*(.45+Math.random()))});
+        scene.add(mesh);
+      }
+      combatFx.push({kind,glow,light,sparks,life:duration,duration,center,radius});
+    };
+    const onCombatShot=e=>{
+      const p=player.getWorldPosition(new THREE.Vector3());
+      const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
+      spawnCombatBurst('muzzle',{x:p.x+forward.x*.72,y:p.y+1.28,z:p.z+forward.z*.72});
+    };
+    const onCombatExplosion=e=>{
+      const d=e.detail||{},p=d.position||{};
+      spawnCombatBurst(d.kind==='molotov'?'molotov':d.kind==='bottle'?'bottle':'grenade',{x:Number(p.x??player.position.x)||0,y:Number(p.y??.25)||.25,z:Number(p.z??player.position.z)||0});
+    };
+    window.addEventListener('game-weapon-shot',onCombatShot);
+    window.addEventListener('game-grenade-explode',onCombatExplosion);
+    window.addEventListener('game-molotov-explode',onCombatExplosion);
+    window.addEventListener('game-bottle-break',onCombatExplosion);
     const clock=new THREE.Clock();
     try{window.__artyWorldTimeOffset=Number(localStorage.getItem('arty-world-time-offset'))||Number(window.__artyWorldTimeOffset)||0;}catch{}
     const hemiScene=scene;
@@ -3370,6 +3407,7 @@ function Game() {
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
+      for(let i=combatFx.length-1;i>=0;i--){const fx=combatFx[i];fx.life-=dt;const t=THREE.MathUtils.clamp(1-fx.life/fx.duration,0,1);fx.glow.scale.setScalar(fx.kind==='muzzle'?.8+t*1.8:.7+t*fx.radius);fx.glow.material.opacity=Math.max(0,1-t);fx.light.intensity=(fx.kind==='muzzle'?4:12)*(1-t)*(1-t);fx.sparks.forEach(s=>{s.mesh.position.addScaledVector(s.v,dt);s.v.y-=dt*(fx.kind==='muzzle'?3:5);s.mesh.material.opacity=Math.max(0,1-t);});if(fx.life<=0){scene.remove(fx.glow,fx.light);fx.glow.geometry.dispose();fx.glow.material.dispose();fx.sparks.forEach(s=>{scene.remove(s.mesh);s.mesh.geometry.dispose();s.mesh.material.dispose();});combatFx.splice(i,1);}}
       // Default to noon; an admin override can freeze the clock at a chosen time.
       const adminOverride=window.__artyAdminClock;
       const sleepOffset=Number(window.__artyWorldTimeOffset)||0;
@@ -3415,7 +3453,7 @@ function Game() {
         if(fuelEmpty||vehicleBroken){bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,8,dt);carVelocity=THREE.MathUtils.damp(carVelocity,0,8,dt);}
         if(activeVehicle==='bike'){
           bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);if(keys.brake)bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-          bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
+          bikeSteer=THREE.MathUtils.damp(bikeSteer,side,8.5,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.max(.28,Math.min(1,Math.abs(bikeVelocity)*.20));
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
@@ -3427,7 +3465,7 @@ function Game() {
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         }else{
           carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
-          carSteer=THREE.MathUtils.damp(carSteer,side,5.5,dt);driveCar.rotation.y+=carSteer*dt*Math.min(1,Math.abs(carVelocity)*.12)*(carVelocity<0?-1:1);
+          carSteer=THREE.MathUtils.damp(carSteer,side,7.5,dt);driveCar.rotation.y+=carSteer*dt*Math.max(.24,Math.min(1,Math.abs(carVelocity)*.12))*(carVelocity<0?-1:1);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
           if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,(driveCar.userData.roadContactY??.025)+sidewalkRiseAt(cx,cz,.8),8,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
@@ -3692,7 +3730,7 @@ try{
     };
     if(compactWindowFrames&&compactWindowGlass){compactWindowFrames.count=compactWindowCount;compactWindowGlass.count=compactWindowCount;compactWindowFrames.instanceMatrix.needsUpdate=true;compactWindowGlass.instanceMatrix.needsUpdate=true;}
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-analog-move',onAnalogMove);clearAnalogMove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-refuel-apply',onRefuelApply);window.removeEventListener('game-vehicle-repair-apply',onRepairApply);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-weapon-shot',onCombatShot);window.removeEventListener('game-grenade-explode',onCombatExplosion);window.removeEventListener('game-molotov-explode',onCombatExplosion);window.removeEventListener('game-bottle-break',onCombatExplosion);window.removeEventListener('game-analog-move',onAnalogMove);clearAnalogMove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-refuel-apply',onRefuelApply);window.removeEventListener('game-vehicle-repair-apply',onRepairApply);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setNearbyVehicle(null);setVehicleIdentity(e.detail?.vehicle||'รถไม่ทราบรุ่น');setVehicleCondition(Math.max(0,Math.min(100,Number(e.detail?.condition??100))));setVehicleFuel(v=>({...v,fuel:Math.max(0,Math.min(100,Number(e.detail?.fuel??v.fuel)||0)),kind:e.detail?.kind||v.kind}));setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}else setVehicleIdentity('เดินเท้า');setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};const onFuel=e=>setVehicleFuel(v=>({...v,fuel:Math.max(0,Math.min(100,Number(e.detail?.fuel)||0)),kind:e.detail?.kind||v.kind}));const onDamage=e=>setVehicleCondition(Math.max(0,Math.min(100,Number(e.detail?.condition)||0)));const onStation=e=>setVehicleFuel(v=>({...v,nearStation:!!e.detail?.near}));window.addEventListener('game-vehicle-state',onVehicleState);window.addEventListener('game-vehicle-fuel',onFuel);window.addEventListener('game-vehicle-damage',onDamage);window.addEventListener('game-fuel-station-nearby',onStation);return()=>{window.removeEventListener('game-vehicle-state',onVehicleState);window.removeEventListener('game-vehicle-fuel',onFuel);window.removeEventListener('game-vehicle-damage',onDamage);window.removeEventListener('game-fuel-station-nearby',onStation);};},[]);
