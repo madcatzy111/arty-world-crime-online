@@ -2555,6 +2555,18 @@ export function createFreshWorld(host) {
       trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
     }
     for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
+    // Add a second layer of bundled PBR palms along canal greenbelts and southern roadside verges.
+    // Positions stay outside carriageways, bridge decks, and building footprints.
+    for(const x of [-660,-420,-300,-60,60,300,420,660]){
+      trees.push(['mint/palm-tree.glb',x,690,8.5,0]);
+      trees.push(['mint/palm-tree.glb',x,780,8.5,Math.PI]);
+    }
+    for(const x of [-540,-180,180,540]){
+      for(const z of [900,1140,1300]){
+        trees.push(['mint/palm-tree.glb',x-11.5,z,7.8,Math.PI/2]);
+        trees.push(['mint/palm-tree.glb',x+11.5,z+35,7.8,-Math.PI/2]);
+      }
+    }
     await Promise.all(trees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
