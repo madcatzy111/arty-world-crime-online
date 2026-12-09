@@ -63,6 +63,7 @@ const CATALOG = {
   overpass:{label:'สะพานลอยข้ามถนน',w:22,d:5,h:6,kind:'bridge'},
   elevatedRoad:{label:'สะพานทางด่วนยกระดับ',w:30,d:12,h:8,kind:'bridge'},
   tuktuk:{label:'รถตุ๊กตุ๊กไทย',w:2.1,d:3.4,h:2.2,kind:'street'},
+  bicycle:{label:'รถจักรยาน',w:1.2,d:2.2,h:1.6,kind:'street'},
   japanesePickup:{label:'รถกระบะเล็กญี่ปุ่น',w:2.1,d:4.1,h:1.9,kind:'street'},
   house:{label:'บ้านพักอาศัยไทย',w:12,d:10,h:7,kind:'home'},
   construction:{label:'ไซต์งานก่อสร้าง',w:22,d:18,h:8,kind:'factory'},
@@ -484,7 +485,7 @@ function makeAsset(type,ghost=false){
       box(group,def.w*.48,.12,.18,metal,0,def.h+.12,-def.d*.38);
     }
   }
-  if(type==='payphone'||type==='extinguisher'||type==='postbox'||type==='jobBoard'||type==='highwaySign'||type==='soiSign'||type==='trafficLight'||type==='billboard'||type==='lcd'||type==='busStop'||type==='tollbooth'||type==='snooker'||type==='crosswalk'||type==='overpass'||type==='elevatedRoad'||type==='tuktuk'||type==='japanesePickup'||type==='construction'||type==='marketKiosk'){
+  if(type==='payphone'||type==='extinguisher'||type==='postbox'||type==='jobBoard'||type==='highwaySign'||type==='soiSign'||type==='trafficLight'||type==='billboard'||type==='lcd'||type==='busStop'||type==='tollbooth'||type==='snooker'||type==='crosswalk'||type==='overpass'||type==='elevatedRoad'||type==='tuktuk'||type==='japanesePickup'||type==='bicycle'||type==='construction'||type==='marketKiosk'){
     const steel=mat(0x56646a,.52,.58),red=mat(0xc9322c,.48),blue=mat(0x175b82,.5),green=mat(0x1d6849,.5),glassProp=mat(0x8fc6d1,.2,.12),yellow=mat(0xe5bd45,.55),rubber=mat(0x202326,.96);
     const post=(x,y,z,h)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,h,8),steel);m.position.set(x,y,z);group.add(m);};
     if(type==='payphone'){box(group,1,2.15,.45,green,0,1.08,0);box(group,.78,.82,.07,glassProp,0,1.48,.25);box(group,1.08,.14,.62,green,0,2.22,0);}
@@ -499,6 +500,7 @@ function makeAsset(type,ghost=false){
     if(type==='crosswalk'){box(group,def.w,.035,def.d,mat(0x30383d,.98),0,.02,0);for(let x=-def.w/2+.7;x<def.w/2;x+=1.6)box(group,.85,.045,def.d*.82,mat(0xf1eee5,.82),x,.05,0);}
     if(type==='overpass'||type==='elevatedRoad'){box(group,def.w,.55,def.d,mat(0x626d70,.86),0,def.h,0);for(const x of [-def.w*.42,def.w*.42]){box(group,.4,1.2,def.d,steel,x,def.h+.85,0);for(let z=-def.d/2;z<=def.d/2;z+=2.5)box(group,.12,.9,.12,steel,x,def.h+.7,z);}for(const x of [-def.w*.35,def.w*.35])for(const z of [-def.d*.35,def.d*.35])box(group,.65,def.h, .65,steel,x,def.h/2,z);}
     if(type==='tuktuk'||type==='japanesePickup'){const body=type==='tuktuk'?mat(0x2d8b73,.48):mat(0xddd7c8,.55);box(group,def.w,def.h*.38,def.d*.78,body,0,def.h*.38,0);box(group,def.w*.86,def.h*.4,def.d*.34,glassProp,0,def.h*.78,-def.d*.12);for(const x of [-def.w*.4,def.w*.4])for(const z of [-def.d*.28,def.d*.28]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.12,8,16),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(x,.34,z);group.add(wheel);}}
+    if(type==='bicycle'){const frame=mat(0x286e8d,.48,.3);for(const z of [-.82,.82]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.48,z);group.add(wheel);}box(group,.08,.08,1.5,frame,0,.86,0);box(group,.08,.7,.08,frame,0,.82,-.4);box(group,.08,.08,.6,frame,0,1.16,.18);box(group,.62,.08,.08,steel,0,1.4,-.3);box(group,.5,.08,.12,dark,0,1.03,.1);}
     if(type==='construction'){box(group,def.w,.18,def.d,mat(0x9b8b70,.98),0,.1,0);for(const x of [-def.w*.45,def.w*.45])for(const z of [-def.d*.45,def.d*.45])post(x,def.h/2,z,def.h);box(group,def.w*.8,.2,.2,yellow,0,def.h,0);for(let x=-def.w*.4;x<def.w*.4;x+=2.5)box(group,2,.8,.25,red,x,.5,def.d*.46);}
     if(type==='marketKiosk'){box(group,def.w,.95,def.d*.72,mat(0xb77a3e,.75),0,1,0);box(group,def.w*1.08,.16,def.d,mat(0xe0b34e,.7),0,2.15,0);for(const x of [-def.w*.42,def.w*.42])for(const z of [-def.d*.42,def.d*.42])post(x,1.2,z,2.4);}
   }
