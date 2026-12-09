@@ -123,7 +123,7 @@ export function createFreshWorld(host) {
   sun.shadow.camera.right = 140;
   sun.shadow.camera.top = 180;
   sun.shadow.camera.bottom = -180;
-  scene.add(sun);
+  scene.add(sun);scene.add(sun.target);
   const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
   const skyDomeMaterial=skyDome.material;
@@ -4133,7 +4133,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onGraphicsChange=e=>{
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
-    renderer.shadowMap.enabled=activeGraphicsMode==='high'&&(!mobile||!mobilePerformanceTier);
+    renderer.shadowMap.enabled=(!mobile||!mobilePerformanceTier)&&activeGraphicsMode!=='low';
     renderer.shadowMap.type=mobile?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.castShadow=renderer.shadowMap.enabled;
     sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1024):2048,mobile?(mobilePerformanceTier?512:1024):2048);
@@ -4194,7 +4194,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
     sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
-    sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
+    sun.target.position.set(player.position.x,player.position.y,player.position.z);
+    sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
+    sun.target.updateMatrixWorld(true);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
