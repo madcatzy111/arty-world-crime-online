@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import nipplejs from 'nipplejs';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -305,11 +304,13 @@ function Game() {
   const [cameraHeading,setCameraHeading]=useState(0);
   const [cameraTurnDirection,setCameraTurnDirection]=useState('none');
   const [analogStick,setAnalogStick]=useState({x:0,y:0});
+  const [analogActive,setAnalogActive]=useState(false);
+  const [analogOrigin,setAnalogOrigin]=useState({x:70,y:70});
+  const analogOriginRef=useRef({x:70,y:70});
   const analogPointer=useRef(null);
   const [weaponWheelOpen,setWeaponWheelOpen]=useState(false);
   const [quickWeaponWheelOpen,setQuickWeaponWheelOpen]=useState(false);
   const [quickWheelTab,setQuickWheelTab]=useState('weapons');
-  const movementZoneRef=useRef(null);
   const [stamina,setStamina]=useState(100);
   const [staminaVisible,setStaminaVisible]=useState(false);
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
@@ -597,14 +598,6 @@ function Game() {
   speedRef.current = speed;
   const input = useRef({ forward: false, back: false, left: false, right: false, sprint: false, gas: false, brake: false, jump: false });
   const touch = useRef({ x: 0, y: 0, active: false });
-  useEffect(()=>{
-    const zone=movementZoneRef.current;if(!zone)return;
-    const manager=nipplejs.create({zone,mode:'static',position:{left:'50%',top:'50%'},size:124,color:'#c8eaf2',threshold:.12,fadeTime:90,restJoystick:true,restOpacity:.72,dynamicPage:true});
-    const sendMove=(event,data)=>{const vector=data?.vector||{x:0,y:0};window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:Math.max(-1,Math.min(1,Number(vector.x)||0)),y:-Math.max(-1,Math.min(1,Number(vector.y)||0))}}));};
-    const stopMove=()=>window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));
-    manager.on('move',sendMove);manager.on('end',stopMove);
-    return ()=>{manager.off?.('move',sendMove);manager.off?.('end',stopMove);manager.destroy();stopMove();};
-  },[]);
   useEffect(()=>{
     const onNearby=e=>setNearbyVehicle(e.detail?.nearby?{label:e.detail.label||'รถยนต์',distance:Number(e.detail.distance)||0}:null);
     const onArmor=e=>setArmor(Math.max(0,Math.min(100,Number(e.detail?.value??e.detail?.armor)||0)));
@@ -3277,7 +3270,7 @@ function Game() {
       if(Math.min(bd,cd)>5.5){setHint('เดินเข้าใกล้มอเตอร์ไซค์หรือรถยนต์ก่อนเพื่อขึ้นขับ');return;}
       activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:activeVehicle==='bike'?'มอเตอร์ไซค์':'รถยนต์',kind:activeVehicle,fuel:currentFuel(),condition:currentCondition()}}));
-      setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • ซ้าย/ขวาเลี้ยว • GAS เร่ง • BRAKE เบรก • REV ถอย');
+      setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const assetWorldPosition=new THREE.Vector3();
@@ -3714,18 +3707,18 @@ try{
   const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
-  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
-  const updateAnalog=e=>{const r=e.currentTarget.getBoundingClientRect(),dx=(e.clientX-r.left-r.width/2)/(r.width*.38),dy=(e.clientY-r.top-r.height/2)/(r.height*.38),len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));};
-  const startAnalog=e=>{e.preventDefault();e.stopPropagation();analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e);};
+  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
+  const updateAnalog=(e,origin=analogOriginRef.current)=>{const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),dx=(e.clientX-r.left-origin.x)/radius,dy=(e.clientY-r.top-origin.y)/radius,len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));};
+  const startAnalog=e=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),origin={x:Math.max(radius,Math.min(r.width-radius,e.clientX-r.left)),y:Math.max(radius,Math.min(r.height-radius,e.clientY-r.top))};analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e,origin);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
-  const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
+  const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogActive(false);setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
   const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);setQuickWeaponWheelOpen(false);};
   const reloadSelectedWeapon=()=>{if(!weaponUsesAmmo||!activeWeaponItem)return;const currentMagazine=Math.max(0,Number(activeWeaponItem.magazine??Math.min(activeMagazineSize,activeAmmoTotal))||0);if(currentMagazine>0){setHint('ยังมีกระสุนในแม็กกาซีนอยู่');return;}if(activeAmmoTotal<=0){setHint('กระสุนสำรองหมดแล้ว');return;}const magazine=Math.min(activeMagazineSize,activeAmmoTotal);setWeaponInventory(v=>({...v,items:v.items.map(item=>item.id===selectedWeapon?{...item,magazine}:item)}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{action:'reload',once:true}}));setHint('บรรจุกระสุนแล้ว • '+magazine+' นัด');};
   const adminSpawnWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id);if(!def)return;const ammo=def.kind==='melee'?null:({sidearm:120,smg:240,rifle:300,shotgun:80,heavy:48,throwable:6}[def.kind]||1);const magazine=def.kind==='melee'?null:Math.min(weaponMagazineSizes[id]||ammo,ammo);setWeaponInventory(v=>{const kept=(v.items||[]).filter(x=>x.id!==id);return {...v,items:[...kept,{id,ammo,magazine}].slice(-weaponCapacity)};});setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setNotice('เสก '+def.name+' เข้าคลังและติดตั้งแล้ว');};
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
   const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
   const dropWeapon=()=>{if(selectedWeapon==='unarmed'){setHint('เลือกอาวุธที่ต้องการทิ้งก่อน');return;}const item=ownedWeapons.find(x=>x.id===selectedWeapon);if(!item)return;window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:item.id,ammo:item.ammo}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==selectedWeapon)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('ทิ้ง '+(weaponCatalog.find(w=>w.id===item.id)?.name||'อาวุธ')+' แล้ว');};
-  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'KeyS',reverse:'KeyR',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,false);};
+  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
   const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
   const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);window.dispatchEvent(new Event('game-stamina-use'));setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
@@ -3763,7 +3756,7 @@ try{
     {driving&&vehicleFuel.nearStation&&<><button className="fuel-refill-button" onClick={refuelCurrentVehicle} disabled={vehicleFuel.fuel>=99}>⛽ เติมน้ำมัน</button><button className="vehicle-repair-button" onClick={repairCurrentVehicle} disabled={vehicleCondition>=99}>🔧 ซ่อมรถ</button></>}
     <div className="gta-top-right">
       {cashHudVisible&&<div className={'weapon-cash-hud '+(cashHudDelta>=0?'cash-in':'cash-out')}><b>{cashHudDelta>=0?'+':'−'}฿{Math.abs(cashHudDelta).toLocaleString('th-TH')}</b></div>}
-      <div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></>}</div>
+      {(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></div>}
       <div className="gta-status-icons" aria-label="สถานะตัวละคร">
         <span title="เกราะ">⬡</span><span title="กระเป๋า">▤</span><span title="เสื้อผ้า">♧</span><span title="ตัวละคร">♙</span><span title="อาวุธ">⌑</span>
       </div>
@@ -3773,9 +3766,11 @@ try{
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
     </div>
     <div className="mobile-controls gta-controls">
-      <div className="direction-pad" aria-label={driving?'แป้นบังคับเลี้ยวรถ':'แป้นหมุนและเดินอัตโนมัติ'}><div className={'analog-pad nipple-zone '+(driving?'vehicle-joystick-zone':'')} ref={movementZoneRef} aria-label={driving?'Joystick steering':'Joystick turn and walk'} /></div>
+      <div className="direction-pad floating-steering-pad" aria-label={driving?'จอยหมุนเลี้ยวและถอยรถ':'จอยควบคุมการเดิน'} onPointerDown={startAnalog} onPointerMove={moveAnalog} onPointerUp={stopAnalog} onPointerCancel={stopAnalog} onLostPointerCapture={stopAnalog}>
+        {analogActive&&<div className="floating-steering-visual" style={{left:analogOrigin.x,top:analogOrigin.y}}><div className="floating-steering-ring"/><div className="floating-steering-knob" style={{left:analogOrigin.x+analogStick.x*38,top:analogOrigin.y+analogStick.y*38}}/><small>{driving?'STEER / REVERSE':'MOVE / TURN'}</small></div>}
+      </div>
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
-        {driving?<><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="action-btn vehicle-steer" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove('left',e)} onPointerUp={e=>releaseMove('left',e)} onPointerCancel={e=>releaseMove('left',e)} onLostPointerCapture={e=>releaseMove('left',e)}>◀<small>LEFT</small></button><button className="action-btn vehicle-steer" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove('right',e)} onPointerUp={e=>releaseMove('right',e)} onPointerCancel={e=>releaseMove('right',e)} onLostPointerCapture={e=>releaseMove('right',e)}>▶<small>RIGHT</small></button><button className="vehicle-pedal gas" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button><button className="vehicle-pedal reverse" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)} onLostPointerCapture={e=>releaseMove('reverse',e)}>▼<small>REV</small></button></>:<>
+        {driving?<><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="vehicle-pedal gas" aria-label="คันเร่ง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button></>:<>
           <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>
           <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
