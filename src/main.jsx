@@ -3289,14 +3289,15 @@ function Game() {
         for(const build of placedBuilds.values()){
           const type=build.userData.type;
           const addPoint=(id,kind,label,lx,lz)=>{
-            const point=build.localToWorld(new THREE.Vector3(lx,.15,lz));
+            const point=build.localToWorld(new THREE.Vector3(lx,.15,Number.isFinite(Number(lz))?Number(lz):0));
             interactionMarkers.push({id:'build-'+build.userData.buildId+'-'+id,type:kind,label,x:point.x,z:point.z});
           };
+          const serviceFront=(Number(build.userData.depth)||8)/2+1;
           if(type==='gasstation')[-6,-2,2,6].forEach((x,i)=>addPoint('pump-'+i,'gas','ตู้จ่ายน้ำมัน • '+build.userData.label,x,6.1));
           if(type==='atm')addPoint('atm','atm','ตู้ ATM • '+build.userData.label,0,1.25);
-          if(type==='autoshop')addPoint('repair','repair','ศูนย์ซ่อมรถ • '+build.userData.label,0,build.userData.depth/2+1);
-          if(type==='hospital')addPoint('clinic','hospital','โรงพยาบาล • '+build.userData.label,0,build.userData.depth/2+1);
-          if(['shop','supermarket','foodcart'].includes(type))addPoint('counter','shop','ร้านค้า/จุดซื้ออาหาร • '+build.userData.label,0,build.userData.depth/2+1);
+          if(type==='autoshop')addPoint('repair','repair','ศูนย์ซ่อมรถ • '+build.userData.label,0,serviceFront);
+          if(type==='hospital')addPoint('clinic','hospital','โรงพยาบาล • '+build.userData.label,0,serviceFront);
+          if(['shop','supermarket','foodcart'].includes(type))addPoint('counter','shop','ร้านค้า/จุดซื้ออาหาร • '+build.userData.label,0,serviceFront);
         }
         const nearest=interactionMarkers.map(m=>({...m,distance:Math.hypot(player.position.x-m.x,player.position.z-m.z)})).filter(m=>m.distance<=3.2).sort((a,b)=>a.distance-b.distance)[0]||null;
         const signature=nearest?.id||'';
