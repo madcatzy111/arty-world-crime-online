@@ -789,7 +789,7 @@ function Game() {
     let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
     let adaptivePixelRatio = renderer.getPixelRatio();
     let adaptiveShadowsReduced = false;
-    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.32 : 0.42) : 0.85;
+    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.68 : 0.78) : 0.95;
     const adaptivePixelCeiling = () => Math.min(window.devicePixelRatio || 1, graphicsProfiles[activeGraphicsTier].pixelRatio);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
@@ -3283,7 +3283,9 @@ function Game() {
     // Start the TPS camera at a valid gameplay pose before the first WebGL frame.
     // This avoids rendering several frames from the origin while the camera eases into place.
     let cameraInitialized=false;
-    let yaw=0, pitch=0.22, frame=0, previous=performance.now(), animation=0;
+    let yaw=0, pitch=0.22, cameraRecoil=0, frame=0, previous=performance.now(), animation=0;
+    const onCameraRecoil=e=>{cameraRecoil=Math.min(.12,cameraRecoil+THREE.MathUtils.clamp(Number(e.detail?.amount)||.035,0,.08));};
+    window.addEventListener('game-camera-recoil',onCameraRecoil);
     const onCameraDrag=(event)=>{yaw+=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
@@ -3698,7 +3700,8 @@ function Game() {
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.30,player.position.z);
       const distance=builderTopDown?builderCameraHeight:3.35, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
-      const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
+      cameraRecoil=THREE.MathUtils.damp(cameraRecoil,0,9,dt);
+      const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch+cameraRecoil)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
       const lookTarget=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget;
       if(debug3d){
