@@ -708,7 +708,7 @@ function Game() {
     // Reversible material-isolation mode: bypass scene materials and fog without changing world geometry.
     const debugMaterialMode = debug3d && new URLSearchParams(window.location.search).get('debugmaterial') === 'normal';
     // Device-aware rendering: prioritise stable frame time on Android phones.
-    const mobileQuality = window.matchMedia('(max-width: 760px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    const mobileQuality = window.matchMedia('(max-width: 1280px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
     const memoryGB = navigator.deviceMemory || 4;
     const cpuCores = navigator.hardwareConcurrency || 4;
     // navigator.deviceMemory is a coarse browser estimate (commonly 2/4/8 GB), not an exact RAM reading.
@@ -1024,37 +1024,23 @@ function Game() {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(compactScene){
-        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12,emissive:0x9a6338,emissiveIntensity:.22});
-        const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?10:8,.16),wall);
+        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14),roughness:.94});
+        const cap=mat(roof,.88),trim=mat(0xe7dfd0,.72);
+        const glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.28,metalness:.08,emissive:0x526f78,emissiveIntensity:.10});
+        const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,6,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
-        box(w+1,.24,d+1,cap,x,h+.12,z,false);
-        box(w+1.25,.13,.38,trim,x,h+.23,z-d/2-.18,false);
-        // Shaded window frames, sills and balconies give Thai apartment blocks real facade depth.
-        const floors=Math.max(1,Math.floor(h/3));
-        for(let floor=0;floor<floors;floor++){
-          for(let col=-1;col<=1;col++){
-            const wx=x+col*w*.29,wy=1.35+floor*2.65;
-            box(1.22,1.38,.10,trim,wx,wy,z-d/2-.07,false);
-            box(.98,1.12,.035,glass,wx,wy,z-d/2-.14,false);
-            box(.045,1.12,.045,trim,wx,wy,z-d/2-.17,false);
-            box(1.08,.08,.26,trim,wx,wy-.72,z-d/2-.2,false);
-            if(floor>0){
-              box(1.36,.10,.48,trim,wx,wy-.77,z-d/2-.34,false);
-              for(let rail=-1;rail<=1;rail++)box(.035,.38,.035,trim,wx+rail*.48,wy-.54,z-d/2-.53,false);
-            }
-          }
+        box(w+1,.20,d+1,cap,x,h+.10,z,false);
+        box(w+1.15,.10,.30,trim,x,h+.20,z-d/2-.14,false);
+        // Budgeted facade: three clear glazed windows and one shop sign retain
+        // a recognisable Thai street frontage without dozens of separate meshes.
+        const windowY=Math.min(h-1.05,1.95);
+        for(let col=-1;col<=1;col++){
+          const wx=x+col*w*.29;
+          box(1.08,1.18,.065,trim,wx,windowY,z-d/2-.07,false);
+          box(.90,.98,.035,glass,wx,windowY,z-d/2-.115,false);
         }
-        // Shopfront, awning and split air-conditioning units.
-        box(Math.min(w-1,5),.55,.12,mat(0x244456),x,Math.min(h-1,3),z-d/2-.12,false);
-        box(Math.min(w+.4,6),.14,.38,mat(0xd1a052),x,Math.min(h-1,3.34),z-d/2-.2,false);
-        for(const side of [-1,1]){
-          const ac=box(.68,.34,.38,trim,x+side*w*.34,2.55,z-d/2-.28,false);
-          box(.42,.035,.025,mat(0x68777c),x+side*w*.34,2.55,z-d/2-.49,false);
-        }
-        if(h<=7){
-          box(w+1.6,.16,d+1.6,cap,x,h+.35,z,false);
-          box(w+1.1,.12,.3,trim,x,h+.48,z-d/2-.58,false);
-        }
+        box(Math.min(w-1,5),.42,.10,mat(0x244456),x,Math.min(h-1,3),z-d/2-.15,false);
+        box(Math.min(w+.4,6),.12,.22,mat(0xd1a052),x,Math.min(h-1,3.28),z-d/2-.19,false);
         return;
       }
       const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
