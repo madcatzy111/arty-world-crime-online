@@ -428,11 +428,29 @@ jobs:
           hero_joints,ual_joints=joints(hero),joints(ual)
           shared=hero_joints & ual_joints
           clips={a.get("name","") for a in ual.get("animations",[])}
-          required={"Pistol_Idle_Loop","Pistol_Aim_Neutral","Pistol_Shoot","Pistol_Reload","Driving_Loop"}
+          required={
+              "Idle_Loop","Walk_Loop","Walk_Formal_Loop","Jog_Fwd_Loop","Sprint_Loop",
+              "Jump_Start","Jump_Loop","Jump_Land","Crouch_Idle_Loop","Crouch_Fwd_Loop",
+              "Punch_Jab","Punch_Cross","Sword_Attack",
+              "Pistol_Idle_Loop","Pistol_Aim_Neutral","Pistol_Shoot","Pistol_Reload","Driving_Loop"
+          }
           missing=required-clips
-          print(json.dumps({"heroJoints":len(hero_joints),"ualJoints":len(ual_joints),"sharedJoints":len(shared),"requiredClips":sorted(required),"missingClips":sorted(missing)},indent=2))
+          nodes=ual.get("nodes",[])
+          clip_reports={}
+          for animation in ual.get("animations",[]):
+              name=animation.get("name","")
+              if name not in required: continue
+              targets={nodes[channel.get("target",{}).get("node",-1)].get("name",f"node-{channel.get('target',{}).get('node',-1)}")
+                       for channel in animation.get("channels",[])
+                       if 0<=channel.get("target",{}).get("node",-1)<len(nodes)}
+              matched=targets & hero_joints
+              clip_reports[name]={"tracks":len(targets),"matchedHeroJoints":len(matched)}
+          print(json.dumps({"heroJoints":len(hero_joints),"ualJoints":len(ual_joints),"sharedJoints":len(shared),
+                            "requiredClips":sorted(required),"missingClips":sorted(missing),"clipReports":clip_reports},indent=2))
           if len(shared)<45: raise SystemExit(f"UAL1 rig shares only {len(shared)} joints with Arty Bentley; expected >=45")
           if missing: raise SystemExit("UAL1 gameplay clips missing: "+", ".join(sorted(missing)))
+          invalid={name:report for name,report in clip_reports.items() if report["matchedHeroJoints"]<4}
+          if invalid: raise SystemExit("UAL1 clips have insufficient matching Arty joints: "+json.dumps(invalid))
           PY
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -465,6 +483,7 @@ jobs:
           test -s dist/assets/models/kenney/buildings/k-city-roads-road-straight.glb
           test -s dist/assets/models/kenney/nature/k-nature-tree-palmdetailedtall.glb
           test -s dist/assets/models/kenney/characters/k-blocky-characters-character-a.glb
+          test -s dist/assets/animations/ual/UAL1_Standard.glb
           test -s dist/assets/models/kenney/characters/k-mini-characters-character-male-a.glb
           test -s dist/assets/models/kenney/vehicles/k-car-sedan.glb
           test -s dist/assets/animations/manifest.json
