@@ -3417,6 +3417,19 @@ export function createFreshWorld(host) {
   grassBladeMesh.count=grassBladeIndex;grassBladeMesh.instanceMatrix.needsUpdate=true;
   if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
   grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
+  // Lightweight wind animation: update instanced grass blades in small batches, not individual meshes.
+  let grassWindElapsed=0;const grassWindDummy=new THREE.Object3D();
+  const leafCount=mobile?(mobilePerformanceTier?12:20):64,leafGeometry=new THREE.PlaneGeometry(.18,.085);
+  const leafMaterial=new THREE.MeshStandardMaterial({color:0x9a9d45,roughness:.88,side:THREE.DoubleSide,transparent:true,opacity:.94,depthWrite:false});
+  const fallingLeaves=new THREE.InstancedMesh(leafGeometry,leafMaterial,leafCount);fallingLeaves.name='Wind-borne falling city leaves';fallingLeaves.frustumCulled=false;
+  const leafTreeBases=treeInstances.trunk.map(item=>{const position=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();item.matrix.decompose(position,rotation,scale);return {x:position.x,y:position.y+3.5*scale.y,z:position.z,scale:scale.y};});
+  const leafStates=[];const leafDummy=new THREE.Object3D();
+  for(let i=0;i<leafCount;i++){
+    const base=leafTreeBases[i%Math.max(1,leafTreeBases.length)]||{x:(Math.random()-.5)*500,y:7,z:(Math.random()-.5)*500,scale:1};
+    const state={base,phase:Math.random()*Math.PI*2,x:base.x+(Math.random()-.5)*3,y:base.y+Math.random()*2,z:base.z+(Math.random()-.5)*3,fall:.45+Math.random()*.65,drift:(Math.random()-.5)*.55};leafStates.push(state);
+    leafDummy.position.set(state.x,state.y,state.z);leafDummy.rotation.set(Math.random(),Math.random()*Math.PI,Math.random());leafDummy.scale.setScalar(.65+Math.random()*.65);leafDummy.updateMatrix();fallingLeaves.setMatrixAt(i,leafDummy.matrix);fallingLeaves.setColorAt(i,new THREE.Color([0x8c9c42,0xb19a4b,0x9c6b3d,0x6d8c3d][i%4]));
+  }
+  fallingLeaves.instanceMatrix.needsUpdate=true;if(fallingLeaves.instanceColor)fallingLeaves.instanceColor.needsUpdate=true;scene.add(fallingLeaves);
 
   // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
@@ -4429,6 +4442,26 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       attr.needsUpdate=true;
     }
+    grassWindElapsed+=dt;
+    if(grassWindElapsed>=.12){
+      grassWindElapsed=0;
+      for(let i=0;i<grassBladePositions.length;i++){
+        const [x,y,z]=grassBladePositions[i];
+        for(let blade=0;blade<3;blade++){
+          const sway=Math.sin(worldElapsed*1.65+i*.17+blade*1.9)*.16;
+          grassWindDummy.position.set(x+(blade-1)*.1,y,z+(blade%2)*.12);
+          grassWindDummy.rotation.set(sway,(i*1.71+blade*2.1),Math.cos(worldElapsed*1.2+i*.11+blade)*.1);
+          const scale=.65+((i*7+blade*3)%9)*.055;grassWindDummy.scale.set(scale,scale,scale);grassWindDummy.updateMatrix();grassBladeMesh.setMatrixAt(i*3+blade,grassWindDummy.matrix);
+        }
+      }
+      grassBladeMesh.instanceMatrix.needsUpdate=true;
+    }
+    for(let i=0;i<leafStates.length;i++){
+      const leaf=leafStates[i];leaf.y-=leaf.fall*dt;leaf.x+=leaf.drift*dt+Math.sin(worldElapsed*1.8+leaf.phase)*.12*dt;leaf.z+=Math.cos(worldElapsed*1.3+leaf.phase)*.08*dt;
+      if(leaf.y<.08){leaf.x=leaf.base.x+(Math.random()-.5)*3;leaf.y=leaf.base.y+Math.random()*1.8;leaf.z=leaf.base.z+(Math.random()-.5)*3;}
+      leafDummy.position.set(leaf.x,leaf.y,leaf.z);leafDummy.rotation.set(Math.sin(worldElapsed+leaf.phase)*.6,leaf.phase+worldElapsed*.7,Math.cos(worldElapsed*.8+leaf.phase)*.5);leafDummy.scale.setScalar(.72+Math.sin(leaf.phase)*.18);leafDummy.updateMatrix();fallingLeaves.setMatrixAt(i,leafDummy.matrix);
+    }
+    fallingLeaves.instanceMatrix.needsUpdate=true;
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
     waterNormalTexture.offset.x=(waterNormalTexture.offset.x+dt*0.0038)%1;
     waterNormalTexture.offset.y=(waterNormalTexture.offset.y+dt*0.00055)%1;
