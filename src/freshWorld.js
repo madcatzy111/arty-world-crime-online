@@ -973,6 +973,32 @@ export function createFreshWorld(host) {
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
+    // Vehicles meet a raised curb as a solid obstacle. They can climb onto the
+    // sidewalk only at the marked, tapered crossing ramps; reversing off works too.
+    const isVehicle=!!(object?.userData?.vehicleType||object?.userData?.vehicleLabel);
+    if(isVehicle&&verticalWalkSegments?.length){
+      const rampZ=[95,295,495,695];
+      const rampX=[...districtRoadXs];
+      for(const segment of verticalWalkSegments){
+        const side=Math.sign(segment.x-(Math.round(segment.x/sidewalkRoadOffset)*sidewalkRoadOffset))||Math.sign(segment.x)||1;
+        const curbX=segment.x-side*(sidewalkWidth*.5+.08);
+        const crossed=(previousX-curbX)*(x-curbX)<=0&&Math.abs(previousX-x)>.001&&Math.abs(z-segment.z)<=segment.length*.5+radius;
+        if(!crossed)continue;
+        const nearRamp=rampZ.some(rz=>Math.abs(z-rz)<2.1&&rampX.some(rx=>Math.abs(Math.abs(curbX-rx)-6.2)<1.15));
+        if(!nearRamp){x=previousX;collided=true;}
+      }
+    }
+    if(isVehicle&&horizontalWalkSegments?.length){
+      const rampX=[...districtRoadXs];
+      for(const segment of horizontalWalkSegments){
+        const side=Math.sign(segment.z-(Math.round(segment.z/sidewalkRoadOffset)*sidewalkRoadOffset))||Math.sign(segment.z)||1;
+        const curbZ=segment.z-side*(sidewalkWidth*.5+.08);
+        const crossed=(previousZ-curbZ)*(z-curbZ)<=0&&Math.abs(previousZ-z)>.001&&Math.abs(x-segment.x)<=segment.length*.5+radius;
+        if(!crossed)continue;
+        const nearRamp=rampX.some(rx=>Math.abs(x-rx)<2.1)&&[95,295,495,695].some(rz=>Math.abs(Math.abs(curbZ-rz)-6.2)<1.15);
+        if(!nearRamp){z=previousZ;collided=true;}
+      }
+    }
     for(const collider of worldCollisionBoxes){
       const b=collider.bounds;
       if(b.max.y<object.position.y+0.25||b.min.y>object.position.y+2.15)continue;
@@ -1325,7 +1351,15 @@ export function createFreshWorld(host) {
   horizontalWalkSegments.forEach(segment=>collectCurb('horizontal',segment));
   // Tapered curb ramps at selected pedestrian crossings; the wheelbase can roll up smoothly.
   const curbRampMat=mat(0xaeb0aa,.94);
-  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(new THREE.BoxGeometry(axis==='x'?2.8:.95,.12,axis==='x'?.95:2.8),curbRampMat);ramp.position.set(x,.055,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;scene.add(ramp);};
+  const makeCurbRampGeometry=(axis)=>{
+    const width=axis==='x'?2.8:.95,depth=axis==='x'?.95:2.8;
+    const x0=-width/2,x1=width/2,z0=-depth/2,z1=depth/2;
+    const positions=axis==='x'
+      ?[x0,0,z0,x1,0,z0,x1,.12,z1,x0,.12,z1,x0,0,z1,x1,0,z1,x1,.12,z0,x0,.12,z0]
+      :[x0,0,z0,x1,0,z0,x1,.12,z1,x0,.12,z1,x0,.12,z0,x1,.12,z0,x1,0,z1,x0,0,z1];
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geometry.computeVertexNormals();return geometry;
+  };
+  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(makeCurbRampGeometry(axis),curbRampMat);ramp.position.set(x,0,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;ramp.userData={curbRamp:true,vehiclePassable:true};scene.add(ramp);};
   for(const x of districtRoadXs)for(const z of [95,295,495,695]){addCurbRamp(x-6.2,z,'x');addCurbRamp(x+6.2,z,'x');}
   for(const z of soiZs)for(const x of districtRoadXs){addCurbRamp(x,z-6.2,'z');addCurbRamp(x,z+6.2,'z');}
   curbPalettes.forEach((palette,style)=>palette.forEach((color,band)=>{
