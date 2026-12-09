@@ -2050,6 +2050,14 @@ function Game() {
         hair.scale.set(1.12,.82,1.08);hair.position.set(0,1.72,-.005);
         const fringe=accessory(new RoundedBoxGeometry(.19,.075,.13,5,.035),palette.hair,0,.55,'hair');
         fringe.position.set(-.075,1.69,.105);fringe.rotation.z=-.28;fringe.rotation.x=-.12;
+        // Signature swept-back mint hairstyle: layered locks add a readable
+        // silhouette while remaining attached to the head bone with the cap.
+        const crownSweep=accessory(new THREE.SphereGeometry(.105,20,14),0x82eadb,0,.48,'hair');
+        crownSweep.scale.set(1.18,.42,.78);crownSweep.position.set(.075,1.805,-.035);crownSweep.rotation.z=-.18;
+        const sideSweep=accessory(new THREE.SphereGeometry(.073,18,12),palette.hair,0,.52,'hair');
+        sideSweep.scale.set(.72,1.18,.68);sideSweep.position.set(.118,1.735,-.075);sideSweep.rotation.z=-.24;
+        const templeLock=accessory(new THREE.SphereGeometry(.052,16,12),palette.hair,0,.54,'hair');
+        templeLock.scale.set(.62,1.28,.62);templeLock.position.set(-.112,1.69,.018);templeLock.rotation.z=.18;
       }
       // Lightweight facial detail layer: attach eyes, brows, nose and mouth to
       // the actual head bone so they follow head turns without floating in world space.
