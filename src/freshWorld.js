@@ -2261,7 +2261,11 @@ export function createFreshWorld(host) {
         // Align the root to actual wheel meshes when present; preserve tyre contact margin.
         const wheelBounds=new THREE.Box3();let wheelCount=0;model.updateMatrixWorld(true);
         model.traverse(node=>{if(!node.isMesh||!/(wheel|tyre|tire)/i.test(node.name||''))return;const bounds=new THREE.Box3().setFromObject(node);if(!bounds.isEmpty()){wheelBounds.union(bounds);wheelCount++;}});
-        const wheelLift=wheelCount&&!wheelBounds.isEmpty()?THREE.MathUtils.clamp(.025-wheelBounds.min.y,-.02,.1):.025;
+        // Some GLBs have anonymous wheel meshes. Use their wheel bounds when available,
+        // otherwise align the complete model's lowest point to the road contact plane.
+        const modelContactBounds=new THREE.Box3().setFromObject(model);
+        const contactBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:modelContactBounds.min.y;
+        const wheelLift=THREE.MathUtils.clamp(.025-(Number.isFinite(contactBottom)?contactBottom:0),-1.25,1.25);
         model.userData.driveGroundOffset=wheelLift;model.position.y=wheelLift;model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
