@@ -436,6 +436,7 @@ function Game() {
   useEffect(()=>{const onSelection=e=>setBuilderSelection(e.detail||null);window.addEventListener('game-builder-selection',onSelection);return()=>window.removeEventListener('game-builder-selection',onSelection);},[]);
   const [animationLibrary,setAnimationLibrary]=useState([]);
   const [selectedAnimation,setSelectedAnimation]=useState('');
+  const [animationSearch,setAnimationSearch]=useState('');
   const [adminClock,setAdminClock]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-world-admin-clock')||'{"enabled":false,"hours":12}');}catch{return {enabled:false,hours:12};}});
   const isGameAdmin=profile.role==='admin'||profile.isAdmin===true;
   useEffect(()=>{try{localStorage.setItem('arty-world-admin-clock',JSON.stringify(adminClock));}catch{}window.__artyAdminClock=adminClock;},[adminClock]);
@@ -3999,8 +4000,8 @@ try{
       {panel==='animations' && <div className="panel-content city-builder-workspace">
         <div className="info-card"><b>ARTY BENTLEY • HUMANOID MOTION LIBRARY</b><p>ท่าทางจะเล่นจากคลิปแอนิเมชันที่โหลดและรีทาร์เก็ตเข้ากับโครงกระดูกตัวละครจริง ปุ่มที่ไม่มีคลิปตรงกันจะแจ้งว่าไม่พร้อมใช้งาน ไม่สร้างคลิปปลอมขึ้นมาแทน</p><span className="connection-state">● {animationLibrary.length} CLIPS LOADED</span></div>
         <div className="city-builder-categories">{[['wave','โบกมือ'],['talk','พูดคุย'],['dance','เต้น'],['sit','นั่ง'],['pickup','หยิบของ'],['climb','ปีน'],['roll','กลิ้งหลบ'],['swimForward','ว่ายน้ำ'],['draw','ชักอาวุธ'],['holster','เก็บอาวุธ']].map(([key,label])=><button key={key} onClick={()=>{window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key,once:true}}));setNotice('ส่งคำสั่งเล่นท่า '+label+' แล้ว');}}>{label}</button>)}</div>
-        <label>ค้นหาแอนิเมชันที่โหลดแล้ว <input value={selectedAnimation} onChange={e=>setSelectedAnimation(e.target.value)} placeholder="ค้นหาชื่อท่า / clip key"/></label>
-        <div className="city-builder-assets">{animationLibrary.filter(item=>(item.name+' '+item.key).toLowerCase().includes(String(selectedAnimation||'').toLowerCase())).slice(0,100).map(item=><button key={item.key} onClick={()=>window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:item.key,once:true}}))}><b>{item.name}</b><small>{item.key} • {Number(item.duration||0).toFixed(1)}s</small></button>)}</div>
+        <label>ค้นหาแอนิเมชันที่โหลดแล้ว <input value={animationSearch} onChange={e=>setAnimationSearch(e.target.value)} placeholder="ค้นหาชื่อท่า / clip key"/></label>
+        <button onClick={playSelectedAnimation} disabled={!selectedAnimation}>เล่นท่าที่เลือกอีกครั้ง</button><div className="city-builder-assets">{animationLibrary.filter(item=>(item.name+' '+item.key).toLowerCase().includes(String(animationSearch||'').toLowerCase())).slice(0,100).map(item=><button key={item.key} className={selectedAnimation===item.key?'active':''} onClick={()=>{setSelectedAnimation(item.key);window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:item.key,once:true}}));}}><b>{item.name}</b><small>{item.key} • {Number(item.duration||0).toFixed(1)}s</small></button>)}</div>
       </div>}
       {panel==='stats' && <div className="panel-content gta-stats-panel">
         <div className="stats-profile-banner"><div className="stats-avatar">AW</div><div><small>CHARACTER STATUS</small><h3>{profile.characterName||'Arty Citizen'}</h3><span>LEVEL {profile.level||1} • {profile.job||'อิสระ'}</span></div><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>
