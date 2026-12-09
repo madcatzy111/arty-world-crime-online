@@ -3336,9 +3336,12 @@ function Game() {
       const timeNode=document.getElementById('world-clock');
       if(timeNode&&frame%12===0){const hh=Math.floor(gameHours),mm=Math.floor((gameHours-hh)*60);timeNode.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
-      const keys=input.current;if(!drivingRef.current){if(keys.left){yaw+=dt*1.9;player.rotation.y=yaw;}if(keys.right){yaw-=dt*1.9;player.rotation.y=yaw;}}
-      const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y;
-      const side=drivingRef.current?((keys.left?1:0)-(keys.right?1:0)):touch.current.x; // Corrected vehicle steering polarity: left input turns left; right input turns right.
+      const keys=input.current;
+      // Invisible left-side touch surface: horizontal drag turns the character; holding left/right also advances automatically. In vehicles it becomes direct steering.
+      const turnInput=drivingRef.current?0:THREE.MathUtils.clamp(touch.current.x,-1,1);
+      if(!drivingRef.current){if(keys.left)yaw-=dt*1.9;if(keys.right)yaw+=dt*1.9;if(Math.abs(turnInput)>.06)yaw+=turnInput*dt*2.35;player.rotation.y=yaw;}
+      const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.72:0);
+      const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)+touch.current.x):0;
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
@@ -3508,7 +3511,7 @@ function Game() {
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.18,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:5.72, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const distance=builderTopDown?builderCameraHeight:4.9, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw+.38;
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+1.42+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
@@ -3686,7 +3689,7 @@ try{
     {driving&&vehicleFuel.nearStation&&<><button className="fuel-refill-button" onClick={refuelCurrentVehicle} disabled={vehicleFuel.fuel>=99}>⛽ เติมน้ำมัน</button><button className="vehicle-repair-button" onClick={repairCurrentVehicle} disabled={vehicleCondition>=99}>🔧 ซ่อมรถ</button></>}
     <div className="gta-top-right">
       <div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>
-      <div className="weapon-current-label"><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><b>{activeWeapon.name}</b><small>{selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div>
+      {selectedWeapon!=='unarmed'&&<div className="weapon-current-label" aria-label={'อาวุธที่ถือ '+activeWeapon.name}><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/><small>{inventoryAmmo[selectedWeapon]??0}</small></div>}
       { [{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].some(x=>Number(x.value)<99.5)&&<div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>Number(x.value)<99.5).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>}
       <div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></>}</div>
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
@@ -3701,11 +3704,11 @@ try{
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
-          {nearbyVehicle&&<button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>}
+
         </>}
       </div>
     </div>
-    {nearbyVehicle&&!driving&&<div className="vehicle-entry-prompt"><b>E</b><span>{nearbyVehicle.label}</span><small>ENTER VEHICLE</small></div>}
+
     {!driving&&<div className="gta-quick-access" aria-label="กระเป๋าและอาวุธ"><button className="gta-quick-access-btn bag-access" onClick={()=>{setWeaponWheelOpen(true);setQuickWeaponWheelOpen(false);setWeaponShopOpen(false);setTrainingOpen(false);}} aria-label="เปิดกระเป๋าและคลังอาวุธ"><span>🎒</span><small>BAG</small></button><button className="gta-quick-access-btn weapon-access" onClick={()=>{setQuickWheelTab("weapons");setQuickWeaponWheelOpen(v=>!v);setWeaponWheelOpen(false);}} aria-label="เปิดวงล้ออาวุธ"><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/><small>WEAPON</small></button></div>}
     {quickWeaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop quick-weapon-backdrop" onClick={()=>setQuickWeaponWheelOpen(false)}><section className="weapon-radial-wheel" onClick={e=>e.stopPropagation()}><nav className="weapon-radial-tabs"><button className={quickWheelTab==="weapons"?"active":""} onClick={()=>setQuickWheelTab("weapons")}>WEAPONS</button><button className={quickWheelTab==="items"?"active":""} onClick={()=>setQuickWheelTab("items")}>ITEMS</button></nav><div className="weapon-radial-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small><span>เลือกอาวุธ</span></div>{quickWheelItems.map((item,i)=>{const def=weaponCatalog.find(w=>w.id===item.id);if(!def)return null;return <button key={item.id} className={'weapon-radial-slot radial-slot-'+i+(selectedWeapon===item.id?' selected':'')} onClick={()=>chooseWeapon(item.id)} aria-label={'เลือก '+def.name}><WeaponGlyph type={def.icon} weaponId={def.id}/><b>{def.name}</b>{def.kind!=='melee'&&<small>{item.ammo??0} นัด</small>}</button>;})}<button className="weapon-radial-close" onClick={()=>setQuickWeaponWheelOpen(false)}>✕</button></section></div>}
     {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}><section className="weapon-wheel weapon-wheel-expanded weapon-inventory-wheel" onClick={e=>e.stopPropagation()}>
