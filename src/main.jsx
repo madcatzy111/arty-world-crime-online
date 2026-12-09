@@ -3538,7 +3538,7 @@ function Game() {
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       // Keep the avatar facing the direction produced by the camera-relative movement vector.
-      if(!drivingRef.current&&(Math.abs(dx)+Math.abs(dz))>.0005)player.rotation.y=Math.atan2(dx,dz);
+      if(!drivingRef.current&&!window.__artyHeroAiming&&(Math.abs(dx)+Math.abs(dz))>.0005)player.rotation.y=Math.atan2(dx,dz);
       if(drivingRef.current){
         const fuelEmpty=currentFuel()<=0,vehicleBroken=currentCondition()<=0;
         const targetSpeed=(fuelEmpty||vehicleBroken)?0:((keys.reverse||keys.back||forward<-.18)?-(activeVehicle==='bike'?6:9):((keys.gas||keys.forward||keys.sprint||speedRef.current||forward>.18)?(activeVehicle==='bike'?19:27):0));
@@ -3572,7 +3572,7 @@ function Game() {
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
         if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-1320,1320);player.position.z=THREE.MathUtils.clamp(nz,-1320,1320);}
         player.position.y=THREE.MathUtils.damp(player.position.y,.02+sidewalkRiseAt(player.position.x,player.position.z,.12),10,dt);
-        if(moving)player.rotation.y=Math.atan2(dx,dz);
+        if(moving&&!window.__artyHeroAiming)player.rotation.y=Math.atan2(dx,dz);
       }
       if(frame%6===0){
         const interactionMarkers=[];
