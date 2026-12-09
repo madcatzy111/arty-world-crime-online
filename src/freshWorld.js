@@ -2288,7 +2288,15 @@ export function createFreshWorld(host) {
         const modelContactBounds=new THREE.Box3().setFromObject(model);
         const contactBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:modelContactBounds.min.y;
         const wheelLift=THREE.MathUtils.clamp(.025-(Number.isFinite(contactBottom)?contactBottom:0),-1.25,1.25);
-        model.userData.driveGroundOffset=wheelLift;model.position.y=wheelLift;model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
+        // Preserve the bottom-centre pivot created by fitModel. Replacing position.y
+        // with wheelLift alone discards the model's original bounds offset, which
+        // makes the body sink even though the wheel contact calculation is correct.
+        const fittedPivotY=Number(model.position.y)||0;
+        const driveGroundOffset=fittedPivotY+wheelLift;
+        model.userData.fitPivotY=fittedPivotY;
+        model.userData.driveGroundOffset=driveGroundOffset;
+        model.position.y=driveGroundOffset;
+        model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
