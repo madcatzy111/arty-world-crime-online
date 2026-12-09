@@ -685,12 +685,12 @@ function Game() {
     const lowEndDevice = mobileQuality && (memoryGB <= 2 || cpuCores <= 2);
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: !lowEndDevice, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+      renderer = new THREE.WebGLRenderer({ antialias: !mobileQuality, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
     } catch (error) {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
     // Bound the initial GPU workload: the legacy scene contains 10k+ meshes and can exhaust mobile/driver contexts.
-    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.58:0.72):1.15);
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.42:0.58):1.0);
     renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     // Avoid synchronous shadow-map allocation for the very dense procedural scene; keep baked/contact shading and all material detail.
@@ -727,12 +727,12 @@ function Game() {
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 3; scene.add(sun);
 
-    const detectedGraphicsTier = memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced');
+    const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
-      low: {pixelRatio: mobileQuality ? 0.72 : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? 0.98 : 1.5, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.42 : 0.58) : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
+      balanced: {pixelRatio: mobileQuality ? 0.72 : 1.5, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
       // Desktop High uses sharper native-resolution rendering; adaptive pacing lowers it only when frame time requires it.
-      high: {pixelRatio: mobileQuality ? 1.15 : 1.85, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+      high: {pixelRatio: mobileQuality ? 0.78 : 1.85, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
     let activeGraphicsTier = 'balanced';
     const applyGraphicsMode = mode => {
@@ -761,7 +761,7 @@ function Game() {
     let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
     let adaptivePixelRatio = renderer.getPixelRatio();
     let adaptiveShadowsReduced = false;
-    const adaptivePixelFloor = mobileQuality ? 0.58 : 0.85;
+    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.32 : 0.42) : 0.85;
     const adaptivePixelCeiling = () => Math.min(window.devicePixelRatio || 1, graphicsProfiles[activeGraphicsTier].pixelRatio);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
