@@ -707,18 +707,18 @@ function Game() {
     const cpuCores = navigator.hardwareConcurrency || 4;
     // navigator.deviceMemory is a coarse browser estimate (commonly 2/4/8 GB), not an exact RAM reading.
     // Keep 2 GB devices conservative; 3–4 GB use balanced defaults; 6–8 GB may use high quality.
-    const lowEndDevice = mobileQuality && (narrowRenderTarget || memoryGB <= 4 || cpuCores <= 4);
+    const lowEndDevice = mobileQuality && (memoryGB <= 2 || cpuCores <= 4);
     // Mid-tier desktop browsers and constrained GPUs use compact static city facades.
     // This reduces thousands of per-window draw calls without changing the hero rig or PBR materials.
     const compactScene = mobileQuality || memoryGB <= 4 || cpuCores <= 4;
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+      renderer = new THREE.WebGLRenderer({ antialias: !mobileQuality, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
     } catch (error) {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
     // Bound the initial GPU workload: the legacy scene contains 10k+ meshes and can exhaust mobile/driver contexts.
-    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.96:1.15):1.35);
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.9:1.2):1.35);
     renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     // Avoid synchronous shadow-map allocation for the very dense procedural scene; keep baked/contact shading and all material detail.
@@ -757,10 +757,10 @@ function Game() {
 
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
-      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.92 : 1.0) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? 1.18 : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
-      // Mobile balanced now renders at or above native resolution on typical phones; adaptive pacing only steps down on sustained GPU pressure.
-      high: {pixelRatio: mobileQuality ? 1.28 : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.9 : 1.12) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
+      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      // Typical phones render above native CSS resolution; only genuinely low-memory/low-core devices stay below 1x.
+      high: {pixelRatio: mobileQuality ? (lowEndDevice ? 1.0 : 1.4) : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
     let activeGraphicsTier = 'balanced';
     const applyGraphicsMode = mode => {
@@ -789,7 +789,7 @@ function Game() {
     let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
     let adaptivePixelRatio = renderer.getPixelRatio();
     let adaptiveShadowsReduced = false;
-    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.86 : 0.98) : 0.95;
+    const adaptivePixelFloor = mobileQuality ? (lowEndDevice ? 0.82 : 1.02) : 0.95;
     const adaptivePixelCeiling = () => Math.min(window.devicePixelRatio || 1, graphicsProfiles[activeGraphicsTier].pixelRatio);
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
