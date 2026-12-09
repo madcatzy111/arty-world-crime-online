@@ -1689,8 +1689,9 @@ function Game() {
     const bagEnd=new THREE.Mesh(new THREE.CylinderGeometry(.145,.145,.04,24),mat(0x353a40,.62));bagEnd.visible=false;bagEnd.rotation.z=Math.PI/2;bagEnd.position.set(-.68,1.16,-.18);player.add(bagEnd);
     const bagHandle=new THREE.Mesh(new THREE.TorusGeometry(.13,.022,8,20,Math.PI),mat(0x9aa2a4,.48,.35));bagHandle.visible=false;bagHandle.rotation.z=Math.PI;bagHandle.position.set(-.38,1.37,-.18);player.add(bagHandle);
     for(const x of [-.22,.22]){const strap=new THREE.Mesh(new RoundedBoxGeometry(.045,.64,.055,4,.018),mat(0x292e33,.8));strap.visible=false;strap.position.set(x,1.43,-.19);strap.rotation.z=x*.18;player.add(strap);}
+    player.scale.set(1.06,1.06,1.06);
     player.position.set(0,0,8);
-    const playerContactShadow=addVehicleContactShadow(player,{length:.9,width:.62,opacity:mobileQuality?.2:.34});
+    const playerContactShadow=addVehicleContactShadow(player,{length:.96,width:.66,opacity:mobileQuality?.2:.34});
     // Keep the hero's contact shadow on the ground plane instead of letting it rise with the jump.
     scene.add(playerContactShadow);
 
@@ -3777,6 +3778,7 @@ try{
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
+          {interactionNearby&&!interactionMenu&&<button className="action-btn gta-action-interact" aria-label="โต้ตอบ กด E" onClick={()=>setInteractionMenu(interactionNearby.type)}><span>E</span><small>INTERACT</small></button>}
 
         </>}
       </div>
