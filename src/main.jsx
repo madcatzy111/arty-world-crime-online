@@ -714,7 +714,7 @@ function Game() {
     const cpuCores = navigator.hardwareConcurrency || 4;
     // navigator.deviceMemory is a coarse browser estimate (commonly 2/4/8 GB), not an exact RAM reading.
     // Keep 2 GB devices conservative; 3–4 GB use balanced defaults; 6–8 GB may use high quality.
-    const lowEndDevice = mobileQuality && (memoryGB <= 2 || cpuCores <= 2);
+    const lowEndDevice = mobileQuality && (narrowRenderTarget || memoryGB <= 4 || cpuCores <= 4);
     // Mid-tier desktop browsers and constrained GPUs use compact static city facades.
     // This reduces thousands of per-window draw calls without changing the hero rig or PBR materials.
     const compactScene = mobileQuality || memoryGB <= 4 || cpuCores <= 4;
@@ -725,7 +725,7 @@ function Game() {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
     // Bound the initial GPU workload: the legacy scene contains 10k+ meshes and can exhaust mobile/driver contexts.
-    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.38:0.46):1.0);
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.24:0.32):1.0);
     renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     // Avoid synchronous shadow-map allocation for the very dense procedural scene; keep baked/contact shading and all material detail.
@@ -1973,7 +1973,7 @@ function Game() {
     const assetLodMeshes=[];
     const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
-    const mobileTextureLimit=lowEndDevice?512:mobileQuality?768:2048;
+    const mobileTextureLimit=lowEndDevice?384:mobileQuality?640:2048;
     const optimizeAssetTexture=texture=>{
       if(!texture?.isTexture||optimizedTextures.has(texture))return;
       optimizedTextures.add(texture);
@@ -3595,7 +3595,7 @@ function Game() {
       if(frame%6===0)window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:player.rotation.y}}));
       if(frame%8===0&&mobileStaticLodMeshes.length){
         const px=player.position.x,pz=player.position.z;
-        const radius=lowEndDevice?190:235, radiusSq=radius*radius;
+        const radius=lowEndDevice?105:135, radiusSq=radius*radius;
         for(const mesh of mobileStaticLodMeshes){
           mesh.getWorldPosition(mobileStaticLodPosition);
           const dx=mobileStaticLodPosition.x-px,dz=mobileStaticLodPosition.z-pz;
