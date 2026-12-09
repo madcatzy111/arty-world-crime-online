@@ -1450,7 +1450,7 @@ function Game() {
       const paint=new THREE.MeshStandardMaterial({color,roughness:.34,metalness:.32,clearcoat:.82,clearcoatRoughness:.2});
       const glass=new THREE.MeshStandardMaterial({color:0x294554,roughness:.12,metalness:.28,clearcoat:.9,transparent:false});
       const body=new THREE.Mesh(new RoundedBoxGeometry(2.18,.72,4.5,6,.19),paint);body.position.y=.72;body.castShadow=true;car.add(body);
-      const hood=new THREE.Mesh(new RoundedBoxGeometry(2.02,.17,1.12,4,.07),paint);hood.position.set(0,1.1,1.5);car.add(hood);
+      const hoodHinge=new THREE.Group();hoodHinge.position.set(0,1.02,1.0);const hood=new THREE.Mesh(new RoundedBoxGeometry(2.02,.17,1.12,4,.07),paint);hood.position.set(0,.08,.5);hoodHinge.add(hood);car.add(hoodHinge);car.userData.hoodHinge=hoodHinge;car.userData.hoodOpen=false;
       const trunk=new THREE.Mesh(new RoundedBoxGeometry(2.0,.19,.9,4,.07),paint);trunk.position.set(0,1.08,-1.72);car.add(trunk);
       const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.76,.86,2.18,6,.22),glass);cabin.position.set(0,1.4,-.18);cabin.castShadow=true;car.add(cabin);
       const roof=new THREE.Mesh(new RoundedBoxGeometry(1.62,.13,1.72,4,.05),paint);roof.position.set(0,1.87,-.2);car.add(roof);
@@ -1790,6 +1790,12 @@ function Game() {
     alignVehicleToRoad(motorcycle,.025);
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
+    // Driver/passenger seats, dashboard and steering wheel are separate cabin meshes.
+    const cabinSeatMat=mat(0x242b30,.82,.04),cabinTrimMat=mat(0x9b9d99,.48,.24);
+    for(const side of [-1,1]){const seat=new THREE.Mesh(new RoundedBoxGeometry(.72,.18,.72,5,.09),cabinSeatMat);seat.position.set(side*.48,.92,-.45);driveCar.add(seat);const back=new THREE.Mesh(new RoundedBoxGeometry(.72,.92,.18,5,.08),cabinSeatMat);back.position.set(side*.48,1.34,-.82);driveCar.add(back);}
+    const dashboard=new THREE.Mesh(new RoundedBoxGeometry(1.55,.18,.28,5,.06),cabinTrimMat);dashboard.position.set(0,1.17,.72);driveCar.add(dashboard);
+    const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.25,.035,8,24),cabinTrimMat);steeringWheel.position.set(-.48,1.36,.63);steeringWheel.rotation.x=.45;driveCar.add(steeringWheel);
+    const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.08,12),mat(0x42494d,.5,.4));steeringHub.position.copy(steeringWheel.position);steeringHub.rotation.x=Math.PI/2;driveCar.add(steeringHub);
     alignVehicleToRoad(driveCar,.025);
     // Shared curb/sidewalk height sampling. The generated footpaths are raised
     // 0.36 world units above the road; smooth the step so pedestrians and
@@ -3264,7 +3270,18 @@ function Game() {
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint',Space:'jump'};
     // Keyboard E mirrors the on-screen GTA-style interaction button. Ignore key-repeat
     // so holding E cannot rapidly enter/exit the vehicle in successive frames.
-    const onKey=(e,down)=>{if(e.code==='KeyE'&&down&&!e.repeat){window.dispatchEvent(new Event('game-toggle-vehicle'));e.preventDefault();return;}const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}};
+    const onKey=(e,down)=>{
+      if(!down||e.repeat)return;
+      if(e.code==='KeyE'){window.dispatchEvent(new Event('game-toggle-vehicle'));e.preventDefault();return;}
+      if(e.code==='KeyT'){
+        const nearCar=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z)<=5.5;
+        if(activeVehicle==='car'&&drivingRef.current||nearCar){
+          if(driveCar.userData.hoodHinge){const opened=!driveCar.userData.hoodOpen;driveCar.userData.hoodOpen=opened;driveCar.userData.hoodHinge.rotation.x=opened?.82:0;setHint(opened?'เปิดฝากระโปรงรถแล้ว':'ปิดฝากระโปรงรถแล้ว');}
+        }else setHint('เข้าใกล้รถยนต์เพื่อเปิดฝากระโปรง');
+        e.preventDefault();return;
+      }
+      const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}
+    };
     const onAnalogMove=e=>{const d=e.detail||{};touch.current.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touch.current.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
     const clearAnalogMove=()=>{touch.current.x=0;touch.current.y=0;};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
@@ -3713,9 +3730,10 @@ try{
     {driving&&vehicleFuel.nearStation&&<><button className="fuel-refill-button" onClick={refuelCurrentVehicle} disabled={vehicleFuel.fuel>=99}>⛽ เติมน้ำมัน</button><button className="vehicle-repair-button" onClick={repairCurrentVehicle} disabled={vehicleCondition>=99}>🔧 ซ่อมรถ</button></>}
     <div className="gta-top-right">
       {cashHudVisible&&<div className={'weapon-cash-hud '+(cashHudDelta>=0?'cash-in':'cash-out')}><b>{cashHudDelta>=0?'+':'−'}฿{Math.abs(cashHudDelta).toLocaleString('th-TH')}</b></div>}
-      {selectedWeapon!=='unarmed'&&<div className="weapon-current-label" aria-label={'อาวุธที่ถือ '+activeWeapon.name}><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/><div className="weapon-current-copy"><b>{activeWeapon.name}</b>{weaponUsesAmmo&&<small><strong>{activeMagazine}/{activeMagazineSize}</strong><em>MAG</em><span>RES {activeReserve}</span></small>}</div>{weaponUsesAmmo&&<button className="weapon-reload-button" aria-label="บรรจุกระสุนใหม่" onClick={reloadSelectedWeapon}>↻</button>}</div>}
-      { [{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].some(x=>Number(x.value)<30)&&<div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>Number(x.value)<30).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>}
       <div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></>}</div>
+      {selectedWeapon!=='unarmed'&&<div className="weapon-current-label" aria-label={'อาวุธที่ถือ '+activeWeapon.name}><div className="weapon-current-copy"><b>{activeWeapon.name}</b>{weaponUsesAmmo&&<small><strong>{activeMagazine}</strong><em>MAG</em><span>{activeReserve} RES</span></small>}</div><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>{weaponUsesAmmo&&<button className="weapon-reload-button" aria-label="บรรจุกระสุนใหม่" onClick={reloadSelectedWeapon}>↻</button>}</div>}
+      { [{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].some(x=>Number(x.value)<30)&&<div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>Number(x.value)<30).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>}
+
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
     </div>
     <div className="mobile-controls gta-controls">
