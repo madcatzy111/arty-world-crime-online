@@ -2603,3 +2603,7 @@ transform:rotate(-9deg);opacity:.96}
   .pc-console-ui .game-viewport,.pc-console-ui .game-stage,.pc-console-ui .game-world,.pc-console-ui .game-screen{height:100dvh!important;min-height:100dvh!important;max-height:100dvh!important}
   .pc-console-ui canvas{touch-action:none}
 }
+
+.gta-action-throw{border-color:#ffbd72!important;background:linear-gradient(145deg,#6d3e1d,#20140d)!important;color:#fff4e8!important;box-shadow:0 4px 14px #000b,inset 0 1px 4px #ffd5a544!important}
+.gta-action-throw span{font-size:22px!important}
+@media(orientation:landscape) and (max-height:600px){.gta-action-throw{transform:scale(.92);transform-origin:center}}
