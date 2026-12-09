@@ -4648,7 +4648,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       player.rotation.z=ragdollRootRotation.y;
     }else{
       player.rotation.z=THREE.MathUtils.damp(player.rotation.z,ridingMotorcycle?-turn*THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/15,0,1)*.16:-movementLean,8,dt);
-      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,ridingMotorcycle?-.13:0,7,dt);
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,inCanalWater?-.22:ridingMotorcycle?-.13:0,7,dt);
     }
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
