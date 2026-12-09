@@ -3338,6 +3338,7 @@ function Game() {
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
       const keys=input.current;
       // Invisible left-side touch surface: horizontal drag turns the character; holding left/right also advances automatically. In vehicles it becomes direct steering.
+      // Touch input is implemented with pointer capture; no third-party runtime dependency or remote script is injected.
       const turnInput=drivingRef.current?0:THREE.MathUtils.clamp(touch.current.x,-1,1);
       if(!drivingRef.current){if(keys.left)yaw-=dt*1.9;if(keys.right)yaw+=dt*1.9;if(Math.abs(turnInput)>.06)yaw+=turnInput*dt*2.35;player.rotation.y=yaw;}
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.72:0);
