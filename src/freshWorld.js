@@ -843,7 +843,8 @@ export function createFreshWorld(host) {
   canalMat.normalMap=waterNormalTexture;
   canalMat.normalScale.set(.26,.14);
   for(const z of [-245,735]){
-    addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
+    addBox(1500,3.8,30,canalMat,0,-2.2,z,scene,false);
+    addBox(1500,0.36,30,concrete,0,-4.18,z,scene,false);
     for(const side of [-1,1]){
       addBox(1500,0.48,2.4,concrete,0,-0.22,z+side*16,scene,false);
       addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
@@ -2979,6 +2980,27 @@ export function createFreshWorld(host) {
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
   }
+  // Thai urban street furniture: physical, selectable props placed on existing pedestrian aprons.
+  const cityPropMetal=mat(0x59666b,.58,{metalness:.52}),cityPropDark=mat(0x20292d,.78),cityPropWhite=mat(0xe4e2d8,.84),cityPropGlass=mat(0x9bc8d0,.2,{transparent:true,opacity:.58});
+  const cityPropRoots=[];
+  function makeCityProp(type,x,z,rotation=0){
+    const g=new THREE.Group();g.name='ArtyCityProp_'+type;g.userData={editorSelectable:true,editorKind:'street-prop',editorLabel:({payphone:'ตู้โทรศัพท์',atm:'ตู้ ATM',mailbox:'ตู้ไปรษณีย์',extinguisher:'ตู้ถังดับเพลิง',bus:'ที่รอรถเมล์',billboard:'ป้ายโฆษณา',lcd:'จอ LCD',direction:'ป้ายบอกทาง',traffic:'ไฟจราจร',market:'ซุ้มตลาดสด',toll:'ด่านเก็บเงินทางด่วน',lamp:'ไฟถนน',soi:'ป้ายบอกซอย'})[type]||type,editorKey:'city-prop:'+type+':'+x+':'+z,worldSolid:['atm','payphone','mailbox','extinguisher'].includes(type)};
+    const b=(w,h,d,c,px,py,pz)=>addBox(w,h,d,c,px,py,pz,g,!mobile);
+    const pole=(px,py,pz,h)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,h,8),cityPropMetal);m.position.set(px,py,pz);g.add(m);};
+    if(type==='payphone'){b(.92,2.12,.42,mat(0x126b62,.52),0,1.06,0);b(.76,.82,.08,cityPropGlass,0,1.47,.24);b(.72,.16,.1,mat(0xf0d54b,.5),0,2.12,.24);b(1.08,.13,.64,mat(0x0d514b,.55),0,2.22,.03);}
+    else if(type==='atm'){b(1.15,2.05,.68,mat(0x344b59,.48),0,1.02,0);b(.78,.58,.06,cityPropDark,0,1.55,.36);b(.54,.32,.05,cityPropGlass,0,1.54,.405);b(.68,.09,.08,cityPropMetal,0,1.05,.39);}
+    else if(type==='mailbox'){pole(0,.9,0,1.5);b(.86,.78,.62,mat(0x1d6591,.48),0,1.7,0);b(.52,.07,.04,cityPropDark,0,1.86,.33);}
+    else if(type==='extinguisher'){b(.72,1.32,.34,mat(0xd52e28,.48),0,.68,0);b(.32,.18,.2,cityPropMetal,0,1.42,0);b(.34,.06,.28,cityPropDark,.12,1.5,.02);}
+    else if(type==='bus'){for(const px of [-2,2])pole(px,1.65,0,3.3);b(4.35,.18,1.55,mat(0x316b80,.48),0,3.35,0);b(3.8,.12,.72,mat(0x6d7d7d,.62),0,1.25,-.12);b(3.5,1.35,.06,cityPropGlass,0,2.3,-.48);makeCitySign(0,3.95,.82,3.4,.55,'รถเมล์ • BUS STOP','#164c68','#fff','BANG PHLI');}
+    else if(type==='billboard'||type==='lcd'){pole(-2.1,3,0,6);pole(2.1,3,0,6);b(5.1,2.7,.3,cityPropDark,0,5.1,0);b(4.82,2.42,.04,mat(0x1a3851,.2,{emissive:0x123b64,emissiveIntensity:.8}),0,5.1,.18);makeCitySign(0,5.1,.22,4.65,2.25,type==='lcd'?'ARTY MALL • LCD':'โฆษณา • BANG PHLI','#164c68','#fff','LOCAL BUSINESS');}
+    else if(type==='direction'||type==='soi'||type==='traffic'){pole(0,2.1,0,4.2);b(type==='traffic'?1.15:3.5,type==='traffic'?2.45:1.05,.2,type==='traffic'?cityPropDark:mat(type==='soi'?0x1c6a49:0x16527a,.5),0,3.25,0);if(type==='traffic'){for(let i=0;i<3;i++){const c=[0xd8322e,0xe6b938,0x35a85b][i],lamp=new THREE.Mesh(new THREE.CircleGeometry(.19,16),mat(c,.35,{emissive:c,emissiveIntensity:.8}));lamp.position.set(0,4.05-i*.66,.13);g.add(lamp);}}else makeCitySign(0,3.25,.13,3.28,.82,type==='soi'?'ซอยบางพลี':'ทางหลวง • HIGHWAY',type==='soi'?'#1c6a49':'#16527a','#fff','SOI / ROUTE');}
+    else if(type==='market'){for(const px of [-2,2])for(const pz of [-1.2,1.2])pole(px,1.55,pz,3.1);b(4.6,.14,3,mat(0xe0b34e,.72),0,3.15,0);b(4.1,.1,2.6,mat(0x8d3c37,.74),0,1.45,0);makeCitySign(0,2.55,1.48,3.8,.62,'ตลาดสด • FRESH MARKET','#a13e32','#fff','OPEN DAILY');}
+    else if(type==='toll'){b(5,.32,3.4,mat(0x7d8583,.8),0,.16,0);b(2.5,2.6,2.2,cityPropWhite,-1.45,1.3,0);b(2.1,1.15,.08,cityPropGlass,-1.45,1.7,1.14);pole(1.5,2.1,-.2,4.2);b(5,.12,.16,mat(0xf2e9d6,.62),4,3.9,-.2);b(3.6,.16,.18,mat(0xe4c04c,.58),3.9,3.9,-.2);}
+    else if(type==='lamp'){pole(0,4.5,0,9);b(1.55,.12,.14,cityPropMetal,.68,8.7,0);const bulb=new THREE.Mesh(new THREE.BoxGeometry(.58,.18,.32),new THREE.MeshStandardMaterial({color:0xffc36b,emissive:0xff9c35,emissiveIntensity:1.2}));bulb.position.set(1.25,8.58,0);g.add(bulb);}
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);cityPropRoots.push(g);if(g.userData.worldSolid)registerWorldSolid(g);return g;
+  }
+  const cityPropPlacements=[['payphone',-176,278,Math.PI/2],['payphone',426,278,-Math.PI/2],['extinguisher',-170,278,0],['extinguisher',430,278,0],['mailbox',-82,178,Math.PI/2],['mailbox',82,478,-Math.PI/2],['atm',225,278,Math.PI/2],['atm',-405,578,-Math.PI/2],['bus',-465,278,Math.PI/2],['bus',465,478,-Math.PI/2],['billboard',-440,-95,0],['lcd',390,345,0],['direction',-770,-92,Math.PI/2],['direction',740,735,-Math.PI/2],['traffic',-255,-100,Math.PI/2],['traffic',255,-56,-Math.PI/2],['market',-465,578,Math.PI/2],['market',465,578,-Math.PI/2],['toll',-820,-320,Math.PI/2],['soi',-65,92,0],['soi',65,392,Math.PI],['lamp',-185,192,0],['lamp',185,392,Math.PI],['lamp',-465,392,0],['lamp',465,192,Math.PI]];
+  for(const args of cityPropPlacements)makeCityProp(...args);
   // Give the small corner shops in residential rows real street-facing shopfronts.
   for(const p of housePlots){
     if(!p.shop)continue;
