@@ -1768,6 +1768,30 @@ function Game() {
     // Optional production GLB asset pipeline. Procedural models remain as fallbacks
     // until licensed high-detail assets are added under public/assets/models/.
     const modelLoader=new GLTFLoader();
+    // GLTFLoader can create MeshPhysicalMaterial from KHR_materials_* extensions.
+    // Normalize imported GLB materials before they can enter the live render scene.
+    const physicalFallbacks=new WeakMap();
+    const normalizeImportedMaterials=root=>{
+      root?.traverse?.(node=>{
+        if(!node.isMesh||!node.material)return;
+        const normalize=material=>{
+          if(!material?.isMeshPhysicalMaterial)return material;
+          if(physicalFallbacks.has(material))return physicalFallbacks.get(material);
+          const safe=new THREE.MeshStandardMaterial().copy(material);
+          safe.name=material.name||'Arty mobile-safe PBR';
+          safe.userData={...(material.userData||{}),artyPhysicalFallback:true};
+          safe.needsUpdate=true;
+          physicalFallbacks.set(material,safe);
+          return safe;
+        };
+        if(Array.isArray(node.material)){
+          let changed=false;
+          const next=node.material.map(material=>{const safe=normalize(material);if(safe!==material)changed=true;return safe;});
+          if(changed)node.material=next;
+        }else node.material=normalize(node.material);
+      });
+      return root;
+    };
     const modelAsset=path=>`${import.meta.env.BASE_URL}${String(path).split('/').filter(Boolean).join('/')}`;
     const modelMixers=[];
     // Track every bundled GLB request so failures are visible in diagnostics.
@@ -1777,7 +1801,10 @@ function Game() {
       assetLoadStats.requested++;assetLoadStats.active++;
       modelLoader.load(path,gltf=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.loaded++;
-        try{onLoaded(gltf);}catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);onError?.(error);}
+        try{
+          normalizeImportedMaterials(gltf.scene);
+          onLoaded(gltf);
+        }catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);onError?.(error);}
       },event=>{
         if(event.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};
       },error=>{
@@ -3217,7 +3244,6 @@ function Game() {
     const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(onResize):null; if(ro)ro.observe(host);else window.addEventListener('resize',onResize);
 
     let lastInteractionMarker='';
-    const physicalFallbacks=new WeakMap();
     const animate=()=>{
       frame=requestAnimationFrame(animate);
       const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
