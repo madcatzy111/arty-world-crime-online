@@ -1941,7 +1941,7 @@ function Game() {
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroRetargetClipNames={
-      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',melee:'Punch_jab_left_2',
+      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_jab_right',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
@@ -2182,13 +2182,17 @@ function Game() {
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
+    let nextPunchHand='punchLeft';
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
       if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
       if(action==='aim')window.__artyHeroAiming=true;
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',punch:'melee',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
-      if(map[action])playHeroAction(map[action],!['crouch','aim'].includes(map[action]));
-      if(action==='punch'||action==='kick')window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='punch'?'melee':'kick',amount:1}}));
+      const punchAction=action==='punch'?nextPunchHand:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':null;
+      if(action==='punch')nextPunchHand=nextPunchHand==='punchLeft'?'punchRight':'punchLeft';
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
+      const requested=punchAction||map[action];
+      if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
+      if(['punch','punchleft','punchright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
     };
     const onHeroWeaponChange=e=>{
       const weapon=String(e.detail?.weapon||'unarmed');
