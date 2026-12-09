@@ -230,21 +230,32 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
             const indices = [skinIndex.getX(vertex), skinIndex.getY(vertex), skinIndex.getZ(vertex), skinIndex.getW(vertex)];
             const weights = [skinWeight.getX(vertex), skinWeight.getY(vertex), skinWeight.getZ(vertex), skinWeight.getW(vertex)];
             let weightSum = 0;
+            let validIndices = true, validWeights = true;
             for (let influence = 0; influence < 4; influence++) {
               const index = indices[influence], weight = weights[influence];
-              if (!Number.isFinite(index) || index < 0 || index >= boneCount) invalidInfluenceCount++;
+              if (!Number.isFinite(index) || index < 0 || index >= boneCount) { invalidInfluenceCount++; validIndices = false; }
               else {
-                if (!Number.isInteger(index)) { nonIntegerBoneIndexCount++; invalidInfluenceCount++; }
+                if (!Number.isInteger(index)) { nonIntegerBoneIndexCount++; invalidInfluenceCount++; validIndices = false; }
                 maxBoneIndex = Math.max(maxBoneIndex, index);
               }
-              if (!Number.isFinite(weight) || weight < -1e-5) invalidInfluenceCount++;
+              if (!Number.isFinite(weight) || weight < -1e-5) { invalidInfluenceCount++; validWeights = false; }
               else weightSum += weight;
             }
             if (weightSum <= 1e-6) zeroWeightVertexCount++;
+            // glTF skin weights are expected to sum to one. Normalize only
+            // vertices with valid bone indices and finite non-negative weights;
+            // never guess at broken bone references or zero-weight vertices.
+            if (validIndices && validWeights && weightSum > 1e-6 && Math.abs(weightSum - 1) > 1e-4) {
+              skinWeight.setXYZW(vertex, weights[0] / weightSum, weights[1] / weightSum, weights[2] / weightSum, weights[3] / weightSum);
+              weightSum = 1;
+              item.skinWeightsNormalized = (item.skinWeightsNormalized || 0) + 1;
+            }
             const sumError = Math.abs(weightSum - 1);
             maxWeightSumError = Math.max(maxWeightSumError, sumError);
             if (sumError > 0.025) unnormalizedVertexCount++;
+
           }
+          if (item.skinWeightsNormalized) skinWeight.needsUpdate = true;
           item.skinIntegrity = {
             boneCount, maxBoneIndex, invalidInfluenceCount, nonIntegerBoneIndexCount, unnormalizedVertexCount,
             zeroWeightVertexCount, maxWeightSumError: +maxWeightSumError.toFixed(5)
