@@ -921,9 +921,9 @@ export function createFreshWorld(host) {
       if(worldDisposed)return;
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
-      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
+      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.54,0));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
-      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.83+getDriveSurfaceHeight(player.position.x,player.position.z),player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
@@ -960,34 +960,7 @@ export function createFreshWorld(host) {
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
-    // Vehicles meet a raised curb as a solid obstacle. They can climb onto the
-    // sidewalk only at the marked, tapered crossing ramps; reversing off works too.
-    const isVehicle=!!(object?.userData?.vehicleType||object?.userData?.vehicleLabel);
-    if(isVehicle&&verticalWalkSegments?.length){
-      const rampZ=[95,295,495,695];
-      const rampX=[...districtRoadXs];
-      for(const segment of verticalWalkSegments){
-        const nearestRoadX=districtRoadXs.reduce((best,value)=>Math.abs(value-segment.x)<Math.abs(best-segment.x)?value:best,districtRoadXs[0]);
-        const side=Math.sign(segment.x-nearestRoadX)||1;
-        const curbX=segment.x-side*(sidewalkWidth*.5+.08);
-        const crossed=(previousX-curbX)*(x-curbX)<=0&&Math.abs(previousX-x)>.001&&Math.abs(z-segment.z)<=segment.length*.5+radius;
-        if(!crossed)continue;
-        const nearRamp=rampZ.some(rz=>Math.abs(z-rz)<2.1&&rampX.some(rx=>Math.abs(Math.abs(segment.x-rx)-5.75)<.55));
-        if(!nearRamp){x=previousX;collided=true;}
-      }
-    }
-    if(isVehicle&&horizontalWalkSegments?.length){
-      const rampX=[...districtRoadXs];
-      for(const segment of horizontalWalkSegments){
-        const nearestRoadZ=soiZs.reduce((best,value)=>Math.abs(value-segment.z)<Math.abs(best-segment.z)?value:best,soiZs[0]);
-        const side=Math.sign(segment.z-nearestRoadZ)||1;
-        const curbZ=segment.z-side*(sidewalkWidth*.5+.08);
-        const crossed=(previousZ-curbZ)*(z-curbZ)<=0&&Math.abs(previousZ-z)>.001&&Math.abs(x-segment.x)<=segment.length*.5+radius;
-        if(!crossed)continue;
-        const nearRamp=rampX.some(rx=>Math.abs(x-rx)<2.1)&&[95,295,495,695].some(rz=>Math.abs(Math.abs(segment.z-rz)-5.75)<.55);
-        if(!nearRamp){z=previousZ;collided=true;}
-      }
-    }
+    // Low curb transitions are traversable; the suspension samples sidewalk elevation below.
     for(const collider of worldCollisionBoxes){
       const b=collider.bounds;
       if(b.max.y<object.position.y+0.25||b.min.y>object.position.y+2.15)continue;
@@ -1901,7 +1874,7 @@ export function createFreshWorld(host) {
   const distanceManagedModels=[];
   const npcControllers=[];
   const driveableVehicles=[];
-  let activeVehicle=null;
+  let activeVehicle=null,vehiclePromptElapsed=0,lastNearbyVehicleId=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
   let playerGroundY=0,playerGroundVelocity=0;
   let vehicleDoorMotion=null;
@@ -1918,7 +1891,7 @@ export function createFreshWorld(host) {
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
-      player.position.y=-0.1;
+      player.position.y=getDriveSurfaceHeight(player.position.x,player.position.z);
       const wasMotorcycle=/motorcycle/i.test(exited.userData?.vehicleType||exited.userData?.vehicleLabel||'');
       if(wasMotorcycle)resetMotorcycleRiderPose();
       activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
@@ -1930,14 +1903,14 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=14;
+    let nearest=null,nearestDistance=6.5;
     for(const vehicle of driveableVehicles){
       if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
@@ -2231,7 +2204,12 @@ export function createFreshWorld(host) {
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';
+        // Align the root to actual wheel meshes when present; preserve tyre contact margin.
+        const wheelBounds=new THREE.Box3();let wheelCount=0;model.updateMatrixWorld(true);
+        model.traverse(node=>{if(!node.isMesh||!/(wheel|tyre|tire)/i.test(node.name||''))return;const bounds=new THREE.Box3().setFromObject(node);if(!bounds.isEmpty()){wheelBounds.union(bounds);wheelCount++;}});
+        const wheelLift=wheelCount&&!wheelBounds.isEmpty()?THREE.MathUtils.clamp(.025-wheelBounds.min.y,-.02,.1):.025;
+        model.userData.driveGroundOffset=wheelLift;model.position.y=wheelLift;driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -3679,25 +3657,40 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       equippedWeaponVisual=visual;attachDualVisual(visual);
     }).catch(error=>console.warn('[ArtyWorld] Optional CC0 weapon model unavailable:',assetFile,error));
   };
+  let artyHeroFabricMap=null;
   const applyImportedAvatarProfile=(avatar,profile={})=>{
     if(!avatar||!profile)return;
+    avatar.updateMatrixWorld(true);
+    const bodyBounds=new THREE.Box3().setFromObject(avatar),bodyHeight=Math.max(.001,bodyBounds.max.y-bodyBounds.min.y);
+    if(!artyHeroFabricMap){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#deddd6';ctx.fillRect(0,0,128,128);
+      for(let i=0;i<128;i+=4){ctx.fillStyle='rgba(60,72,76,.07)';ctx.fillRect(i,0,1,128);ctx.fillRect(0,i,128,1);}
+      for(let i=0;i<420;i++){const x=(i*37)%128,y=(i*61)%128;ctx.fillStyle=i%2?'rgba(20,30,35,.05)':'rgba(255,255,255,.12)';ctx.fillRect(x,y,1,1);}
+      artyHeroFabricMap=new THREE.CanvasTexture(canvas);artyHeroFabricMap.colorSpace=THREE.SRGBColorSpace;artyHeroFabricMap.wrapS=artyHeroFabricMap.wrapT=THREE.RepeatWrapping;artyHeroFabricMap.repeat.set(2,2);
+    }
     avatar.traverse(node=>{
-      if(!node.isMesh)return;
-      const materials=Array.isArray(node.material)?node.material:[node.material];
-      for(const material of materials){
-        if(!material?.color)continue;
-        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
-        if(/skin|face|hand|body_skin|head_skin/.test(label)){
-          if(Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
-        }else if(/hair|brow/.test(label)){
-          if(Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
-        }else if(!/eye|teeth|mouth|glass|lens/.test(label)&&Number.isFinite(Number(profile.outfitColor))){
-          // Generic material names are common in CC0 exports: tint all non-skin outfit meshes.
-          material.color.setHex(Number(profile.outfitColor));
-        }
+      if(!node.isMesh||!node.material)return;
+      const bounds=new THREE.Box3().setFromObject(node),center=bounds.isEmpty()?bodyBounds.getCenter(new THREE.Vector3()):bounds.getCenter(new THREE.Vector3());
+      const heightRatio=(center.y-bodyBounds.min.y)/bodyHeight;
+      const label=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material.name||'')).toLowerCase();
+      let role='fabric';
+      if(/skin|face|hand|body_skin|head_skin|ear|neck/.test(label))role='skin';
+      else if(/hair|brow|scalp/.test(label))role='hair';
+      else if(/shoe|boot|sneaker|trainer|footwear/.test(label)||heightRatio<.105)role='shoes';
+      else if(/pant|trouser|jean|cargo|legging/.test(label)||heightRatio<.56)role='pants';
+      else if(/shirt|tee|undershirt|vest/.test(label))role='shirt';
+      else if(/jacket|coat|outerwear|hoodie|top/.test(label)||heightRatio<.84)role='jacket';
+      const colors={skin:Number.isFinite(Number(profile.skinColor))?Number(profile.skinColor):0xc98f6d,hair:Number.isFinite(Number(profile.hairColor))?Number(profile.hairColor):0x5dc7bb,shoes:0xecebe6,pants:0x56674c,shirt:0xe7e5dd,jacket:0x263746,fabric:0x87939a};
+      for(const material of (Array.isArray(node.material)?node.material:[node.material])){
+        if(!material?.color||/eye|teeth|mouth|glass|lens|metal|zip|button|jewel/.test(label))continue;
+        material.color.setHex(colors[role]);
+        if(role==='skin'&&'roughness' in material)material.roughness=Math.max(.62,material.roughness||.7);
+        else if(['fabric','pants','shirt','jacket'].includes(role)&&'roughness' in material){material.roughness=Math.max(.72,material.roughness||.75);if(!material.map&&material.isMeshStandardMaterial){material.map=artyHeroFabricMap;material.needsUpdate=true;}}
         material.needsUpdate=true;
       }
     });
+    avatar.userData.artyFabricTexture=artyHeroFabricMap;
   };
   // Fine wearable details follow the actual skeleton, so tattoos and jewelry stay attached
   // during locomotion, aiming and motorcycle riding rather than floating beside the rig.
@@ -3732,6 +3725,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     });
     // Swept mint hair is attached to the head joint and follows every animation.
     if(head){
+      // Fitted face details follow the skeleton so the hero reads as a human, not a blank mask.
+      const faceSkin=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.72});
+      const eyeWhite=new THREE.MeshStandardMaterial({color:0xf6f4ec,roughness:.42});
+      const eyeDark=new THREE.MeshStandardMaterial({color:0x20252b,roughness:.35});
+      const faceDetail=new THREE.Group();faceDetail.name='ArtyFaceDetails';faceDetail.position.set(0,-.006,.076);head.add(faceDetail);
+      for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.009,12,10),eyeWhite);eye.position.set(side*.031,.016,.012);faceDetail.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.0048,10,8),eyeDark);pupil.position.set(side*.031,.016,.020);faceDetail.add(pupil);const brow=new THREE.Mesh(new THREE.BoxGeometry(.026,.004,.005),trimMat);brow.position.set(side*.031,.032,.01);brow.rotation.z=side*.08;faceDetail.add(brow);}
+      const nose=new THREE.Mesh(new THREE.SphereGeometry(.008,12,10),faceSkin);nose.position.set(0,.002,.022);faceDetail.add(nose);
+      const mouth=new THREE.Mesh(new THREE.BoxGeometry(.022,.003,.003),eyeDark);mouth.position.set(0,-.018,.018);faceDetail.add(mouth);
+      faceDetail.traverse(node=>{if(node.isMesh)node.castShadow=true;});
       const cap=new THREE.Mesh(new THREE.SphereGeometry(.108,24,16,0,Math.PI*2,0,Math.PI*.68),hairMat);
       cap.name='ArtyMintHairCap';cap.position.set(0,.035,0);cap.scale.set(1.12,.9,1.02);cap.castShadow=true;head.add(cap);
       const locks=[
@@ -3857,6 +3859,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
     const avatar=fitModel(source,1.92);
+    // A slightly broader silhouette keeps the hero proportionate on the mobile camera.
+    avatar.scale.x*=1.055;avatar.scale.z*=1.055;avatar.updateMatrixWorld(true);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -4155,6 +4159,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
       else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
     }
+    vehiclePromptElapsed+=dt;
+    if(vehiclePromptElapsed>=.2){
+      vehiclePromptElapsed=0;let nearest=null,nearestDistance=6.5;
+      if(!activeVehicle){for(const candidate of driveableVehicles){if(!candidate?.visible||candidate.userData?.driveable===false)continue;const distance=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);if(distance<nearestDistance){nearest=candidate;nearestDistance=distance;}}}
+      const identity=nearest?(nearest.uuid||nearest.userData?.vehicleLabel||'nearby-vehicle'):null;
+      if(identity!==lastNearbyVehicleId){lastNearbyVehicleId=identity;window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:nearest?{nearby:true,label:nearest.userData?.vehicleLabel||'รถยนต์',distance:nearestDistance}:{nearby:false}}));}
+    }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
@@ -4198,10 +4209,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+Number(activeVehicle.userData?.driveGroundOffset||0.025);
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
       vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.2);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
@@ -4279,7 +4290,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       playerGroundY+=playerGroundVelocity*dt;
       playerGroundY=THREE.MathUtils.clamp(playerGroundY,-.015,.15);
       if(isGrounded&&Math.abs(targetPlayerGroundY-playerGroundY)<.002&&Math.abs(playerGroundVelocity)<.015){playerGroundY=targetPlayerGroundY;playerGroundVelocity=0;}
-      player.position.y=-0.1+playerGroundY+jumpHeight-(ragdollActive?0.24:0);
+      player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0);
     }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
@@ -4492,7 +4503,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activeVehicle||ragdollActive){
         // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
         // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
-        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.8,z:player.position.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.83+getDriveSurfaceHeight(player.position.x,player.position.z),z:player.position.z});
         rapierWorld.step();
         rapierLastPosition={x:player.position.x,z:player.position.z};
       }else{
@@ -4500,7 +4511,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
         rapierController.computeColliderMovement(rapierPlayerCollider,desired);
         const movement=rapierController.computedMovement();
-        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
+        const nextX=previous.x+movement.x,nextZ=previous.z+movement.z;
+        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:0.83+getDriveSurfaceHeight(nextX,nextZ),z:nextZ});
         rapierWorld.step();
         const physicsPosition=rapierPlayerBody.translation();
         player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
@@ -4531,6 +4543,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
+    window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:{nearby:false}}));
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
     window.removeEventListener('game-analog-move',onAnalogMove);
     window.removeEventListener('game-fresh-input',onFreshInput);
