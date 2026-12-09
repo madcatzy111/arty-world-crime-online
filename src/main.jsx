@@ -1917,8 +1917,8 @@ function Game() {
         ['pickup',/pick.?up|pickup/],['talk',/talk|speaking/],['dance',/dance|dancing/],['interact',/interact/],['block',/block|guard/],['swordAttack',/sword.?slash|sword.?attack/],['death',/death|die|dead/],
         // Weapon/combat aliases are deliberately explicit: generic "attack" or
         // "combat" clip names must not be mistaken for firearm actions.
-        ['draw',/^(?:draw|weapon[ _-]?draw|unholster|equip)(?:$|[ _-])/],
-        ['aim',/^(?:aim|aiming|target|holding[ _-]?weapon)(?:$|[ _-])/],
+        ['pistolIdle',/^(?:draw|weapon[ _-]?draw|unholster|equip|pistol[ _-]?idle|weapon[ _-]?(?:idle|ready|hold)|holding[ _-]?weapon)(?:$|[ _-])/],
+        ['aim',/^(?:aim|aiming|target|weapon[ _-]?aim)(?:$|[ _-])/],
         ['fire',/^(?:fire|firing|shoot|shooting)(?:$|[ _-])/],
         ['reload',/^(?:reload|reloading|magazine[ _-]?reload)(?:$|[ _-])/],
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
@@ -1938,7 +1938,7 @@ function Game() {
         const variants=['punchLeft','punchRight','punchHookRight'];
         action=variants[heroPunchVariantIndex++%variants.length];
       }
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim'];
+      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
