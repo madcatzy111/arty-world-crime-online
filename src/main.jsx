@@ -3327,15 +3327,15 @@ function Game() {
       const glass=mat(weapon==='molotov'?0x6b9a4c:weapon==='bottle'?0x8fc7d4:0x555d61,.28,.18);
       if(weapon==='folding_chair'||weapon==='chair'){
         const metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
-        const seat=new THREE.Mesh(new BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
-        const back=new THREE.Mesh(new BoxGeometry(.9,.78,.08),seatMat);back.position.set(0,1.02,-.36);object.add(back);
-        for(const x of [-.37,.37])for(const z of [-.3,.3]){const leg=new THREE.Mesh(new CylinderGeometry(.035,.045,.72,7),metal);leg.position.set(x,.35,z);object.add(leg);}
+        const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
+        const back=new THREE.Mesh(new THREE.BoxGeometry(.9,.78,.08),seatMat);back.position.set(0,1.02,-.36);object.add(back);
+        for(const x of [-.37,.37])for(const z of [-.3,.3]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.72,7),metal);leg.position.set(x,.35,z);object.add(leg);}
       }else if(weapon==='rock'){
-        object.add(new THREE.Mesh(new DodecahedronGeometry(.22,1),mat(0x777b79,.96)));
+        object.add(new THREE.Mesh(new THREE.DodecahedronGeometry(.22,1),mat(0x777b79,.96)));
       }else{
-        const bottle=new THREE.Mesh(new CylinderGeometry(.105,.14,.48,10),glass);bottle.rotation.x=Math.PI/2;object.add(bottle);
-        const neck=new THREE.Mesh(new CylinderGeometry(.045,.06,.16,8),glass);neck.position.z=.28;neck.rotation.x=Math.PI/2;object.add(neck);
-        if(weapon==='molotov'){const wick=new THREE.Mesh(new SphereGeometry(.045,8,6),new MeshBasicMaterial({color:0xffa23d}));wick.position.z=.38;object.add(wick);}
+        const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,.48,10),glass);bottle.rotation.x=Math.PI/2;object.add(bottle);
+        const neck=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.16,8),glass);neck.position.z=.28;neck.rotation.x=Math.PI/2;object.add(neck);
+        if(weapon==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23d}));wick.position.z=.38;object.add(wick);}
       }
       object.scale.setScalar(weapon==='folding_chair'||weapon==='chair'?.72:1);
       object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;object.rotation.y=player.rotation.y;scene.add(object);
@@ -3791,6 +3791,21 @@ try{
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogActive(false);setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
   const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);setQuickWeaponWheelOpen(false);};
+  const throwSelectedObject=()=>{
+    const id=selectedWeapon,def=weaponCatalog.find(w=>w.id===id);
+    if(!def||!(def.kind==='throwable'||id==='folding_chair')){setHint('เลือกขวด ระเบิด หรือเก้าอี้ก่อน');return;}
+    const item=ownedWeapons.find(x=>x.id===id);if(!item)return;
+    window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:id}}));
+    if(def.kind==='throwable'){
+      const next=Math.max(0,(Number(item.ammo)||0)-1);
+      setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===id?{...x,ammo:next,magazine:next}:x)}));
+      if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));
+    }else{
+      setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==id)}));
+      setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));
+    }
+    setHint('ขว้าง '+def.name+' แล้ว');
+  };
   const reloadSelectedWeapon=()=>{if(!weaponUsesAmmo||!activeWeaponItem)return;const currentMagazine=Math.max(0,Number(activeWeaponItem.magazine??Math.min(activeMagazineSize,activeAmmoTotal))||0);if(currentMagazine>0){setHint('ยังมีกระสุนในแม็กกาซีนอยู่');return;}if(activeAmmoTotal<=0){setHint('กระสุนสำรองหมดแล้ว');return;}const magazine=Math.min(activeMagazineSize,activeAmmoTotal);setWeaponInventory(v=>({...v,items:v.items.map(item=>item.id===selectedWeapon?{...item,magazine}:item)}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{action:'reload',once:true}}));setHint('บรรจุกระสุนแล้ว • '+magazine+' นัด');};
   const adminSpawnWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id);if(!def)return;const ammo=def.kind==='melee'?null:({sidearm:120,smg:240,rifle:300,shotgun:80,heavy:48,throwable:6}[def.kind]||1);const magazine=def.kind==='melee'?null:Math.min(weaponMagazineSizes[id]||ammo,ammo);setWeaponInventory(v=>{const kept=(v.items||[]).filter(x=>x.id!==id);return {...v,items:[...kept,{id,ammo,magazine}].slice(-weaponCapacity)};});setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setNotice('เสก '+def.name+' เข้าคลังและติดตั้งแล้ว');};
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
@@ -3854,6 +3869,7 @@ try{
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
+          {(activeWeapon.kind==='throwable'||selectedWeapon==='folding_chair')&&<button className="action-btn gta-action-throw" aria-label="ขว้างสิ่งของ" onClick={throwSelectedObject}><span>↗</span><small>THROW</small></button>}
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
           {interactionNearby&&!interactionMenu&&<button className="action-btn gta-action-interact" aria-label="โต้ตอบ กด E" onClick={()=>setInteractionMenu(interactionNearby.type)}><span>E</span><small>INTERACT</small></button>}
 
