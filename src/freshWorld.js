@@ -3835,6 +3835,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!avatar||!profile)return;
     avatar.updateMatrixWorld(true);
     const bodyBounds=new THREE.Box3().setFromObject(avatar),bodyHeight=Math.max(.001,bodyBounds.max.y-bodyBounds.min.y);
+    const soleMeshes=[];
     if(!artyHeroFabricMap){
       const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');
       ctx.fillStyle='#deddd6';ctx.fillRect(0,0,128,128);
@@ -3854,6 +3855,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       else if(/pant|trouser|jean|cargo|legging/.test(label)||heightRatio<.56)role='pants';
       else if(/shirt|tee|undershirt|vest/.test(label))role='shirt';
       else if(/jacket|coat|outerwear|hoodie|top/.test(label)||heightRatio<.84)role='jacket';
+      if(role==='shoes')soleMeshes.push(node);
       const colors={skin:Number.isFinite(Number(profile.skinColor))?Number(profile.skinColor):0xc98f6d,hair:Number.isFinite(Number(profile.hairColor))?Number(profile.hairColor):0x5dc7bb,shoes:0xecebe6,pants:0x56674c,shirt:0xe7e5dd,jacket:0x263746,fabric:0x87939a};
       for(const material of (Array.isArray(node.material)?node.material:[node.material])){
         if(!material?.color||/eye|teeth|mouth|glass|lens|metal|zip|button|jewel/.test(label))continue;
@@ -3864,6 +3866,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
     });
     avatar.userData.artyFabricTexture=artyHeroFabricMap;
+    avatar.userData.artySoleMeshes=soleMeshes;
+    avatar.userData.artySoleOffset=Number(avatar.userData.artySoleOffset)||0;
   };
   // Fine wearable details follow the actual skeleton, so tattoos and jewelry stay attached
   // during locomotion, aiming and motorcycle riding rather than floating beside the rig.
@@ -4602,6 +4606,31 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
+    }
+    // Keep the bottoms of the actual shoe meshes on the current road/sidewalk plane.
+    // This is a small damped root correction, not a fake foot animation: each foot
+    // still follows its retargeted skeleton pose, but the soles cannot sink deeply
+    // through the ground when a clip has a different bind-pose ankle angle.
+    if(activePlayerAvatar&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+      const soles=activePlayerAvatar.userData.artySoleMeshes||[];
+      let nextSoleOffset=0;
+      if(isGrounded&&soles.length){
+        activePlayerAvatar.updateMatrixWorld(true);
+        let lowestSole=Infinity;
+        for(const mesh of soles){
+          if(!mesh.visible)continue;
+          const bounds=new THREE.Box3().setFromObject(mesh);
+          if(!bounds.isEmpty())lowestSole=Math.min(lowestSole,bounds.min.y);
+        }
+        if(Number.isFinite(lowestSole)){
+          const desiredSoleY=player.position.y+0.012;
+          nextSoleOffset=THREE.MathUtils.clamp(desiredSoleY-lowestSole,-0.045,0.085);
+        }
+      }
+      const currentSoleOffset=Number(activePlayerAvatar.userData.artySoleOffset)||0;
+      const soleOffset=THREE.MathUtils.damp(currentSoleOffset,nextSoleOffset,isGrounded?11:8,dt);
+      activePlayerAvatar.position.y=soleOffset;
+      activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
     // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
     // until a custom weighted version of this exact hero is exported with a skeleton.
