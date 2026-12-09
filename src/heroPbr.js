@@ -278,7 +278,7 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       upgradedMaterials++;
       const physicalSurface = isSkin || isHair || isEye || isLeather;
       const material = physicalSurface
-        ? new THREE.MeshPhysicalMaterial().copy(source || new THREE.MeshStandardMaterial())
+        ? new THREE.MeshStandardMaterial().copy(source || new THREE.MeshStandardMaterial())
         : source ? source.clone() : new THREE.MeshStandardMaterial();
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
