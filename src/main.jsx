@@ -3235,6 +3235,29 @@ function Game() {
     host.addEventListener('pointerdown',onBuilderDown);host.addEventListener('pointermove',onBuilderMove);host.addEventListener('pointerup',onBuilderUp);host.addEventListener('pointercancel',onBuilderUp);host.addEventListener('contextmenu',onBuilderContextMenu);host.addEventListener('wheel',onBuilderWheel,{passive:false});
     window.addEventListener('game-builder-mode',onBuilderMode);window.addEventListener('game-builder-view',onBuilderView);window.addEventListener('game-builder-reset-view',onBuilderResetView);window.addEventListener('game-builder-select',onBuilderSelect);window.addEventListener('game-builder-transform',onBuilderTransform);window.addEventListener('game-builder-clear',onBuilderClear);window.addEventListener('game-builder-export',onBuilderExport);window.addEventListener('game-builder-import',onBuilderImport);
 
+    // Mobile/narrow viewport scene budget: retain the nearby playable block and
+    // fade distant static dressing out of the draw list. Vehicles, pedestrians,
+    // hero, road network and active mission props remain live.
+    const mobileStaticLodMeshes=[];
+    if(mobileQuality){
+      const protectedRoots=[player,motorcycle,driveCar,missionMarker];
+      const protectedGroups=[...traffic.map(v=>v.mesh),...pedestrians.map(p=>p.mesh)];
+      const belongsToProtectedRoot=node=>{
+        let current=node;
+        while(current&&current!==scene){
+          if(protectedRoots.includes(current)||protectedGroups.includes(current)||current.userData?.builderObject)return true;
+          current=current.parent;
+        }
+        return false;
+      };
+      scene.traverse(node=>{
+        if(!node.isMesh||!node.geometry||belongsToProtectedRoot(node)||node.userData.assetLodDistance)return;
+        if(node.userData.keepMobileVisible||node.userData.dynamicEffect)return;
+        node.userData.artyMobileBaseVisible=node.visible;
+        mobileStaticLodMeshes.push(node);
+      });
+    }
+    const mobileStaticLodPosition=new THREE.Vector3();
     const cameraTarget=new THREE.Vector3();
     // Start the TPS camera at a valid gameplay pose before the first WebGL frame.
     // This avoids rendering several frames from the origin while the camera eases into place.
@@ -3570,6 +3593,16 @@ function Game() {
       const mx=THREE.MathUtils.clamp((player.position.x+1300)/2600*100,4,96),mz=THREE.MathUtils.clamp((player.position.z+1300)/2600*100,4,96);
       if(mapNode){mapNode.style.left=mx+'%';mapNode.style.top=mz+'%';mapNode.style.transform='translate(-50%,-50%) rotate('+(-player.rotation.y*180/Math.PI)+'deg)';}
       if(frame%6===0)window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:player.rotation.y}}));
+      if(frame%8===0&&mobileStaticLodMeshes.length){
+        const px=player.position.x,pz=player.position.z;
+        const radius=lowEndDevice?190:235, radiusSq=radius*radius;
+        for(const mesh of mobileStaticLodMeshes){
+          mesh.getWorldPosition(mobileStaticLodPosition);
+          const dx=mobileStaticLodPosition.x-px,dz=mobileStaticLodPosition.z-pz;
+          const r=mesh.geometry?.boundingSphere?.radius||0;
+          mesh.visible=mesh.userData.artyMobileBaseVisible!==false&&(dx*dx+dz*dz)<=(radius+r)*(radius+r);
+        }
+      }
       if(frame%6===0&&assetLodMeshes.length){
         const px=player.position.x,pz=player.position.z;
         assetLodMeshes.forEach(mesh=>{
