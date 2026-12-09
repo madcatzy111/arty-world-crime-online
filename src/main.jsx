@@ -1902,6 +1902,7 @@ function Game() {
       return diagnostic;
     };
     let heroActionRequestId=0;
+    let heroPunchVariantIndex=0;
     const playHeroAction=(key,once=true)=>{
       const raw=String(key||'').toLowerCase().trim();
       if(!raw)return {ok:false,requested:key||'',reason:'empty-action'};
@@ -1930,13 +1931,19 @@ function Game() {
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
       ];
       const match=aliases.find(([,pattern])=>pattern.test(raw));
-      const action=match?.[0]||raw;
+      let action=match?.[0]||raw;
+      // Cycle generic punch input through distinct CC0 retargeted strikes rather
+      // than replaying the same jab on every button press.
+      if(action==='melee'&&/^(punch|melee|unarmed|attack melee)$/.test(raw.replace(/[ _-]+/g,' ').trim())){
+        const variants=['punchLeft','punchRight','punchHookRight'];
+        action=variants[heroPunchVariantIndex++%variants.length];
+      }
       const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
         result={ok:true,requested:raw,action,source:'mapped-action'};
-      }else if(['kick','punchLeft','punchRight'].includes(action)&&playerAnimation.actions.melee){
+      }else if(['kick','punchLeft','punchRight'].includes(action)&&playerAnimation.actions.melee&&!heroRetargetClipNames[action]){
         switchPlayerAnimation('melee',{once:true,force:true});
         result={ok:true,requested:raw,action:'melee',source:action+'-melee-fallback'};
       }else if(playerAnimation.mixer&&playerAnimation.clips.length){
