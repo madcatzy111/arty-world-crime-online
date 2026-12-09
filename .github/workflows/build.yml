@@ -206,7 +206,7 @@ jobs:
           mkdir -p "$root"
           download_mint() {
             name="$1"; url="$2"; minimum="$3"
-            curl -fL --retry 4 --retry-delay 3 "$url" -o "$root/$name.glb"
+            curl -fL --retry 8 --retry-all-errors --retry-delay 4 --connect-timeout 25 --max-time 240 "$url" -o "$root/$name.glb"
             size="$(stat -c%s "$root/$name.glb")"
             test "$size" -ge "$minimum"
             magic="$(od -An -tx1 -N4 "$root/$name.glb" | tr -d ' \n')"
@@ -337,7 +337,7 @@ jobs:
           print(json.dumps({"sourceRig":"KinemIQ_Mannequin","sourceJoints":len(source_names),"sharedHeroJoints":len(shared_rig)},ensure_ascii=False))
           if len(shared_rig) < 45:
               raise SystemExit(f"Source rig has only {len(shared_rig)} compatible hero joints; expected at least 45")
-          for stem in ("Jump_in_the_air","Jump_landing","Hit_knockback","Punch_jab_left_2","Punch_jab_right","Idle_crouching","Idle_sitting","Walk_carrying","Walk_crouched_forwards","Dodge_roll","Move_get_up_from_the_ground","Move_climb_up_1_m","Action_pick_up_from_a_table","Action_sit_down","Action_stand_up_from_sitting","Idle_talking","Action_dance","Action_interact","Block_with_the_sword","Sword_slash","Death_fall_backwards"):
+          for stem in ("Jump_in_the_air","Jump_landing","Hit_knockback","Punch_jab_left_2","Punch_cross_right_2","Punch_hook_right_2","Idle_crouching","Idle_sitting","Walk_carrying","Walk_crouched_forwards","Dodge_roll","Move_get_up_from_the_ground","Move_climb_up_1_m","Action_pick_up_from_a_table","Action_sit_down","Action_stand_up_from_sitting","Idle_talking","Action_dance","Action_interact","Block_with_the_sword","Sword_slash","Death_fall_backwards"):
               inspect_clip(stem)
           PY
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
