@@ -4613,6 +4613,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // through the ground when a clip has a different bind-pose ankle angle.
     if(activePlayerAvatar&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       const soles=activePlayerAvatar.userData.artySoleMeshes||[];
+      const currentSoleOffset=Number(activePlayerAvatar.userData.artySoleOffset)||0;
       let nextSoleOffset=0;
       if(isGrounded&&soles.length){
         activePlayerAvatar.updateMatrixWorld(true);
@@ -4624,10 +4625,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         }
         if(Number.isFinite(lowestSole)){
           const desiredSoleY=player.position.y+0.012;
-          nextSoleOffset=THREE.MathUtils.clamp(desiredSoleY-lowestSole,-0.045,0.085);
+          // lowestSole already includes currentSoleOffset, so add the measured
+          // correction to the current local offset to obtain the new absolute target.
+          nextSoleOffset=THREE.MathUtils.clamp(currentSoleOffset+desiredSoleY-lowestSole,-0.045,0.085);
         }
       }
-      const currentSoleOffset=Number(activePlayerAvatar.userData.artySoleOffset)||0;
       const soleOffset=THREE.MathUtils.damp(currentSoleOffset,nextSoleOffset,isGrounded?11:8,dt);
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
