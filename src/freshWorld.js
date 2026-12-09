@@ -547,8 +547,8 @@ export function createFreshWorld(host) {
   asphalt.roughness=.94;concrete.roughness=.92;grass.roughness=1;
   applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
 
-  // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
-  const grassWindMaterials=[];
+  // Dense 3D grass blades use the standard Three.js material path.
+  // Avoid custom shader uniforms that can desynchronize renderer uniform refresh on mobile WebGL.
   function addGrassPatch(centerX,centerZ,width,depth,count){
     const vertices=[],indices=[];
     const bladeHeight=.34,bladeWidth=.048;
@@ -559,19 +559,6 @@ export function createFreshWorld(host) {
     geometry.setIndex(indices);geometry.computeVertexNormals();
     if(count<=0){geometry.dispose();return;}
     const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:.96,side:THREE.DoubleSide});
-    bladeMat.onBeforeCompile=shader=>{
-      shader.uniforms.uGrassTime={value:0};
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
-      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-        float bladeWeight=clamp(position.y/.34,0.0,1.0);
-        float windPhase=uGrassTime*1.55+instanceMatrix[3].x*.047+instanceMatrix[3].z*.039;
-        float gust=sin(uGrassTime*.42+instanceMatrix[3].x*.009+instanceMatrix[3].z*.012)*.38+.72;
-        transformed.x+=sin(windPhase)*bladeWeight*.17*gust;
-        transformed.z+=cos(windPhase*.73)*bladeWeight*.095*gust;`);
-      bladeMat.userData.windUniforms=shader.uniforms;
-    };
-    bladeMat.customProgramCacheKey=()=> 'arty-grass-wind-v2';
-    grassWindMaterials.push(bladeMat);
     const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
     const dummy=new THREE.Object3D();
     const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a,0x73954a];
@@ -4126,10 +4113,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     sunGlow.position.copy(sunDisc.position);sunGlow.visible=sunDisc.visible;
     sunGlow.material.opacity=daylight>.12?.24+daylight*.46:0;
-    for(const material of grassWindMaterials){
-      const wind=material.userData.windUniforms?.uGrassTime;
-      if(wind)wind.value=worldElapsed;
-    }
     for(const traffic of ambientTraffic){
       let blocked=false;
       const along=traffic.axis==='z'?'z':'x';
