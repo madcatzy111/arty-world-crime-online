@@ -2146,6 +2146,19 @@ export function createFreshWorld(host) {
           if('metalness' in material)material.metalness=0;
           if('envMapIntensity' in material)material.envMapIntensity=mobile?.58:.82;
         }
+        const isNatureAsset=path.includes('/nature/')||path.includes('tree-')||path.includes('bush-')||path.includes('palm-tree');
+        if(isNatureAsset){
+          // Preserve authored leaf/bark textures while giving foliage a soft, non-plastic outdoor response.
+          if(/leaf|leaves|foliage|crown|branch/i.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.9,.82,1);
+            if('metalness' in material)material.metalness=0;
+            material.side=THREE.DoubleSide;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.42:.62;
+          }else if(/trunk|bark|wood|stem/i.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.88,.78,1);
+            if('metalness' in material)material.metalness=0;
+          }
+        }
         const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
         if(isVehicleAsset){
           if(/window|glass|windshield|lens/.test(label)){
