@@ -2307,6 +2307,7 @@ export function createFreshWorld(host) {
 
   let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0,fireCooldown=0,reloadCooldown=0;
+  let meleeVariantCursor=0,kickVariantCursor=0;
   // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
   // joint with limits, impact impulses and a controlled recovery to the animation pose.
   let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0;
@@ -2384,20 +2385,39 @@ export function createFreshWorld(host) {
   }
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    const targetBones=new Map();
-    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
+    const sourceBones=new Map(),targetBones=new Map();
+    sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
+    targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     const tracks=[];
+    let restPoseCorrectedTracks=0;
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
       if(!match)continue;
       const path=match[1],property=match[2];
       const bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const targetName=targetBones.get(normalizeBoneName(sourceBone));
-      if(!targetName)continue;
-      // Keep locomotion in place; the game controller owns world-space translation and jumping.
-      if(property==='position'&&/hips|pelvis|root/i.test(targetName))continue;
-      const cloned=track.clone();cloned.name=targetName+'.'+property;tracks.push(cloned);
+      const boneKey=normalizeBoneName(sourceBone);
+      const sourceNode=sourceBones.get(boneKey),targetNode=targetBones.get(boneKey);
+      if(!targetNode)continue;
+      // Keep world-space root motion under the game controller. Jump height, ground
+      // following and vehicle movement are simulated separately from the bone pose.
+      if(property==='position'&&/hips|pelvis|root/i.test(targetNode.name))continue;
+      const cloned=track.clone();cloned.name=targetNode.name+'.'+property;
+      // Retarget local rotations relative to each rig's bind pose. Copying absolute
+      // source quaternions directly onto a differently proportioned human rig makes
+      // wrists, ankles and shoes twist even when the joint names happen to match.
+      if(property==='quaternion'&&sourceNode){
+        const correction=targetNode.quaternion.clone().multiply(sourceNode.quaternion.clone().invert());
+        const values=cloned.values;
+        const sample=new THREE.Quaternion(),adjusted=new THREE.Quaternion();
+        for(let i=0;i+3<values.length;i+=4){
+          sample.set(values[i],values[i+1],values[i+2],values[i+3]).normalize();
+          adjusted.copy(correction).multiply(sample).normalize();
+          values[i]=adjusted.x;values[i+1]=adjusted.y;values[i+2]=adjusted.z;values[i+3]=adjusted.w;
+        }
+        restPoseCorrectedTracks++;
+      }
+      tracks.push(cloned);
     }
     if(tracks.length<6){
       console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
@@ -2428,8 +2448,9 @@ export function createFreshWorld(host) {
       fast_run:'sprint',backward:'walkBackward',back:'walkBackward',
       crouch_idle:'crouch',sneak:'crouchWalk',left:'strafeLeft',right:'strafeRight',
       motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
-      fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',
-      weapon_holster:'holster',damage:'hitReact',hurt:'hitReact',pickup:'interact'
+      fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',weapon_ready:'draw',
+      weapon_holster:'holster',firearm_aim:'aim',punch_left:'punchJab',punch_right:'punchCross',
+      punch_hook:'punchHook',sword_attack:'swordAttack',damage:'hitReact',hurt:'hitReact',pickup:'interact'
     };
     const normalized=requested.toLowerCase().replace(/[\\s-]+/g,'_');
     const directKey=Object.keys(playerActions).find(key=>key.toLowerCase()===requested.toLowerCase());
@@ -2493,7 +2514,42 @@ export function createFreshWorld(host) {
       });
       await Promise.all(workers);
       if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
+      // Load Quaternius Universal Animation Library Standard (CC0) for the live
+      // Arty Bentley renderer too. The alternate legacy renderer is not the default.
+      // Keep only its bone hierarchy; all 3D weapon meshes remain in the game asset set.
+      try{
+        const ualCacheKey='__quaternius_ual1_standard__';
+        if(!playerAnimationGltfCache.has(ualCacheKey)){
+          playerAnimationGltfCache.set(ualCacheKey,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/ual/UAL1_Standard.glb').then(gltf=>{
+            const root=new THREE.Group();root.name='QuaterniusUAL1SourceRig';
+            gltf.scene.traverse(node=>{
+              if(node.isBone&&(!node.parent||!node.parent.isBone))root.add(node.clone(true));
+              if(node.isMesh){
+                node.geometry?.dispose();
+                for(const material of Array.isArray(node.material)?node.material:[node.material]){
+                  for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap'])material?.[key]?.dispose?.();
+                  material?.dispose?.();
+                }
+              }
+            });
+            return {root,animations:gltf.animations||[]};
+          }));
+        }
+        const ual=await playerAnimationGltfCache.get(ualCacheKey);
+        for(const sourceClip of ual.animations){
+          const label=sourceClip.name||'motion';
+          const key='ual1_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+          const clip=retargetPlayerClip(sourceClip,ual.root,avatar,key);
+          if(!clip)continue;
+          actions[key]=mixer.clipAction(clip);
+          libraryEntries.push({name:label,key,duration:sourceClip.duration,source:'Quaternius UAL1 CC0'});
+        }
+      }catch(ualError){
+        console.warn('[ArtyWorld] Optional Quaternius UAL1 animations unavailable; retaining validated CC0 library:',ualError);
+      }
+      if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
       const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?actions[entry.key]:null;};
+      const findNamedAction=name=>{const entry=libraryEntries.find(item=>item.name.toLowerCase()===String(name).toLowerCase());return entry?actions[entry.key]:null;};
       actions.idle=findAction([/idle.*relax/i,/idle/i]);
       actions.walk=findAction([/walk.*forward/i,/walk/i]);
       actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
@@ -2509,6 +2565,26 @@ export function createFreshWorld(host) {
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i,/crouch.*right/i]);
       actions.walkBackward=findAction([/walk.*backward/i,/backpedal/i,/walk.*back/i]);
+      // Prefer the matching Quaternius in-place locomotion/firearm clips after rig retarget.
+      // UAL1 is authored on the UE5 mannequin skeleton and build-validated against this hero.
+      const preferredUalActions={
+        idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',sprint:'Sprint_Loop',
+        jumpTakeoff:'Jump_Start',jumpAir:'Jump_Loop',jumpLand:'Jump_Land',
+        crouch:'Crouch_Idle_Loop',crouchWalk:'Crouch_Fwd_Loop',
+        aim:'Pistol_Aim_Neutral',shoot:'Pistol_Shoot',reload:'Pistol_Reload',
+        draw:'Pistol_Idle_Loop',drive:'Driving_Loop',
+        punchJab:'Punch_Jab',punchCross:'Punch_Cross',swordAttack:'Sword_Attack'
+      };
+      Object.entries(preferredUalActions).forEach(([action,clipName])=>{
+        const clip=findNamedAction(clipName);
+        if(clip)actions[action]=clip;
+      });
+      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook.*right/i,/melee.*hook/i]);
+      actions.punchUppercut=findAction([/uppercut/i,/punch.*upper/i]);
+      actions.kickFront=findAction([/front.*kick/i,/kick.*front/i]);
+      actions.kickRoundhouse=findAction([/roundhouse/i,/side.*kick/i]);
+      if(actions.punchJab)actions.punch=actions.punchJab;
+      if(actions.punchCross&&!actions.punchBoxing)actions.punchBoxing=actions.punchCross;
       actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
       actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
       actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
@@ -4452,10 +4528,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     punchCooldown=Math.max(0,punchCooldown-dt);
     kickCooldown=Math.max(0,kickCooldown-dt);
-    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){keys.ActionKick=false;const kickPose=activeKickStyle==='taekwondo'&&playerActions.taekwondoKick?'taekwondoKick':playerActions.kick?'kick':'punch';setPlayerAction(kickPose,true,.07);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);}
+    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+      keys.ActionKick=false;
+      const kickVariants=activeKickStyle==='taekwondo'?['taekwondoKick','kickRoundhouse','kickFront','kick']:['kickFront','kickRoundhouse','kick','taekwondoKick'];
+      const availableKicks=kickVariants.filter((key,index,list)=>playerActions[key]&&list.indexOf(key)===index);
+      const kickPose=availableKicks.length?availableKicks[kickVariantCursor++%availableKicks.length]:'punch';
+      setPlayerAction(kickPose,true,.07);
+      window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));
+      kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);
+    }
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      const punchPose=activeMeleeStyle==='boxing'&&playerActions.punchBoxing?'punchBoxing':'punch';
+      const punchVariants=activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
+      const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.indexOf(key)===index);
+      const punchPose=availablePunches.length?availablePunches[meleeVariantCursor++%availablePunches.length]:'punch';
       setPlayerAction(punchPose,true,0.07);
       window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'melee',amount:1}}));
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
@@ -4465,7 +4551,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if(punchCooldown>0&&activePlayerActionName==='punch'){}
+        else if(punchCooldown>0&&/^(?:punch|melee)/i.test(activePlayerActionName)){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
         else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
         else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
