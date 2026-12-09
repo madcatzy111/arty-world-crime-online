@@ -3974,6 +3974,7 @@ try{
         <button className={panel==='main'?'active':''} onClick={()=>setPanel('main')}>GAME</button>
         <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
         <button className={panel==='builder'?'active':''} onClick={()=>setPanel('builder')}>🏗 CITY BUILDER</button>
+        <button className={panel==='animations'?'active':''} onClick={()=>setPanel('animations')}>🎭 ANIMATIONS</button>
         <button className={panel==='admin-weapons'?'active':''} onClick={()=>setPanel('admin-weapons')}>🔫 WEAPON SPAWNER</button>
       </nav>
       {panel==='builder' && <div className="panel-content city-builder-workspace">
@@ -3994,6 +3995,12 @@ try{
         ].filter(item=>builderCategory==='all'||item[2]===builderCategory).map(([type,label])=><button key={type} className={builderType===type?'active':''} onClick={()=>{setBuilderType(type);window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));}}><b>{label}</b><small>{type.toUpperCase()}</small></button>)}</div>
         <div className="city-builder-transform"><b>เครื่องมือวัตถุ</b><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate90'}}))}>หมุน 90°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:.1}}))}>ขยาย</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:-.1}}))}>ย่อ</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'duplicate'}}))}>ทำสำเนา</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'delete'}}))}>ลบวัตถุ</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-export'))}>ส่งออกผังเมือง JSON</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'save'}}))}>บันทึก</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-clear'))}>ล้างวัตถุที่สร้างเอง</button></div>
         <small>คำแนะนำ: เลือกชิ้นส่วนจากคลัง แล้วคลิก/ลากบนฉากเพื่อวาง • ใช้ล้อเมาส์หรือปุ่มซูม • การบันทึกผังเมืองเก็บไว้ในอุปกรณ์นี้</small>
+      </div>}
+      {panel==='animations' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>ARTY BENTLEY • HUMANOID MOTION LIBRARY</b><p>ท่าทางจะเล่นจากคลิปแอนิเมชันที่โหลดและรีทาร์เก็ตเข้ากับโครงกระดูกตัวละครจริง ปุ่มที่ไม่มีคลิปตรงกันจะแจ้งว่าไม่พร้อมใช้งาน ไม่สร้างคลิปปลอมขึ้นมาแทน</p><span className="connection-state">● {animationLibrary.length} CLIPS LOADED</span></div>
+        <div className="city-builder-categories">{[['wave','โบกมือ'],['talk','พูดคุย'],['dance','เต้น'],['sit','นั่ง'],['pickup','หยิบของ'],['climb','ปีน'],['roll','กลิ้งหลบ'],['swimForward','ว่ายน้ำ'],['draw','ชักอาวุธ'],['holster','เก็บอาวุธ']].map(([key,label])=><button key={key} onClick={()=>{window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key,once:true}}));setNotice('ส่งคำสั่งเล่นท่า '+label+' แล้ว');}}>{label}</button>)}</div>
+        <label>ค้นหาแอนิเมชันที่โหลดแล้ว <input value={selectedAnimation} onChange={e=>setSelectedAnimation(e.target.value)} placeholder="ค้นหาชื่อท่า / clip key"/></label>
+        <div className="city-builder-assets">{animationLibrary.filter(item=>(item.name+' '+item.key).toLowerCase().includes(String(selectedAnimation||'').toLowerCase())).slice(0,100).map(item=><button key={item.key} onClick={()=>window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:item.key,once:true}}))}><b>{item.name}</b><small>{item.key} • {Number(item.duration||0).toFixed(1)}s</small></button>)}</div>
       </div>}
       {panel==='stats' && <div className="panel-content gta-stats-panel">
         <div className="stats-profile-banner"><div className="stats-avatar">AW</div><div><small>CHARACTER STATUS</small><h3>{profile.characterName||'Arty Citizen'}</h3><span>LEVEL {profile.level||1} • {profile.job||'อิสระ'}</span></div><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>
