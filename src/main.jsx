@@ -3313,15 +3313,15 @@ function Game() {
     const fxMaterial=(color,emissive=color)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
     const spawnCombatBurst=(kind,position)=>{
       const center=new THREE.Vector3(position.x,position.y??.9,position.z);
-      const duration=kind==='muzzle'?0.12:kind==='bottle'?0.48:1.05;
+      const duration=kind==='muzzle'?0.17:kind==='bottle'?0.48:1.05;
       const radius=kind==='muzzle'?.32:kind==='bottle'?2.8:kind==='molotov'?6.5:5.2;
       const color=kind==='muzzle'?0xffe49a:kind==='molotov'?0xff6a1a:kind==='bottle'?0x9eeeff:0xffb34d;
-      const glow=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.12:.55,12,8),fxMaterial(color));
+      const glow=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.2:.55,12,8),fxMaterial(color));
       glow.position.copy(center);scene.add(glow);
       const light=new THREE.PointLight(color,kind==='muzzle'?4:kind==='bottle'?7:12,radius*2,2);
       light.position.copy(center);scene.add(light);
       const sparks=[];
-      const count=kind==='muzzle'?5:kind==='bottle'?12:24;
+      const count=kind==='muzzle'?8:kind==='bottle'?12:24;
       for(let i=0;i<count;i++){
         const mesh=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.025:.055,6,5),fxMaterial(i%3===0?0xffe9a4:color));
         mesh.position.copy(center);
@@ -3331,10 +3331,37 @@ function Game() {
       }
       combatFx.push({kind,glow,light,sparks,life:duration,duration,center,radius});
     };
+    let gunAudioContext=null,gunNoiseBuffer=null;
+    const playGunshotSound=()=>{
+      try{
+        const AudioContextClass=window.AudioContext||window.webkitAudioContext;
+        if(!AudioContextClass)return;
+        gunAudioContext??=new AudioContextClass();
+        const ctx=gunAudioContext;
+        if(ctx.state==='suspended')ctx.resume().catch(()=>{});
+        if(!gunNoiseBuffer){
+          const buffer=ctx.createBuffer(1,Math.floor(ctx.sampleRate*.22),ctx.sampleRate);
+          const data=buffer.getChannelData(0);
+          for(let i=0;i<data.length;i++){const fade=1-i/data.length;data[i]=(Math.random()*2-1)*fade*fade;}
+          gunNoiseBuffer=buffer;
+        }
+        const now=ctx.currentTime;
+        const noise=ctx.createBufferSource();noise.buffer=gunNoiseBuffer;
+        const filter=ctx.createBiquadFilter();filter.type='lowpass';filter.frequency.setValueAtTime(2600,now);filter.frequency.exponentialRampToValueAtTime(320,now+.16);
+        const gain=ctx.createGain();gain.gain.setValueAtTime(.0001,now);gain.gain.exponentialRampToValueAtTime(.62,now+.004);gain.gain.exponentialRampToValueAtTime(.0001,now+.2);
+        noise.connect(filter);filter.connect(gain);gain.connect(ctx.destination);noise.start(now);noise.stop(now+.22);
+        const thump=ctx.createOscillator(),thumpGain=ctx.createGain();thump.type='triangle';thump.frequency.setValueAtTime(115,now);thump.frequency.exponentialRampToValueAtTime(42,now+.11);
+        thumpGain.gain.setValueAtTime(.0001,now);thumpGain.gain.exponentialRampToValueAtTime(.34,now+.003);thumpGain.gain.exponentialRampToValueAtTime(.0001,now+.13);
+        thump.connect(thumpGain);thumpGain.connect(ctx.destination);thump.start(now);thump.stop(now+.14);
+      }catch(error){console.debug('[ArtyWorld] gun audio unavailable',error);}
+    };
     const onCombatShot=e=>{
       const p=player.getWorldPosition(new THREE.Vector3());
       const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-      spawnCombatBurst('muzzle',{x:p.x+forward.x*.72,y:p.y+1.28,z:p.z+forward.z*.72});
+      const muzzle={x:p.x+forward.x*.88,y:p.y+1.32,z:p.z+forward.z*.88};
+      spawnCombatBurst('muzzle',muzzle);
+      playGunshotSound();
+      window.dispatchEvent(new CustomEvent('game-camera-recoil',{detail:{amount:.035,duration:95}}));
     };
     const onCombatExplosion=e=>{
       const d=e.detail||{},p=d.position||{};
@@ -3668,7 +3695,7 @@ function Game() {
       });
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
-      cameraTarget.set(player.position.x,drivingRef.current?1.7:1.18,player.position.z);
+      cameraTarget.set(player.position.x,drivingRef.current?1.7:1.30,player.position.z);
       const distance=builderTopDown?builderCameraHeight:3.35, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
