@@ -3469,33 +3469,21 @@ function Game() {
         });
       }
 try{
-        // Mobile WebGL compatibility: some drivers fail while refreshing physical-only
-        // uniforms for late-loaded MeshStandardMaterial programs. Preserve core PBR maps
-        // but downgrade physical-only layers to the stable standard material pipeline.
-        if(frame<120||(frame%30)===0){
+        // Mobile WebGL compatibility: downgrade only physical materials, once.
+        // Rebuilding every StandardMaterial repeatedly invalidates renderer programs,
+        // breaks shared-material reuse and creates avoidable GPU/CPU work.
+        if(frame===1){
+          const physicalFallbacks=new WeakMap();
           scene.traverse(object=>{
             if(!object.isMesh||!object.material)return;
             const normalize=material=>{
-              if(!material?.isMeshStandardMaterial)return material;
-              const safe=new THREE.MeshStandardMaterial({
-                name:material.name,color:material.color?.clone?.()||new THREE.Color(0xffffff),
-                map:material.map,lightMap:material.lightMap,lightMapIntensity:material.lightMapIntensity,
-                aoMap:material.aoMap,aoMapIntensity:material.aoMapIntensity,
-                emissive:material.emissive?.clone?.()||new THREE.Color(0x000000),emissiveMap:material.emissiveMap,
-                emissiveIntensity:material.emissiveIntensity,metalness:material.metalness,metalnessMap:material.metalnessMap,
-                roughness:material.roughness,roughnessMap:material.roughnessMap,
-                bumpMap:material.bumpMap,bumpScale:material.bumpScale,normalMap:material.normalMap,normalMapType:material.normalMapType,
-                normalScale:material.normalScale?.clone?.(),displacementMap:material.displacementMap,
-                displacementScale:material.displacementScale,displacementBias:material.displacementBias,
-                alphaMap:material.alphaMap,envMap:material.envMap,envMapIntensity:material.envMapIntensity,
-                side:material.side,vertexColors:material.vertexColors,flatShading:material.flatShading,
-                transparent:material.transparent,opacity:material.opacity,depthWrite:material.depthWrite,
-                depthTest:material.depthTest,alphaTest:material.alphaTest,blending:material.blending,
-                wireframe:material.wireframe,visible:material.visible
-              });
-              safe.userData={...material.userData};
+              if(!material?.isMeshPhysicalMaterial)return material;
+              if(physicalFallbacks.has(material))return physicalFallbacks.get(material);
+              const safe=new THREE.MeshStandardMaterial().copy(material);
               safe.name=material.name;
-              material.dispose();
+              safe.userData={...(material.userData||{}),artyPhysicalFallback:true};
+              safe.needsUpdate=true;
+              physicalFallbacks.set(material,safe);
               return safe;
             };
             if(Array.isArray(object.material)){
