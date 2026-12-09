@@ -1961,13 +1961,17 @@ function Game() {
           result={ok:true,requested:raw,action:clip.name,source:'native-clip'};
         }
       }
-      if(!result.ok&&heroRetargetClipNames[action]){
-        result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
+      // UAL clips (pistol aim/fire/reload and vehicle driving) are loaded on demand
+      // from their own CC0 GLB. Route both retarget libraries through the same
+      // request path so these actions do not fall through as "animation-not-found".
+      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
+        const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
+        result={ok:false,requested:raw,action,pending:true,source:actionSource,reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
           if(!ok||requestId!==heroActionRequestId)return;
           // Do not let a slow, on-demand retarget override a newer player input.
           switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
-          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted',requestId};
+          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:heroUalClipNames[action]?'quaternius-ual-cc0-retargeted':'cc0-retargeted',requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
         }).catch(error=>{
           if(requestId!==heroActionRequestId)return;
