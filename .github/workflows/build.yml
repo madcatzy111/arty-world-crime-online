@@ -138,8 +138,10 @@ jobs:
           set -euo pipefail
           root="source/public/assets/materials/ambientcg"
           mkdir -p "$root"
-          for asset in Asphalt022 Grass001 Concrete034; do
-            archive="/tmp/${asset}_2K-JPG.zip"
+          for asset in Asphalt022 Grass001 Concrete034 Road015C PavingStones036; do
+            resolution=2K
+            case "$asset" in Road015C|PavingStones036) resolution=1K ;; esac
+            archive="/tmp/${asset}_${resolution}-JPG.zip"
             curl -fL --retry 4 --retry-delay 2 "https://ambientcg.com/get?file=${asset}_2K-JPG.zip" -o "$archive"
             python3 - "$archive" "$root" "$asset" <<'PY'
           import sys, zipfile
@@ -168,14 +170,37 @@ jobs:
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           ambientCG PBR materials — all CC0 1.0 Universal.
           Asphalt022: https://ambientcg.com/view?id=Asphalt022
+          Road015C (1K worn urban asphalt): https://ambientcg.com/view?id=Road015C
+          PavingStones036 (1K sidewalk pavers): https://ambientcg.com/view?id=PavingStones036
           Grass001: https://ambientcg.com/view?id=Grass001
           Concrete034: https://ambientcg.com/view?id=Concrete034
           License: https://ambientcg.com/license
-          Downloaded as 2K JPG PBR maps and bundled locally for offline game rendering.
+          2K JPG maps for base surfaces; lightweight 1K JPG maps for new road and sidewalk surfaces.
           EOF
           test -s "$root/asphalt022-color.jpg"
           test -s "$root/grass001-normal.jpg"
           test -s "$root/concrete034-color.jpg"
+      - name: Download verified Poly Haven urban street HDRI (CC0)
+        run: |
+          set -euo pipefail
+          root="source/public/assets/hdri"
+          mkdir -p "$root"
+          file="$root/urban_street_01_1k.hdr"
+          curl -fL --retry 5 --retry-delay 3 --connect-timeout 25 --max-time 180 \
+            -H "User-Agent: ArtyWorldCrimeOnline/CC0AssetBuild" \
+            "https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/urban_street_01_1k.hdr" -o "$file"
+          test -s "$file"
+          size="$(stat -c%s "$file")"
+          test "$size" -gt 500000
+          magic="$(head -c 10 "$file")"
+          echo "$magic" | grep -q '^#?RADIANCE'
+          cat > "$root/ASSET-SOURCES.txt" <<'EOF'
+          Poly Haven — Urban Street 01 HDRI by Andreas Mischok.
+          Source: https://polyhaven.com/a/urban_street_01
+          License: CC0 1.0 — https://polyhaven.com/license
+          Download: 1K Radiance HDR; bundled locally for the environment/reflection lighting.
+          EOF
+          echo "Verified Urban Street 01 HDRI: $size bytes"
       - name: Download verified CC0 humanoid animation library
         run: |
           set -euo pipefail
