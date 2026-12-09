@@ -3217,6 +3217,7 @@ function Game() {
     const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(onResize):null; if(ro)ro.observe(host);else window.addEventListener('resize',onResize);
 
     let lastInteractionMarker='';
+    const physicalFallbacks=new WeakMap();
     const animate=()=>{
       frame=requestAnimationFrame(animate);
       const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
@@ -3472,8 +3473,7 @@ try{
         // Mobile WebGL compatibility: downgrade only physical materials, once.
         // Rebuilding every StandardMaterial repeatedly invalidates renderer programs,
         // breaks shared-material reuse and creates avoidable GPU/CPU work.
-        if(frame===1){
-          const physicalFallbacks=new WeakMap();
+        if(frame<120||(frame%30)===0){
           scene.traverse(object=>{
             if(!object.isMesh||!object.material)return;
             const normalize=material=>{
