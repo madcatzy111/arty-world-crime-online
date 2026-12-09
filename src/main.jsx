@@ -475,6 +475,7 @@ function Game() {
   },[interactionNearby,interactionMenu]);
   const commitFuelPurchase=()=>{
     if(interactionNearby?.type!=='gas')return;
+    if(!driving){setNotice('กรุณานำรถหรือมอเตอร์ไซค์เข้ามาที่หัวจ่ายก่อนเติมน้ำมัน');return;}
     const amount=Math.max(0,Math.min(100,Number(fuelPayment)||0));
     const unitPrice=({'91':36,'92':38,'diesel':33,'epower':30})[fuelGrade]||36;
     const liters=Math.min(Math.max(0,100-vehicleFuel.fuel),amount/unitPrice);
@@ -507,8 +508,34 @@ function Game() {
       const billName=({electric:'ค่าไฟฟ้า',water:'ค่าน้ำประปา',internet:'ค่าอินเทอร์เน็ต'})[atmBill]||'ค่าบริการ';
       changeProfile({bankBalance:balance-amount,bankLedger:[...(profile.bankLedger||[]),{type:'ชำระ'+billName,amount,at:Date.now()}]});
     }else{setNotice('เลือกประเภทรายการก่อน');return;}
-    setNotice((atmTarget==='deposit'?'ฝาก':'ถอน')+'เงิน ฿'+amount.toLocaleString('th-TH')+' สำเร็จ');
+    const actionLabel=({deposit:'ฝากเงิน',withdraw:'ถอนเงิน',transfer:'บันทึกคำสั่งโอนเงิน',pay:'ชำระบิล'})[atmTarget]||'ทำรายการ';
+    setNotice(actionLabel+' ฿'+amount.toLocaleString('th-TH')+' สำเร็จ (บันทึกในเครื่อง)');
     setInteractionMenu('');
+  };
+  const commitRepairService=()=>{
+    if(interactionNearby?.type!=='repair')return;
+    if(!driving){setNotice('นำรถหรือมอเตอร์ไซค์เข้าจุดซ่อมก่อน');return;}
+    const damage=100-vehicleCondition,cost=Math.max(0,Math.ceil(damage*35));
+    if(damage<1){setNotice('ยานพาหนะอยู่ในสภาพสมบูรณ์แล้ว');return;}
+    if(Number(profile.cash||0)<cost){setNotice('เงินสดไม่เพียงพอ • ค่าซ่อม ฿'+cost.toLocaleString('th-TH'));return;}
+    changeProfile({cash:Number(profile.cash||0)-cost});window.dispatchEvent(new Event('game-vehicle-repair-apply'));
+    setVehicleCondition(100);setNotice('ซ่อมยานพาหนะเรียบร้อย • ฿'+cost.toLocaleString('th-TH'));setInteractionMenu('');
+  };
+  const commitHospitalService=()=>{
+    if(interactionNearby?.type!=='hospital')return;
+    if(driving){setNotice('ลงจากยานพาหนะก่อนเข้ารับการรักษา');return;}
+    const cost=survival.health<100?250:0;
+    if(!cost){setNotice('สุขภาพสมบูรณ์แล้ว');return;}
+    if(Number(profile.cash||0)<cost){setNotice('เงินสดไม่เพียงพอ • ค่ารักษา ฿250');return;}
+    changeProfile({cash:Number(profile.cash||0)-cost});setSurvival(v=>({...v,health:100}));
+    setNotice('รักษาพยาบาลเรียบร้อย • ฟื้นฟูสุขภาพเต็ม 100%');setInteractionMenu('');
+  };
+  const buyServiceItem=(kind)=>{
+    if(interactionNearby?.type!=='shop')return;
+    const item=kind==='food'?{label:'อาหาร',price:60,event:{kind:'food',amount:38,energy:8}}:{label:'น้ำดื่ม',price:25,event:{kind:'drink',amount:45}};
+    if(Number(profile.cash||0)<item.price){setNotice('เงินสดไม่เพียงพอสำหรับซื้อ'+item.label);return;}
+    changeProfile({cash:Number(profile.cash||0)-item.price});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:item.event}));
+    setNotice('ซื้อ'+item.label+'แล้ว • ฿'+item.price);setInteractionMenu('');
   };
   const roleplayXpAwardAt=useRef(0);
   useEffect(()=>{
@@ -3264,6 +3291,9 @@ function Game() {
           };
           if(type==='gasstation')[-6,-2,2,6].forEach((x,i)=>addPoint('pump-'+i,'gas','ตู้จ่ายน้ำมัน • '+build.userData.label,x,6.1));
           if(type==='atm')addPoint('atm','atm','ตู้ ATM • '+build.userData.label,0,1.25);
+          if(type==='autoshop')addPoint('repair','repair','ศูนย์ซ่อมรถ • '+build.userData.label,0,build.userData.depth/2+1);
+          if(type==='hospital')addPoint('clinic','hospital','โรงพยาบาล • '+build.userData.label,0,build.userData.depth/2+1);
+          if(['shop','supermarket','foodcart'].includes(type))addPoint('counter','shop','ร้านค้า/จุดซื้ออาหาร • '+build.userData.label,0,build.userData.depth/2+1);
         }
         const nearest=interactionMarkers.map(m=>({...m,distance:Math.hypot(player.position.x-m.x,player.position.z-m.z)})).filter(m=>m.distance<=3.2).sort((a,b)=>a.distance-b.distance)[0]||null;
         const signature=nearest?.id||'';
@@ -3561,7 +3591,7 @@ renderer.render(scene,camera);
       {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
       {interactionNearby&&!interactionMenu&&<div className="world-interaction-prompt" role="status"><span>● INTERACTION</span><b>กด E</b><small>{interactionNearby.label}</small></div>}
       {interactionMenu&&<div className="world-interaction-backdrop" onClick={()=>setInteractionMenu('')}><section className="world-interaction-panel" onClick={e=>e.stopPropagation()}>
-        <header><div><small>ARTY WORLD • INTERACTION</small><h2>{interactionMenu==='gas'?'สถานีบริการน้ำมัน':interactionMenu==='atm'?'ตู้ ATM':'บริการ'}</h2></div><button onClick={()=>setInteractionMenu('')}>✕</button></header>
+        <header><div><small>ARTY WORLD • INTERACTION</small><h2>{interactionMenu==='gas'?'สถานีบริการน้ำมัน':interactionMenu==='atm'?'ตู้ ATM':interactionMenu==='repair'?'ศูนย์ซ่อมรถ':interactionMenu==='hospital'?'โรงพยาบาล':interactionMenu==='shop'?'ร้านค้า / จุดบริการ':'บริการ'}</h2></div><button onClick={()=>setInteractionMenu('')}>✕</button></header>
         {interactionMenu==='gas'&&<div className="world-interaction-body">
           {!driving&&<p className="interaction-warning">จอดรถไว้ใกล้หัวจ่ายก่อนยืนยัน ระบบจะเติมให้ยานพาหนะที่เลือกอยู่</p>}
           <p>เลือกชนิดน้ำมันและระบุยอดเงินที่ต้องการเติม ระบบคำนวณลิตรและหักเงินสดเมื่อยืนยัน</p>
@@ -3570,8 +3600,11 @@ renderer.render(scene,camera);
           <div className="interaction-summary"><span>เงินสดคงเหลือ</span><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b><span>น้ำมันในถัง</span><b>{Math.round(vehicleFuel.fuel)}%</b><span>ประมาณการลิตร</span><b>{(Math.min(Math.max(0,100-vehicleFuel.fuel),(Number(fuelPayment)||0)/(({'91':36,'92':38,'diesel':33,'epower':30})[fuelGrade]||36))).toFixed(2)} L</b></div>
           <button className="interaction-primary" onClick={commitFuelPurchase}>ยืนยันเติมน้ำมันและชำระเงิน</button>
         </div>}
+        {interactionMenu==='repair'&&<div className="world-interaction-body"><p>นำรถหรือมอเตอร์ไซค์จอดในจุดซ่อม ระบบตรวจสภาพและคำนวณค่าซ่อมตามความเสียหาย</p><div className="interaction-summary"><span>สภาพยานพาหนะ</span><b>{Math.round(vehicleCondition)}%</b><span>ค่าซ่อมโดยประมาณ</span><b>฿{Math.ceil((100-vehicleCondition)*35).toLocaleString('th-TH')}</b></div><button className="interaction-primary" onClick={commitRepairService} disabled={!driving||vehicleCondition>=99}>ยืนยันซ่อมยานพาหนะ</button>{!driving&&<p className="interaction-warning">ต้องขับรถเข้ามาใกล้จุดบริการก่อน</p>}</div>}
+        {interactionMenu==='hospital'&&<div className="world-interaction-body"><p>บริการรักษาพยาบาลและฟื้นฟูสุขภาพตัวละคร</p><div className="interaction-summary"><span>สุขภาพปัจจุบัน</span><b>{Math.round(survival.health)}%</b><span>ค่ารักษา</span><b>฿250</b><span>เงินสด</span><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div><button className="interaction-primary" onClick={commitHospitalService} disabled={driving||survival.health>=100}>รักษาพยาบาล • ฟื้นฟูเต็ม</button>{driving&&<p className="interaction-warning">ลงจากรถก่อนเข้ารับการรักษา</p>}</div>}
+        {interactionMenu==='shop'&&<div className="world-interaction-body"><p>เลือกซื้อของใช้เพื่อฟื้นฟูสถานะตัวละคร</p><div className="interaction-summary"><span>เงินสดคงเหลือ</span><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b><span>ความหิว</span><b>{Math.round(survival.hunger)}%</b><span>ความกระหาย</span><b>{Math.round(survival.thirst)}%</b></div><div className="interaction-actions"><button onClick={()=>buyServiceItem('food')}>🍛 ซื้ออาหาร • ฿60</button><button onClick={()=>buyServiceItem('drink')}>🥤 ซื้อน้ำ • ฿25</button></div></div>}
         {interactionMenu==='atm'&&<div className="world-interaction-body">
-          <p>เลือกบริการทางการเงิน • ยอดเงินในบัญชี ฿{Number(profile.bankBalance||0).toLocaleString('th-TH')}</p>
+          <p>เลือกบริการทางการเงิน • ยอดเงินในบัญชี ฿{Number(profile.bankBalance||0).toLocaleString('th-TH')}</p><p className="interaction-warning">บัญชีและรายการโอนในรุ่นนี้เป็นข้อมูลจำลองที่บันทึกในเครื่อง ยังไม่ใช่ธุรกรรมเงินจริงหรือระบบออนไลน์</p>
           <div className="interaction-actions"><button className={atmTarget==='deposit'?'selected':''} onClick={()=>setAtmTarget('deposit')}>ฝากเงิน</button><button className={atmTarget==='withdraw'?'selected':''} onClick={()=>setAtmTarget('withdraw')}>ถอนเงิน</button><button className={atmTarget==='transfer'?'selected':''} onClick={()=>setAtmTarget('transfer')}>โอนเงิน</button><button className={atmTarget==='pay'?'selected':''} onClick={()=>setAtmTarget('pay')}>จ่ายบิล</button></div>
           {atmTarget==='transfer'&&<label>เลขบัญชีปลายทาง<input inputMode="numeric" value={atmAccount} onChange={e=>setAtmAccount(e.target.value)} placeholder="กรอกเลขบัญชีผู้รับ"/></label>}
           {atmTarget==='pay'&&<label>ประเภทบิล<select value={atmBill} onChange={e=>setAtmBill(e.target.value)}><option value="electric">ค่าไฟฟ้า</option><option value="water">ค่าน้ำประปา</option><option value="internet">ค่าอินเทอร์เน็ต</option></select></label>}
