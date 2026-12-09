@@ -28,8 +28,8 @@ export function createFreshWorld(host) {
   const renderer = new THREE.WebGLRenderer({
     antialias: !mobile,
     alpha: false,
-    powerPreference: 'low-power',
-    precision: 'mediump',
+    powerPreference: mobile ? 'low-power' : 'high-performance',
+    precision: 'highp',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
