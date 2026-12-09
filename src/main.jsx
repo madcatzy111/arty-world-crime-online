@@ -1771,6 +1771,24 @@ function Game() {
     // Character showcase disabled while city environment is being polished.
     const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     alignVehicleToRoad(driveCar,.025);
+    // Shared curb/sidewalk height sampling. The generated footpaths are raised
+    // 0.36 world units above the road; smooth the step so pedestrians and
+    // vehicles climb the curb instead of clipping through it or sinking.
+    const footpathAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
+    const sidewalkRiseAt=(x,z,margin=0)=>{
+      let rise=0;
+      for(const axis of footpathAxes){
+        const roadWidth=axis===0?22:axis%180===0?12:8;
+        const offset=roadWidth/2+1.45;
+        for(const side of [-1,1]){
+          const lane=axis+side*offset;
+          const nearX=Math.abs(x-lane)<=1.075+margin&&Math.abs(z-axis)>13&&Math.abs(z-axis)<750;
+          const nearZ=Math.abs(z-lane)<=1.075+margin&&Math.abs(x-axis)>13&&Math.abs(x-axis)<750;
+          if(nearX||nearZ)rise=.36;
+        }
+      }
+      return rise;
+    };
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
     let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,bikeFuelType='91',carFuelType='91',lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
     const vehicleStateKey='arty-world-vehicle-state-v1';
@@ -3340,7 +3358,7 @@ function Game() {
           bikeSteer=THREE.MathUtils.damp(bikeSteer,side,7,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.min(1,Math.abs(bikeVelocity)*.20);
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,motorcycle.userData.roadContactY??.025,12,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
+          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
@@ -3352,7 +3370,7 @@ function Game() {
           carSteer=THREE.MathUtils.damp(carSteer,side,5.5,dt);driveCar.rotation.y+=carSteer*dt*Math.min(1,Math.abs(carVelocity)*.12)*(carVelocity<0?-1:1);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
-          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,driveCar.userData.roadContactY??.025,12,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
+          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,(driveCar.userData.roadContactY??.025)+sidewalkRiseAt(cx,cz,.8),8,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
@@ -3363,6 +3381,7 @@ function Game() {
         const nx=player.position.x+dx,nz=player.position.z+dz;
         const blocked=blockers.some(([x,z,w,d])=>Math.abs(nx-x)<w/2+.65&&Math.abs(nz-z)<d/2+.65);
         if(!blocked){player.position.x=THREE.MathUtils.clamp(nx,-1320,1320);player.position.z=THREE.MathUtils.clamp(nz,-1320,1320);}
+        player.position.y=THREE.MathUtils.damp(player.position.y,.02+sidewalkRiseAt(player.position.x,player.position.z,.12),10,dt);
         if(moving)player.rotation.y=Math.atan2(dx,dz);
       }
       if(frame%6===0){
