@@ -3289,8 +3289,21 @@ function Game() {
         for(const build of placedBuilds.values()){
           const type=build.userData.type;
           const addPoint=(id,kind,label,lx,lz)=>{
-            const point=build.localToWorld(new THREE.Vector3(lx,.15,Number.isFinite(Number(lz))?Number(lz):0));
+            const localZ=Number.isFinite(Number(lz))?Number(lz):0;
+            const point=build.localToWorld(new THREE.Vector3(lx,.15,localZ));
             interactionMarkers.push({id:'build-'+build.userData.buildId+'-'+id,type:kind,label,x:point.x,z:point.z});
+            const visuals=build.userData.serviceMarkerVisuals||(build.userData.serviceMarkerVisuals=[]);
+            if(!visuals.some(v=>v.id===id)){
+              const color=kind==='atm'?0x55e7a0:kind==='hospital'?0xff5968:kind==='repair'?0xffad45:kind==='shop'?0xffd66e:0x59d9ff;
+              const marker=new THREE.Group();marker.position.set(lx,.12,localZ);
+              const ring=new THREE.Mesh(new THREE.TorusGeometry(.72,.075,8,28),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.9,depthWrite:false}));
+              ring.rotation.x=Math.PI/2;ring.position.y=.04;marker.add(ring);
+              const beam=new THREE.Mesh(new THREE.CylinderGeometry(.075,.12,2.2,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.34,depthWrite:false}));
+              beam.position.y=1.2;marker.add(beam);
+              const cap=new THREE.Mesh(new THREE.SphereGeometry(.18,10,8),new THREE.MeshBasicMaterial({color,transparent:true,opacity:.95}));
+              cap.position.y=2.38;marker.add(cap);build.add(marker);
+              visuals.push({id,x:lx,z:localZ,group:marker,ring,beam});
+            }
           };
           const serviceFront=(Number(build.userData.depth)||8)/2+1;
           if(type==='gasstation')[-6,-2,2,6].forEach((x,i)=>addPoint('pump-'+i,'gas','ตู้จ่ายน้ำมัน • '+build.userData.label,x,6.1));
@@ -3298,6 +3311,13 @@ function Game() {
           if(type==='autoshop')addPoint('repair','repair','ศูนย์ซ่อมรถ • '+build.userData.label,0,serviceFront);
           if(type==='hospital')addPoint('clinic','hospital','โรงพยาบาล • '+build.userData.label,0,serviceFront);
           if(['shop','supermarket','foodcart'].includes(type))addPoint('counter','shop','ร้านค้า/จุดซื้ออาหาร • '+build.userData.label,0,serviceFront);
+          for(const visual of build.userData.serviceMarkerVisuals||[]){
+            const world=build.localToWorld(new THREE.Vector3(visual.x,0,visual.z));
+            const distance=Math.hypot(player.position.x-world.x,player.position.z-world.z);
+            visual.group.visible=distance<95;
+            visual.ring.rotation.z=now*.00075;
+            visual.beam.material.opacity=.2+Math.sin(now*.003+visual.x)*.12;
+          }
         }
         const nearest=interactionMarkers.map(m=>({...m,distance:Math.hypot(player.position.x-m.x,player.position.z-m.z)})).filter(m=>m.distance<=3.2).sort((a,b)=>a.distance-b.distance)[0]||null;
         const signature=nearest?.id||'';
