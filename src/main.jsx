@@ -2043,6 +2043,7 @@ function Game() {
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
       jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
@@ -2051,30 +2052,36 @@ function Game() {
       talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
       swordAttack:'Sword_slash',death:'Death_fall_backwards'
     };
-    let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null;
+    let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
     const heroRetargetPromises=new Map();
     const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
     const ensureRetargetedHeroAction=action=>{
       if(playerAnimation.actions[action])return Promise.resolve(true);
       if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
-      const clipName=heroRetargetClipNames[action];
+      const ualClipName=heroUalClipNames[action];
+      const clipName=ualClipName||heroRetargetClipNames[action];
       if(!clipName||!heroModel||!playerAnimation.mixer)return Promise.resolve(false);
       const task=(async()=>{
-        if(!heroRetargetManifestPromise)heroRetargetManifestPromise=fetch(modelAsset('assets/animations/manifest.json')).then(response=>{if(!response.ok)throw new Error('CC0 animation manifest unavailable');return response.json();}).catch(error=>{heroRetargetManifestPromise=null;throw error;});
-        const manifest=await heroRetargetManifestPromise;
-        const entry=(manifest.files||[]).find(item=>item.name===clipName);
-        if(!entry?.file)throw new Error('CC0 animation clip missing: '+clipName);
-        if(!heroRetargetSourcePromise){
-          const rigEntry=(manifest.files||[]).find(item=>item.name==='KinemIQ_Mannequin');
-          if(!rigEntry?.file)throw new Error('KinemIQ source rig missing');
-          heroRetargetSourcePromise=loadHeroGltf(modelAsset('assets/animations/cc0/'+rigEntry.file)).catch(error=>{heroRetargetSourcePromise=null;throw error;});
+        let sourceRig=null,sourceClip=null,clipGltf=null;
+        if(ualClipName){
+          if(!heroUalSourcePromise)heroUalSourcePromise=loadHeroGltf(modelAsset('assets/animations/ual/UAL1_Standard.glb')).catch(error=>{heroUalSourcePromise=null;throw error;});
+          sourceRig=await heroUalSourcePromise;
+          sourceClip=sourceRig.animations?.find(clip=>clip.name.toLowerCase()===ualClipName.toLowerCase());
+          if(!sourceClip)throw new Error('Quaternius UAL1 clip missing: '+ualClipName);
+        }else{
+          if(!heroRetargetManifestPromise)heroRetargetManifestPromise=fetch(modelAsset('assets/animations/manifest.json')).then(response=>{if(!response.ok)throw new Error('CC0 animation manifest unavailable');return response.json();}).catch(error=>{heroRetargetManifestPromise=null;throw error;});
+          const manifest=await heroRetargetManifestPromise;
+          const entry=(manifest.files||[]).find(item=>item.name===clipName);
+          if(!entry?.file)throw new Error('CC0 animation clip missing: '+clipName);
+          if(!heroRetargetSourcePromise){
+            const rigEntry=(manifest.files||[]).find(item=>item.name==='KinemIQ_Mannequin');
+            if(!rigEntry?.file)throw new Error('KinemIQ source rig missing');
+            heroRetargetSourcePromise=loadHeroGltf(modelAsset('assets/animations/cc0/'+rigEntry.file)).catch(error=>{heroRetargetSourcePromise=null;throw error;});
+          }
+          [sourceRig,clipGltf]=await Promise.all([heroRetargetSourcePromise,loadHeroGltf(modelAsset('assets/animations/cc0/'+entry.file))]);
+          sourceClip=clipGltf.animations?.[0];
+          if(!sourceClip)throw new Error('Animation has no native clip: '+clipName);
         }
-        const [sourceRig,clipGltf]=await Promise.all([
-          heroRetargetSourcePromise,
-          loadHeroGltf(modelAsset('assets/animations/cc0/'+entry.file))
-        ]);
-        const sourceClip=clipGltf.animations?.[0];
-        if(!sourceClip)throw new Error('Animation has no native clip: '+clipName);
         const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{hip:'pelvis',useFirstFramePosition:true,scale:1});
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
         // Validate every animation binding against the active hero rig before
@@ -2116,9 +2123,9 @@ function Game() {
         retargeted.tracks=resolvedTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
-        clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
+        if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-and-motion-verified',source:'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-and-motion-verified',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
