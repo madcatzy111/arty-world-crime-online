@@ -1873,16 +1873,37 @@ export function createFreshWorld(host) {
   let playerAnimationManifestPromise=null;
   const playerAnimationGltfCache=new Map();
   let playerAnimationLoadToken=0;
+  // Limit concurrent GLB parsing/upload on phones. The city contains many repeated
+  // placements, but only a small number of unique models; loading them all at once
+  // creates a burst of decoded geometry/materials that can reset mobile WebGL contexts.
+  const modelLoadQueue=[];
+  let activeModelLoadCount=0;
+  const maxConcurrentModelLoads=mobile?2:4;
+  const pumpModelLoadQueue=()=>{
+    while(activeModelLoadCount<maxConcurrentModelLoads&&modelLoadQueue.length){
+      const task=modelLoadQueue.shift();activeModelLoadCount++;
+      task();
+    }
+  };
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
-    const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
-      modelAnimations.set(file,gltf.animations||[]);
-      return gltf.scene;
-    }).catch(error => {
-      console.warn('Optional local GLB model failed:', file, error);
-      return null;
+    const promise=new Promise(resolve=>{
+      modelLoadQueue.push(()=>{
+        if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
+        modelLoader.loadAsync(modelRoot+file).then(gltf=>{
+          modelAnimations.set(file,gltf.animations||[]);
+          resolve(gltf.scene);
+        }).catch(error=>{
+          console.warn('Optional local GLB model failed:',file,error);
+          resolve(null);
+        }).finally(()=>{
+          activeModelLoadCount=Math.max(0,activeModelLoadCount-1);
+          pumpModelLoadQueue();
+        });
+      });
+      pumpModelLoadQueue();
     });
-    modelCache.set(file, promise);
+    modelCache.set(file,promise);
     return promise;
   }
   // Shared soft contact shadow anchors imported GLB assets to the terrain.
