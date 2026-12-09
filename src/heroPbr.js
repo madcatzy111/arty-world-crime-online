@@ -276,10 +276,11 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       if (source?.normalMap) sourceNormalMaps++;
       if (!source?.roughnessMap) generatedRoughnessMaps++;
       upgradedMaterials++;
-      const physicalSurface = isSkin || isHair || isEye || isLeather;
-      const material = physicalSurface
-        ? new THREE.MeshStandardMaterial().copy(source || new THREE.MeshStandardMaterial())
-        : source ? source.clone() : new THREE.MeshStandardMaterial();
+      // Every upgraded hero surface receives normal/roughness maps below.
+      // Keep all of them on a material whose shader actually declares those uniforms.
+      // MeshBasicMaterial does not support normal maps; mixing it with PBR slots
+      // makes WebGLMaterials.refreshMaterialUniforms access missing uniforms.
+      const material = new THREE.MeshStandardMaterial().copy(source || new THREE.MeshStandardMaterial());
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
         normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size, anisotropy) : upgradeTexture(null, 'normal', size, anisotropy),
