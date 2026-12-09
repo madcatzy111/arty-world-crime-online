@@ -281,6 +281,11 @@ export function upgradeHeroPbrMaterials(root, { mobile = false, maxAnisotropy = 
       // MeshBasicMaterial does not support normal maps; mixing it with PBR slots
       // makes WebGLMaterials.refreshMaterialUniforms access missing uniforms.
       const material = new THREE.MeshStandardMaterial().copy(source || new THREE.MeshStandardMaterial());
+      // Correct accidentally green-tinted skin albedo multipliers while preserving
+      // the authored texture detail, UVs, skeleton and physically based response.
+      if (isSkin && material.color && material.color.g > material.color.r * 1.18 && material.color.g > material.color.b * 1.12) {
+        material.color.setHex(0xffc6a8);
+      }
       const maps = {
         map: upgradeTexture(source?.map, 'base', size, anisotropy),
         normalMap: source?.normalMap ? upgradeTexture(source.normalMap, 'normal', size, anisotropy) : isFabric ? fabricDetailTexture('normal', size, anisotropy) : upgradeTexture(null, 'normal', size, anisotropy),
