@@ -3225,7 +3225,9 @@ function Game() {
     try{window.__artyWorldTimeOffset=Number(localStorage.getItem('arty-world-time-offset'))||Number(window.__artyWorldTimeOffset)||0;}catch{}
     const hemiScene=scene;
     const keyMap={KeyW:'forward',ArrowUp:'forward',KeyS:'back',ArrowDown:'back',KeyA:'left',ArrowLeft:'left',KeyD:'right',ArrowRight:'right',ShiftLeft:'sprint',ShiftRight:'sprint',Space:'jump'};
-    const onKey=(e,down)=>{ const k=keyMap[e.code]; if(k){input.current[k]=down;e.preventDefault();}};
+    // Keyboard E mirrors the on-screen GTA-style interaction button. Ignore key-repeat
+    // so holding E cannot rapidly enter/exit the vehicle in successive frames.
+    const onKey=(e,down)=>{if(e.code==='KeyE'&&down&&!e.repeat){window.dispatchEvent(new Event('game-toggle-vehicle'));e.preventDefault();return;}const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}};
     const kd=e=>onKey(e,true), ku=e=>onKey(e,false);
     window.addEventListener('keydown',kd); window.addEventListener('keyup',ku);
     // Recover the live Three.js view after the preview tab is backgrounded or restored.
