@@ -984,7 +984,7 @@ export function createFreshWorld(host) {
         const curbX=segment.x-side*(sidewalkWidth*.5+.08);
         const crossed=(previousX-curbX)*(x-curbX)<=0&&Math.abs(previousX-x)>.001&&Math.abs(z-segment.z)<=segment.length*.5+radius;
         if(!crossed)continue;
-        const nearRamp=rampZ.some(rz=>Math.abs(z-rz)<2.1&&rampX.some(rx=>Math.abs(Math.abs(curbX-rx)-6.2)<1.15));
+        const nearRamp=rampZ.some(rz=>Math.abs(z-rz)<2.1&&rampX.some(rx=>Math.abs(Math.abs(segment.x-rx)-5.75)<.55));
         if(!nearRamp){x=previousX;collided=true;}
       }
     }
@@ -995,7 +995,7 @@ export function createFreshWorld(host) {
         const curbZ=segment.z-side*(sidewalkWidth*.5+.08);
         const crossed=(previousZ-curbZ)*(z-curbZ)<=0&&Math.abs(previousZ-z)>.001&&Math.abs(x-segment.x)<=segment.length*.5+radius;
         if(!crossed)continue;
-        const nearRamp=rampX.some(rx=>Math.abs(x-rx)<2.1)&&[95,295,495,695].some(rz=>Math.abs(Math.abs(curbZ-rz)-6.2)<1.15);
+        const nearRamp=rampX.some(rx=>Math.abs(x-rx)<2.1)&&[95,295,495,695].some(rz=>Math.abs(Math.abs(segment.z-rz)-5.75)<.55);
         if(!nearRamp){z=previousZ;collided=true;}
       }
     }
@@ -2587,6 +2587,11 @@ export function createFreshWorld(host) {
     // Full-size palms and broadleaf trees make the southern neighborhood and stadium feel planted, not bare.
     for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
       trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
+    }
+    // Additional authored broadleaf GLB trees diversify the real 3D canopy
+    // around the outer sois and greenbelt while staying clear of road lanes.
+    for(const [i,[x,z]] of [[-760,70],[-760,250],[-760,430],[-760,610],[760,90],[760,270],[760,450],[760,630],[-610,790],[-430,790],[-250,790],[250,790],[430,790],[610,790],[-610,1330],[-430,1330],[430,1330],[610,1330]].entries()){
+      trees.push([i%3===0?'quaternius/tree-3.glb':'quaternius/tree-1.glb',x,z,8.2+(i%3)*.55,(i%2)*Math.PI]);
     }
     for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
     // Add a second layer of bundled PBR palms along canal greenbelts and southern roadside verges.
