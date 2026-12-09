@@ -2570,3 +2570,28 @@ transform:rotate(-9deg);opacity:.96}
   .floating-steering-ring{width:104px!important;height:104px!important}
   .floating-steering-knob{width:38px!important;height:38px!important}
 }
+
+
+/* Compact contextual interaction key and small status glyphs. */
+@media(max-width:900px){
+  .gta-top-right .gta-status-icons{
+    display:flex!important;height:14px!important;gap:5px!important;
+    font-size:11px!important;line-height:1!important
+  }
+  .gta-top-right .gta-status-icons span{
+    min-width:12px!important;height:14px!important;opacity:.78!important
+  }
+  .gta-controls .gta-action-interact{
+    width:38px!important;height:38px!important;min-width:38px!important;
+    border:1px solid rgba(235,244,245,.58)!important;border-radius:50%!important;
+    background:radial-gradient(circle at 32% 24%,#e0e6e4,#343e42 72%)!important;
+    box-shadow:0 3px 10px #000a,inset 0 1px 3px #ffffff55!important;
+    color:#fff!important
+  }
+  .gta-controls .gta-action-interact>span{
+    font:900 15px/1 system-ui,sans-serif!important;letter-spacing:.2px!important
+  }
+  .gta-controls .gta-action-interact>small{
+    font-size:5px!important;letter-spacing:.35px!important
+  }
+}
