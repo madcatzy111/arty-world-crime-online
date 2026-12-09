@@ -1890,7 +1890,7 @@ function Game() {
       const requestedAvailable=!!playerAnimation.actions[requested];
       const resolved=requestedAvailable?requested:(requested==='idle'?null:(playerAnimation.actions.idle?'idle':null));
       const next=resolved?playerAnimation.actions[resolved]:null;
-      if(next)next.timeScale=requested==='run'?1.38:1;
+      if(next)next.timeScale=requested==='run'&&playerAnimation.actions.run===playerAnimation.actions.walk?1.38:1;
       const diagnostic={requested,actual:resolved||null,available:requestedAvailable,fallback:!!resolved&&resolved!==requested,blocked:!!(!force&&playerAnimation.oneShot),timestamp:performance.now()};
       const previous=window.__artyHeroLocomotionState;
       window.__artyHeroLocomotionState=diagnostic;
@@ -2571,9 +2571,7 @@ function Game() {
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
-        // The validated Arty source guarantees a walk clip but not a run clip.
-        // Reuse its locomotion cycle at a faster playback rate instead of falling
-        // back to idle while the player is physically sprinting.
+        // Keep a safe locomotion fallback if a future hero rig revision omits its run clip.
         if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
         bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
         // Keep firearm clips semantically isolated from generic combat clips.
