@@ -193,7 +193,7 @@ jobs:
           size="$(stat -c%s "$file")"
           test "$size" -gt 500000
           magic="$(head -c 10 "$file")"
-          echo "$magic" | grep -q '^#?RADIANCE'
+          printf '%s\\n' "$magic" | grep -Fq '#?RADIANCE'
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Poly Haven — Urban Street 01 HDRI by Andreas Mischok.
           Source: https://polyhaven.com/a/urban_street_01
