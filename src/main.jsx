@@ -273,7 +273,7 @@ function Game() {
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -1933,7 +1933,7 @@ function Game() {
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
-    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroRetargetClipNames={
       jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',melee:'Punch_jab_left_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
@@ -2020,7 +2020,7 @@ function Game() {
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options,backpack:false};
       if(!heroModel)return;
-      const palette={jacket:heroLookOptions.jacket==='navy'?0x26394b:0x171b20,shirt:heroLookOptions.shirt==='black'?0x22252a:0xf3f2ed,pants:heroLookOptions.pants==='denim'?0x263d58:heroLookOptions.pants==='black'?0x24272a:0x47733c,shoes:heroLookOptions.shoes==='black'?0x24272a:0xf5f5f1,hair:heroLookOptions.hair==='black'?0x20242a:0x73e4d0};
+      const palette={jacket:heroLookOptions.jacket==='navy'?0x26394b:0x171b20,shirt:heroLookOptions.shirt==='black'?0x22252a:0xf3f2ed,pants:heroLookOptions.pants==='denim'?0x263d58:heroLookOptions.pants==='black'?0x24272a:0x686448,shoes:heroLookOptions.shoes==='black'?0x24272a:0xf5f5f1,hair:heroLookOptions.hair==='black'?0x20242a:0x73e4d0};
       heroModel.traverse(node=>{
         if(!node.isMesh||!node.material)return;
         const box=new THREE.Box3().setFromObject(node),center=box.getCenter(new THREE.Vector3()),height=box.max.y-box.min.y;
@@ -2395,7 +2395,7 @@ function Game() {
         previewRotate:(degrees=45)=>{if(!heroModel)return {ok:false,reason:'hero-not-loaded'};const amount=THREE.MathUtils.degToRad(THREE.MathUtils.clamp(Number(degrees)||0,-180,180));heroModel.rotation.y+=amount;return {ok:true,rotation:heroModel.rotation.y};},
         previewReset:()=>{if(!heroModel)return {ok:false,reason:'hero-not-loaded'};heroModel.rotation.y=0;return {ok:true};},
         save:saveWardrobe,load:loadWardrobe,list:listWardrobes,remove:removeWardrobe,
-        reset:()=>{applyHeroLook({hair:'mint-swept',beard:true,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true});Object.keys(currentBodyShape).forEach(key=>delete currentBodyShape[key]);morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});try{localStorage.removeItem(wardrobeStorageKey);}catch{}return {ok:true,options:{...heroLookOptions}};}
+        reset:()=>{applyHeroLook({hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true});Object.keys(currentBodyShape).forEach(key=>delete currentBodyShape[key]);morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});try{localStorage.removeItem(wardrobeStorageKey);}catch{}return {ok:true,options:{...heroLookOptions}};}
       };
       try{
         const saved=JSON.parse(localStorage.getItem(wardrobeStorageKey)||'null');
