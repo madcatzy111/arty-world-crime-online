@@ -152,6 +152,9 @@ function makeAsset(type,ghost=false){
     const pbr=getFacadePbrMaps();
     wall.map=pbr.wallColor;wall.roughnessMap=pbr.wallRoughness;wall.normalMap=pbr.wallNormal;wall.normalScale.set(.2,.2);
     roof.map=pbr.roofColor;roof.roughnessMap=pbr.roofRoughness;roof.normalMap=pbr.roofNormal;roof.normalScale.set(.12,.12);
+    // Texture feature flags change the compiled shader interface; force a fresh program.
+    wall.needsUpdate=true;
+    roof.needsUpdate=true;
   }
   [wall,roof,glass,trim,dark,neon].forEach(m=>{if(ghost){m.transparent=true;m.opacity=fade;m.depthWrite=false;}});
   if(type==='sidewalk'){
