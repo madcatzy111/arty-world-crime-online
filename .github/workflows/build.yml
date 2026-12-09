@@ -133,6 +133,49 @@ jobs:
           download_cc0 "buildings_pack_2/House1.glb" "house-1.glb" 30000
           download_cc0 "buildings_pack_2/House2.glb" "house-2.glb" 30000
           download_cc0 "buildings_pack_2/Building2_Large.glb" "building-large.glb" 600000
+      - name: Download verified ambientCG CC0 photogrammetry PBR materials
+        run: |
+          set -euo pipefail
+          root="source/public/assets/materials/ambientcg"
+          mkdir -p "$root"
+          for asset in Asphalt022 Grass001 Concrete034; do
+            archive="/tmp/${asset}_2K-JPG.zip"
+            curl -fL --retry 4 --retry-delay 2 "https://ambientcg.com/get?file=${asset}_2K-JPG.zip" -o "$archive"
+            python3 - "$archive" "$root" "$asset" <<'PY'
+          import sys, zipfile
+          from pathlib import Path
+          archive, out_dir, asset = Path(sys.argv[1]), Path(sys.argv[2]), sys.argv[3]
+          out_dir.mkdir(parents=True, exist_ok=True)
+          wanted = {"Color":"color.jpg", "NormalGL":"normal.jpg", "Roughness":"roughness.jpg", "Displacement":"height.jpg"}
+          found = set()
+          with zipfile.ZipFile(archive) as z:
+              for name in z.namelist():
+                  base = Path(name).name
+                  if not base.lower().endswith((".jpg", ".jpeg")):
+                      continue
+                  for suffix, dest in wanted.items():
+                      if base.lower().endswith("_" + suffix.lower() + ".jpg"):
+                          target = out_dir / f"{asset.lower()}-{dest}"
+                          target.write_bytes(z.read(name))
+                          found.add(suffix)
+          if "Color" not in found:
+              raise SystemExit(f"{asset}: missing Color map")
+          if "NormalGL" not in found:
+              raise SystemExit(f"{asset}: missing OpenGL normal map")
+          print(f"{asset}: verified maps {', '.join(sorted(found))}")
+          PY
+          done
+          cat > "$root/ASSET-SOURCES.txt" <<'EOF'
+          ambientCG PBR materials — all CC0 1.0 Universal.
+          Asphalt022: https://ambientcg.com/view?id=Asphalt022
+          Grass001: https://ambientcg.com/view?id=Grass001
+          Concrete034: https://ambientcg.com/view?id=Concrete034
+          License: https://ambientcg.com/license
+          Downloaded as 2K JPG PBR maps and bundled locally for offline game rendering.
+          EOF
+          test -s "$root/asphalt022-color.jpg"
+          test -s "$root/grass001-normal.jpg"
+          test -s "$root/concrete034-color.jpg"
       - name: Download verified CC0 humanoid animation library
         run: |
           set -euo pipefail
