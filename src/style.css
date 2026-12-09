@@ -2240,3 +2240,55 @@ transform:rotate(-9deg);opacity:.96}
   .gta-quick-access{bottom:calc(max(10px,env(safe-area-inset-bottom)) + 112px)!important;gap:6px!important}
   .gta-quick-access-btn{width:42px!important;height:42px!important;min-width:42px!important}
 }
+
+
+/* Final mobile HUD overrides: restore the map above the legacy hide rule and keep the joystick surface invisible. */
+.minimap.minimap-gta{
+  display:block!important;visibility:visible!important;opacity:1!important;
+  position:fixed!important;z-index:96!important;isolation:isolate!important;
+  left:max(8px,env(safe-area-inset-left))!important;right:auto!important;
+  top:max(54px,calc(env(safe-area-inset-top) + 44px))!important;bottom:auto!important;
+  width:clamp(104px,12vw,142px)!important;height:clamp(68px,10vh,88px)!important;
+  border:1px solid rgba(235,242,240,.14)!important;border-radius:3px!important;
+  background:rgba(18,24,29,.14)!important;box-shadow:0 2px 7px #0003!important;
+  overflow:hidden!important;clip-path:none!important;pointer-events:none!important;
+}
+.minimap.minimap-gta .minimap-live-svg,
+.minimap.minimap-gta .district-minimap-svg{
+  display:block!important;visibility:visible!important;opacity:.96!important;
+  position:absolute!important;inset:0!important;width:100%!important;height:100%!important
+}
+.minimap.minimap-gta .minimap-north,
+.minimap.minimap-gta .minimap-distance{display:block!important;visibility:visible!important;opacity:.68!important}
+.gta-controls .direction-pad{
+  opacity:1!important;visibility:visible!important;filter:none!important;
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  pointer-events:auto!important;touch-action:none!important
+}
+.gta-controls .direction-pad .nipple-zone{
+  opacity:1!important;visibility:visible!important;display:block!important;
+  border:0!important;border-radius:0!important;background:transparent!important;
+  background-image:none!important;box-shadow:none!important;filter:none!important;
+  pointer-events:auto!important;touch-action:none!important
+}
+.gta-controls .direction-pad .nipple-zone:before,
+.gta-controls .direction-pad .nipple-zone:after{content:none!important;display:none!important}
+.gta-controls .direction-pad .nipple-zone .nipple,
+.gta-controls .direction-pad .nipple-zone .nipple *,
+.gta-controls .direction-pad .nipple-zone>*:not(.nipple){
+  opacity:0!important;visibility:hidden!important;
+  background:transparent!important;background-image:none!important;
+  border-color:transparent!important;box-shadow:none!important;filter:none!important;
+  color:transparent!important;outline:0!important;pointer-events:none!important
+}
+@media(max-width:1280px){
+  .minimap.minimap-gta{
+    top:max(52px,calc(env(safe-area-inset-top) + 42px))!important;
+    width:min(13vw,138px)!important;height:min(10vh,86px)!important
+  }
+  .gta-controls .direction-pad{
+    left:max(5px,env(safe-area-inset-left))!important;
+    bottom:max(8px,env(safe-area-inset-bottom))!important;
+    width:134px!important;height:134px!important
+  }
+}
