@@ -44,7 +44,9 @@ export function createFreshWorld(host) {
     softwareRenderer=/swiftshader|llvmpipe|softpipe|software rasterizer|software renderer/i.test(gpuRendererName);
   }catch{}
   if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
-  const reducedGpuMode=softwareRenderer||mobilePerformanceTier;
+  // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
+  // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
+  const reducedGpuMode=softwareRenderer||mobile;
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
     high:mobile?(mobilePerformanceTier?0.78:0.9):Math.min(window.devicePixelRatio||1,1.2),
@@ -1023,8 +1025,10 @@ export function createFreshWorld(host) {
     object.position.x=x;object.position.z=z;
     return collided;
   }
-  const buildingDetailDistance=mobile?150:240;
-  const buildingProxyDistance=mobile?520:760;
+  // Aggressive near-field LOD: detailed buildings stay close to the player while
+  // far parcels use a single facade proxy, reducing first-frame draw calls sharply.
+  const buildingDetailDistance=reducedGpuMode?42:(mobile?150:240);
+  const buildingProxyDistance=reducedGpuMode?280:(mobile?520:760);
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
   const initialSpawnX=-9,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
@@ -2291,9 +2295,9 @@ export function createFreshWorld(host) {
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
       model.userData.lodManaged=true;
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
-        path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
-        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (reducedGpuMode?85:(mobile?130:190)) :
+        path.includes('palm') || path.includes('/nature/') ? (reducedGpuMode?105:(mobile?175:230)) :
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (reducedGpuMode?320:(mobile?700:1100)) : (reducedGpuMode?125:(mobile ? 210 : 300));
       const maxViewDistance=model.userData.maxViewDistance;
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
