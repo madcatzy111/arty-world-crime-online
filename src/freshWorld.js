@@ -4308,10 +4308,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+Number(activeVehicle.userData?.driveGroundOffset||0.025);
+      const driveGroundOffset=Number(activeVehicle.userData?.driveGroundOffset??0.025);
+      // driveGroundOffset includes the fitted GLB root-pivot correction. Clamp the
+      // suspension target, not the absolute root height: a centred-origin vehicle
+      // can legitimately need a root Y well above 0.2m to put its tyres on the road.
+      const targetSurfaceY=THREE.MathUtils.clamp(getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+driveGroundOffset,-2,5);
+      if(!Number.isFinite(vehicleSurfaceY))vehicleSurfaceY=targetSurfaceY;
+      if(!Number.isFinite(vehicleSurfaceVelocity))vehicleSurfaceVelocity=0;
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
-      vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.2);
+      vehicleSurfaceVelocity=THREE.MathUtils.clamp(vehicleSurfaceVelocity+surfaceAcceleration*dt,-4,4);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY+vehicleSurfaceVelocity*dt,-2,5);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
