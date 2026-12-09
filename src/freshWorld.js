@@ -2046,6 +2046,40 @@ export function createFreshWorld(host) {
     });
   }
 
+  // Shared subtle plaster/concrete micro-surface maps for imported building assets.
+  // These are lightweight procedural detail maps; original GLB albedo/UVs remain untouched.
+  let facadeMicroMaps=null;
+  function getFacadeMicroMaps(){
+    if(facadeMicroMaps)return facadeMicroMaps;
+    const size=256,normalCanvas=document.createElement('canvas'),roughCanvas=document.createElement('canvas');
+    normalCanvas.width=normalCanvas.height=roughCanvas.width=roughCanvas.height=size;
+    const normalCtx=normalCanvas.getContext('2d'),roughCtx=roughCanvas.getContext('2d');
+    const normalImage=normalCtx.createImageData(size,size),roughImage=roughCtx.createImageData(size,size);
+    const heightAt=(x,y)=>{
+      const wave=Math.sin(x*.19+Math.sin(y*.07)*1.7)*.22+Math.cos(y*.23-x*.035)*.18;
+      const hash=Math.sin(x*127.1+y*311.7)*43758.5453;
+      return wave+((hash-Math.floor(hash))-.5)*.34;
+    };
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const i=(y*size+x)*4,h=heightAt(x,y),dx=(heightAt((x+1)%size,y)-heightAt((x+size-1)%size,y))*1.6,dy=(heightAt(x,(y+1)%size)-heightAt(x,(y+size-1)%size))*1.6;
+      let nx=-dx,ny=-dy,nz=1.0,len=Math.hypot(nx,ny,nz);nx/=len;ny/=len;nz/=len;
+      normalImage.data[i]=Math.round((nx*.5+.5)*255);normalImage.data[i+1]=Math.round((ny*.5+.5)*255);normalImage.data[i+2]=Math.round((nz*.5+.5)*255);normalImage.data[i+3]=255;
+      const grain=Math.sin(x*.47+y*.31)*5+Math.cos(y*.18-x*.12)*4;
+      const rough=THREE.MathUtils.clamp(218+grain+h*18,190,245);
+      roughImage.data[i]=roughImage.data[i+1]=roughImage.data[i+2]=rough;roughImage.data[i+3]=255;
+    }
+    normalCtx.putImageData(normalImage,0,0);roughCtx.putImageData(roughImage,0,0);
+    const normalMap=new THREE.CanvasTexture(normalCanvas),roughnessMap=new THREE.CanvasTexture(roughCanvas);
+    for(const texture of [normalMap,roughnessMap]){
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,3);
+      texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+      texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:8);
+    }
+    normalMap.colorSpace=THREE.NoColorSpace;roughnessMap.colorSpace=THREE.NoColorSpace;
+    facadeMicroMaps={normalMap,roughnessMap};
+    return facadeMicroMaps;
+  }
+
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
@@ -2113,6 +2147,17 @@ export function createFreshWorld(host) {
           texture.magFilter=THREE.LinearFilter;
           if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
           texture.needsUpdate=true;
+        }
+        const isBuildingAsset=/\/buildings\/|house-|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path);
+        if(isBuildingAsset){
+          // Fine plaster grain and realistic matte response prevent large facades
+          // from reading as smooth, untextured plastic while retaining source albedo.
+          const detail=getFacadeMicroMaps();
+          if(!material.normalMap){material.normalMap=detail.normalMap;material.normalScale?.set?.(.12,.12);}
+          if(!material.roughnessMap)material.roughnessMap=detail.roughnessMap;
+          if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.82,.72,.96);
+          if('metalness' in material)material.metalness=0;
+          if('envMapIntensity' in material)material.envMapIntensity=mobile?.58:.82;
         }
         const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
         if(isVehicleAsset){
