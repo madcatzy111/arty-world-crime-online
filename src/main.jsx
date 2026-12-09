@@ -713,12 +713,12 @@ function Game() {
     const compactScene = mobileQuality || memoryGB <= 4 || cpuCores <= 4;
     let renderer;
     try {
-      renderer = new THREE.WebGLRenderer({ antialias: !mobileQuality, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
+      renderer = new THREE.WebGLRenderer({ antialias: true, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
     } catch (error) {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
     // Bound the initial GPU workload: the legacy scene contains 10k+ meshes and can exhaust mobile/driver contexts.
-    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.24:0.32):1.0);
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.78:0.92):1.25);
     renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     // Avoid synchronous shadow-map allocation for the very dense procedural scene; keep baked/contact shading and all material detail.
@@ -757,10 +757,10 @@ function Game() {
 
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
-      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.38 : 0.46) : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? 0.72 : 1.5, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.76 : 0.88) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
+      balanced: {pixelRatio: mobileQuality ? 0.96 : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
       // Desktop High uses sharper native-resolution rendering; adaptive pacing lowers it only when frame time requires it.
-      high: {pixelRatio: mobileQuality ? 0.78 : 1.85, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+      high: {pixelRatio: mobileQuality ? 1.08 : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
     let activeGraphicsTier = 'balanced';
     const applyGraphicsMode = mode => {
@@ -2140,14 +2140,14 @@ function Game() {
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options,backpack:false};
       if(!heroModel)return;
-      const palette={jacket:heroLookOptions.jacket==='navy'?0x26394b:0x171b20,shirt:heroLookOptions.shirt==='black'?0x22252a:0xf3f2ed,pants:heroLookOptions.pants==='denim'?0x263d58:heroLookOptions.pants==='black'?0x24272a:0x686448,shoes:heroLookOptions.shoes==='black'?0x24272a:0xf5f5f1,hair:heroLookOptions.hair==='black'?0x20242a:0x73e4d0};
+      const palette={jacket:heroLookOptions.jacket==='navy'?0x26394b:0x171b20,shirt:heroLookOptions.shirt==='black'?0x22252a:0xf3f2ed,pants:heroLookOptions.pants==='denim'?0x263d58:heroLookOptions.pants==='black'?0x24272a:0x686448,shoes:heroLookOptions.shoes==='black'?0x24272a:0xf5f5f1,hair:heroLookOptions.hair==='black'?0x20242a:0x73e4d0,skin:0xffc6a7};
       heroModel.traverse(node=>{
         if(!node.isMesh||!node.material)return;
         const box=new THREE.Box3().setFromObject(node),center=box.getCenter(new THREE.Vector3()),height=box.max.y-box.min.y;
         const key=(node.name+' '+(Array.isArray(node.material)?node.material.map(m=>m.name).join(' '):node.material.name||'')).toLowerCase();
         const mats=Array.isArray(node.material)?node.material:[node.material];
         mats.forEach(material=>{
-          if(/skin|face|body|head|hand|eye|mouth/.test(key))return;
+          if(/skin|face|body|head|hand|eye|mouth/.test(key)){if(/skin|face|body|head|hand/.test(key)&&material?.color){const col=material.color;if(col.g>col.r*1.18&&col.g>col.b*1.12)col.setHex(palette.skin);}return;}
           if(/hair/.test(key)){heroMaterialColor(material,palette.hair,0,.55,'hair');return;}
           if(/shoe|boot|footwear/.test(key)){heroMaterialColor(material,palette.shoes);return;}
           if(/pant|trouser|jean/.test(key)){heroMaterialColor(material,palette.pants);return;}
@@ -2346,7 +2346,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.set(model.scale.x*1.34,model.scale.y*1.18,model.scale.z*1.34);
+      model.scale.set(model.scale.x*1.18,model.scale.y*1.22,model.scale.z*1.18);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3496,10 +3496,10 @@ function Game() {
       const keys=input.current;
       // Invisible left-side touch surface: horizontal drag turns the character; holding left/right also advances automatically. In vehicles it becomes direct steering.
       // Touch input is implemented with pointer capture; no third-party runtime dependency or remote script is injected.
-      const turnInput=drivingRef.current?0:THREE.MathUtils.clamp(touch.current.x,-1,1);
-      if(!drivingRef.current){if(keys.left)yaw-=dt*1.9;if(keys.right)yaw+=dt*1.9;if(Math.abs(turnInput)>.06)yaw+=turnInput*dt*2.35;player.rotation.y=yaw;}
+      const turnInput=0;
+      if(!drivingRef.current&&window.__artyHeroAiming)player.rotation.y=yaw;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
-      const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)+touch.current.x):0;
+      const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)):((keys.right?1:0)-(keys.left?1:0)+touch.current.x);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
@@ -3669,8 +3669,8 @@ function Game() {
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.18,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:3.95, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
-      const cameraYaw=yaw+.38;
+      const distance=builderTopDown?builderCameraHeight:3.35, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const cameraYaw=yaw;
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
       const lookTarget=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y,cameraTarget.z+builderPanOffset.y):cameraTarget;
