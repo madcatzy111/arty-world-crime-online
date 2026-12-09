@@ -1826,6 +1826,7 @@ function Game() {
         ['fire',/^(?:fire|firing|shoot|shooting)(?:$|[ _-])/],
         ['reload',/^(?:reload|reloading|magazine[ _-]?reload)(?:$|[ _-])/],
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
+        ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
         ['punchLeft',/^(?:punch|jab|melee)[ _-]?(?:left|l)(?:$|[ _-])/],
         ['punchRight',/^(?:punch|jab|melee)[ _-]?(?:right|r)(?:$|[ _-])/],
