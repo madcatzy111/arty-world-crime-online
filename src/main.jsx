@@ -1774,7 +1774,6 @@ function Game() {
     // Shared curb/sidewalk height sampling. The generated footpaths are raised
     // 0.36 world units above the road; smooth the step so pedestrians and
     // vehicles climb the curb instead of clipping through it or sinking.
-    const footpathAxes=[-600,-510,-420,-330,-240,-150,0,150,240,330,420,510,600];
     const sidewalkRiseAt=(x,z,margin=0)=>{
       let rise=0;
       for(const axis of footpathAxes){
