@@ -49,15 +49,17 @@ export function createFreshWorld(host) {
   const reducedGpuMode=softwareRenderer||mobile;
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?0.78:0.9):Math.min(window.devicePixelRatio||1,1.2),
-    balanced:mobile?(mobilePerformanceTier?0.62:0.78):1.0,
-    low:mobile?(mobilePerformanceTier?0.44:0.58):0.78,
-    auto:mobile?(mobilePerformanceTier?0.56:0.72):1.0
+    high:mobile?(mobilePerformanceTier?1.0:1.25):Math.min(window.devicePixelRatio||1,1.5),
+    balanced:mobile?(mobilePerformanceTier?0.92:1.1):1.2,
+    low:mobile?(mobilePerformanceTier?0.78:0.94):0.95,
+    auto:mobile?(mobilePerformanceTier?0.9:1.08):1.2
   };
-  let activeGraphicsMode=reducedGpuMode?'low':(window.__artyGraphicsMode||'balanced');
+  // Keep the compact mobile scene, but never force hardware-rendered phones to 0.44–0.48x.
+  // Only software GL keeps the very small safety cap; normal phones render close to native resolution.
+  let activeGraphicsMode=softwareRenderer?'low':mobile?'balanced':(window.__artyGraphicsMode||'balanced');
   const getGraphicsPixelRatio=()=>Math.min(
     graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,
-    softwareRenderer?0.42:(reducedGpuMode?0.48:(mobile?0.82:1.2))
+    softwareRenderer?0.42:(mobilePerformanceTier?0.92:(mobile?1.1:1.5))
   );
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -1027,8 +1029,8 @@ export function createFreshWorld(host) {
   }
   // Aggressive near-field LOD: detailed buildings stay close to the player while
   // far parcels use a single facade proxy, reducing first-frame draw calls sharply.
-  const buildingDetailDistance=reducedGpuMode?42:(mobile?150:240);
-  const buildingProxyDistance=reducedGpuMode?280:(mobile?520:760);
+  const buildingDetailDistance=reducedGpuMode?34:(mobile?150:240);
+  const buildingProxyDistance=reducedGpuMode?220:(mobile?520:760);
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
   const initialSpawnX=-9,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
@@ -1054,8 +1056,9 @@ export function createFreshWorld(host) {
     addBox(0.14,height-0.7,0.09,neonPinkMat,width/2-0.18,height/2,depth/2+0.12,group,false);
     addBox(width-0.36,0.09,0.09,neonPinkMat,0,height-0.28,depth/2+0.12,group,false);
     // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
-    const columns=kind==='tower'?5:4;
-    for(let f=0;f<floors;f++){
+    const columns=reducedGpuMode?2:(kind==='tower'?5:4);
+    const detailFloors=reducedGpuMode?Math.min(floors,2):floors;
+    for(let f=0;f<detailFloors;f++){
       const y=1.75+f*floorHeight;
       for(let c=0;c<columns;c++){
         const wx=-width/2+(c+0.5)*width/columns;
@@ -1063,28 +1066,30 @@ export function createFreshWorld(host) {
         if(litWindow){
           addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
         }
-        if(kind!=='shop'&&f>0&&c%2===0){
+        if(!reducedGpuMode&&kind!=='shop'&&f>0&&c%2===0){
           addBox(width/columns*0.72,0.12,0.72,darkGlass,wx,y-0.93,depth/2+0.28,group,false);
           addBox(width/columns*0.72,0.72,0.08,mat(0x87969a,0.52,{metalness:0.38}),wx,y-0.53,depth/2+0.58,group,false);
         }
-        if((f+c+index)%3===0){
+        if(!reducedGpuMode&&(f+c+index)%3===0){
           addBox(0.72,0.48,0.52,mat(0xd5d6cf,0.72),wx+width/columns*0.25,y-0.72,depth/2+0.35,group,false);
           addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
         }
       }
     }
     // Rooftop water tank and service structures make the skyline less repetitive.
-    const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
-    tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
-    addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    if(!reducedGpuMode){
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
+      tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
+      addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    }
     if(isShop){
-      const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=180;
+      const signCanvas=document.createElement('canvas');signCanvas.width=mobile?384:768;signCanvas.height=mobile?90:180;
       const ctx=signCanvas.getContext('2d');
       const signColors=['#12647b','#a94335','#285b43','#8d5a28'];
       ctx.fillStyle=signColors[index%signColors.length];ctx.fillRect(0,0,768,180);
       ctx.fillStyle='#fff7e8';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',384,88);
-      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;signTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
+      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',signCanvas.width/2,signCanvas.height/2);
+      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;signTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?1:12);
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
       sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
       addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
@@ -1093,7 +1098,7 @@ export function createFreshWorld(host) {
       addBox(width*0.58,1.82,0.045,neonWindowWarm,0,1.2,depth/2+0.27,group,false);
       addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
     }else{
-      for(let f=0;f<Math.min(floors,5);f++){
+      for(let f=0;f<Math.min(floors,reducedGpuMode?2:5);f++){
         const y=1.5+f*floorHeight;
         addBox(0.14,1.9,0.18,mat(0xe1ded5),-width/2+0.3,y,depth/2+0.18,group,false);
         addBox(0.14,1.9,0.18,mat(0xe1ded5),width/2-0.3,y,depth/2+0.18,group,false);
@@ -1913,7 +1918,7 @@ export function createFreshWorld(host) {
     const shadowDepth=THREE.MathUtils.clamp(size.z*0.92,1.4,18);
     const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(shadowWidth,shadowDepth),contactShadowMaterial);
     contactShadow.rotation.x=-Math.PI/2;
-    contactShadow.position.y=0.012;
+    contactShadow.position.y=-object.position.y+0.012;
     contactShadow.renderOrder=1;
     contactShadow.userData.contactShadow=true;
     object.add(contactShadow);
@@ -2321,6 +2326,9 @@ export function createFreshWorld(host) {
         model.userData.fitPivotY=fittedPivotY;
         model.userData.driveGroundOffset=driveGroundOffset;
         model.position.y=driveGroundOffset;
+        // fitModel recentres GLBs whose original origin is not at tyre level.
+        // Keep the contact-shadow plane at the world road surface after that pivot correction.
+        model.traverse(node=>{if(node.userData?.contactShadow)node.position.y=-model.position.y+0.012;});
         model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
@@ -2453,6 +2461,7 @@ export function createFreshWorld(host) {
     const action=playerActions[name]||playerActions.idle||playerActions.walk;
     if(!action)return;
     if(activePlayerAction===action){
+      activePlayerActionName=name;
       if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
       return;
     }
@@ -4404,7 +4413,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
     const survivalMoveMultiplier=THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier)||1,.55,1);
-    const moveSpeed=(isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4)*survivalMoveMultiplier;
+    const moveSpeed=(isCrouching?1.45:isCovering?1.2:sprinting?7.2:3.3)*survivalMoveMultiplier;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
@@ -4480,21 +4489,22 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // the camera tracks behind. Stick Y independently moves forward/back along the
       // character heading; auto-walk continues to follow the orbit camera heading.
       const stickMagnitude=Math.hypot(analogMoveX,analogMoveY),hasStickInput=stickMagnitude>.055;
-      const keyboardTurn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-      const manualTurn=autoWalkActive?0:(hasStickInput?analogMoveX:keyboardTurn);
-      const localForward=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
-      if(autoWalkActive){
-        const cameraHeadingDelta=Math.atan2(Math.sin(yaw-playerYaw),Math.cos(yaw-playerYaw));
-        playerYaw+=cameraHeadingDelta*(1-Math.exp(-5.5*dt));
-      }else if(Math.abs(manualTurn)>.055){
-        const rotationStep=manualTurn*dt*2.75;
-        playerYaw+=rotationStep;
-        yaw+=rotationStep;
-      }
-      let moveX=Math.sin(playerYaw)*localForward;
-      let moveZ=Math.cos(playerYaw)*localForward;
+      // GTA-style directional movement: the stick gives a camera-relative travel vector,
+      // and the character turns smoothly to face the direction actually being travelled.
+      // The camera orbit remains independent; left/right no longer spins the avatar in place.
+      const moveInputX=autoWalkActive?0:(hasStickInput?analogMoveX:keyboardTurn);
+      const moveInputY=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
+      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
+      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
+      let moveX=cameraForwardX*moveInputY+cameraRightX*moveInputX;
+      let moveZ=cameraForwardZ*moveInputY+cameraRightZ*moveInputX;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
+      if(inputLength>.055){
+        const targetYaw=Math.atan2(moveX,moveZ);
+        const yawDelta=THREE.MathUtils.euclideanModulo(targetYaw-playerYaw+Math.PI,Math.PI*2)-Math.PI;
+        playerYaw+=yawDelta*(1-Math.exp(-14*dt));
+      }
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
