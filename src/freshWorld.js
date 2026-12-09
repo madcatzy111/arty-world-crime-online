@@ -2362,6 +2362,7 @@ export function createFreshWorld(host) {
 
   let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0,fireCooldown=0,reloadCooldown=0;
+  let swimDepth=0,wasSwimming=false;
   let meleeVariantCursor=0,kickVariantCursor=0;
   // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
   // joint with limits, impact impulses and a controlled recovery to the animation pose.
@@ -2702,6 +2703,18 @@ export function createFreshWorld(host) {
       if(!actions.jumpLand&&actions.jump)actions.jumpLand=actions.jump;
       if(!actions.drive&&actions.motorcycle)actions.drive=actions.motorcycle;
       if(!actions.ride&&actions.drive)actions.ride=actions.drive;
+      const aliasFrom=(target,pattern)=>{if(actions[target])return;const match=Object.entries(actions).find(([key])=>pattern.test(key));if(match)actions[target]=match[1];};
+      aliasFrom('swimForward',/(swim|swimming).*(forward|loop)|(forward|loop).*(swim|swimming)/i);
+      aliasFrom('swimIdle',/(swim|swimming).*(idle|stand)|(idle|stand).*(swim|swimming)/i);
+      aliasFrom('climb',/climb.*(ladder|up|loop)/i);
+      aliasFrom('sit',/sit.*(idle|loop)|sitting/i);
+      aliasFrom('pickup',/pick.?up|pickup/i);
+      aliasFrom('talk',/talk|conversation/i);
+      aliasFrom('dance',/dance/i);
+      aliasFrom('wave',/wave.*(hand|hello)|greet/i);
+      aliasFrom('roll',/dodge.*roll|roll.*forward/i);
+      aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
+      aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
       if(!actions.run)actions.run=actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
@@ -4563,11 +4576,21 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
-    if(!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
+    const inCanalWater=!activeVehicle&&Math.abs(player.position.x)<748&&((Math.abs(player.position.z+245)<14.6)||(Math.abs(player.position.z-735)<14.6));
+    if(inCanalWater){
+      isGrounded=false;jumpHeight=0;jumpVelocity=0;
+      if(keys.Space)swimDepth=Math.max(-.15,swimDepth-dt*1.05);
+      else if(isCrouching)swimDepth=Math.min(1.15,swimDepth+dt*1.05);
+      else swimDepth=THREE.MathUtils.damp(swimDepth,0,1.8,dt);
+      speed=Math.min(speed,2.35);
+      if(!wasSwimming||activePlayerActionName!=='swimForward')setPlayerAction(playerActions.swimForward?'swimForward':playerActions.swimIdle?'swimIdle':'walk',false,.2);
+    }else if(wasSwimming){swimDepth=0;isGrounded=true;playerVelocity.y=0;setPlayerAction('idle',false,.2);}
+    wasSwimming=inCanalWater;
+    if(!inCanalWater&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
       keys.Space=false;isGrounded=false;jumpVelocity=7.25;jumpAnimationElapsed=0;
       setPlayerAction(playerActions.jumpTakeoff?'jumpTakeoff':'jump',true,0.08);
     }
-    if(!isGrounded){
+    if(!isGrounded&&!inCanalWater){
       jumpAnimationElapsed+=dt;
       if(jumpAnimationElapsed>0.16&&playerActions.jumpAir&&activePlayerActionName!=='jumpAir')setPlayerAction('jumpAir',false,0.1);
       jumpVelocity-=19.5*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
@@ -4584,6 +4607,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // Keep the rider attached to the vehicle's suspension height; ground-following
       // must not overwrite the seat position after the vehicle controller updates it.
       player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+    }else if(inCanalWater){
+      // The canal surface is at -0.30 m; keep the hero buoyant with the head above water.
+      playerGroundVelocity=0;playerGroundY=-1.62;player.position.y=playerGroundY+swimDepth;
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,-.22,3.2,dt);
     }else{
       // Smooth foot contact over road-to-sidewalk transitions. The raised sidewalk
       // is a real walkable surface; a damped spring prevents snapping or foot sinking.
@@ -4601,7 +4628,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
     const ridingMotorcycle=!!activeVehicle&&/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
-    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
+    const gaitAmount=!activeVehicle&&!inCanalWater?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
     if(ragdollPoseActive){
       player.rotation.x=ragdollRootRotation.x;
