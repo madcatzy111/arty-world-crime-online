@@ -188,29 +188,29 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
   return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
-    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
+    <rect x="0" y="0" width="1000" height="1200" fill="#252b30"/>
+    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#394147" stroke="#6c767d" strokeWidth="2"/>
     {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#1b3030" strokeWidth="11" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#d4d0bf" strokeWidth="6" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#f1eee2" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#10171c" strokeWidth="11" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#aeb5b9" strokeWidth="6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#d7dcdf" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
     </g>)}
     {vertical.map((v,i)=><g key={'mv'+i}>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#1b3030" strokeWidth="10" fill="none"/>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#d4d0bf" strokeWidth="5.5" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#10171c" strokeWidth="10" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#aeb5b9" strokeWidth="5.5" fill="none"/>
     </g>)}
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#493a25" strokeWidth="20" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#f0bd55" strokeWidth="14" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#fff0bb" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#1b3030" strokeWidth="24" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#161d22" strokeWidth="20" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#e0e3e4" strokeWidth="14" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#aeb6bd" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#10171c" strokeWidth="24" fill="none"/>
     <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#e9c36e" strokeWidth="15" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#123f54" strokeWidth="26" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#2795ad" strokeWidth="17" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#151e24" strokeWidth="26" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#858e94" strokeWidth="17" fill="none"/>
     {vertical.slice(0,-1).map((vx,i)=>horizontal.slice(0,-1).map((hz,j)=>{
       const nx=vertical[i+1],nz=horizontal[j+1],gx=nx-vx,gz=nz-hz,cx=(vx+nx)/2,cz=(hz+nz)/2;
       if(gx<24||gz<26||Math.abs(cz+245)<34||Math.abs(cz-735)<36||Math.abs(cz+78)<28||Math.abs(cx-(-980+160*((1250-cz)/1510)))<28)return null;
       const w=Math.min(14,gx*.54),h=Math.min(15,gz*.54);
-      const palette=['#263d35','#405447','#665b48','#4d6250','#75634d'];
+      const palette=['#434a50','#5c656b','#343b41','#697278','#4c555c'];
       const fill=palette[(i*3+j*7)%palette.length];
       return <g key={'mini-lot-'+i+'-'+j}>
         <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.5" fill={fill} stroke="#c4c5a9" strokeWidth="1.5"/>
@@ -218,7 +218,7 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=
       </g>;
     }))}
     {pois.map(([px,pz,label],i)=>{
-      const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
+      const color=label==='H'?'#d8dce0':label==='7'?'#c5cbd0':label==='BC'?'#e6e9eb':label==='P'?'#b4bcc2':'#8e979d';
       return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
         <circle r="17" fill={color} stroke="#fff7dc" strokeWidth="4"/>
         <text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text>
@@ -580,7 +580,7 @@ function Game() {
   const chooseCharacterColor=(kind,color)=>{changeProfile({[kind]:color});window.dispatchEvent(new CustomEvent('game-change-character',{detail:{[kind]:color}}));setNotice('บันทึกการปรับแต่งตัวละครแล้ว');};
   const chooseAvatarPart=(key,value)=>{const avatarParts={...(profile.avatarParts||{}),[key]:value};changeProfile({avatarParts});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:avatarParts}));setNotice('ปรับแต่งตัวละครแล้ว');};
   const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
-  useEffect(()=>{const arrived=()=>{setActiveMission('');setProfile(p=>({...p,cash:p.cash+750,xp:p.xp+100,completed:p.completed+1}));setNotice('ถึงจุดหมายแล้ว! ภารกิจสำเร็จ รับ ฿750 และ 100 XP');};window.addEventListener('game-mission-arrived',arrived);return()=>window.removeEventListener('game-mission-arrived',arrived);},[]);
+  useEffect(()=>{const arrived=()=>{setActiveMission('');setMissionRoute(null);setProfile(p=>({...p,cash:p.cash+750,xp:p.xp+100,completed:p.completed+1}));setNotice('ถึงจุดหมายแล้ว! ภารกิจสำเร็จ รับ ฿750 และ 100 XP');};window.addEventListener('game-mission-arrived',arrived);return()=>window.removeEventListener('game-mission-arrived',arrived);},[]);
   useEffect(()=>{const ready=e=>{const items=e.detail?.items||[];setAnimationLibrary(items);setSelectedAnimation(current=>current||items[0]?.key||'');};window.addEventListener('game-animation-library-ready',ready);if(Array.isArray(window.__artyAnimationLibrary))ready({detail:{items:window.__artyAnimationLibrary}});return()=>window.removeEventListener('game-animation-library-ready',ready);},[]);
   const playSelectedAnimation=()=>{if(!selectedAnimation)return;window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:selectedAnimation,once:true}}));setNotice('เล่นท่าทางแอนิเมชันแล้ว');};
 
