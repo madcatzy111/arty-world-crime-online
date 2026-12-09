@@ -2389,7 +2389,6 @@ export function createFreshWorld(host) {
     sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
     targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     const tracks=[];
-    let restPoseCorrectedTracks=0;
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
       if(!match)continue;
@@ -2415,7 +2414,6 @@ export function createFreshWorld(host) {
           adjusted.copy(correction).multiply(sample).normalize();
           values[i]=adjusted.x;values[i+1]=adjusted.y;values[i+2]=adjusted.z;values[i+3]=adjusted.w;
         }
-        restPoseCorrectedTracks++;
       }
       tracks.push(cloned);
     }
@@ -2573,7 +2571,7 @@ export function createFreshWorld(host) {
         crouch:'Crouch_Idle_Loop',crouchWalk:'Crouch_Fwd_Loop',
         aim:'Pistol_Aim_Neutral',shoot:'Pistol_Shoot',reload:'Pistol_Reload',
         draw:'Pistol_Idle_Loop',drive:'Driving_Loop',
-        punchJab:'Punch_Jab',punchCross:'Punch_Cross',swordAttack:'Sword_Attack'
+        punchJab:'Punch_Jab',punchCross:'Punch_Cross',swordAttack:'Sword_Attack',walkFormal:'Walk_Formal_Loop'
       };
       Object.entries(preferredUalActions).forEach(([action,clipName])=>{
         const clip=findNamedAction(clipName);
@@ -2584,7 +2582,8 @@ export function createFreshWorld(host) {
       actions.kickFront=findAction([/front.*kick/i,/kick.*front/i]);
       actions.kickRoundhouse=findAction([/roundhouse/i,/side.*kick/i]);
       if(actions.punchJab)actions.punch=actions.punchJab;
-      if(actions.punchCross&&!actions.punchBoxing)actions.punchBoxing=actions.punchCross;
+      actions.pistolIdle=findNamedAction('Pistol_Idle_Loop')||actions.draw;
+      if(actions.pistolIdle)actions.draw=actions.pistolIdle;
       actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
       actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
       actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
@@ -2653,9 +2652,10 @@ export function createFreshWorld(host) {
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
       window.__artyAnimationAvailability=Object.fromEntries([
-        'idle','walk','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
-        'walkBackward','strafeLeft','strafeRight','cover','aim','shoot','reload','draw','holster',
-        'punch','kick','hitReact','getUp','interact','sit','drive'
+        'idle','walk','walkFormal','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
+        'walkBackward','strafeLeft','strafeRight','cover','aim','shoot','reload','draw','pistolIdle','holster',
+        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse',
+        'swordAttack','hitReact','getUp','interact','sit','drive'
       ].map(key=>[key,!!actions[key]]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
@@ -4531,7 +4531,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionKick=false;
       const kickVariants=activeKickStyle==='taekwondo'?['taekwondoKick','kickRoundhouse','kickFront','kick']:['kickFront','kickRoundhouse','kick','taekwondoKick'];
-      const availableKicks=kickVariants.filter((key,index,list)=>playerActions[key]&&list.indexOf(key)===index);
+      const availableKicks=kickVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
       const kickPose=availableKicks.length?availableKicks[kickVariantCursor++%availableKicks.length]:'punch';
       setPlayerAction(kickPose,true,.07);
       window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));
@@ -4540,7 +4540,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
       const punchVariants=activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
-      const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.indexOf(key)===index);
+      const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
       const punchPose=availablePunches.length?availablePunches[meleeVariantCursor++%availablePunches.length]:'punch';
       setPlayerAction(punchPose,true,0.07);
       window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'melee',amount:1}}));
