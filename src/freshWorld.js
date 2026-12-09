@@ -2734,7 +2734,7 @@ export function createFreshWorld(host) {
         'walkBackward','strafeLeft','strafeRight','cover','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle',
         'reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','holster',
         'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse',
-        'swordAttack','hitReact','getUp','interact','sit','drive'
+        'swordAttack','hitReact','getUp','interact','sit','drive','swimForward','swimIdle','climb','pickup','talk','dance','wave','roll'
       ].map(key=>[key,!!actions[key]]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
