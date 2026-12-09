@@ -4481,7 +4481,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
     const survivalMoveMultiplier=THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier)||1,.55,1);
-    const moveSpeed=(isCrouching?1.45:isCovering?1.2:sprinting?7.2:3.3)*survivalMoveMultiplier;
+    const nearCanalWater=Math.abs(player.position.x)<748&&((Math.abs(player.position.z+245)<15)||(Math.abs(player.position.z-735)<15));
+    const moveSpeed=(nearCanalWater?2.35:(isCrouching?1.45:isCovering?1.2:sprinting?7.2:3.3))*survivalMoveMultiplier;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
