@@ -2819,7 +2819,7 @@ function Game() {
           const retargeted=animation.retargeted||window.__artyHeroRetargetReport||{};
           const basicActions=['idle','walk','run'];
           const firearmActions=['draw','aim','fire','reload','holster'];
-          const meleeActions=['hit','melee'];
+          const meleeActions=['hit','melee','punchLeft','punchRight','punchHookRight'];
           const basicAnimationsReady=basicActions.every(key=>!!native[key]);
           // Never count a generic punch, sword block or sword slash as a
           // firearm animation. Gun handling is ready only when the actual
@@ -2935,7 +2935,7 @@ function Game() {
         // Warm the core missing movement/combat clips after the hero rig is
         // attached. Sequential loading avoids a burst of large GLB requests,
         // especially on Android; each clip is retarget-validated before use.
-        const coreRetargetWarmup=['jump','land','hit','melee','crouch','sit','carry','walkCrouched','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
+        const coreRetargetWarmup=['jump','land','hit','melee','punchLeft','punchRight','punchHookRight','crouch','sit','carry','walkCrouched','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
         window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[],required:coreRetargetWarmup.slice()};
         const warmCoreRetargets=async()=>{
           const report=window.__artyHeroRetargetWarmup;
