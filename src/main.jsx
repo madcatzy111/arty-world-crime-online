@@ -1437,6 +1437,14 @@ function Game() {
     [[-31,-28],[-29,28],[12,42],[47,-13],[48,48],[-5,54]].forEach(([x,z])=>tree(x,z,1.05));
     // Lightweight ambient traffic and local residents for a living Thai neighborhood.
     const traffic=[];
+    const settleVehicleOnRoad=(root,contactY=.025)=>{
+      root.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(root);
+      if(!bounds.isEmpty())root.position.y+=contactY-bounds.min.y;
+      root.userData.roadContactY=root.position.y;
+      root.updateMatrixWorld(true);
+      return root.userData.roadContactY;
+    };
     const vehicle=(x,z,color=0xe6e6e0,rotation=0)=>{
       const car=new THREE.Group();
       const rollingWheels=[];
@@ -1463,7 +1471,7 @@ function Game() {
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
-      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
+      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
     const policeVehicle=(x,z,rotation=0)=>{
@@ -1534,7 +1542,7 @@ function Game() {
         const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
         const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
       }
-      truck.position.set(x,.06,z);truck.rotation.y=rotation;enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
+      truck.position.set(x,.06,z);truck.rotation.y=rotation;settleVehicleOnRoad(truck,.025);enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
