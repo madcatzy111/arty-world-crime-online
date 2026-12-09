@@ -490,10 +490,9 @@ export function createFreshWorld(host) {
     terrainUvs.setXY(i,(terrainPositions.getX(i)+1100)/2200,(terrainPositions.getY(i)+1550)/2600);
   }
   terrainUvs.needsUpdate=true;
-  const terrain = new THREE.Mesh(
-    terrainGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
-  );
+  const terrainMaterial=new THREE.MeshStandardMaterial({color:0x6f984d,roughness:1,metalness:0});
+  terrainMaterial.userData.artySurface='grass';
+  const terrain = new THREE.Mesh(terrainGeometry,terrainMaterial);
   terrain.rotation.x = -Math.PI / 2;
   terrain.position.set(0, -0.04, 0);
   terrain.receiveShadow = true;
@@ -502,6 +501,51 @@ export function createFreshWorld(host) {
   terrain.material.color.setHex(0xffffff);
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
+
+  // Local, bundled CC0 photogrammetry maps from ambientCG upgrade the procedural fallbacks.
+  // The game never depends on a third-party runtime host: missing maps simply keep the fallback.
+  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{}};
+  const surfaceTextureLoader=new THREE.TextureLoader();
+  const surfaceMapFiles=['color','normal','roughness'];
+  const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
+    texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+    texture.repeat.set(repeatX,repeatY);texture.needsUpdate=true;
+    return texture;
+  };
+  const applyPbrSurface=(material,surface)=>{
+    if(!material)return;
+    const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
+    if(!maps)return;
+    if(surface!=='facade'&&maps.color)material.map=maps.color;
+    if(maps.normal){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.34:surface==='grass'?.22:.18);}
+    if(maps.roughness)material.roughnessMap=maps.roughness;
+    material.needsUpdate=true;
+  };
+  const loadPbrSurfaceMap=(asset,slot)=>{
+    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
+    surfaceTextureLoader.load(url,texture=>{
+      if(worldDisposed){texture.dispose();return;}
+      const surface=asset==='asphalt022'?'asphalt':asset==='grass001'?'grass':'concrete';
+      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:[1,10];
+      pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
+      const targets=surface==='concrete'?['concrete','facade']: [surface];
+      scene.traverse(object=>{
+        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
+        for(const material of materials){
+          const kind=material?.userData?.artySurface;
+          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+        }
+      });
+      console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
+    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+  };
+  for(const asset of ['asphalt022','grass001','concrete034'])for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
+  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';grass.userData.artySurface='grass';
+  asphalt.roughness=.94;concrete.roughness=.92;grass.roughness=1;
+  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
 
   // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
   const grassWindMaterials=[];
@@ -964,7 +1008,8 @@ export function createFreshWorld(host) {
     const depth=kind==='tower'?23:kind==='apartment'?19:18;
     const floorHeight=3.15;
     const height=floors*floorHeight;
-    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
+    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.92,metalness:0.025});
+    facade.userData.artySurface='facade';applyPbrSurface(facade,'facade');
     const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
@@ -1004,7 +1049,7 @@ export function createFreshWorld(host) {
       ctx.fillStyle=signColors[index%signColors.length];ctx.fillRect(0,0,768,180);
       ctx.fillStyle='#fff7e8';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
       ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',384,88);
-      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;signTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
       sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
       addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
@@ -2480,7 +2525,7 @@ export function createFreshWorld(host) {
       ['mint/apartment.glb',599.2,135,8.2,0],
       ['mint/apartment.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
-      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
+      ...southPbrLots.map(([x,z],i)=>[i%6===0?'mint/thai-stilt-house.glb':i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%6===0?8.8:i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
