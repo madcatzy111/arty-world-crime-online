@@ -212,6 +212,36 @@ jobs:
           unzip -q "$archive" -d "$root/cc0"
           curl -fL "https://raw.githubusercontent.com/Kinemiq/free-game-animations/main/LICENSE" -o "$root/CC0-LICENSE.txt"
           curl -fL "https://raw.githubusercontent.com/Kinemiq/free-game-animations/main/README.md" -o "$root/ASSET-README.md"
+          # Add Quaternius Universal Animation Library Standard (CC0): pistol stance, aim, fire, reload and driving clips.
+          # The release mirror pins the original official Standard GLB by SHA-256.
+          mkdir -p "$root/ual"
+          ual="$root/ual/UAL1_Standard.glb"
+          curl -fL --retry 4 --retry-delay 3 "https://github.com/WaviestSun/atelier-packs/releases/download/characters-1/UAL1_Standard.glb" -o "$ual"
+          echo "69591853d817488edaa8fd9bf8fc1d821eaeaf789f8627b3cd23b41c4ed67997  $ual" | sha256sum -c -
+          curl -fL "https://github.com/WaviestSun/atelier-packs/releases/download/characters-1/License.txt" -o "$root/ual/CC0-LICENSE.txt"
+          echo "6d01f55c6e4c49a2c9963e147e561945ae2c83958c8ca667d90a6bffdbfac061  $root/ual/CC0-LICENSE.txt" | sha256sum -c -
+          cat > "$root/ual/ASSET-SOURCES.txt" <<'EOF'
+          Quaternius — Universal Animation Library Standard, UAL1_Standard.glb.
+          Source: https://quaternius.com/packs/universalanimationlibrary.html
+          Mirror: https://github.com/WaviestSun/atelier-packs/releases/tag/characters-1
+          License: CC0 1.0 Universal; original licence is bundled as CC0-LICENSE.txt.
+          Included in-place clips: pistol idle/aim/shoot/reload and driving, plus the full Standard animation set.
+          EOF
+          python3 - "$ual" <<'PY'
+          import json,struct,sys
+          from pathlib import Path
+          p=Path(sys.argv[1]);d=p.read_bytes()
+          if d[:4]!=b"glTF" or struct.unpack_from("<I",d,4)[0]!=2 or struct.unpack_from("<I",d,8)[0]!=len(d):
+              raise SystemExit("Invalid Quaternius UAL1 GLB header")
+          n,kind=struct.unpack_from("<I4s",d,12)
+          if kind!=b"JSON": raise SystemExit("UAL1 GLB missing JSON chunk")
+          doc=json.loads(d[20:20+n].decode("utf-8").rstrip("\\x00 "))
+          names={a.get("name","") for a in doc.get("animations",[])}
+          required={"Pistol_Idle_Loop","Pistol_Aim_Neutral","Pistol_Shoot","Pistol_Reload","Driving_Loop"}
+          missing=required-names
+          if missing: raise SystemExit("UAL1 missing required gameplay clips: "+", ".join(sorted(missing)))
+          print(f"Quaternius UAL1 verified: {len(names)} clips; pistol and driving actions present")
+          PY
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -378,6 +408,32 @@ jobs:
           https://tevy.dev/models/pit-crew
           Each Tevy model page declares CC0 1.0. Pinned v1 GLB files are used.
           EOF
+      - name: Validate Quaternius CC0 weapon and driving clips against Arty Bentley rig
+        run: |
+          python3 - <<'PY'
+          import json,struct
+          from pathlib import Path
+          def read_glb(path):
+              data=Path(path).read_bytes()
+              if data[:4]!=b"glTF" or struct.unpack_from("<I",data,4)[0]!=2 or struct.unpack_from("<I",data,8)[0]!=len(data):
+                  raise SystemExit(f"Invalid GLB: {path}")
+              size,kind=struct.unpack_from("<I4s",data,12)
+              if kind!=b"JSON": raise SystemExit(f"Missing GLB JSON chunk: {path}")
+              return json.loads(data[20:20+size].decode("utf-8").rstrip("\\x00 "))
+          def joints(doc):
+              nodes=doc.get("nodes",[])
+              return {nodes[i].get("name",f"node-{i}") for skin in doc.get("skins",[]) for i in skin.get("joints",[]) if i<len(nodes)}
+          hero=read_glb("source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb")
+          ual=read_glb("source/public/assets/animations/ual/UAL1_Standard.glb")
+          hero_joints,ual_joints=joints(hero),joints(ual)
+          shared=hero_joints & ual_joints
+          clips={a.get("name","") for a in ual.get("animations",[])}
+          required={"Pistol_Idle_Loop","Pistol_Aim_Neutral","Pistol_Shoot","Pistol_Reload","Driving_Loop"}
+          missing=required-clips
+          print(json.dumps({"heroJoints":len(hero_joints),"ualJoints":len(ual_joints),"sharedJoints":len(shared),"requiredClips":sorted(required),"missingClips":sorted(missing)},indent=2))
+          if len(shared)<45: raise SystemExit(f"UAL1 rig shares only {len(shared)} joints with Arty Bentley; expected >=45")
+          if missing: raise SystemExit("UAL1 gameplay clips missing: "+", ".join(sorted(missing)))
+          PY
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
