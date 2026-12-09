@@ -2431,3 +2431,74 @@ transform:rotate(-9deg);opacity:.96}
   .gta-top-right .weapon-current-label>img{width:72px!important;height:34px!important}
   .minimap.minimap-gta{top:42px!important;width:96px!important;height:60px!important}
 }
+
+
+/* ArtyWorld Crime — compact GTA-inspired HUD refinement */
+@media (max-width: 900px) {
+  .gta-player-bars{
+    left:max(10px,env(safe-area-inset-left))!important;
+    top:auto!important;bottom:calc(max(10px,env(safe-area-inset-bottom)) + clamp(76px,11vh,96px))!important;
+    width:clamp(104px,22vw,138px)!important;gap:3px!important;
+    z-index:97!important
+  }
+  .gta-player-bar{
+    grid-template-columns:10px 1fr!important;gap:4px!important;
+    padding:1px 0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;backdrop-filter:none!important
+  }
+  .gta-player-bar>b{font-size:10px!important}
+  .gta-player-bar>span{display:none!important}
+  .gta-player-bar>i{height:4px!important;border-radius:5px!important;background:#171b20c9!important}
+  .minimap.minimap-gta{
+    top:auto!important;bottom:max(8px,env(safe-area-inset-bottom))!important;
+    left:max(8px,env(safe-area-inset-left))!important;right:auto!important;
+    width:clamp(112px,20vw,148px)!important;height:clamp(72px,12vh,92px)!important;
+    border:0!important;border-radius:2px!important;background:transparent!important;
+    box-shadow:none!important;z-index:96!important
+  }
+  .minimap.minimap-gta .minimap-distance{font-size:6px!important}
+  .minimap.minimap-gta .minimap-north{font-size:7px!important}
+  .gta-top-right{
+    top:max(5px,env(safe-area-inset-top))!important;
+    right:max(7px,env(safe-area-inset-right))!important;
+    max-width:31vw!important;gap:2px!important
+  }
+  .gta-top-right .gta-wanted-stars{gap:2px!important}
+  .gta-top-right .gta-wanted-stars i{font-size:clamp(10px,1.7vw,14px)!important}
+  .gta-top-right .gta-status-icons{display:none!important}
+  .gta-top-right .weapon-current-label>.weapon-glyph,
+  .gta-top-right .weapon-current-label>img{width:54px!important;height:27px!important}
+  .gta-top-right .weapon-current-copy>small strong{font-size:17px!important}
+  .gta-top-right .weapon-current-copy>small span{font-size:15px!important}
+  .gta-top-right .survival-circles{gap:3px!important}
+  .gta-top-right .survival-circle{transform:scale(.78);transform-origin:top right}
+  .gta-quick-access{right:max(8px,env(safe-area-inset-right))!important}
+  .gta-quick-access-btn{width:38px!important;height:38px!important;min-width:38px!important}
+  .vehicle-fuel-hud{
+    position:fixed!important;top:max(52px,calc(env(safe-area-inset-top) + 48px))!important;
+    right:max(8px,env(safe-area-inset-right))!important;left:auto!important;
+    min-width:0!important;width:clamp(82px,18vw,116px)!important;
+    display:grid!important;grid-template-columns:auto auto!important;gap:2px 5px!important;
+    padding:0!important;border:0!important;border-radius:0!important;
+    background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;
+    font-size:8px!important
+  }
+  .vehicle-fuel-hud span{font-size:7px!important;letter-spacing:.6px!important}
+  .vehicle-fuel-hud b{font-size:8px!important}
+  .vehicle-fuel-hud i{grid-column:1/-1!important;height:3px!important;border-radius:4px!important}
+  .vehicle-condition-hud{display:none!important}
+  .gta-controls .vehicle-action-zone{
+    grid-template-columns:repeat(2,44px)!important;grid-template-rows:repeat(2,44px)!important;
+    width:94px!important;gap:5px!important
+  }
+  .gta-controls .vehicle-action-zone .vehicle-steer,
+  .gta-controls .vehicle-action-zone .vehicle-pedal.reverse{display:none!important}
+  .gta-controls .vehicle-action-zone .vehicle-pedal.gas,
+  .gta-controls .vehicle-action-zone .vehicle-pedal.brake{width:42px!important;height:42px!important;min-width:42px!important}
+  .gta-controls .on-foot-action-zone .action-btn{transform:scale(.88)!important}
+}
+@media (orientation:landscape) and (max-height:520px) {
+  .gta-player-bars{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 66px)!important}
+  .minimap.minimap-gta{width:108px!important;height:68px!important}
+  .gta-top-right .gta-wanted-stars i{font-size:11px!important}
+}
