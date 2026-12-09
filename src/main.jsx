@@ -706,6 +706,9 @@ function Game() {
     // navigator.deviceMemory is a coarse browser estimate (commonly 2/4/8 GB), not an exact RAM reading.
     // Keep 2 GB devices conservative; 3–4 GB use balanced defaults; 6–8 GB may use high quality.
     const lowEndDevice = mobileQuality && (memoryGB <= 2 || cpuCores <= 2);
+    // Mid-tier desktop browsers and constrained GPUs use compact static city facades.
+    // This reduces thousands of per-window draw calls without changing the hero rig or PBR materials.
+    const compactScene = mobileQuality || memoryGB <= 4 || cpuCores <= 4;
     let renderer;
     try {
       renderer = new THREE.WebGLRenderer({ antialias: !mobileQuality, alpha: false, powerPreference: mobileQuality ? 'low-power' : 'high-performance', failIfMajorPerformanceCaveat: false });
@@ -1012,7 +1015,7 @@ function Game() {
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
-      if(mobileQuality){
+      if(compactScene){
         const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.18,mobileQuality?.10:.18),roughness:.94}),cap=mat(roof,.88),trim=mat(0xe7dfd0,.72),glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.24,metalness:.12,emissive:0x9a6338,emissiveIntensity:.22});
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,activeGraphicsTier==='high'?10:8,.16),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
@@ -1082,12 +1085,12 @@ function Game() {
       }
       // More recognisable Thai walk-up apartment detailing: exposed rainwater pipes,
       // floor slab edges, side windows and rooftop water equipment. Keep density lower on phones.
-      const detailFloors=Math.min(Math.max(2,Math.floor(h/2.8)),mobileQuality?3:7);
+      const detailFloors=Math.min(Math.max(2,Math.floor(h/2.8)),compactScene?3:5);
       const pipeMat=mat(0x777e7e,.82),slabMat=mat(0xc4beb1,.9),sideGlass=new THREE.MeshStandardMaterial({color:0x3a5965,roughness:.32,metalness:.08});
       for(let floor=1;floor<detailFloors;floor++){
         const y=floor*2.8;
         box(w+.28,.10,.12,slabMat,x,y,z-d/2-.08,false);
-        if(!mobileQuality){
+        if(!compactScene){
           box(.12,.10,d+.18,slabMat,x-w/2-.08,y,z,false);
           box(.12,.10,d+.18,slabMat,x+w/2+.08,y,z,false);
         }
@@ -1095,7 +1098,7 @@ function Game() {
       for(const side of [-1,1]){
         const px=x+side*(w/2-.65);
         box(.12,h-.5,.14,pipeMat,px,h/2,z-d/2-.16,false);
-        if(!mobileQuality){
+        if(!compactScene){
           for(let floor=0;floor<detailFloors;floor++){
             const wy=1.45+floor*2.8;
             box(.92,1.08,.07,trim,x+side*w/2+.045,wy,z,false);
@@ -1110,7 +1113,7 @@ function Game() {
       roofTank.position.set(x-w*.22,h+1.4,z);roofTank.castShadow=!mobileQuality;scene.add(roofTank);
       const vent=new THREE.Mesh(new THREE.CylinderGeometry(.22,.28,.72,24,4),mat(0x858b88,.82));
       vent.position.set(x+w*.25,h+.82,z+d*.18);scene.add(vent);
-      if(!mobileQuality){
+      if(!compactScene){
         const dish=new THREE.Mesh(new THREE.SphereGeometry(.58,24,16,0,Math.PI*2,0,Math.PI/2),mat(0xbfc4c2,.5,.18));
         dish.position.set(x+w*.34,h+.85,z-d*.22);dish.rotation.x=Math.PI;scene.add(dish);
       }
