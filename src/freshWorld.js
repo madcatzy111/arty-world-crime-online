@@ -980,7 +980,8 @@ export function createFreshWorld(host) {
       const rampZ=[95,295,495,695];
       const rampX=[...districtRoadXs];
       for(const segment of verticalWalkSegments){
-        const side=Math.sign(segment.x-(Math.round(segment.x/sidewalkRoadOffset)*sidewalkRoadOffset))||Math.sign(segment.x)||1;
+        const nearestRoadX=districtRoadXs.reduce((best,value)=>Math.abs(value-segment.x)<Math.abs(best-segment.x)?value:best,districtRoadXs[0]);
+        const side=Math.sign(segment.x-nearestRoadX)||1;
         const curbX=segment.x-side*(sidewalkWidth*.5+.08);
         const crossed=(previousX-curbX)*(x-curbX)<=0&&Math.abs(previousX-x)>.001&&Math.abs(z-segment.z)<=segment.length*.5+radius;
         if(!crossed)continue;
@@ -991,7 +992,8 @@ export function createFreshWorld(host) {
     if(isVehicle&&horizontalWalkSegments?.length){
       const rampX=[...districtRoadXs];
       for(const segment of horizontalWalkSegments){
-        const side=Math.sign(segment.z-(Math.round(segment.z/sidewalkRoadOffset)*sidewalkRoadOffset))||Math.sign(segment.z)||1;
+        const nearestRoadZ=soiZs.reduce((best,value)=>Math.abs(value-segment.z)<Math.abs(best-segment.z)?value:best,soiZs[0]);
+        const side=Math.sign(segment.z-nearestRoadZ)||1;
         const curbZ=segment.z-side*(sidewalkWidth*.5+.08);
         const crossed=(previousZ-curbZ)*(z-curbZ)<=0&&Math.abs(previousZ-z)>.001&&Math.abs(x-segment.x)<=segment.length*.5+radius;
         if(!crossed)continue;
