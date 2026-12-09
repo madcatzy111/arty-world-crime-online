@@ -24,7 +24,7 @@ export function createFreshWorld(host) {
   const cpuThreads = navigator.hardwareConcurrency || 4;
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile || !mobilePerformanceTier,
+    antialias: !mobile,
     alpha: false,
     powerPreference: mobile ? 'high-performance' : 'high-performance',
     precision: 'highp',
@@ -34,13 +34,14 @@ export function createFreshWorld(host) {
   });
   // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.0),
-    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.5,
-    low:mobile?0.72:1.0,
-    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.65
+    // Keep texture and material quality high while capping framebuffer cost on dense city scenes.
+    high:mobile?(mobilePerformanceTier?0.95:1.12):Math.min(window.devicePixelRatio||1,1.35),
+    balanced:mobile?(mobilePerformanceTier?0.82:0.98):1.15,
+    low:mobile?(mobilePerformanceTier?0.68:0.8):0.9,
+    auto:mobile?(mobilePerformanceTier?0.78:0.92):1.2
   };
-  let activeGraphicsMode=window.__artyGraphicsMode||'high';
-  const getGraphicsPixelRatio=()=>graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high;
+  let activeGraphicsMode=window.__artyGraphicsMode||'balanced';
+  const getGraphicsPixelRatio=()=>Math.min(graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,mobile?(mobilePerformanceTier?0.98:1.12):1.35);
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -67,8 +68,8 @@ export function createFreshWorld(host) {
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  renderer.shadowMap.enabled = !mobile || (!mobilePerformanceTier && activeGraphicsMode==='high');
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  renderer.shadowMap.enabled = activeGraphicsMode==='high' && (!mobile || !mobilePerformanceTier);
+  renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
 
@@ -114,7 +115,7 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : 3072, mobile ? (mobilePerformanceTier?512:1536) : 3072);
+  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1024) : 2048, mobile ? (mobilePerformanceTier?512:1024) : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
@@ -4055,8 +4056,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
     renderer.shadowMap.enabled=activeGraphicsMode==='high'&&(!mobile||!mobilePerformanceTier);
+    renderer.shadowMap.type=mobile?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.castShadow=renderer.shadowMap.enabled;
-    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1536):3072,mobile?(mobilePerformanceTier?512:1536):3072);
+    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1024):2048,mobile?(mobilePerformanceTier?512:1024):2048);
     renderer.shadowMap.needsUpdate=true;
     resize();
   };
@@ -4080,7 +4082,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
   };
   const onContextRestored=()=>{
-    try{contextLost=false;renderer.resetState();resize();if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;raf=requestAnimationFrame(animate);}
+    try{
+      // A browser GPU reset is recovered in a conservative mode before returning to play.
+      activeGraphicsMode='low';renderer.setPixelRatio(getGraphicsPixelRatio());
+      renderer.shadowMap.enabled=false;sun.castShadow=false;renderer.resetState();resize();
+      if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;
+      contextLost=false;raf=requestAnimationFrame(animate);
+    }
     catch(error){showRuntimePanel('กู้คืนกราฟิกไม่สำเร็จ: '+String(error?.message||error));}
   };
   renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
