@@ -708,7 +708,8 @@ function Game() {
     // Reversible material-isolation mode: bypass scene materials and fog without changing world geometry.
     const debugMaterialMode = debug3d && new URLSearchParams(window.location.search).get('debugmaterial') === 'normal';
     // Device-aware rendering: prioritise stable frame time on Android phones.
-    const mobileQuality = window.matchMedia('(max-width: 1280px)').matches || /Android|iPhone|iPad/i.test(navigator.userAgent);
+    const narrowRenderTarget=(host.clientWidth||window.innerWidth||0)<=1280;
+    const mobileQuality = window.matchMedia('(max-width: 1280px)').matches || narrowRenderTarget || /Android|iPhone|iPad/i.test(navigator.userAgent);
     const memoryGB = navigator.deviceMemory || 4;
     const cpuCores = navigator.hardwareConcurrency || 4;
     // navigator.deviceMemory is a coarse browser estimate (commonly 2/4/8 GB), not an exact RAM reading.
@@ -724,7 +725,7 @@ function Game() {
       const fallback=document.createElement('div');fallback.className='game-runtime-error';fallback.textContent='เปิดระบบกราฟิก 3D ไม่สำเร็จ: '+String(error?.message||error).slice(0,180)+' • กรุณาเปิด Hardware Acceleration และลองใช้ Chrome รุ่นล่าสุด';host.appendChild(fallback);return ()=>{if(host.contains(fallback))host.removeChild(fallback);};
     }
     // Bound the initial GPU workload: the legacy scene contains 10k+ meshes and can exhaust mobile/driver contexts.
-    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.42:0.58):1.0);
+    const safePixelRatio=Math.min(window.devicePixelRatio||1,mobileQuality?(lowEndDevice?0.38:0.46):1.0);
     renderer.setPixelRatio(safePixelRatio);
     renderer.setSize(host.clientWidth||window.innerWidth||1, host.clientHeight||window.innerHeight||1);
     // Avoid synchronous shadow-map allocation for the very dense procedural scene; keep baked/contact shading and all material detail.
@@ -763,7 +764,7 @@ function Game() {
 
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
-      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.42 : 0.58) : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
+      low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.38 : 0.46) : 1.0, shadows: false, shadowSize: 512, fog: 0.00078},
       balanced: {pixelRatio: mobileQuality ? 0.72 : 1.5, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
       // Desktop High uses sharper native-resolution rendering; adaptive pacing lowers it only when frame time requires it.
       high: {pixelRatio: mobileQuality ? 0.78 : 1.85, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
@@ -772,7 +773,7 @@ function Game() {
     const applyGraphicsMode = mode => {
       let tier = mode === 'auto' ? detectedGraphicsTier : mode;
       // A manual setting cannot force unsafe high quality on very constrained phones.
-      if ((memoryGB <= 2 || cpuCores <= 2) && tier !== 'low') tier = 'low';
+      if ((memoryGB <= 2 || cpuCores <= 2 || narrowRenderTarget) && tier !== 'low') tier = 'low';
       else if (mobileQuality && tier === 'high') tier = 'balanced';
       else if (memoryGB <= 4 && tier === 'high') tier = 'balanced';
       const profile = graphicsProfiles[tier] || graphicsProfiles[detectedGraphicsTier];
@@ -1020,25 +1021,47 @@ function Game() {
       if(!withinWorld)return false;
       return !roadFootprintBlocked(x,z,w/2,d/2,Math.max(1.5,margin-1.5));
     };
+    // Batch compact-city window frames and glazing into two draw calls instead of
+    // spawning six individual meshes for every building on mobile/narrow screens.
+    const compactWindowCapacity=4096;
+    const compactWindowFrameMaterial=compactScene?mat(0xe7dfd0,.72):null;
+    const compactWindowGlassMaterial=compactScene?new THREE.MeshStandardMaterial({color:0x36596a,roughness:.28,metalness:.08,emissive:0x526f78,emissiveIntensity:.10}):null;
+    const compactWindowFrames=compactScene?new THREE.InstancedMesh(new THREE.BoxGeometry(1.08,1.18,.065),compactWindowFrameMaterial,compactWindowCapacity):null;
+    const compactWindowGlass=compactScene?new THREE.InstancedMesh(new THREE.BoxGeometry(.90,.98,.035),compactWindowGlassMaterial,compactWindowCapacity):null;
+    let compactWindowCount=0;
+    const compactWindowDummy=new THREE.Object3D();
+    if(compactWindowFrames&&compactWindowGlass){
+      compactWindowFrames.count=0;compactWindowGlass.count=0;
+      compactWindowFrames.castShadow=false;compactWindowFrames.receiveShadow=false;
+      compactWindowGlass.castShadow=false;compactWindowGlass.receiveShadow=false;
+      compactWindowFrames.frustumCulled=false;compactWindowGlass.frustumCulled=false;
+      scene.add(compactWindowFrames,compactWindowGlass);
+    }
+    const addCompactWindow=(x,y,z)=>{
+      if(!compactWindowFrames||!compactWindowGlass||compactWindowCount>=compactWindowCapacity)return;
+      compactWindowDummy.position.set(x,y,z);
+      compactWindowDummy.rotation.set(0,0,0);
+      compactWindowDummy.scale.set(1,1,1);
+      compactWindowDummy.updateMatrix();
+      compactWindowFrames.setMatrixAt(compactWindowCount,compactWindowDummy.matrix);
+      compactWindowDummy.position.z-=.052;
+      compactWindowDummy.updateMatrix();
+      compactWindowGlass.setMatrixAt(compactWindowCount,compactWindowDummy.matrix);
+      compactWindowCount++;
+    };
     const building = (x,z,w,d,h,color,roof=0x984b36) => {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(compactScene){
         const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14),roughness:.94});
-        const cap=mat(roof,.88),trim=mat(0xe7dfd0,.72);
-        const glass=new THREE.MeshStandardMaterial({color:0x36596a,roughness:.28,metalness:.08,emissive:0x526f78,emissiveIntensity:.10});
+        const cap=mat(roof,.88),trim=compactWindowFrameMaterial;
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,6,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
         box(w+1,.20,d+1,cap,x,h+.10,z,false);
         box(w+1.15,.10,.30,trim,x,h+.20,z-d/2-.14,false);
-        // Budgeted facade: three clear glazed windows and one shop sign retain
-        // a recognisable Thai street frontage without dozens of separate meshes.
+        // Three clear shop/residential windows are instanced across the entire block.
         const windowY=Math.min(h-1.05,1.95);
-        for(let col=-1;col<=1;col++){
-          const wx=x+col*w*.29;
-          box(1.08,1.18,.065,trim,wx,windowY,z-d/2-.07,false);
-          box(.90,.98,.035,glass,wx,windowY,z-d/2-.115,false);
-        }
+        for(let col=-1;col<=1;col++)addCompactWindow(x+col*w*.29,windowY,z-d/2-.07);
         box(Math.min(w-1,5),.42,.10,mat(0x244456),x,Math.min(h-1,3),z-d/2-.15,false);
         box(Math.min(w+.4,6),.12,.22,mat(0xd1a052),x,Math.min(h-1,3.28),z-d/2-.19,false);
         return;
@@ -3623,6 +3646,7 @@ try{
         ].join('\\n');
       }
     };
+    if(compactWindowFrames&&compactWindowGlass){compactWindowFrames.count=compactWindowCount;compactWindowGlass.count=compactWindowCount;compactWindowFrames.instanceMatrix.needsUpdate=true;compactWindowGlass.instanceMatrix.needsUpdate=true;}
     animate();
     return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-analog-move',onAnalogMove);clearAnalogMove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-refuel-apply',onRefuelApply);window.removeEventListener('game-vehicle-repair-apply',onRepairApply);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
