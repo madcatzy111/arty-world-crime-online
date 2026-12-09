@@ -1803,7 +1803,7 @@ function Game() {
       if(once&&previousAction&&previousAction!==next&&!playerAnimation.oneShot)playerAnimation.returnAction=previousAction;
       else if(!once)playerAnimation.returnAction=null;
       next.reset();next.enabled=true;next.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);next.clampWhenFinished=!!once;
-      next.fadeIn(.2).play();previousAction?.fadeOut(.2);playerAnimation.active=next;playerAnimation.oneShot=!!once;
+      next.fadeIn(.24).play();previousAction?.fadeOut(.24);playerAnimation.active=next;playerAnimation.oneShot=!!once;
       return diagnostic;
     };
     let heroActionRequestId=0;
@@ -1847,7 +1847,7 @@ function Game() {
           dynamic.reset();dynamic.enabled=true;
           dynamic.setLoop(once?THREE.LoopOnce:THREE.LoopRepeat,once?1:Infinity);
           dynamic.clampWhenFinished=!!once;
-          dynamic.fadeIn(.18).play();previousAction?.fadeOut(.18);
+          dynamic.fadeIn(.22).play();previousAction?.fadeOut(.22);
           playerAnimation.active=dynamic;playerAnimation.oneShot=!!once;
           result={ok:true,requested:raw,action:clip.name,source:'native-clip'};
         }
@@ -2213,7 +2213,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.set(model.scale.x*1.16,model.scale.y*1.12,model.scale.z*1.16);
+      model.scale.set(model.scale.x*1.22,model.scale.y*1.14,model.scale.z*1.22);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -2437,11 +2437,11 @@ function Game() {
           const completedAction=event.action;
           const resume=playerAnimation.returnAction||playerAnimation.actions.idle;
           playerAnimation.returnAction=null;
-          completedAction.fadeOut(.16);
+          completedAction.fadeOut(.2);
           if(resume&&resume!==completedAction){
             resume.enabled=true;resume.setLoop(THREE.LoopRepeat,Infinity);
             resume.clampWhenFinished=false;resume.paused=false;
-            resume.reset().fadeIn(.16).play();
+            resume.reset().fadeIn(.2).play();
             playerAnimation.active=resume;
           }
           window.dispatchEvent(new CustomEvent('game-hero-action-finished',{detail:{action:completedAction?.getClip?.()?.name||'unknown',resumedAction:resume?.getClip?.()?.name||null,returnedToLocomotion:!!resume,finishedAt:performance.now()}}));
