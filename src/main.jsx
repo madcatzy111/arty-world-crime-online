@@ -2255,22 +2255,30 @@ function Game() {
       const expressionPatterns={
         smile:/smile|mouth.?smile|happy/i,
         blink:/blink|eye.?close|close.?eye/i,
+        wink:/wink|one.?eye.?close/i,
         angry:/angry|brow.?down|frown/i,
-        surprised:/surpris|mouth.?open|jaw.?open/i
+        sad:/sad|unhappy|mouth.?frown/i,
+        surprised:/surpris|mouth.?open|jaw.?open/i,
+        talk:/talk|phoneme|viseme|mouth.?open/i,
+        neutral:/(?:^$)/
       };
+      const facialMorphPattern=/smile|mouth|happy|blink|eye.?close|wink|angry|brow|frown|sad|surpris|jaw|talk|phoneme|viseme/i;
       const setHeroExpression=(expression,intensity=1)=>{
-        const pattern=expressionPatterns[String(expression||'').toLowerCase()];
+        const key=String(expression||'').toLowerCase();
+        const pattern=expressionPatterns[key];
         if(!pattern)return {ok:false,reason:'unknown-expression',available:Object.keys(expressionPatterns)};
         let applied=0;
         const amount=THREE.MathUtils.clamp(Number(intensity)||0,0,1);
+        // Clear only facial-expression morphs so expressions do not stack or leave stale mouth/eye poses.
         morphEntries.forEach(entry=>{
+          if(facialMorphPattern.test(entry.name))entry.weights[entry.index]=0;
           if(pattern.test(entry.name)){
             entry.weights[entry.index]=amount;
             applied++;
           }
         });
-        const procedural=window.__artyHeroFace?.setExpression?.(String(expression).toLowerCase(),amount)||null;
-        return {ok:applied>0||!!procedural?.ok,expression,intensity:amount,applied,procedural,availableMorphs:morphEntries.map(entry=>entry.name)};
+        const procedural=window.__artyHeroFace?.setExpression?.(key,amount)||null;
+        return {ok:applied>0||!!procedural?.ok,expression:key,intensity:amount,applied,procedural,availableMorphs:morphEntries.map(entry=>entry.name)};
       };
       const resetHeroExpression=()=>{
         morphEntries.forEach(entry=>{entry.weights[entry.index]=0;});
