@@ -51,7 +51,7 @@ export function createFreshWorld(host) {
   pmremGenerator.compileEquirectangularShader();
   let hdriEnvironmentTarget=null;
   let worldDisposed=false;
-  const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
+  const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
   scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
   new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
     if(worldDisposed){texture.dispose();return;}
@@ -68,7 +68,8 @@ export function createFreshWorld(host) {
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  renderer.shadowMap.enabled = activeGraphicsMode==='high' && (!mobile || !mobilePerformanceTier);
+  const realtimeShadowsAllowed=!mobile||!mobilePerformanceTier;
+  renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
@@ -169,6 +170,7 @@ export function createFreshWorld(host) {
   // These base materials receive unique canvas maps and must not be shared with cached variants.
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
+  const paving = mat(0xffffff, 0.94, {}, false);
   const grass = mat(0xffffff, 1, {}, false);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
@@ -505,9 +507,10 @@ export function createFreshWorld(host) {
 
   // Local, bundled CC0 photogrammetry maps from ambientCG upgrade the procedural fallbacks.
   // The game never depends on a third-party runtime host: missing maps simply keep the fallback.
-  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{}};
+  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
   const surfaceTextureLoader=new THREE.TextureLoader();
   const surfaceMapFiles=['color','normal','roughness'];
+  const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
   const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
     texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
@@ -521,7 +524,7 @@ export function createFreshWorld(host) {
     const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
     if(!maps)return;
     if(surface!=='facade'&&maps.color)material.map=maps.color;
-    if(maps.normal){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.34:surface==='grass'?.22:.18);}
+    if(maps.normal){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
     if(maps.roughness)material.roughnessMap=maps.roughness;
     material.needsUpdate=true;
   };
@@ -529,10 +532,11 @@ export function createFreshWorld(host) {
     const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
     surfaceTextureLoader.load(url,texture=>{
       if(worldDisposed){texture.dispose();return;}
-      const surface=asset==='asphalt022'?'asphalt':asset==='grass001'?'grass':'concrete';
-      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:[1,10];
+      const surface=surfaceForAsset[asset];
+      if(!surface){texture.dispose();return;}
+      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
       pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
-      const targets=surface==='concrete'?['concrete','facade']: [surface];
+      const targets=surface==='concrete'?['concrete','facade']:[surface];
       scene.traverse(object=>{
         const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
         for(const material of materials){
@@ -543,10 +547,10 @@ export function createFreshWorld(host) {
       console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
     },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
   };
-  for(const asset of ['asphalt022','grass001','concrete034'])for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
-  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';grass.userData.artySurface='grass';
-  asphalt.roughness=.94;concrete.roughness=.92;grass.roughness=1;
-  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
+  for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
+  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
+  asphalt.roughness=.94;concrete.roughness=.92;paving.roughness=.94;grass.roughness=1;
+  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(paving,'paving');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
 
   // Dense 3D grass blades use the standard Three.js material path.
   // Avoid custom shader uniforms that can desynchronize renderer uniform refresh on mobile WebGL.
@@ -794,8 +798,25 @@ export function createFreshWorld(host) {
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
   waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?2:4) : 8);
-  const canalMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
+  // OpenGL tangent-space ripple normal map: low-cost moving highlights add depth without a heavy water shader.
+  const waterNormalCanvas=document.createElement('canvas');waterNormalCanvas.width=512;waterNormalCanvas.height=256;
+  const waterNormalCtx=waterNormalCanvas.getContext('2d');
+  waterNormalCtx.fillStyle='rgb(128,128,252)';waterNormalCtx.fillRect(0,0,512,256);
+  for(let i=0;i<420;i++){
+    const x=Math.random()*512,y=Math.random()*256,w=8+Math.random()*58;
+    waterNormalCtx.strokeStyle=i%2?'rgba(146,112,250,.42)':'rgba(110,144,250,.36)';
+    waterNormalCtx.lineWidth=.8+Math.random()*1.4;
+    waterNormalCtx.beginPath();waterNormalCtx.moveTo(x,y);waterNormalCtx.quadraticCurveTo(x+w*.5,y-2-Math.random()*3,x+w,y+(Math.random()-.5)*3);waterNormalCtx.stroke();
+  }
+  const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);
+  waterNormalTexture.colorSpace=THREE.NoColorSpace;
+  waterNormalTexture.wrapS=waterNormalTexture.wrapT=THREE.RepeatWrapping;
+  waterNormalTexture.repeat.set(42,1);
+  waterNormalTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?2:8);
+  const canalMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.13,metalness:.12,clearcoat:.96,clearcoatRoughness:.055,envMapIntensity:mobile?.85:1.3,reflectivity:.72});
   canalMat.map=waterTexture;
+  canalMat.normalMap=waterNormalTexture;
+  canalMat.normalScale.set(.26,.14);
   for(const z of [-245,735]){
     addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
     for(const side of [-1,1]){
@@ -1126,7 +1147,7 @@ export function createFreshWorld(host) {
   const southRoadXs=[-540,-360,-180,0,180,360,540];
   const southRoadZs=[850,980,1110,1240,1370];
   const southRoadLength=520;
-  const southSidewalkMat=concrete;
+  const southSidewalkMat=paving;
   for(const x of southRoadXs){
     const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
     addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
@@ -1250,8 +1271,9 @@ export function createFreshWorld(host) {
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
-  const sidewalkMat=concrete;
+  const sidewalkMat=paving;
   const arterialSidewalkMat=mat(0xc4c5bf,.93);
+  arterialSidewalkMat.userData.artySurface='paving';applyPbrSurface(arterialSidewalkMat,'paving');
   // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
@@ -4193,6 +4215,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       attr.needsUpdate=true;
     }
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
+    waterNormalTexture.offset.x=(waterNormalTexture.offset.x+dt*0.0038)%1;
+    waterNormalTexture.offset.y=(waterNormalTexture.offset.y+dt*0.00055)%1;
     for(const cloud of cloudGroups){
       const gust=1+Math.sin(worldElapsed*.24+cloud.userData.gustPhase)*.22;
       cloud.position.x+=cloud.userData.drift*gust*dt;
@@ -4308,22 +4332,26 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Camera-relative movement: signed stick X/Y always means left/right/forward/back
-      // from the camera's current view. Avatar faces the travel vector instead of spinning in place.
+      // On-foot stick X is a real turn control: rotate the avatar in place while
+      // the camera tracks behind. Stick Y independently moves forward/back along the
+      // character heading; auto-walk continues to follow the orbit camera heading.
       const stickMagnitude=Math.hypot(analogMoveX,analogMoveY),hasStickInput=stickMagnitude>.055;
-      const keyboardStrafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-      const localStrafe=autoWalkActive?0:hasStickInput?analogMoveX:keyboardStrafe;
+      const keyboardTurn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
+      const manualTurn=autoWalkActive?0:(hasStickInput?analogMoveX:keyboardTurn);
       const localForward=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
-      let moveX=Math.sin(yaw)*localForward+Math.cos(yaw)*localStrafe;
-      let moveZ=Math.cos(yaw)*localForward-Math.sin(yaw)*localStrafe;
+      if(autoWalkActive){
+        const cameraHeadingDelta=Math.atan2(Math.sin(yaw-playerYaw),Math.cos(yaw-playerYaw));
+        playerYaw+=cameraHeadingDelta*(1-Math.exp(-5.5*dt));
+      }else if(Math.abs(manualTurn)>.055){
+        const rotationStep=manualTurn*dt*2.75;
+        playerYaw+=rotationStep;
+        yaw+=rotationStep;
+      }
+      let moveX=Math.sin(playerYaw)*localForward;
+      let moveZ=Math.cos(playerYaw)*localForward;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
-      if(inputLength>0.045){
-        const targetHeading=Math.atan2(moveX,moveZ);
-        const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-12*dt));
-      }
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
       const targetVelocity=direction.multiplyScalar(moveSpeed*analogMagnitude);
@@ -4640,7 +4668,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
-    waterTexture.dispose();
+    waterTexture.dispose();waterNormalTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
