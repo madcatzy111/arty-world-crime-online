@@ -1843,9 +1843,9 @@ function Game() {
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-player-fire',onHeroFire);
     // Load the current Arty Bentley hero asset from the repository; do not fall back to the retired Tevy placeholder.
-    loadOptionalModel(modelAsset('assets/models/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
-      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_Hero_Complete_Animations.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('characters/ArtyBentley_Hero_Complete_Animations.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
       const model=prepareModel(gltf.scene,{height:1.84});
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
