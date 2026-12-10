@@ -5405,18 +5405,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.updateMatrixWorld(true);
       const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
       if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
-        const targetSoleHeight=player.position.y+0.004;
-        const measuredLocalBottom=avatarWorldBounds.min.y-activePlayerAvatar.position.y;
-        const rawCorrection=targetSoleHeight-measuredLocalBottom;
-        const groundCorrection=THREE.MathUtils.clamp(rawCorrection,-.18,.18);
-        if(Number.isFinite(groundCorrection)){
-          // Snap the first valid measurement to the true sole height on spawn;
-          // only damp subsequent terrain/pose corrections to avoid visible jitter.
+        const targetSoleHeight=player.position.y+0.008;
+        // Measure the actual lowest rendered vertex in world space and correct
+        // the current frame's error. Unlike an assumed GLB origin, this remains
+        // valid for imported scene roots, fitted pivots and terrain height changes.
+        const soleError=targetSoleHeight-avatarWorldBounds.min.y;
+        if(Number.isFinite(soleError)){
           if(!activePlayerAvatar.userData.artyGroundInitialized){
-            activePlayerAvatar.position.y=groundCorrection;
+            // Initial spawn may need a larger correction than normal frame drift.
+            activePlayerAvatar.position.y+=THREE.MathUtils.clamp(soleError,-2.0,2.0);
             activePlayerAvatar.userData.artyGroundInitialized=true;
-          }else{
-            activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,groundCorrection,isGrounded?22:14,dt);
+          }else if(Math.abs(soleError)>.0005){
+            const correction=THREE.MathUtils.clamp(soleError,-.24,.24);
+            activePlayerAvatar.position.y+=THREE.MathUtils.damp(0,correction,isGrounded?24:14,dt);
           }
           activePlayerAvatar.userData.artyGroundCorrection=activePlayerAvatar.position.y;
           activePlayerAvatar.updateMatrixWorld(true);
