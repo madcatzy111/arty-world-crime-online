@@ -3575,6 +3575,49 @@ const scoreRoadCorridor=(x,z,heading)=>{
     makeCommunitySign(x,z,rot);
   }
 
+  // MMO-RPG city service points: physical kiosks/pumps plus proximity interactions.
+  const rpgActivityPoints=[
+    {id:'atm-kheha',type:'atm',label:'ตู้ ATM',actionLabel:'ATM',x:218,z:245,color:0x48c9e8},
+    {id:'gas-bangphli',type:'gas',label:'ปั๊มน้ำมัน',actionLabel:'FUEL',x:650,z:45,color:0xffc34e},
+    {id:'store-kheha',type:'store',label:'ร้านสะดวกซื้อ',actionLabel:'SHOP',x:202.5,z:245,color:0x6bdc91},
+    {id:'dealer-city',type:'dealer',label:'โชว์รูมรถยนต์',actionLabel:'DEALER',x:50,z:145,color:0x70b7ff},
+    {id:'gunshop-city',type:'gunshop',label:'ร้านอุปกรณ์และอาวุธ',actionLabel:'SHOP',x:-50,z:345,color:0xff776c},
+    {id:'clothing-city',type:'clothing',label:'ร้านเสื้อผ้า',actionLabel:'CLOTHES',x:-382.5,z:545,color:0xe78cce},
+    {id:'gym-city',type:'gym',label:'สนามออกกำลังกาย',actionLabel:'GYM',x:450,z:1305,color:0xa8e66b},
+    {id:'phone-city',type:'phone',label:'ตู้โทรศัพท์สาธารณะ',actionLabel:'CALL',x:220,z:360,color:0x65d6df},
+    {id:'home-city',type:'home',label:'บ้านพัก / ห้องเช่า',actionLabel:'REST',x:-150,z:845,color:0xf4d38a}
+  ];
+  const rpgActivityMarkers=[];
+  for(const point of rpgActivityPoints){
+    const marker=new THREE.Group();marker.position.set(point.x,.12,point.z);marker.userData.activityId=point.id;
+    const ring=new THREE.Mesh(new THREE.TorusGeometry(1.35,.075,8,28),new THREE.MeshBasicMaterial({color:point.color,transparent:true,opacity:.78}));
+    ring.rotation.x=Math.PI/2;marker.add(ring);
+    const beacon=new THREE.Mesh(new THREE.CylinderGeometry(.045,.045,1.5,8),new THREE.MeshBasicMaterial({color:point.color,transparent:true,opacity:.22}));
+    beacon.position.y=.85;marker.add(beacon);
+    const dot=new THREE.Mesh(new THREE.SphereGeometry(.16,10,8),new THREE.MeshBasicMaterial({color:0xffffff}));
+    dot.position.y=1.65;marker.add(dot);marker.userData.ring=ring;marker.userData.beacon=beacon;
+    scene.add(marker);rpgActivityMarkers.push(marker);
+  }
+  const atmBodyMat=mat(0x1d536e,.46,{metalness:.22}),atmScreenMat=mat(0x72d8e9,.28,{emissive:0x176477,emissiveIntensity:.45});
+  function makeAtmKiosk(x,z){
+    const g=new THREE.Group();addBox(.92,1.95,.62,atmBodyMat,0,.98,0,g,false);
+    addBox(.62,.52,.045,atmScreenMat,0,1.42,.335,g,false);
+    addBox(.58,.08,.05,mat(0x202c32,.5),0,.94,.34,g,false);
+    addBox(.3,.08,.04,mat(0xe2c66b,.42,{metalness:.25}),0,.72,.35,g,false);
+    g.position.set(x,0,z);scene.add(g);return g;
+  }
+  function makeFuelPump(x,z,rotation=0){
+    const g=new THREE.Group(),pumpWhite=mat(0xe8e8df,.55),pumpRed=mat(0xc93d35,.48),screen=mat(0x253b46,.25,{emissive:0x183b49,emissiveIntensity:.45}),hose=mat(0x252a2c,.72);
+    addBox(.86,1.75,.68,pumpWhite,0,.88,0,g,false);addBox(.68,.38,.055,screen,0,1.34,.36,g,false);
+    addBox(.66,.18,.055,pumpRed,0,1.61,.36,g,false);
+    const hoseCurve=new THREE.CatmullRomCurve3([new THREE.Vector3(.42,1.45,.18),new THREE.Vector3(.72,1.36,.15),new THREE.Vector3(.82,.75,.1),new THREE.Vector3(.55,.58,.1)]);
+    const hoseMesh=new THREE.Mesh(new THREE.TubeGeometry(hoseCurve,14,.035,6,false),hose);g.add(hoseMesh);
+    addBox(.14,.36,.12,mat(0x394348,.5),.55,.55,.1,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  makeAtmKiosk(218,248);
+  makeFuelPump(650,41,-Math.PI/2);makeFuelPump(650,47,-Math.PI/2);
+
   // Parked vehicles establish scale and a recognisable street scene.
   function makeCar(x,z,color) {
     const g=new THREE.Group();g.userData.dynamic=true;
@@ -4775,6 +4818,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   let walkPhase=0;
   const cameraOffset=new THREE.Vector3();
   const lookAt=new THREE.Vector3();
+  let nearbyRpgActivityId=null,rpgActivityScanElapsed=0;
   const animate=()=>{
     if(contextLost)return;
     raf=requestAnimationFrame(animate);
@@ -4990,6 +5034,22 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
+    rpgActivityScanElapsed+=dt;
+    if(rpgActivityScanElapsed>=.22){
+      rpgActivityScanElapsed=0;
+      let nearest=null,nearestDistance=7.2;
+      if(!activeVehicle)for(const point of rpgActivityPoints){const distance=Math.hypot(player.position.x-point.x,player.position.z-point.z);if(distance<nearestDistance){nearest=point;nearestDistance=distance;}}
+      const nextId=nearest?.id||null;
+      if(nextId!==nearbyRpgActivityId){
+        nearbyRpgActivityId=nextId;
+        window.dispatchEvent(new CustomEvent('game-rpg-nearby',{detail:nearest?{...nearest,distance:nearestDistance}:{activity:null}}));
+      }
+    }
+    for(let i=0;i<rpgActivityMarkers.length;i++){
+      const marker=rpgActivityMarkers[i],pulse=1+Math.sin(worldElapsed*2.3+i*.7)*.09;
+      marker.scale.setScalar(pulse);marker.userData.ring.material.opacity=.56+Math.sin(worldElapsed*2+i)*.2;
+      marker.userData.beacon.material.opacity=.12+Math.max(0,Math.sin(worldElapsed*2+i))*.16;
+    }
     const ridingMotorcycle=!!activeVehicle&&/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
     const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
@@ -5422,6 +5482,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('keydown',startCityAmbience);
     if(cityAudioContext){try{cityAmbienceNodes.forEach(node=>{try{node.stop?.();}catch{}try{node.disconnect?.();}catch{}});cityAudioContext.close?.();}catch{}cityAudioContext=null;cityAmbienceNodes=[];}
     window.removeEventListener('game-weather-change',onWeatherChange);
+    window.dispatchEvent(new CustomEvent('game-rpg-nearby',{detail:{activity:null}}));
     window.removeEventListener('game-graphics-change',onGraphicsChange);
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
     const disposedGeometries=new Set(),disposedMaterials=new Set();
