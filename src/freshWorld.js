@@ -98,6 +98,23 @@ export function createFreshWorld(host) {
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
+  const worldBootOverlay=document.createElement('div');
+  worldBootOverlay.className='arty-world-boot-overlay';
+  worldBootOverlay.style.cssText='position:absolute;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(145deg,rgba(6,13,20,.96),rgba(10,26,35,.94));color:#f5fbff;font:500 14px/1.5 system-ui,sans-serif;pointer-events:auto;';
+  worldBootOverlay.innerHTML='<div style="width:min(420px,92%);text-align:center"><div style="font-size:11px;letter-spacing:.22em;color:#73d9e8;margin-bottom:10px">ARTYWORLD CRIME ONLINE</div><div style="font-size:clamp(20px,4vw,30px);font-weight:800;margin-bottom:7px">กำลังเตรียมเมืองและตัวละคร</div><div data-boot-label style="color:#c0d0d9;margin-bottom:18px">กำลังโหลดตัวละครหลักและ Asset 3D</div><div style="height:9px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden"><div data-boot-bar style="height:100%;width:2%;border-radius:99px;background:linear-gradient(90deg,#22b7c8,#76e4cf);transition:width .18s ease"></div></div><div data-boot-percent style="font-variant-numeric:tabular-nums;font-size:12px;color:#9db2bd;margin-top:9px">2%</div><div style="font-size:11px;color:#8ea1ab;margin-top:16px">จะเปิดการควบคุมเมื่อโมเดล ฟิสิกส์ และสภาพแวดล้อมพร้อม</div></div>';
+  host.appendChild(worldBootOverlay);
+  const setWorldBootProgress=(value,label)=>{
+    const progress=THREE.MathUtils.clamp(Number(value)||0,0,100);
+    const bar=worldBootOverlay.querySelector('[data-boot-bar]');
+    const caption=worldBootOverlay.querySelector('[data-boot-label]');
+    const percent=worldBootOverlay.querySelector('[data-boot-percent]');
+    if(bar)bar.style.width=progress+'%';
+    if(caption&&label)caption.textContent=label;
+    if(percent)percent.textContent=Math.round(progress)+'%';
+    window.__artyWorldBootProgress=progress;
+    window.dispatchEvent(new CustomEvent('game-world-boot-progress',{detail:{progress,label:label||''}}));
+  };
+  setWorldBootProgress(2,'กำลังเตรียมฉาก 3D และพื้นผิวเมือง');
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,48,32),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
@@ -358,6 +375,23 @@ export function createFreshWorld(host) {
     const group=new THREE.Group();group.name=name;group.position.set(x,0,z);group.rotation.y=rotation;
     group.userData={editorSelectable:true,editorKind:'road',editorLabel:name,editorKey:'map:'+key,editorNoOverlap:true,worldSolid:false};
     scene.add(group);return group;
+  };
+  const addTrimmedVerticalRoadSurface=(group,width,startZ,endZ,crossingRows,crossingWidth=width,thickness=.2,centerY=-.13)=>{
+    const centerZ=group.position.z;
+    let cursor=startZ;
+    for(const crossingZ of [...crossingRows].sort((a,b)=>a-b)){
+      const cutStart=Math.max(startZ,crossingZ-crossingWidth/2);
+      const cutEnd=Math.min(endZ,crossingZ+crossingWidth/2);
+      if(cutStart-cursor>.05){
+        const length=cutStart-cursor;
+        addBox(width,thickness,length,asphalt,0,centerY,(cursor+cutStart)/2-centerZ,group,false);
+      }
+      cursor=Math.max(cursor,cutEnd);
+    }
+    if(endZ-cursor>.05){
+      const length=endZ-cursor;
+      addBox(width,thickness,length,asphalt,0,centerY,(cursor+endZ)/2-centerZ,group,false);
+    }
   };
   // Partition static geometry into local world cells so the camera can frustum-cull distant districts.
   // A single city-wide merged mesh defeats culling and submits the whole map every frame.
@@ -679,13 +713,13 @@ export function createFreshWorld(host) {
   }
   for(const x of [-150,-75,0,75,150]){
     const road=makeEditableMapGroup('ถนนบริการโรงงาน','factory-access-'+x,x,-160);
-    addBox(10,0.2,135,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,10,-227.5,-92.5,[-205,-145],10,.2,-.13);
   }
   // The residential street grid follows the long north-south blocks in the satellite images.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
   for(const x of soiXs){
     const road=makeEditableMapGroup('ถนนซอยแนวตั้ง','soi-vertical-'+x,x,345);
-    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,9,-35,725,soiZs,9,.2,-.13);
   }
   for(const z of soiZs){
     const road=makeEditableMapGroup('ถนนซอยแนวนอน','soi-horizontal-'+z,0,z);
@@ -1181,7 +1215,7 @@ export function createFreshWorld(host) {
   const southSidewalkMat=paving;
   for(const x of southRoadXs){
     const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
-    addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,9,850,1370,southRoadZs,9,.22,-.13);
     for(const side of [-1,1]){
       const walk=makeEditableMapGroup('ฟุตบาทชุมชนฝั่งใต้คลอง','south-walk-v-'+x+'-'+side,x+side*7.35,1110);
       addBox(2.35,0.14,southRoadLength-4,southSidewalkMat,0,0.02,0,walk,false);
@@ -1297,7 +1331,7 @@ export function createFreshWorld(host) {
   // Build the expanded residential roads as separate editable street objects, not anonymous static slabs.
   for(const x of expansionSoiX){
     const road=makeEditableMapGroup('ถนนซอยชุมชนรอบนอก','outer-soi-'+x,x,345);
-    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,9,-35,725,soiZs,9,.2,-.13);
   }
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
@@ -1725,17 +1759,25 @@ export function createFreshWorld(host) {
 
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
-    addBox(1500,0.22,12,asphalt,0,-0.13,z,scene,false);
-    for(let x=-735;x<=735;x+=18)addBox(2.8,0.025,0.14,roadMark,x,0.012,z,scene,false);
+    const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรมตอนเหนือ','north-industrial-horizontal-'+z,0,z);
+    addBox(1500,0.22,12,asphalt,0,-0.13,0,road,false);
+    for(let x=-735;x<=735;x+=18)addBox(2.8,0.025,0.14,roadMark,x,0.012,0,road,false);
   }
   for(const x of [-600,-300,0,300,600]){
-    addBox(10,0.22,270,asphalt,x,-0.13,-780,scene,false);
-    for(let z=-900;z<=-660;z+=20)addBox(0.14,0.025,3.2,roadMark,x,0.012,z,scene,false);
+    const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรมตอนเหนือ','north-industrial-vertical-'+x,x,-780);
+    addTrimmedVerticalRoadSurface(road,10,-915,-645,[-910,-780,-650],12,.22,-.13);
+    for(let z=-900;z<=-660;z+=20)addBox(0.14,0.025,3.2,roadMark,0,0.012,z+780,road,false);
   }
   const northIndustrialLots=[[-450,-715],[-150,-715],[150,-715],[-450,-845],[-150,-845],[150,-845]];
   //  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
-  for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-  for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
+  for(const z of [-275,-300,-420,-490,-590]){
+    const road=makeEditableMapGroup('ถนนบริการคลังสินค้าแนวนอน','warehouse-horizontal-'+z,0,z);
+    addBox(1500,0.2,9,asphalt,0,-0.13,0,road,false);
+  }
+  for(let x=-700;x<=700;x+=230){
+    const road=makeEditableMapGroup('ถนนบริการคลังสินค้าแนวตั้ง','warehouse-vertical-'+x,x,-370);
+    addTrimmedVerticalRoadSurface(road,9,-640,-100,[-590,-490,-420,-300,-275],9,.2,-.13);
+  }
   const warehousePlots=[];
   const warehouseRoadXs=[-700,-470,-240,-10,220,450,680];
   for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115){
@@ -2446,17 +2488,17 @@ export function createFreshWorld(host) {
     targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     const tracks=[];
     for(const track of sourceClip.tracks){
-      const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
+      const match=track.name.match(/^(.*)\.(quaternion)$/);
       if(!match)continue;
-      const path=match[1],property=match[2];
+      const path=match[1],property='quaternion';
       const bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
       const boneKey=normalizeBoneName(sourceBone);
       const sourceNode=sourceBones.get(boneKey),targetNode=targetBones.get(boneKey);
-      if(!targetNode)continue;
-      // Keep world-space root motion under the game controller. Jump height, ground
-      // following and vehicle movement are simulated separately from the bone pose.
-      if(property==='position'&&/hips|pelvis|root/i.test(targetNode.name))continue;
+      if(!boneKey||!sourceNode||!targetNode)continue;
+      // The game controller owns root motion and the target rig owns its own limb lengths.
+      // Only rotations are transferred; no source position or scale keys can stretch the legs,
+      // displace ankles, or make the pelvis drift away from the target skeleton.
       const cloned=track.clone();cloned.name=targetNode.name+'.'+property;
       // Retarget local rotations relative to each rig's bind pose. Copying absolute
       // source quaternions directly onto a differently proportioned human rig makes
@@ -2480,20 +2522,21 @@ export function createFreshWorld(host) {
     return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
-    if(!playerMixer)return;
-    const action=playerActions[name]||playerActions.idle||playerActions.walk;
-    if(!action)return;
+    if(!playerMixer)return false;
+    const action=playerActions[name];
+    if(!action)return false;
     if(activePlayerAction===action){
       activePlayerActionName=name;
       if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
       return;
     }
     const previous=activePlayerAction;
-    action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.reset();action.enabled=true;action.timeScale=1;action.clampWhenFinished=oneShot;
     action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
     action.fadeIn(fade).play();
     if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
     activePlayerAction=action;activePlayerActionName=name;
+    return true;
   }
   const onGamePlayAnimation=e=>{
     const requested=String(e.detail?.key||'').trim();
@@ -2659,14 +2702,14 @@ export function createFreshWorld(host) {
       actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
       actions.sit=findAction([/sit.*idle/i,/sitting/i]);
       actions.drive=findAction([/drive.*idle/i,/driving/i,/motorcycle.*idle/i]);
-      actions.aim=findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i]);
-      actions.shoot=findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i]);
+      actions.aim=actions.aimPistol||actions.aimRifle||findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i])||actions.aim;
+      actions.shoot=actions.shootPistol||actions.shootRifle||findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i])||actions.shoot;
       actions.shootMilitary=findAction([/military.*shoot/i,/rifle.*combat.*fire/i,/combat.*shoot/i]);
       actions.shootDual=findAction([/dual.*wield.*shoot/i,/dual.*pistol/i,/akimbo.*shoot/i]);
       actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
       actions.kick=findAction([/kick/i,/front.*kick/i]);
       actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
-      actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
+      actions.reload=actions.reloadPistol||actions.reloadRifle||findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i])||actions.reload;
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
       actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
@@ -3908,8 +3951,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       box(.055,.04,.05,steel,-.04,.1,.02);
     }
-    group.scale.setScalar(['bat','plank','folding_chair'].includes(id)?.82:.72);
-    const hand=activePlayerAvatar.getObjectByName('mixamorig:RightHand')||activePlayerAvatar.getObjectByName('RightHand')||activePlayerAvatar.getObjectByName('hand_r')||activePlayerAvatar.getObjectByName('Hand_R')||activePlayerAvatar.getObjectByName('rightHand');
+    group.scale.setScalar(['bat','plank','folding_chair'].includes(id)?.76:.62);
+    const rightHandNames=new Set(['righthand','handright','handr','rhand']);
+    let hand=null;
+    activePlayerAvatar.traverse(node=>{
+      if(hand||!node.isBone)return;
+      if(rightHandNames.has(normalizeBoneName(node.name)))hand=node;
+    });
     const target=hand||activePlayerAvatar;
     target.add(group);
     group.position.set(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16);
@@ -3936,7 +3984,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!asset||weaponToken!==weaponVisualToken||activeWeaponId!==id)return;
       const visual=cloneSkinnedModel(asset);visual.name='ArtyCC0Weapon_'+id;
       const bounds=new THREE.Box3().setFromObject(visual),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'].includes(id)?.78:.48;
+      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'].includes(id)?.68:.40;
       const factor=targetLength/Math.max(size.x,size.y,size.z,.001);
       visual.scale.setScalar(factor);visual.position.copy(center).multiplyScalar(-factor);
       visual.rotation.set(0,Math.PI,Math.PI/2);
@@ -4150,9 +4198,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
-    const avatar=fitModel(source,1.92);
+    const avatar=fitModel(source,2.0);
     // A slightly broader silhouette keeps the hero proportionate on the mobile camera.
-    avatar.scale.x*=1.055;avatar.scale.z*=1.055;avatar.updateMatrixWorld(true);
+    avatar.scale.x*=1.07;avatar.scale.z*=1.07;avatar.updateMatrixWorld(true);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -4252,7 +4300,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     root.position.copy(spawnPosition||new THREE.Vector3(player.position.x+.8,player.position.y+.14,player.position.z+.5));root.rotation.y=player.rotation.y;scene.add(root);
     const record={id,ammo:Number(ammo)||0,mesh:root,created:performance.now()};weaponPickups.push(record);
     const assetMap={colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',rpg:'rocket-launcher.glb',grenade:'grenade.glb',flashbang:'flashbang.glb',knife:'knife.glb',minigun:'machinegun.glb'};
-    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());visual.scale.setScalar(.55/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
+    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());visual.scale.setScalar(.45/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
     return record;
   };
   const removeWeaponPickup=record=>{scene.remove(record.mesh);record.mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose?.();});const i=weaponPickups.indexOf(record);if(i>=0)weaponPickups.splice(i,1);};
@@ -4328,7 +4376,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
-  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
+  const onCameraDrag=e=>{
+    const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
+    if(Math.abs(dx)+Math.abs(dy)<0.01)return;
+    // Positive screen drag is a right turn; negative screen drag is a left turn.
+    yaw=THREE.MathUtils.euclideanModulo(yaw+dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
+    pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);
+    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));
+  };
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
@@ -4842,7 +4897,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(!activeVehicle&&player.children.length&&isGrounded&&!inCanalWater){
+      player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
     const followDistance=activeVehicle?7.4:(landscapeFollow?5.35:6.2);
