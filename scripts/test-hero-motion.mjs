@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose } from '../src/heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, resolveHeroBoneBindings } from '../src/heroMotion.js';
 
 assert.equal(getLocomotionTimeScale('idle', 1), 1);
 assert.ok(getLocomotionTimeScale('walk', .8) > getLocomotionTimeScale('walk', .1));
@@ -70,3 +70,15 @@ assert.equal(getFirearmLocomotionAction({aiming:true,driving:true,moving:true,mo
 assert.equal(getFirearmLocomotionAction({aiming:true,covering:true,moving:true}),'walkCrouched');
 assert.equal(getFirearmLocomotionAction({aiming:false,moving:true}),null);
 console.log('Firearm locomotion separation tests passed.');
+
+
+const artyRigBones = ['Root','Hips','Spine','Chest','Neck','Head','LeftShoulder','LeftUpperArm','LeftForearm','LeftHand','RightShoulder','RightUpperArm','RightForearm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'].map(name=>({name}));
+const artyBindings = resolveHeroBoneBindings(artyRigBones);
+assert.equal(artyBindings.rightUpperArm.name,'RightUpperArm');
+assert.equal(artyBindings.rightForearm.name,'RightForearm');
+assert.equal(artyBindings.leftUpperArm.name,'LeftUpperArm');
+assert.equal(artyBindings.leftForearm.name,'LeftForearm');
+assert.equal(artyBindings.rightUpperLeg.name,'RightUpperLeg');
+assert.equal(artyBindings.rightLowerLeg.name,'RightLowerLeg');
+assert.equal(artyBindings.rightHand.name,'RightHand');
+console.log('Arty Bentley 24-joint bone binding tests passed.');
