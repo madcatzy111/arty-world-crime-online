@@ -425,7 +425,7 @@ jobs:
           test -s dist/assets/models/kenney/nature/k-nature-tree-palm.glb
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
-          test "$(wc -l < /tmp/mint-models.txt)" -eq 10
+          test "$(wc -l < /tmp/mint-models.txt)" -eq 12
           echo "Bundled Tevy humanoid character count:"
           find dist/assets/models/tevy/people -type f -name '*.glb' | wc -l
           echo "Bundled model count:"
