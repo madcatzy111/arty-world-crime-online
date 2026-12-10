@@ -141,7 +141,7 @@ g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
 const scene=g.scenes?.[g.scene||0];if(!scene)throw new Error('Rig GLB has no active scene');
 // The donor GLB contributes only its skeleton and animation tracks. Strip every donor mesh
 // reference (including nested children), so no old body can remain visible beside the new Arty mesh.
-for(const node of g.nodes||[])delete node.mesh;
+for(let i=0;i<(g.nodes||[]).length;i++){if(i!==meshNodeIndex)delete g.nodes[i].mesh;}
 // Preserve every original scene root: one of them owns the humanoid skeleton hierarchy.
 scene.nodes=(scene.nodes||[]);
 if(!scene.nodes.includes(meshNodeIndex))scene.nodes.push(meshNodeIndex);
