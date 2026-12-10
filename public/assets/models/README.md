@@ -54,3 +54,10 @@ The file is not bundled in this repository yet. The procedural hero remains the 
 ## Default Arty Bentley player
 
 The game branch includes `characters/ArtyBentley_Hero_Complete_Animations.glb` as the default player asset. The file is stored at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`. The saved profile defaults `characterAsset` to this path relative to `public/assets/models/`. The loader accepts only a weighted `SkinnedMesh` with `skinIndex`, `skinWeight`, and a skeleton containing at least 20 bones; if validation or loading fails, the procedural fallback remains visible.
+
+
+## Generated Arty V4 playable character
+
+The game build generates `public/assets/models/characters/ArtyBentley_V4_Rigged.glb` using `scripts/rig-arty-v4-mesh.mjs`. It combines the uploaded source mesh at `public/assets/models/ArtyBentley_Hero_Complete_Animations.glb` with the existing rig and animation source at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`.
+
+The generated character retains the 24-joint Arty skeleton and seven native clips: Idle, Walk, Run, Jump, Crouch, Aim and Ride. CI validates the weighted skin, GLB structure and mesh bounds. The transfer uses automated nearest-bone weights; shoulders, elbows, hips, knees and feet still need visual deformation review in the running game. The uploaded mesh is 4,188 vertices / 5,400 triangles with a base-color texture; it should not yet be described as a final high-poly or complete PBR asset.
