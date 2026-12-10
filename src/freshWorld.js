@@ -178,13 +178,21 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1024) : 2048, mobile ? (mobilePerformanceTier?512:1024) : 2048);
-  sun.shadow.bias = -0.00018;
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.camera.left = -140;
-  sun.shadow.camera.right = 140;
-  sun.shadow.camera.top = 180;
-  sun.shadow.camera.bottom = -180;
+  const getSunShadowResolution=()=>mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?4096:activeGraphicsMode==='low'?1024:2048);
+  const initialShadowResolution=getSunShadowResolution();
+  sun.shadow.mapSize.set(initialShadowResolution,initialShadowResolution);
+  sun.shadow.bias = -0.00012;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.radius = mobile?2:3;
+  // Keep the cascade tightly around the active play space so PC shadow texels
+  // resolve road cracks, kerbs, pedestrians and vehicle contact more clearly.
+  sun.shadow.camera.left = -108;
+  sun.shadow.camera.right = 108;
+  sun.shadow.camera.top = 132;
+  sun.shadow.camera.bottom = -132;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 760;
+  sun.shadow.camera.updateProjectionMatrix();
   scene.add(sun);scene.add(sun.target);
   const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
@@ -4862,7 +4870,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     renderer.shadowMap.enabled=!reducedGpuMode&&(!mobile||!mobilePerformanceTier)&&activeGraphicsMode!=='low';
     renderer.shadowMap.type=mobile?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.castShadow=renderer.shadowMap.enabled;
-    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1024):2048,mobile?(mobilePerformanceTier?512:1024):2048);
+    const shadowResolution=getSunShadowResolution();
+    sun.shadow.mapSize.set(shadowResolution,shadowResolution);
+    sun.shadow.camera.left=-108;sun.shadow.camera.right=108;sun.shadow.camera.top=132;sun.shadow.camera.bottom=-132;
+    sun.shadow.camera.near=1;sun.shadow.camera.far=760;sun.shadow.camera.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate=true;
     resize();
   };
