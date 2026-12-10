@@ -1736,6 +1736,8 @@ function Game() {
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    // Refit the animated skinned mesh to the world floor using deformed vertices.
+    const heroGroundProbeBounds=new THREE.Box3();
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
       heroLookOptions={...heroLookOptions,...options};
@@ -2379,6 +2381,17 @@ function Game() {
         p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.62:.32):0);
         p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
       });
+      // Ground the current animated pose, not only the GLB bind-pose bounds.
+      // Throttle the precise skinned-vertex query to limit per-frame CPU cost.
+      if(heroModel&&!drivingRef.current&&isGrounded&&frame%4===0){
+        heroModel.updateMatrixWorld(true);
+        heroGroundProbeBounds.setFromObject(heroModel,true);
+        const footClearance=heroGroundProbeBounds.min.y-playerGroundY;
+        if(Number.isFinite(footClearance)&&Math.abs(footClearance)<.32){
+          player.position.y-=footClearance;
+          player.updateMatrixWorld(true);
+        }
+      }
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
       const distance=builderTopDown?builderCameraHeight:7.2, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
