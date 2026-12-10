@@ -1782,8 +1782,7 @@ function Game() {
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
-    // Arty Bentley hero GLB: keep the existing procedural player visible until
-    // a real, skinned, validated player.glb has loaded successfully.
+    // Arty Bentley hero GLB: hide the old procedural/polygon placeholder and reveal only the uploaded Arty mesh after its transferred rig loads.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
@@ -1890,6 +1889,7 @@ function Game() {
     window.addEventListener('game-fresh-action',onHeroGameplayAction);
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-player-fire',onHeroFire);
+    player.children.forEach(child=>{child.visible=false;});
     loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
