@@ -1238,7 +1238,7 @@ function Game() {
         return texture;
       };
       const load=(kind,colorSpace)=>new Promise(resolve=>{
-        loader.load(modelAsset('assets/textures/ambientcg/'+id+'/'+kind+'.jpg'),texture=>resolve(configure(texture,colorSpace)),undefined,()=>resolve(null));
+        loader.load(import.meta.env.BASE_URL+'assets/textures/ambientcg/'+id+'/'+kind+'.jpg',texture=>resolve(configure(texture,colorSpace)),undefined,()=>resolve(null));
       });
       Promise.all([load('color',THREE.SRGBColorSpace),mobileQuality?Promise.resolve(null):load('normal',THREE.NoColorSpace),load('roughness',THREE.NoColorSpace)]).then(([color,normal,roughness])=>{
         if(color){material.map=color;material.color.set(0xffffff);}
