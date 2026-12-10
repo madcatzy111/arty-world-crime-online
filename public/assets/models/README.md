@@ -34,23 +34,22 @@ See `asset-manifest.json` for target dimensions and quality profiles.
 
 **Important:** the model slots are still empty until licensed GLB files are supplied. The runtime optimizations make those assets phone-friendly; they do not manufacture photorealistic source models or replace missing GLBs. Keep mobile models lightweight (ideally under 8 MB each, 20–60k triangles for vehicles, 15–35k for characters, and 1–2K textures on desktop source files).
 
-## Custom Arty Bentley hero GLB (manual asset install)
+## Arty Bentley playable hero GLB
 
-The runtime accepts a custom rigged player GLB at this path:
+The playable character uses this bundled rigged model:
 
 `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`
 
-The matching saved profile value is relative to `public/assets/models/`:
+The saved profile value is relative to `public/assets/models/`:
 
 `characters/ArtyBentley_Hero_Complete_Animations.glb`
 
-Set `characterAsset` in the saved `arty-world-profile` object (or the in-game profile state) to that exact relative path. Do not include `public/`, `assets/models/`, or a leading slash in the profile value. The loader prepends the Vite base URL and `assets/models/` automatically.
+The game loader loads this exact file, validates that it contains a weighted `SkinnedMesh` with a humanoid skeleton, and keeps the procedural hero visible if loading or validation fails.
 
-Requirements: GLB 2.0, at least one weighted `SkinnedMesh`, `skinIndex` and `skinWeight` attributes, and a skeleton with at least 20 bones. Native animation clip names recognized by the Arty player are `Arty_Idle`, `Arty_Walk`, `Arty_Run`, `Arty_Jump`, `Arty_Crouch`, `Arty_Aim`, and `Arty_Ride`.
+Verified binary metadata: one weighted SkinnedMesh, one 24-joint skin, 10 weighted mesh primitives, 10 materials, and seven native animation clips: `Arty_Idle`, `Arty_Walk`, `Arty_Run`, `Arty_Jump`, `Arty_Crouch`, `Arty_Aim`, and `Arty_Ride`.
 
-The file is not bundled in this repository yet. The procedural hero remains the startup fallback until the binary GLB is added to this exact path and the game is rebuilt.
-
-
+**Important:** the similarly named root-level file `ArtyBentley_Hero_Complete_Animations.glb` is a static mesh with no skin or animation clips. It is retained as a separate source asset and must not be used as the playable runtime hero until it has been rigged and validated.
+ 
 ## Default Arty Bentley player
 
-The game branch includes `characters/ArtyBentley_Hero_Complete_Animations.glb` as the default player asset. The file is stored at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`. The saved profile defaults `characterAsset` to this path relative to `public/assets/models/`. The loader accepts only a weighted `SkinnedMesh` with `skinIndex`, `skinWeight`, and a skeleton containing at least 20 bones; if validation or loading fails, the procedural fallback remains visible.
+The default player asset is the bundled rigged GLB at `characters/ArtyBentley_Hero_Complete_Animations.glb` relative to `public/assets/models/`. The runtime loads this asset directly and falls back to the procedural hero if the GLB fails validation or loading.
