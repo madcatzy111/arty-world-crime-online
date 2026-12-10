@@ -15,7 +15,7 @@ import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
 import { getVehicleSteeringDelta, getVehicleCameraYaw } from './vehicleHandling.js';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState } from './heroMotion.js';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
@@ -3839,10 +3839,20 @@ function Game() {
       if(isChair)syncHeroHeldChair(false);
       heroThrowMotion={active:true,elapsed:0};
       object.scale.setScalar(isChair?.72:1);
-      if(heroRightHandBone){heroRightHandBone.updateWorldMatrix(true,false);heroRightHandBone.getWorldPosition(origin);object.position.copy(origin).addScaledVector(forward,.18);object.position.y+=.02;}
-      else{object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;}
-      object.rotation.y=player.rotation.y;scene.add(object);
-      thrownObjects.push({object,weapon,throwableKind,velocity:forward.multiplyScalar(isChair?12:15).add(new THREE.Vector3(0,isChair?7:8,0)),life:3.2});
+      const releaseAt=.18;
+      const hasHand=!!heroRightHandBone;
+      if(hasHand){
+        // Keep the prop attached to the actual right hand during the wind-up.
+        // Detach it at the release beat so the visible hand action and projectile agree.
+        heroRightHandBone.add(object);
+        object.position.set(.025,-.075,.045);
+        object.rotation.set(isChair?.12:Math.PI/2,0,isChair?-.18:0);
+        object.updateMatrixWorld(true);
+      }else{
+        object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;
+        object.rotation.y=player.rotation.y;scene.add(object);
+      }
+      thrownObjects.push({object,weapon,throwableKind,velocity:forward.multiplyScalar(isChair?12:15).add(new THREE.Vector3(0,isChair?7:8,0)),life:3.2,elapsed:0,releaseAt,launched:!hasHand});
       playHeroAction?.('throw',true);
     };
     window.addEventListener('game-player-throw',onThrowObject);
@@ -3983,7 +3993,22 @@ function Game() {
         });
       }
       for(let i=thrownObjects.length-1;i>=0;i--){
-        const item=thrownObjects[i];item.life-=dt;item.velocity.y-=18*dt;
+        const item=thrownObjects[i];
+        item.elapsed+=dt;
+        if(!item.launched){
+          const release=getThrowableReleaseState(item.elapsed,item.releaseAt);
+          if(release.released){
+            item.object.updateWorldMatrix(true,false);
+            const worldPosition=item.object.getWorldPosition(new THREE.Vector3());
+            const worldQuaternion=item.object.getWorldQuaternion(new THREE.Quaternion());
+            scene.add(item.object);
+            item.object.position.copy(worldPosition);
+            item.object.quaternion.copy(worldQuaternion);
+            item.launched=true;
+          }
+        }
+        if(!item.launched)continue;
+        item.life-=dt;item.velocity.y-=18*dt;
         item.object.position.addScaledVector(item.velocity,dt);
         item.object.rotation.x+=dt*5;item.object.rotation.z+=dt*3;
         const hitGround=item.object.position.y<=.24;
