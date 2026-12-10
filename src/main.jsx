@@ -1995,23 +1995,27 @@ function Game() {
           result={ok:true,requested:raw,action:clip.name,source:'native-clip'};
         }
       }
-      // UAL clips (pistol aim/fire/reload and vehicle driving) are loaded on demand
-      // from their own CC0 GLB. Route both retarget libraries through the same
-      // request path so these actions do not fall through as "animation-not-found".
-      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action]||heroUalClipSearch[action])){
-        const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
+      // Keep the statically verifiable UAL actions explicit: pistol idle/aim/fire/reload
+      // and driving are mandatory runtime entry points. Other optional actions are
+      // found by a conservative clip-name pattern and remain unavailable when absent.
+      const scheduleRetargetedAction=(actionSource)=>{
         result={ok:false,requested:raw,action,pending:true,source:actionSource,reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
           if(!ok||requestId!==heroActionRequestId)return;
-          // Do not let a slow, on-demand retarget override a newer player input.
           switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
-          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:heroUalClipNames[action]?'quaternius-ual-cc0-retargeted':'cc0-retargeted',requestId};
+          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:actionSource+'-retargeted',requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
         }).catch(error=>{
           if(requestId!==heroActionRequestId)return;
           window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error),requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:window.__artyHeroLastActionResult}));
         });
+      };
+      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
+        const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
+        scheduleRetargetedAction(actionSource);
+      }else if(!result.ok&&heroUalClipSearch[action]){
+        scheduleRetargetedAction('quaternius-ual-cc0');
       }
       window.__artyHeroLastActionResult=result;
       if(!result.ok&&!result.pending)window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:result}));
@@ -2081,7 +2085,7 @@ function Game() {
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
-    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',clearJam:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
+    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     // Optional UAL actions are discovered by name at runtime; a missing clip is
     // reported as unavailable rather than substituting an unrelated pose.
     const heroUalClipSearch={
