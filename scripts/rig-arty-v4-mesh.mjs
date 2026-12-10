@@ -134,7 +134,7 @@ const material=structuredClone(s.materials?.[prim.material]||{pbrMetallicRoughne
 remapTextureInfo(material.pbrMetallicRoughness?.baseColorTexture);remapTextureInfo(material.normalTexture);remapTextureInfo(material.occlusionTexture);remapTextureInfo(material.emissiveTexture);
 material.name='Arty V4 original base-color material';
 g.materials.push(material);
-const mesh={name:'ArtyBentley_V4_OriginalMesh',primitives:[{attributes:{POSITION:posAccessor,TEXCOORD_0:uvAccessor,NORMAL:normalAccessor,JOINTS_0:jointAccessor,WEIGHTS_0:weightAccessor},indices:indexAccessor,material:materialOffset+(prim.material||0),mode:prim.mode??4}]};
+const mesh={name:'ArtyBentley_V4_OriginalMesh',primitives:[{attributes:{POSITION:posAccessor,TEXCOORD_0:uvAccessor,NORMAL:normalAccessor,JOINTS_0:jointAccessor,WEIGHTS_0:weightAccessor},indices:indexAccessor,material:materialOffset,mode:prim.mode??4}]};
 g.meshes.push(mesh);
 const meshNodeIndex=g.nodes.length;
 g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
@@ -154,6 +154,8 @@ const built=readGlb(outPath),builtScene=built.json.scenes?.[built.json.scene||0]
 const builtMeshNode=built.json.nodes?.find(n=>n.name==='ArtyBentley_V4_SkinnedMesh');
 const builtPrimitive=built.json.meshes?.[builtMeshNode?.mesh]?.primitives?.[0];
 if(!builtMeshNode||builtMeshNode.skin!==0||!builtPrimitive?.attributes?.POSITION||!builtPrimitive?.attributes?.JOINTS_0||!builtPrimitive?.attributes?.WEIGHTS_0) throw new Error('Runtime GLB validation failed: Arty visible skinned mesh is missing');
+if(!Number.isInteger(builtPrimitive.material)||!built.json.materials?.[builtPrimitive.material]) throw new Error('Runtime GLB validation failed: Arty material reference is missing');
+if(builtPrimitive.material!==materialOffset) throw new Error('Runtime GLB validation failed: Arty mesh points to an unexpected material');
 if(!builtScene?.nodes?.includes(built.json.nodes.indexOf(builtMeshNode))) throw new Error('Runtime GLB validation failed: Arty mesh is not attached to the active scene');
 if(!built.json.skins?.[0]?.joints?.length||built.json.skins[0].joints.length<20) throw new Error('Runtime GLB validation failed: humanoid skeleton is missing');
 if(!built.json.animations?.length) throw new Error('Runtime GLB validation failed: native Arty animation clips are missing');
