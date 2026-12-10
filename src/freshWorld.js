@@ -5341,7 +5341,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         // per-frame delta. This prevents drift when the player group changes
         // height on ramps, sidewalks, stairs, or after physics correction.
         const targetSoleHeight=player.position.y+0.003;
-        const groundCorrection=targetSoleHeight-(avatarWorldBounds.min.y-player.position.y);
+        const groundCorrection=targetSoleHeight-(avatarWorldBounds.min.y-activePlayerAvatar.position.y);
         if(Number.isFinite(groundCorrection)){
           activePlayerAvatar.position.y=groundCorrection;
           activePlayerAvatar.userData.artyGroundCorrection=groundCorrection;
