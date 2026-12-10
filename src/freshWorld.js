@@ -4968,13 +4968,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(npc.inVehicle&&npc.vehicleEscapeCar){
         const car=npc.vehicleEscapeCar,heading=car.rotation.y,escapeSpeed=17;
         car.position.x+=Math.sin(heading)*escapeSpeed*dt;car.position.z+=Math.cos(heading)*escapeSpeed*dt;npc.escapeDistance+=escapeSpeed*dt;
-        if(npc.escapeDistance>145){car.visible=false;car.userData.npcReservedBy=null;npc.inVehicle=false;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;}
+        if(npc.escapeDistance>145){car.visible=false;car.userData.hiddenAfterNpcEscape=true;car.userData.npcReservedBy=null;npc.inVehicle=false;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;}
         continue;
       }
       if(npc.vehicleEscapeState==='entering'&&npc.vehicleEscapeCar){
         npc.vehicleEnterTimer-=dt;
         if(npc.mixer&&npc.enterVehicleAction&&npc.activeAction!==npc.enterVehicleAction){npc.activeAction?.fadeOut?.(.12);npc.enterVehicleAction.reset().fadeIn(.12).play();npc.activeAction=npc.enterVehicleAction;}
-        if(npc.vehicleEnterTimer<=0){npc.model.visible=false;npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;animateVehicleDoors(npc.vehicleEscapeCar,false,false);}
+        if(npc.vehicleEnterTimer<=0){npc.model.visible=false;npc.model.userData.hiddenByVehicle=true;npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;animateVehicleDoors(npc.vehicleEscapeCar,false,false);}
         continue;
       }
       const toNpc=npc.model.position.clone().add(new THREE.Vector3(0,1.05,0)).sub(camera.position);
@@ -5068,7 +5068,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(!limitSq){limitSq=limit*limit;limits.set(limit,limitSq);}
         const dx=model.position.x-player.position.x;
         const dz=model.position.z-player.position.z;
-        model.visible=(dx*dx+dz*dz)<=limitSq;
+        model.visible=!model.userData.hiddenByVehicle&&!model.userData.hiddenAfterNpcEscape&&(dx*dx+dz*dz)<=limitSq;
       }
     }
     if(rapierReady&&rapierWorld&&rapierController&&rapierPlayerBody&&rapierPlayerCollider){
