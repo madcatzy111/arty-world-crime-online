@@ -2494,9 +2494,8 @@ export function createFreshWorld(host) {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
       const modelPath=file.toLowerCase();
-      // Enlarge imported road vehicles proportionally so their body, wheels and cabin
-      // read at a more substantial real-world scale against the city blocks.
-      // Motorcycles receive a gentler increase to preserve their bike-like proportions.
+      // Keep imported road vehicles at realistic street scale beside a 1.75 m human.
+      // Cars are trimmed slightly; motorcycles receive a stronger reduction to avoid oversized bikes.
       const isRoadVehicle=modelPath.includes('/vehicles/')||modelPath.includes('mint/sedan')||modelPath.includes('mint/pickup')||modelPath.includes('mint/motorcycle')||modelPath.includes('mint/police-car')||modelPath.includes('mint/auto-rickshaw');
       if(isRoadVehicle){
         const vehicleScale=modelPath.includes('motorcycle')?0.82:0.94;
