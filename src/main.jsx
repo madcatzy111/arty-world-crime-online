@@ -1449,14 +1449,14 @@ function Game() {
     const setVehicleDoorState=(car,open)=>{
       if(!car)return;
       if(car.userData?.doors?.length){car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;}
-      const importedDoor=car.userData?.importedDoorAction;
-      if(importedDoor){
+      const importedDoors=car.userData?.importedDoorActions||[car.userData?.importedDoorAction].filter(Boolean);
+      importedDoors.forEach(importedDoor=>{
         const clip=importedDoor.getClip();
         importedDoor.stop();importedDoor.reset();importedDoor.setLoop(THREE.LoopOnce,1);importedDoor.clampWhenFinished=true;
         if(!open)importedDoor.time=clip.duration;
         importedDoor.timeScale=open?1:-1;
         importedDoor.play();
-      }
+      });
     };
     const settleVehicleOnRoad=(root,contactY=.025)=>{
       root.updateMatrixWorld(true);
@@ -2104,8 +2104,19 @@ function Game() {
         const action=mixer.clipAction(clip);
         actions[clip.name]=action;
       });
-      const doorClip=clips.find(clip=>/^Doors_PingPong(?:\.001)?$/i.test(clip.name));
-      if(doorClip)car.userData.importedDoorAction=mixer.clipAction(doorClip);
+      // Bind the imported wheel nodes to the existing speed-based driving update.
+      const importedWheels=[];
+      imported.traverse(node=>{
+        const name=String(node.name||'');
+        if(/wheel/i.test(name)&&!/(steer|spare|display)/i.test(name)&&!importedWheels.includes(node))importedWheels.push(node);
+      });
+      if(importedWheels.length)car.userData.wheels=importedWheels;
+      const doorClips=clips.filter(clip=>/^Doors_PingPong(?:\\.001)?$/i.test(clip.name));
+      const doorActions=doorClips.map(clip=>mixer.clipAction(clip));
+      if(doorActions.length){
+        car.userData.importedDoorActions=doorActions;
+        car.userData.importedDoorAction=doorActions[0];
+      }
       car.userData.spectralVehicleRoot=imported;
       car.userData.spectralVehicleActions=actions;
       car.userData.spectralVehicleAttached=true;
