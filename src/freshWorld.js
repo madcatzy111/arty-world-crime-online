@@ -126,6 +126,11 @@ export function createFreshWorld(host) {
   sun.shadow.camera.top = 180;
   sun.shadow.camera.bottom = -180;
   scene.add(sun);
+  // Cool moon illumination complements the daytime sun without allocating a second shadow map.
+  const moonLight=new THREE.DirectionalLight(0x9fbbe8,0);
+  moonLight.position.set(180,120,260);moonLight.castShadow=false;scene.add(moonLight);
+  const moonDisc=new THREE.Mesh(new THREE.SphereGeometry(12,32,24),new THREE.MeshBasicMaterial({color:0xdce8ff,fog:false}));
+  moonDisc.userData.dynamic=true;moonDisc.visible=false;scene.add(moonDisc);
   const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
   const skyDomeMaterial=skyDome.material;
@@ -4576,6 +4581,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
     sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
+    const moonDirection=sun.position.clone().multiplyScalar(-1);moonDirection.y=Math.max(85,Math.abs(moonDirection.y));
+    moonLight.position.copy(moonDirection);moonLight.intensity=night*.28;
+    moonDisc.position.copy(moonDirection).multiplyScalar(1.72);moonDisc.visible=night>.28;
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
