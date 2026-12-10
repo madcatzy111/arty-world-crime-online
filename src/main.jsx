@@ -1601,14 +1601,17 @@ function Game() {
       if(now<policeDispatchCooldown)return;
       policeDispatchCooldown=now+18000;
       policeBackupWave++;
+      const wantedLevel=Math.max(1,Math.min(5,Number(window.__artyWantedLevel)||1));
+      window.__artyWantedLevel=wantedLevel;
+      window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:wantedLevel,reason:'dispatch'}}));
       const offsets=[[-42,34],[38,-46]];
       offsets.forEach(([ox,oz],index)=>{
         const patrol=policeVehicle(player.position.x+ox,player.position.z+oz,Math.atan2(-ox,-oz));
         patrol.userData.redLight.emissiveIntensity=.2;patrol.userData.blueLight.emissiveIntensity=.2;
-        policeUnits.push({mesh:patrol,speed:7.5+index*1.2,phase:index*.8,life:42,backup:policeBackupWave});
+        policeUnits.push({mesh:patrol,speed:(7.5+index*1.2)*(1+wantedLevel*.075),phase:index*.8,life:42,backup:policeBackupWave,intercepting:false});
         window.dispatchEvent(new CustomEvent('game-police-unit-dispatched',{detail:{unit:index+1,wave:policeBackupWave}}));
       });
-      window.__artyPoliceDispatch={active:true,wave:policeBackupWave,until:now+42000,backupAt:now+12000};
+      window.__artyPoliceDispatch={active:true,wave:policeBackupWave,wantedLevel,until:now+42000,backupAt:now+12000};
     };
     // Detailed Thai single-cab pickup truck: separate cabin, cargo bed, wheel arches and lamps.
     const pickupVehicle=(x,z,color=0xd8d8d2,rotation=0)=>{
@@ -1676,7 +1679,7 @@ function Game() {
     const pedestrians=[];
     const reactToTrafficThreat=(entry,forceExit=false)=>{if(!entry||entry.hijacked||!entry.occupied)return;const now=performance.now();if(!forceExit&&entry.fleeUntil>now)return;if(!forceExit&&Math.random()<.62){entry.fleeUntil=now+6500;entry.speed=Math.max(entry.speed||0,10.5);const axis=entry.axis||'z',delta=axis==='x'?entry.mesh.position.x-player.position.x:entry.mesh.position.z-player.position.z;entry.direction=delta>=0?1:-1;entry.currentSpeed=entry.speed;entry.mesh.userData.hazardLights=true;return;}const driver=entry.mesh.userData.occupants?.find(npc=>npc.userData.isDriver);if(driver&&driver.parent===entry.mesh){scene.attach(driver);driver.visible=true;const away=new THREE.Vector3(driver.position.x-player.position.x,0,driver.position.z-player.position.z);if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();vehicleEscapers.push({mesh:driver,velocity:away.multiplyScalar(5.2),life:7});}entry.occupied=false;entry.fleeUntil=0;entry.speed=0;entry.currentSpeed=0;setVehicleDoorState(entry.mesh,true);entry.mesh.userData.doorCloseAt=now+1100;};
     // Gunshots / dispatches create a short-lived threat stimulus for nearby civilians.
-    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};dispatchPolice();const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
+    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};window.__artyWantedLevel=Math.min(5,(Number(window.__artyWantedLevel)||0)+1);window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:window.__artyWantedLevel,reason:'gunfire'}}));dispatchPolice();const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
     const onCrowdDispatch=e=>{const z=e.detail?.zone;if(z)window.__artyNpcThreat={x:z.x,z:z.z,until:performance.now()+11000,kind:'police'};};
     window.addEventListener('game-player-fire',onCrowdGunshot);
     window.addEventListener('game-police-dispatch',onCrowdDispatch);
@@ -4055,9 +4058,15 @@ function Game() {
         const dx=targetX-mesh.position.x,dz=targetZ-mesh.position.z,gap=Math.hypot(dx,dz);
         const desiredYaw=Math.atan2(dx,dz);
         mesh.rotation.y=THREE.MathUtils.damp(mesh.rotation.y,desiredYaw,2.8,dt);
-        const chaseSpeed=gap>8?unit.speed:gap>3?2.2:0;
+        const interceptRadius=2.8+(unit.intercepting?1.2:0);
+        const chaseSpeed=gap>interceptRadius?unit.speed:0;
+        unit.intercepting=gap<=interceptRadius;
         mesh.position.x+=Math.sin(mesh.rotation.y)*chaseSpeed*dt;
         mesh.position.z+=Math.cos(mesh.rotation.y)*chaseSpeed*dt;
+        if(unit.intercepting&&!unit.reportedIntercept){
+          unit.reportedIntercept=true;
+          window.dispatchEvent(new CustomEvent('game-police-intercept',{detail:{wantedLevel:window.__artyWantedLevel||1,wave:unit.backup}}));
+        }
         const flash=Math.sin(unit.phase)>0?1.9:.12;
         mesh.userData.redLight.emissiveIntensity=flash;
         mesh.userData.blueLight.emissiveIntensity=2.05-flash*.82;
@@ -4066,6 +4075,8 @@ function Game() {
       }
       if(window.__artyPoliceDispatch?.active&&now>window.__artyPoliceDispatch.until){
         window.__artyPoliceDispatch.active=false;
+        window.__artyWantedLevel=0;
+        window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:0,reason:'dispatch-ended'}}));
         window.dispatchEvent(new CustomEvent('game-police-dispatch-ended',{detail:{wave:window.__artyPoliceDispatch.wave}}));
       }
       if(window.__artyPoliceDispatch?.active&&now>(window.__artyPoliceDispatch.backupAt||Infinity)&&policeUnits.length<3){
