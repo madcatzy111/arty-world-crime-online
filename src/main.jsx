@@ -1744,19 +1744,24 @@ function Game() {
       heroModel.traverse(node=>{
         if(!node.isMesh||!node.material)return;
         const box=new THREE.Box3().setFromObject(node),center=box.getCenter(new THREE.Vector3()),height=box.max.y-box.min.y;
-        const key=(node.name+' '+(Array.isArray(node.material)?node.material.map(m=>m.name).join(' '):node.material.name||'')).toLowerCase();
+        const meshKey=(node.name||'').toLowerCase();
         const mats=Array.isArray(node.material)?node.material:[node.material];
         mats.forEach(material=>{
-          if(/skin|face|body|head|hand|eye|mouth/.test(key))return;
-          if(/hair/.test(key)){heroMaterialColor(material,palette.hair,0,.55,'hair');return;}
-          if(/shoe|boot|footwear/.test(key)){heroMaterialColor(material,palette.shoes);return;}
+          // The Arty GLB is one skinned mesh with separate material slots.
+          // Classify each slot by its own name; the parent mesh name contains
+          // "Body" and must not suppress recoloring for every material.
+          const key=(material?.name||meshKey).toLowerCase();
+          if(/skin|face|eye|mouth/.test(key))return;
+          if(/hair|mint/.test(key)){heroMaterialColor(material,palette.hair);return;}
+          if(/shoe|sole|boot|footwear/.test(key)){heroMaterialColor(material,palette.shoes);return;}
           if(/pant|trouser|jean/.test(key)){heroMaterialColor(material,palette.pants);return;}
-          if(/shirt|tee/.test(key)){heroMaterialColor(material,palette.shirt);return;}
-          if(/jacket|coat|top|hoodie/.test(key)){heroMaterialColor(material,palette.jacket);return;}
-          // Tevy outfit meshes are separated by material/mesh; use their fitted
-          // vertical region only as a safe fallback when names are generic.
-          if(center.y<.12&&height<.22)heroMaterialColor(material,palette.shoes);
-          else if(center.y<.78&&center.y>.25)heroMaterialColor(material,center.y<.48?palette.pants:palette.jacket);
+          if(/shirt|tee|white/.test(key)){heroMaterialColor(material,palette.shirt);return;}
+          if(/jacket|coat|top|hoodie|black/.test(key)){heroMaterialColor(material,palette.jacket);return;}
+          // Fallback only for unnamed generic outfit materials.
+          if(!material?.name){
+            if(center.y<.12&&height<.22)heroMaterialColor(material,palette.shoes);
+            else if(center.y<.78&&center.y>.25)heroMaterialColor(material,center.y<.48?palette.pants:palette.jacket);
+          }
         });
       });
       heroLookAttached.forEach(o=>{o.parent?.remove(o);o.geometry?.dispose();(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m?.dispose?.());});heroLookAttached=[];
