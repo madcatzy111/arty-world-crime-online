@@ -1899,7 +1899,19 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);\n      // Vehicle theft/startle response: nearby pedestrians scatter when the player takes a parked vehicle.\n      for(const npc of npcControllers){\n        if(npc.inVehicle||npc.ragdollTimer>0)continue;\n        const dx=npc.model.position.x-nearest.position.x,dz=npc.model.position.z-nearest.position.z,distance=Math.hypot(dx,dz);\n        if(distance<18){\n          npc.panicTimer=Math.max(npc.panicTimer,5.2);\n          const len=Math.max(.01,distance);\n          npc.fleeTarget=new THREE.Vector3(npc.model.position.x+dx/len*24,0,npc.model.position.z+dz/len*24);\n          if(npc.vehicleEscapeState==='approach'&&npc.vehicleEscapeCar){npc.vehicleEscapeCar.userData.npcReservedBy=null;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';}\n        }\n      }\n      window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);
+      // Vehicle theft/startle response: nearby pedestrians scatter when the player takes a parked vehicle.
+      for(const npc of npcControllers){
+        if(npc.inVehicle||npc.ragdollTimer>0)continue;
+        const dx=npc.model.position.x-nearest.position.x,dz=npc.model.position.z-nearest.position.z,distance=Math.hypot(dx,dz);
+        if(distance<18){
+          npc.panicTimer=Math.max(npc.panicTimer,5.2);
+          const len=Math.max(.01,distance);
+          npc.fleeTarget=new THREE.Vector3(npc.model.position.x+dx/len*24,0,npc.model.position.z+dz/len*24);
+          if(npc.vehicleEscapeState==='approach'&&npc.vehicleEscapeCar){npc.vehicleEscapeCar.userData.npcReservedBy=null;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';}
+        }
+      }
+      window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -4966,15 +4978,76 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       if(updateNpcRagdoll(npc,dt))continue;
       if(npc.inVehicle&&npc.vehicleEscapeCar){
-        const car=npc.vehicleEscapeCar,heading=car.rotation.y,escapeSpeed=17;
-        car.position.x+=Math.sin(heading)*escapeSpeed*dt;car.position.z+=Math.cos(heading)*escapeSpeed*dt;npc.escapeDistance+=escapeSpeed*dt;
-        if(npc.escapeDistance>145){car.visible=false;car.userData.hiddenAfterNpcEscape=true;car.userData.npcReservedBy=null;npc.model.visible=false;npc.model.removeFromParent();npc.inVehicle=false;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;}
+        const car=npc.vehicleEscapeCar;
+        // Keep the NPC animated while seated and blend the rig into a two-hand steering pose.
+        if(npc.mixer)npc.mixer.update(dt);
+        for(const item of npc.bones){
+          const name=(item.bone.name||'').toLowerCase();
+          const side=/left|\\.l\\b|_l\\b/.test(name)?-1:1;
+          if(/upper.?arm|shoulder/i.test(name)){
+            item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x-.72,8,dt);
+            item.bone.rotation.z=THREE.MathUtils.damp(item.bone.rotation.z,item.base.z+side*.42,8,dt);
+          }else if(/lower.?arm|forearm/i.test(name)){
+            item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x-1.02,8,dt);
+            item.bone.rotation.z=THREE.MathUtils.damp(item.bone.rotation.z,item.base.z-side*.12,8,dt);
+          }
+        }
+        // Probe ahead and choose the clearer side before moving, avoiding buildings and parked traffic.
+        const isEscapeLaneBlocked=(heading,distance)=>{
+          const px=car.position.x+Math.sin(heading)*distance,pz=car.position.z+Math.cos(heading)*distance;
+          for(const collider of worldCollisionBoxes){
+            const b=collider.bounds;
+            if(b.max.y<car.position.y+.25||b.min.y>car.position.y+2.15)continue;
+            if(px>b.min.x-1.45&&px<b.max.x+1.45&&pz>b.min.z-1.45&&pz<b.max.z+1.45)return true;
+          }
+          for(const other of driveableVehicles){
+            if(!other||other===car||!other.visible)continue;
+            const dx=px-other.position.x,dz=pz-other.position.z;
+            if(dx*dx+dz*dz<12.25)return true;
+          }
+          return false;
+        };
+        let heading=car.rotation.y;
+        const blocked=isEscapeLaneBlocked(heading,4.6);
+        if(blocked){
+          const left=heading+.62,right=heading-.62;
+          const leftBlocked=isEscapeLaneBlocked(left,4.1),rightBlocked=isEscapeLaneBlocked(right,4.1);
+          const steer=leftBlocked&&!rightBlocked?-1:rightBlocked&&!leftBlocked?1:(Math.sin(worldElapsed+npc.phase)>0?1:-1);
+          heading+=steer*1.35*dt;
+          car.rotation.y=heading;
+        }
+        const escapeSpeed=blocked?7.8:12.5;
+        const previousX=car.position.x,previousZ=car.position.z;
+        car.position.x+=Math.sin(heading)*escapeSpeed*dt;
+        car.position.z+=Math.cos(heading)*escapeSpeed*dt;
+        const hit=resolveWorldCollision(car,previousX,previousZ,1.45);
+        if(hit){
+          car.position.x=previousX;car.position.z=previousZ;
+          car.rotation.y+=((npc.phase%2)?1:-1)*1.6*dt;
+        }
+        npc.escapeDistance+=escapeSpeed*dt;
+        if(npc.escapeDistance>145){
+          car.visible=false;car.userData.hiddenAfterNpcEscape=true;car.userData.npcReservedBy=null;
+          npc.model.visible=false;npc.model.removeFromParent();npc.inVehicle=false;
+          npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;
+        }
         continue;
       }
       if(npc.vehicleEscapeState==='entering'&&npc.vehicleEscapeCar){
         npc.vehicleEnterTimer-=dt;
         if(npc.mixer&&npc.enterVehicleAction&&npc.activeAction!==npc.enterVehicleAction){npc.activeAction?.fadeOut?.(.12);npc.enterVehicleAction.reset().fadeIn(.12).play();npc.activeAction=npc.enterVehicleAction;}
-        if(npc.vehicleEnterTimer<=0){\n          const car=npc.vehicleEscapeCar;\n          // Keep the pedestrian visible as a seated passenger/driver, parented to the vehicle so it follows every turn and acceleration.\n          car.attach(npc.model);\n          npc.model.position.set(-0.36,0.58,0.02);\n          npc.model.rotation.set(0,0,0);\n          npc.model.visible=true;npc.model.userData.hiddenByVehicle=false;\n          npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;\n          if(npc.enterVehicleAction&&npc.activeAction===npc.enterVehicleAction){npc.enterVehicleAction.fadeOut?.(.12);npc.activeAction=null;}\n          if(npc.idleAction){npc.idleAction.reset().fadeIn(.15).play();npc.activeAction=npc.idleAction;}\n          animateVehicleDoors(car,false,false);\n        }
+        if(npc.vehicleEnterTimer<=0){
+          const car=npc.vehicleEscapeCar;
+          // Keep the pedestrian visible as a seated passenger/driver, parented to the vehicle so it follows every turn and acceleration.
+          car.attach(npc.model);
+          npc.model.position.set(-0.36,0.58,0.02);
+          npc.model.rotation.set(0,0,0);
+          npc.model.visible=true;npc.model.userData.hiddenByVehicle=false;
+          npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;
+          if(npc.enterVehicleAction&&npc.activeAction===npc.enterVehicleAction){npc.enterVehicleAction.fadeOut?.(.12);npc.activeAction=null;}
+          if(npc.idleAction){npc.idleAction.reset().fadeIn(.15).play();npc.activeAction=npc.idleAction;}
+          animateVehicleDoors(car,false,false);
+        }
         continue;
       }
       const toNpc=npc.model.position.clone().add(new THREE.Vector3(0,1.05,0)).sub(camera.position);
