@@ -4968,13 +4968,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(npc.inVehicle&&npc.vehicleEscapeCar){
         const car=npc.vehicleEscapeCar,heading=car.rotation.y,escapeSpeed=17;
         car.position.x+=Math.sin(heading)*escapeSpeed*dt;car.position.z+=Math.cos(heading)*escapeSpeed*dt;npc.escapeDistance+=escapeSpeed*dt;
-        if(npc.escapeDistance>145){car.visible=false;car.userData.hiddenAfterNpcEscape=true;car.userData.npcReservedBy=null;npc.inVehicle=false;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;}
+        if(npc.escapeDistance>145){car.visible=false;car.userData.hiddenAfterNpcEscape=true;car.userData.npcReservedBy=null;npc.model.visible=false;npc.model.removeFromParent();npc.inVehicle=false;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;}
         continue;
       }
       if(npc.vehicleEscapeState==='entering'&&npc.vehicleEscapeCar){
         npc.vehicleEnterTimer-=dt;
         if(npc.mixer&&npc.enterVehicleAction&&npc.activeAction!==npc.enterVehicleAction){npc.activeAction?.fadeOut?.(.12);npc.enterVehicleAction.reset().fadeIn(.12).play();npc.activeAction=npc.enterVehicleAction;}
-        if(npc.vehicleEnterTimer<=0){npc.model.visible=false;npc.model.userData.hiddenByVehicle=true;npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;animateVehicleDoors(npc.vehicleEscapeCar,false,false);}
+        if(npc.vehicleEnterTimer<=0){\n          const car=npc.vehicleEscapeCar;\n          // Keep the pedestrian visible as a seated passenger/driver, parented to the vehicle so it follows every turn and acceleration.\n          car.attach(npc.model);\n          npc.model.position.set(-0.36,0.58,0.02);\n          npc.model.rotation.set(0,0,0);\n          npc.model.visible=true;npc.model.userData.hiddenByVehicle=false;\n          npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;\n          if(npc.enterVehicleAction&&npc.activeAction===npc.enterVehicleAction){npc.enterVehicleAction.fadeOut?.(.12);npc.activeAction=null;}\n          if(npc.idleAction){npc.idleAction.reset().fadeIn(.15).play();npc.activeAction=npc.idleAction;}\n          animateVehicleDoors(car,false,false);\n        }
         continue;
       }
       const toNpc=npc.model.position.clone().add(new THREE.Vector3(0,1.05,0)).sub(camera.position);
