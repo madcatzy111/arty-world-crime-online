@@ -40,7 +40,8 @@ The following model listings identify the downloads as CC0 1.0 Universal. Mint's
 
 - Model: Spectral GT RS game-ready GLB (`spectral_gt_rs_game_ready.glb`)
 - Source: https://github.com/JaronKBragg7337/spectral-gt-rs
-- Pinned asset: https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb
+- Pinned asset source: https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb
+- GitHub Actions downloads and bundles the pinned GLB into `public/assets/models/spectral/spectral-gt-rs.glb`; gameplay loads the local copy, not a third-party runtime URL.
 - Licence: CC0 1.0 Universal (public domain dedication, as stated by the source repository).
 - Runtime integration: player sedan and ambient sedan traffic; the model includes a detailed cockpit, separate wheel parts and door/steering animation clips. The game binds the imported wheel nodes to speed-based rotation and imported door clips to the existing enter/exit interaction.
 
