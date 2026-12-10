@@ -2494,7 +2494,7 @@ renderer.render(scene,camera);
   useEffect(()=>{const onRagdoll=()=>setAutoWalking(false);window.addEventListener('game-player-ragdoll',onRagdoll);return()=>window.removeEventListener('game-player-ragdoll',onRagdoll);},[]);
   const toggleVehicle=()=>nearbyActivity&&!driving?useNearbyActivity():window.dispatchEvent(new Event('game-toggle-vehicle'));
   const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
-  const dealerVehicles=[{kind:'sedan',icon:'🚗',label:'รถเก๋ง PBR',price:280000},{kind:'pickup',icon:'🛻',label:'รถกระบะ PBR',price:420000},{kind:'motorcycle',icon:'🏍️',label:'มอเตอร์ไซค์ PBR',price:85000},{kind:'taxi',icon:'🚕',label:'แท็กซี่ไทย',price:220000},{kind:'suv',icon:'🚙',label:'รถ SUV',price:360000}];
+  const dealerVehicles=[{kind:'sedan',icon:'🚗',label:'รถเก๋ง PBR',price:280000},{kind:'pickup',icon:'🛻',label:'รถกระบะ PBR',price:420000},{kind:'motorcycle',icon:'🏍️',label:'มอเตอร์ไซค์ PBR',price:85000},{kind:'taxi',icon:'🚕',label:'แท็กซี่ไทย',price:220000},{kind:'streetMotorcycle',icon:'🏍️',label:'มอเตอร์ไซค์สตรีท',price:95000},{kind:'bicycle',icon:'🚲',label:'จักรยาน',price:4500},{kind:'suv',icon:'🚙',label:'รถ SUV',price:360000}];
   const buyDealerVehicle=kind=>{
     const item=dealerVehicles.find(v=>v.kind===kind);if(!item)return;
     const owned=Array.isArray(profile.ownedVehicles)&&profile.ownedVehicles.includes(kind);
