@@ -1,4 +1,5 @@
 name: Build game client
+# Reference HUD + Arty Bentley preview rebuild trigger (2026-12-11)
 
 concurrency:
   group: game-preview-publish-${{ github.event.pull_request.number || github.sha }}
