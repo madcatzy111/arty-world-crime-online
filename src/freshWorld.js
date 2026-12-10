@@ -67,6 +67,8 @@ export function createFreshWorld(host) {
   renderer.toneMappingExposure = 1.04;
   let hdriEnvironmentTarget=null;
   let pmremGenerator=null;
+  let resolveHdriReady;
+  const hdriReadyPromise=new Promise(resolve=>{resolveHdriReady=resolve;});
   let worldDisposed=false;
   const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
   // SwiftShader's PMREM shader compilation can exhaust software WebGL contexts.
@@ -76,7 +78,7 @@ export function createFreshWorld(host) {
     pmremGenerator=new THREE.PMREMGenerator(renderer);
     pmremGenerator.compileEquirectangularShader();
     new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
-      if(worldDisposed){texture.dispose();return;}
+      if(worldDisposed){texture.dispose();resolveHdriReady();return;}
       try{
         texture.mapping=THREE.EquirectangularReflectionMapping;
         hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
@@ -86,9 +88,14 @@ export function createFreshWorld(host) {
         console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
       }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
       texture.dispose();
-    },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
+      resolveHdriReady();
+    },undefined,error=>{
+      console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error);
+      resolveHdriReady();
+    });
   }else{
     console.warn('[ArtyWorld] Reduced GPU mode detected; using compact low-resolution city mode without PMREM/HDRI.',gpuRendererName);
+    resolveHdriReady();
   }
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
@@ -2054,6 +2061,7 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-vehicle-repair-apply',onRepairVehicle);
   const onToggleVehicle=()=>{
+    if(!gameplayUnlocked)return;
     autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
@@ -4281,14 +4289,21 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics();
-  Promise.allSettled([worldModelsPromise,physicsBootPromise]).then(results=>{
+  Promise.allSettled([worldModelsPromise,physicsBootPromise,hdriReadyPromise]).then(async results=>{
+    if(worldDisposed||!modelLoadActive)return;
+    setWorldBootProgress(98,'กำลังเตรียม Shader และตรวจสอบวัสดุ 3D');
+    // Warm the scene's material programs before unlocking input to reduce first-use hitches.
+    try{
+      if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);
+      else renderer.compile(scene,camera);
+    }catch(error){console.warn('[ArtyWorld] Shader warm-up skipped; safe runtime compilation remains enabled.',error);}
     if(worldDisposed||!modelLoadActive)return;
     gameplayUnlocked=true;
     setWorldBootProgress(100,'เมือง ตัวละคร และระบบฟิสิกส์พร้อมแล้ว');
     window.dispatchEvent(new Event('game-world-boot-ready'));
     window.setTimeout(()=>worldBootOverlay.remove(),420);
     if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] Optional boot subsystem failed; playable fallback remains enabled.',results);
-    console.info('[ArtyWorld] Gameplay unlocked after hero, city assets and physics initialization.');
+    console.info('[ArtyWorld] Gameplay unlocked after hero, city assets, lighting fallback and physics initialization.');
   });
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
