@@ -2118,7 +2118,6 @@ function Game() {
         car.userData.importedDoorAction=doorActions[0];
       }
       car.userData.spectralVehicleRoot=imported;
-      car.userData.importedCarWheels=spectralWheelNodes;
       car.userData.spectralVehicleActions=actions;
       car.userData.spectralVehicleAttached=true;
       modelMixers.push(mixer);
@@ -3745,7 +3744,6 @@ function Game() {
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
-          driveCar.userData.importedCarWheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
           player.position.set(driveCar.position.x,.06,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
