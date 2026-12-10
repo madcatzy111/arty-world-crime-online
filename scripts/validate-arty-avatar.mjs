@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 
-const file=process.argv[2] || 'public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb';
+const file=process.argv[2] || 'public/assets/models/characters/ArtyBentley_V4_Rigged.glb';
 const data=fs.readFileSync(file);
 if(data.toString('utf8',0,4)!=='glTF') throw new Error('Invalid GLB magic header');
 const version=data.readUInt32LE(4);
@@ -21,6 +21,8 @@ const skins=(gltf.skins||[]).map(s=>({name:s.name||'unnamed',joints:s.joints?.le
 const clips=(gltf.animations||[]).map(a=>({name:a.name||'unnamed',channels:a.channels?.length||0}));
 const hasUv=primitives.some(p=>p.attributes.TEXCOORD_0!==undefined);
 const hasSkinWeights=primitives.some(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined);
+const renderMeshNodeCount=(gltf.nodes||[]).filter(node=>node.mesh!==undefined).length;
+const onlyUploadedHeroMesh=(gltf.meshes||[]).length===1&&renderMeshNodeCount===1&&gltf.meshes?.[0]?.name==='ArtyBentley_V4_OriginalMesh';
 const hasNormalMap=(gltf.materials||[]).some(m=>!!m.normalTexture);
 const hasBaseColorMap=(gltf.materials||[]).some(m=>!!m.pbrMetallicRoughness?.baseColorTexture);
 const componentCount={SCALAR:1,VEC2:2,VEC3:3,VEC4:4};
@@ -49,7 +51,8 @@ const report={
  weightedSkinnedPrimitives:primitives.filter(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined).length,
  uvMappedPrimitives:primitives.filter(p=>p.attributes.TEXCOORD_0!==undefined).length,
  hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
- runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights,
+ runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights&&onlyUploadedHeroMesh&&missing.length===0,
+ onlyUploadedHeroMesh,renderMeshNodeCount,
  v4MeshBounds:v4Bounds,v4MeshAligned,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
