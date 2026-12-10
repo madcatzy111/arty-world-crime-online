@@ -61,3 +61,12 @@ assert.equal(activeAim.weight,1);
 assert.ok(activeAim.leftUpper.x<activeAim.rightUpper.x);
 assert.ok(activeAim.rightFore.x<0 && activeAim.leftFore.x<0);
 console.log('Two-hand firearm aim pose tests passed.');
+
+import { getFirearmLocomotionAction } from '../src/heroMotion.js';
+assert.equal(getFirearmLocomotionAction({aiming:true,moving:false,idleAction:'pistolIdle'}),'pistolIdle');
+assert.equal(getFirearmLocomotionAction({aiming:true,moving:true,movingAction:'walk'}),'walk');
+assert.equal(getFirearmLocomotionAction({aiming:true,moving:true,movingAction:'run'}),'run');
+assert.equal(getFirearmLocomotionAction({aiming:true,driving:true,moving:true,movingAction:'run'}),'ride');
+assert.equal(getFirearmLocomotionAction({aiming:true,covering:true,moving:true}),'walkCrouched');
+assert.equal(getFirearmLocomotionAction({aiming:false,moving:true}),null);
+console.log('Firearm locomotion separation tests passed.');
