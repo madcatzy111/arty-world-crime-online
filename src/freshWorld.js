@@ -2913,7 +2913,7 @@ export function createFreshWorld(host) {
   let resolveHeroBootReady;
   const heroBootReadyPromise=new Promise(resolve=>{resolveHeroBootReady=resolve;});
   async function populateImportedModels() {
-    setWorldBootProgress(4,'กำลังโหลดตัวละครหลักและโครงกระดูก');
+    setWorldBootProgress(4,'กำลังโหลดตัวละคร Arty ต้นฉบับ');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
     // values are intentionally ignored because they can point to the retired blocky avatar.
     const heroFile='ArtyBentley_Hero_Complete_Animations.glb';
