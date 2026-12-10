@@ -3234,7 +3234,7 @@ function Game() {
         wheelMeshes.splice(0,wheelMeshes.length,...importedWheels);
         motorcycle.userData.importedBikeWheels=importedWheels;
       }
-      if(fork)motorcycle.userData.importedFork=fork;
+      if(fork){motorcycle.userData.importedFork=fork;motorcycle.userData.importedForkBaseY=fork.rotation.y;}
       alignVehicleToRoad(motorcycle,.025);
       window.__artyMotorcycleAssetStatus={name:'Vinish Sport Motorcycle',license:'CC BY 4.0',source:'https://vinish.dev/free-3d-models/motorcycles',loaded:true,wheels:importedWheels.length,fork:!!fork};
       console.info('[ArtyWorld] Detailed sport motorcycle GLB attached',window.__artyMotorcycleAssetStatus);
@@ -3731,7 +3731,7 @@ function Game() {
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
-          const bikeFork=motorcycle.userData.importedFork;if(bikeFork)bikeFork.rotation.y=THREE.MathUtils.damp(bikeFork.rotation.y,bikeSteer*.42,10,dt);else bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);(motorcycle.userData.importedBikeWheels||wheelMeshes).forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
+          const bikeFork=motorcycle.userData.importedFork;if(bikeFork)bikeFork.rotation.y=THREE.MathUtils.damp(bikeFork.rotation.y,(motorcycle.userData.importedForkBaseY||0)+bikeSteer*.42,10,dt);else bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);(motorcycle.userData.importedBikeWheels||wheelMeshes).forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
           torso.position.y=1.23;torso.rotation.x=-.2-THREE.MathUtils.clamp(Math.abs(bikeVelocity)*.004,0,.11);torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-bikeSteer*.13,7,dt);head.position.y=2.04;head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-bikeSteer*.055,6,dt);legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
