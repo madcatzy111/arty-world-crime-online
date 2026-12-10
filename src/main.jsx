@@ -2131,6 +2131,34 @@ function Game() {
     },error=>{
       window.__artyVehicleAssetStatus={name:'Spectral GT RS',loaded:false,error:String(error?.message||error)};
     });
+    const attachStaticVehicleAsset=(car,sourceScene,name,targetLength=4.5)=>{
+      if(!car||car.userData.staticVehicleAssetAttached)return;
+      const imported=sourceScene.clone(true);
+      imported.name=name+' • CC0 imported vehicle';
+      imported.updateMatrixWorld(true);
+      let bounds=new THREE.Box3().setFromObject(imported);
+      const size=bounds.getSize(new THREE.Vector3());
+      imported.scale.setScalar(targetLength/Math.max(size.x,size.z,.001));
+      imported.updateMatrixWorld(true);
+      bounds=new THREE.Box3().setFromObject(imported);
+      const center=bounds.getCenter(new THREE.Vector3());
+      imported.position.set(-center.x,-bounds.min.y,-center.z);
+      imported.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
+      car.children.forEach(child=>{child.visible=false;});
+      car.add(imported);
+      car.userData.staticVehicleAssetAttached=true;
+      car.userData.importedVehicleRoot=imported;
+    };
+    loadOptionalModel(modelAsset('assets/models/mint/pickup.glb'),gltf=>{
+      const entries=traffic.filter(entry=>entry.kind==='pickup');
+      entries.forEach(entry=>attachStaticVehicleAsset(entry.mesh,gltf.scene,'Mint CC0 pickup'));
+      window.__artyPickupAssetStatus={loaded:true,instances:entries.length,source:'Mint CC0'};
+    });
+    loadOptionalModel(modelAsset('assets/models/mint/police-car.glb'),gltf=>{
+      const entries=traffic.filter(entry=>entry.kind==='police');
+      entries.forEach(entry=>attachStaticVehicleAsset(entry.mesh,gltf.scene,'Mint CC0 police car'));
+      window.__artyPoliceCarAssetStatus={loaded:true,instances:entries.length,source:'Mint CC0'};
+    });
     // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
     player.children.forEach(child=>{child.visible=false;});
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
