@@ -2070,6 +2070,7 @@ export function createFreshWorld(host) {
     if(activeVehicle){
       const exited=activeVehicle;
       animateVehicleDoors(exited,true,true);
+      setPlayerAction(playerActions.closeDoor?'closeDoor':'interact',true,.08);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
@@ -2091,7 +2092,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){if(!nearest.userData?.adminSpawned&&!nearest.userData?.stolen){nearest.userData.stolen=true;raiseWanted('vehicle-theft');window.dispatchEvent(new CustomEvent('game-vehicle-stolen',{detail:{vehicle:nearest.userData?.vehicleLabel||'รถยนต์',position:{x:nearest.position.x,z:nearest.position.z}}}));}activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
+    if(nearest){if(!nearest.userData?.adminSpawned&&!nearest.userData?.stolen){nearest.userData.stolen=true;raiseWanted('vehicle-theft');setPlayerAction(playerActions.carjack?'carjack':'interact',true,.08);window.dispatchEvent(new CustomEvent('game-vehicle-stolen',{detail:{vehicle:nearest.userData?.vehicleLabel||'รถยนต์',position:{x:nearest.position.x,z:nearest.position.z}}}));}activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);if(!playerActions.carjack)setPlayerAction(playerActions.openDoor?'openDoor':'interact',true,.08);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -2394,7 +2395,7 @@ export function createFreshWorld(host) {
         // otherwise align the complete model's lowest point to the road contact plane.
         const modelContactBounds=new THREE.Box3().setFromObject(model);
         const contactBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:modelContactBounds.min.y;
-        const wheelLift=THREE.MathUtils.clamp(.025-(Number.isFinite(contactBottom)?contactBottom:0),-1.25,1.25);
+        const wheelLift=.025-(Number.isFinite(contactBottom)?contactBottom:0);
         // Preserve the bottom-centre pivot created by fitModel. Replacing position.y
         // with wheelLift alone discards the model's original bounds offset, which
         // makes the body sink even though the wheel contact calculation is correct.
@@ -2402,6 +2403,7 @@ export function createFreshWorld(host) {
         const driveGroundOffset=fittedPivotY+wheelLift;
         model.userData.fitPivotY=fittedPivotY;
         model.userData.driveGroundOffset=driveGroundOffset;
+        model.userData.wheelContact={wheelCount,contactBottom:+(Number.isFinite(contactBottom)?contactBottom:0).toFixed(4),correction:+wheelLift.toFixed(4),groundY:.025};
         model.position.y=driveGroundOffset;
         // fitModel recentres GLBs whose original origin is not at tyre level.
         // Keep the contact-shadow plane at the world road surface after that pivot correction.
@@ -2584,6 +2586,7 @@ export function createFreshWorld(host) {
       motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
       fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',weapon_ready:'weaponReadyPistol',
       weapon_holster:'holster',firearm_aim:'aim',aim_rifle:'aimRifle',shoot_rifle:'shootRifle',reload_rifle:'reloadRifle',
+      throw_object:'throw',grenade_throw:'throw',knife_attack:'knifeAttack',clear_jam:'clearJam',tap_rack:'clearJam',open_door:'openDoor',close_door:'closeDoor',carjack:'carjack',
       draw_rifle:'drawRifle',pistol_idle:'weaponReadyPistol',sword_idle:'weaponReadyMelee',
       punch_left:'punchJab',punch_right:'punchCross',punch_hook:'punchHook',sword_attack:'swordAttack',
       damage:'hitReact',hurt:'hitReact',pickup:'interact'
@@ -2695,6 +2698,12 @@ export function createFreshWorld(host) {
       actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
       actions.jump=findAction([/jump/i]);
       actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      actions.throw=findAction([/throw.*(object|grenade|bottle)/i,/toss/i,/throw/i]);
+      actions.clearJam=findAction([/clear.*jam/i,/weapon.*malfunction/i,/rack.*slide/i,/tap.*rack/i]);
+      actions.knifeAttack=findAction([/knife.*(slash|stab|attack)/i,/(slash|stab).*knife/i,/sword.*attack/i]);
+      actions.openDoor=findAction([/open.*door/i,/door.*open/i]);
+      actions.closeDoor=findAction([/close.*door/i,/door.*close/i]);
+      actions.carjack=findAction([/carjack/i,/steal.*car/i,/vehicle.*hijack/i]);
       actions.cover=findAction([/cover.*idle/i,/block/i,/guard/i,/defend/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
@@ -2804,6 +2813,12 @@ export function createFreshWorld(host) {
       aliasFrom('dance',/dance/i);
       aliasFrom('wave',/wave.*(hand|hello)|greet/i);
       aliasFrom('roll',/dodge.*roll|roll.*forward/i);
+      aliasFrom('throw',/throw|toss/i);
+      aliasFrom('clearJam',/clear.*jam|malfunction|rack.*slide|tap.*rack/i);
+      aliasFrom('knifeAttack',/knife.*slash|knife.*stab|sword.*attack/i);
+      aliasFrom('openDoor',/open.*door|door.*open/i);
+      aliasFrom('closeDoor',/close.*door|door.*close/i);
+      aliasFrom('carjack',/carjack|steal.*car|vehicle.*hijack/i);
       aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
       aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
@@ -2824,7 +2839,7 @@ export function createFreshWorld(host) {
         'idle','walk','walkFormal','walkArmed','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
         'walkBackward','strafeLeft','strafeRight','cover','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle',
         'reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','holster',
-        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse',
+        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse','throw','clearJam','knifeAttack','openDoor','closeDoor','carjack',
         'swordAttack','hitReact','getUp','interact','sit','drive','swimForward','swimIdle','climb','pickup','talk','dance','wave','roll'
       ].map(key=>[key,!!actions[key]]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
@@ -4426,7 +4441,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(action==='punch'){keys.ActionPunch=!!down;return;}
     if(action==='kick'){keys.ActionKick=!!down;return;}
     if(action==='cover'){keys.ActionCover=!!down;return;}
-    if(action==='crouch'){keys.ActionCrouch=!!down;}
+    if(action==='crouch'){keys.ActionCrouch=!!down;return;}
+    if(action==='aim'){keys.ActionAim=!!down;return;}
+    if(action==='clearJam'&&down&&!activeVehicle){setPlayerAction(playerActions.clearJam?'clearJam':'reload',true,.08);return;}
   };
   const onFreshInput=e=>{if(!gameplayUnlocked)return;const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   let autoWalkActive=false,analogMoveX=0,analogMoveY=0;
@@ -4466,10 +4483,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!gameplayUnlocked)return;
     const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
     if(Math.abs(dx)+Math.abs(dy)<0.01)return;
-    // Invert horizontal drag so dragging left turns the view left and vice versa.
-    yaw=THREE.MathUtils.euclideanModulo(yaw-dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
+    // Match the hand gesture directly: drag left decreases orbit yaw; drag right increases it.
+    yaw=THREE.MathUtils.euclideanModulo(yaw+dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
     pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);
-    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'left':'right'}}));
+    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));
   };
   window.addEventListener('game-camera-drag',onCameraDrag);
 
@@ -4873,7 +4890,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      const punchVariants=activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
+      const punchVariants=isBladeWeapon(activeWeaponId)?['knifeAttack','swordAttack','punch']:activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
       const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
       const punchPose=availablePunches.length?availablePunches[meleeVariantCursor++%availablePunches.length]:'punch';
       setPlayerAction(punchPose,true,0.07);
