@@ -3983,6 +3983,15 @@ function Game() {
         const threatGap=Math.hypot(threatDx,threatDz);
         // Civilians react to nearby gunfire/dispatch: look first, then flee while keeping separation.
         const roadThreat=traffic.find(t=>isPedestrianInVehiclePath(t,p));
+        if(!threatActive&&now>(p.activityUntil||0)){
+          const choices=p.commuteCar&&!p.commuteBusy?['walk','shop','phone','sit','commute']:['walk','shop','phone','sit'];
+          p.activity=choices[(index+Math.floor(now/9000))%choices.length];
+          p.activityUntil=now+(p.activity==='sit'?6500:p.activity==='phone'?4200:p.activity==='shop'?5200:7200);
+          p.activityPhase=0;
+          if(p.activity==='commute'){p.commutePhase='approach';p.commuteBusy=true;}
+        }
+        p.phone.visible=p.activity==='phone';
+        p.shoppingBag.visible=p.activity==='shop';
         if(threatActive&&threatGap<34){
           panicking=true;walking=true;p.routeWait=0;
           const inv=Math.max(threatGap,.001),escapeX=threatDx/inv,escapeZ=threatDz/inv;
@@ -4002,6 +4011,30 @@ function Game() {
           p.mesh.position[crossAxis]+=evadeSign*2.8*dt;
           p.mesh.rotation.y=axis==='x'?(evadeSign>0?Math.PI/2:-Math.PI/2):(evadeSign>0?0:Math.PI);
           p.phase+=dt*2.2;walking=true;panicking=true;p.routeWait=.7;
+        }else if(p.activity==='commute'&&p.commuteCar){
+          const car=p.commuteCar;
+          if(p.commutePhase==='approach'){
+            const targetX=car.position.x+(index%2?1.35:-1.35),targetZ=car.position.z;
+            const dx=targetX-p.mesh.position.x,dz=targetZ-p.mesh.position.z,dist=Math.hypot(dx,dz);
+            if(dist>1.15){p.mesh.position.x+=dx/dist*1.25*dt;p.mesh.position.z+=dz/dist*1.25*dt;p.mesh.rotation.y=Math.atan2(dx,dz);walking=true;}
+            else{p.mesh.visible=false;p.commutePhase='drive';p.commuteUntil=now+3600;p.commuteStart=car.position.clone();walking=false;}
+          }else if(p.commutePhase==='drive'){
+            const travel=Math.min(1,(now-(p.commuteUntil-3600))/3600);
+            car.position.x=p.commuteStart.x+Math.sin(index+1)*5.5*travel;
+            car.position.z=p.commuteStart.z+((index%2)?1:-1)*13*travel;
+            car.rotation.y=Math.atan2(car.position.x-p.commuteStart.x,car.position.z-p.commuteStart.z);
+            walking=false;
+            if(now>=p.commuteUntil){p.mesh.position.set(car.position.x+(index%2?1.4:-1.4),0,car.position.z-1.2);p.mesh.visible=true;p.commutePhase='';p.commuteBusy=false;p.activity='walk';p.activityUntil=now+6200;}
+          }
+        }else if(p.activity==='sit'){
+          walking=false;p.mesh.position.y=THREE.MathUtils.damp(p.mesh.position.y,-.34,5,dt);
+          p.phase+=dt*.45;
+        }else if(p.activity==='phone'){
+          walking=false;p.phase+=dt*.7;p.mesh.rotation.y=THREE.MathUtils.damp(p.mesh.rotation.y,Math.atan2(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z),1.2,dt);
+        }else if(p.activity==='shop'){
+          walking=true;p.phase+=dt*1.6;
+          const shopAngle=p.phase*.45+index;
+          p.mesh.position.x+=Math.cos(shopAngle)*.48*dt;p.mesh.position.z+=Math.sin(shopAngle)*.48*dt;
         }else if(p.route?.length){
           const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
           if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
@@ -4030,8 +4063,13 @@ function Game() {
         p.lookPhase=THREE.MathUtils.damp(p.lookPhase||0,desiredLook,panicking?7:nearPlayer?3.5:2,dt);
         if(p.head)p.head.rotation.y=THREE.MathUtils.damp(p.head.rotation.y,THREE.MathUtils.clamp(p.lookPhase,-.85,.85),5,dt);
         if(p.torso){p.torso.rotation.z=THREE.MathUtils.damp(p.torso.rotation.z,panicking?Math.sin(now*.012+p.phase)*.055:nearPlayer?Math.sin(now*.003+p.phase)*.025:0,3,dt);p.torso.rotation.x=walking?Math.sin(p.phase*3)*.035:0;}
-        p.legs.forEach((leg,i)=>leg.rotation.x=walking?Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.62:.32):0);
-        p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
+        p.legs.forEach((leg,i)=>{const gait=walking?Math.sin(p.phase*(panicking?5.8:p.activity==='shop'?2.2:3)+i*Math.PI)*(panicking?.62:p.activity==='shop'?.22:.32):0;leg.rotation.x=p.activity==='sit'?(i===0?-.82:-.68):gait;});
+        p.arms.forEach((arm,i)=>{
+          const swing=walking?-Math.sin(p.phase*(panicking?5.8:p.activity==='shop'?2.2:3)+i*Math.PI)*(panicking?.56:p.activity==='shop'?.14:.24):Math.sin(now*.0012+i)*.015;
+          arm.rotation.x=p.activity==='phone'?(i===0?-.18:-1.12):p.activity==='sit'?(i===0?-.12:-.08):p.activity==='shop'?(i===0?-.38:-.08):swing;
+          arm.rotation.z=panicking?(i===0?-.28:.28):p.activity==='phone'?(i===0?-.16:.12):p.activity==='shop'?(i===0?-.22:.04):0;
+        });
+        if(p.torso){p.torso.rotation.x=THREE.MathUtils.damp(p.torso.rotation.x,p.activity==='sit'?.18:p.activity==='phone'?.08:walking?Math.sin(p.phase*3)*.035:0,5,dt);}
       });
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
