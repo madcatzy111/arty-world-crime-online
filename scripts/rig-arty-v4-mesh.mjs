@@ -148,4 +148,14 @@ if(!scene.nodes.includes(meshNodeIndex))scene.nodes.push(meshNodeIndex);
 g.buffers[0].byteLength=bin.length;
 g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,animationClips:g.animations.map(a=>a.name)}};
 writeGlb(outPath,g,bin);
-console.log(JSON.stringify({output:outPath,bytes:fs.statSync(outPath).size,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,clips:g.animations.map(a=>a.name),uvs:uvs.length,material:material.name},null,2));
+// Re-open the exact runtime artifact and fail the build if the visible Arty mesh,
+// skin binding, or native animation library was lost during GLB serialization.
+const built=readGlb(outPath),builtScene=built.json.scenes?.[built.json.scene||0];
+const builtMeshNode=built.json.nodes?.find(n=>n.name==='ArtyBentley_V4_SkinnedMesh');
+const builtPrimitive=built.json.meshes?.[builtMeshNode?.mesh]?.primitives?.[0];
+if(!builtMeshNode||builtMeshNode.skin!==0||!builtPrimitive?.attributes?.POSITION||!builtPrimitive?.attributes?.JOINTS_0||!builtPrimitive?.attributes?.WEIGHTS_0) throw new Error('Runtime GLB validation failed: Arty visible skinned mesh is missing');
+if(!builtScene?.nodes?.includes(built.json.nodes.indexOf(builtMeshNode))) throw new Error('Runtime GLB validation failed: Arty mesh is not attached to the active scene');
+if(!built.json.skins?.[0]?.joints?.length||built.json.skins[0].joints.length<20) throw new Error('Runtime GLB validation failed: humanoid skeleton is missing');
+if(!built.json.animations?.length) throw new Error('Runtime GLB validation failed: native Arty animation clips are missing');
+console.log(JSON.stringify({output:outPath,bytes:fs.statSync(outPath).size,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,clips:g.animations.map(a=>a.name),visibleSkinnedMeshVerified:true,sceneRootVerified:true,material:material.name},null,2));
+
