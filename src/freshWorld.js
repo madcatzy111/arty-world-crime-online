@@ -3973,7 +3973,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       box(.055,.04,.05,steel,-.04,.1,.02);
     }
-    group.scale.setScalar(['bat','plank','folding_chair'].includes(id)?.76:.62);
+    const longGunVisual=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','uzi','mp5','mini_uzi'].includes(id);
+    const handPropVisual=['bat','plank','folding_chair','knife','katana','bottle','rock','grenade','flashbang','molotov'].includes(id);
+    group.scale.setScalar(handPropVisual?.72:longGunVisual?.68:.58);
     const rightHandNames=new Set(['righthand','handright','handr','rhand']);
     let hand=null;
     activePlayerAvatar.traverse(node=>{
@@ -4006,7 +4008,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!asset||weaponToken!==weaponVisualToken||activeWeaponId!==id)return;
       const visual=cloneSkinnedModel(asset);visual.name='ArtyCC0Weapon_'+id;
       const bounds=new THREE.Box3().setFromObject(visual),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'].includes(id)?.68:.40;
+      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','uzi','mp5','mini_uzi'].includes(id)?.64:['colt','glock17','eagle','revolver38'].includes(id)?.29:.38;
       const factor=targetLength/Math.max(size.x,size.y,size.z,.001);
       visual.scale.setScalar(factor);visual.position.copy(center).multiplyScalar(-factor);
       visual.rotation.set(0,Math.PI,Math.PI/2);
@@ -4338,7 +4340,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     root.position.copy(spawnPosition||new THREE.Vector3(player.position.x+.8,player.position.y+.14,player.position.z+.5));root.rotation.y=player.rotation.y;scene.add(root);
     const record={id,ammo:Number(ammo)||0,mesh:root,created:performance.now()};weaponPickups.push(record);
     const assetMap={colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',rpg:'rocket-launcher.glb',grenade:'grenade.glb',flashbang:'flashbang.glb',knife:'knife.glb',minigun:'machinegun.glb'};
-    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());visual.scale.setScalar(.45/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
+    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());const pickupLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','uzi','mp5','mini_uzi'].includes(id)?.58:['colt','glock17','eagle','revolver38'].includes(id)?.27:.34;visual.scale.setScalar(pickupLength/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
     return record;
   };
   const removeWeaponPickup=record=>{scene.remove(record.mesh);record.mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose?.();});const i=weaponPickups.indexOf(record);if(i>=0)weaponPickups.splice(i,1);};
@@ -4952,7 +4954,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
     const followDistance=activeVehicle?7.4:(landscapeFollow?5.35:6.2);
-    cameraOffset.set(Math.sin(yaw)*followDistance,(landscapeFollow?2.9:3.65)+pitch*2.5,-Math.cos(yaw)*followDistance);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.9:3.65)+pitch*2.5,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
