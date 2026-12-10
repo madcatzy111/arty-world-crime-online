@@ -2485,10 +2485,10 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.78});
+      const model=prepareModel(gltf.scene,{height:1.72});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(0.90); // Reduce overall hero size modestly to better match vehicle body height; preserve the original rig and animation clips.
+      model.scale.multiplyScalar(0.90); // Final hero stature is about 1.55 m; preserve the original rig and animation clips.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3123,15 +3123,15 @@ function Game() {
         const doors=item.mesh.userData.doors||[],occupants=item.mesh.userData.occupants||[];item.mesh.clear();item.mesh.add(model,...doors,...occupants);
       });
     };
-    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
-    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.35,2.05));
-    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85,1.98));
+    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.78,2.0));
+    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.62,2.15));
+    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,5.09,2.08));
     // Distinct CC0 traffic silhouettes: compact sedan, SUV and delivery van variants.
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('suv',gltf,4.85,2.02));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-taxi.glb'),gltf=>replaceTrafficModels('taxi',gltf,4.45,1.9));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-delivery.glb'),gltf=>replaceTrafficModels('delivery',gltf,5.2,2.08));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-police.glb'),gltf=>replaceTrafficModels('police',gltf,4.9,1.98));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.78,2.0));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('suv',gltf,5.09,2.12));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-taxi.glb'),gltf=>replaceTrafficModels('taxi',gltf,4.67,2.0));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-delivery.glb'),gltf=>replaceTrafficModels('delivery',gltf,5.46,2.18));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-police.glb'),gltf=>replaceTrafficModels('police',gltf,5.15,2.08));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
