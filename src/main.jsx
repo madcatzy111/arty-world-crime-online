@@ -2485,10 +2485,10 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.15});
-      // Reduce Arty Bentley's in-game stature substantially while preserving the full
-      // skinned mesh, skeleton hierarchy and native animation clips.
-      model.scale.multiplyScalar(0.90); // Target stature about 1.04 m; root-only scaling keeps the rig linked.
+      const model=prepareModel(gltf.scene,{height:1.75});
+      // Normalize Arty Bentley to a realistic adult human height of 1.75 m.
+      // prepareModel applies one uniform root scale, preserving the complete
+      // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
