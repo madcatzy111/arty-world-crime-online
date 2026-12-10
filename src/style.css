@@ -2762,3 +2762,56 @@ transform:rotate(-9deg);opacity:.96}
   .builder-panel .city-builder-transform{grid-column:2!important;grid-row:5 / span 2!important;align-content:start!important}
   .builder-panel .city-builder-transform>b{grid-column:1/-1!important}
 }
+
+
+/* Standalone ArtyEngine City Editor tab: full-screen workspace, no gameplay HUD. */
+.city-editor-standalone{position:fixed!important;inset:0!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;overflow:hidden!important;background:#0b141b!important}
+.city-editor-standalone>.game-view{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;z-index:0!important}
+.city-editor-standalone>:not(.game-view):not(.game-panel){display:none!important}
+.city-editor-standalone>.game-panel.builder-panel,
+.city-editor-standalone>.game-panel.builder-panel.builder-topdown{
+  position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;
+  transform:none!important;width:100vw!important;height:100dvh!important;min-height:100dvh!important;
+  max-width:none!important;max-height:none!important;margin:0!important;padding:10px!important;
+  display:flex!important;flex-direction:column!important;gap:8px!important;overflow:hidden!important;
+  border:0!important;border-radius:0!important;z-index:100!important;
+  background:linear-gradient(145deg,rgba(9,19,29,.97),rgba(12,24,34,.97))!important;
+}
+.city-editor-standalone .builder-panel>.pause-profile-strip,
+.city-editor-standalone .builder-panel>.pause-menu-tabs{display:none!important}
+.city-editor-standalone .builder-panel>header{flex:0 0 auto!important;min-height:48px!important;margin:0!important;padding:4px 8px 9px!important}
+.city-editor-standalone .builder-panel>header h2{font-size:clamp(17px,2vw,25px)!important}
+.city-editor-standalone .builder-panel>.city-builder-workspace{
+  flex:1 1 auto!important;min-height:0!important;height:auto!important;max-height:none!important;
+  overflow:auto!important;overscroll-behavior:contain!important;padding:8px!important;
+  display:flex!important;flex-direction:column!important;gap:10px!important;
+}
+.city-editor-standalone .builder-panel .city-builder-assets{max-height:min(42vh,470px)!important}
+.city-editor-standalone .builder-panel .city-builder-transform{flex-wrap:wrap!important}
+.city-editor-standalone .builder-panel .city-builder-toolbar{position:sticky!important;top:0!important}
+.city-editor-standalone .builder-panel .city-builder-assets button,
+.city-editor-standalone .builder-panel .city-builder-transform button,
+.city-editor-standalone .builder-panel .city-builder-toolbar button,
+.city-editor-standalone .builder-panel .city-builder-categories button{min-height:42px!important}
+.city-editor-standalone .builder-panel .city-builder-search{min-height:44px!important}
+@media(max-width:700px){
+  .city-editor-standalone>.game-panel.builder-panel,
+  .city-editor-standalone>.game-panel.builder-panel.builder-topdown{padding:6px!important}
+  .city-editor-standalone .builder-panel>header{min-height:40px!important}
+  .city-editor-standalone .builder-panel .city-builder-workspace{padding:5px!important;gap:7px!important}
+  .city-editor-standalone .builder-panel .city-builder-assets{max-height:39vh!important}
+}
+
+/* The large district plan is deliberately expanded; the separate minimap keeps its original size. */
+.city-map-workspace{min-height:0!important;overflow:auto!important}
+.map-workspace-intro{display:flex;flex-direction:column;gap:4px;padding:8px 10px;border-left:3px solid #d9bd74;background:#ffffff08}
+.map-workspace-intro b{font-size:13px;color:#f4e4bd}
+.map-workspace-intro span{font-size:10px;line-height:1.45;color:#bdcbd1}
+.gta-map-panel .district-plan{padding:10px!important}
+.gta-map-panel .district-map-viewport{min-height:62vh!important;max-height:70vh!important;max-height:70dvh!important}
+.gta-map-panel .district-plan-svg.live-city-map{width:100%!important;height:auto!important;max-height:none!important;min-height:62vh}
+.gta-map-panel .live-map-district-labels text{paint-order:stroke;stroke:#26352d;stroke-width:3px;stroke-linejoin:round}
+@media(max-width:760px){
+  .gta-map-panel{max-height:98dvh!important;height:96dvh!important}
+  .gta-map-panel .district-map-viewport{min-height:64vh!important;max-height:72dvh!important}
+}
