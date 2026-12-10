@@ -2839,7 +2839,10 @@ export function createFreshWorld(host) {
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
-    await Promise.all(buildings.map(args=>addImportedModel(...args)));
+    // Mobile uses the dense procedural city as its base and streams a representative PBR subset.
+    // Avoid cloning dozens of large GLB façades onto constrained GPUs; desktop keeps every authored lot.
+    const activeBuildings=mobile?buildings.filter((_,index)=>index%4===0).slice(0,26):buildings;
+    await Promise.all(activeBuildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
@@ -2882,7 +2885,8 @@ export function createFreshWorld(host) {
         trees.push(['mint/palm-tree.glb',x+11.5,z+35,7.8,-Math.PI/2]);
       }
     }
-    await Promise.all(trees.map(args=>addImportedModel(...args)));
+    const activeTrees=mobile?trees.filter((_,index)=>index%3===0).slice(0,30):trees;
+    await Promise.all(activeTrees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const streetFurniture=[
@@ -2943,7 +2947,7 @@ export function createFreshWorld(host) {
       ['tevy/people/dog-walker-lod1.glb',-306,515,1.82,Math.PI/2],
       ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
     ];
-    const activePeople=people.slice(0,mobile?26:people.length);
+    const activePeople=mobile?people.filter((_,index)=>index%3===0).slice(0,10):people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -2976,7 +2980,8 @@ export function createFreshWorld(host) {
       ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
     ];
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    const activeVehicles=mobile?vehicles.filter((_,index)=>index<8||index>=18):vehicles;
+    await Promise.all(activeVehicles.map(args=>addImportedModel(...args)));
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
