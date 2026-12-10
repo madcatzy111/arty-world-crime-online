@@ -1095,6 +1095,35 @@ export function createFreshWorld(host) {
       }
       collided=true;
     }
+    // Dynamic vehicle bodies must block the on-foot character too. These bounds are
+    // tested live (rather than cached as fixed Rapier colliders) because traffic and
+    // spawned vehicles can move; this prevents walking through parked cars and bikes.
+    if(object===player){
+      const overlapsVehicle=(vehicle,fallbackRadius=1.55)=>{
+        if(!vehicle||vehicle===activeVehicle||!vehicle.visible)return false;
+        const dx=x-vehicle.position.x,dz=z-vehicle.position.z;
+        const bodyRadius=THREE.MathUtils.clamp(Number(vehicle.userData?.collisionRadius)||fallbackRadius,.72,3.2);
+        const minDistance=radius+bodyRadius;
+        if(dx*dx+dz*dz>=minDistance*minDistance)return false;
+        // Keep the previous safe position; if the character was already overlapping
+        // at spawn, resolve toward the nearest outside point instead of trapping it.
+        const px=previousX-vehicle.position.x,pz=previousZ-vehicle.position.z;
+        const previousDistance=Math.hypot(px,pz);
+        if(previousDistance>=minDistance){x=previousX;z=previousZ;}
+        else{
+          let nx=dx,nz=dz,length=Math.hypot(nx,nz);
+          if(length<.001){nx=px;nz=pz;length=Math.hypot(nx,nz);}
+          if(length<.001){nx=Math.sin(playerYaw);nz=Math.cos(playerYaw);length=1;}
+          x=vehicle.position.x+nx/length*minDistance;
+          z=vehicle.position.z+nz/length*minDistance;
+        }
+        return true;
+      };
+      for(const vehicle of driveableVehicles){if(overlapsVehicle(vehicle)) {collided=true;break;}}
+      if(!collided){
+        for(const entry of ambientTraffic){if(overlapsVehicle(entry?.car,1.62)){collided=true;break;}}
+      }
+    }
     object.position.x=x;object.position.z=z;
     return collided;
   }
@@ -2495,6 +2524,10 @@ export function createFreshWorld(host) {
           vehicleMeshBounds.union(bounds);vehicleMeshCount++;
           if(/wheel|tyre|tire/i.test(meshName)){wheelBounds.union(bounds);wheelCount++;}
         });
+        const footprintSize=vehicleMeshBounds.getSize(new THREE.Vector3());
+        // Approximate the full vehicle footprint with a conservative live collision radius.
+        // This is used only for on-foot blocking; driving keeps its existing vehicle collision logic.
+        model.userData.collisionRadius=THREE.MathUtils.clamp(Math.max(footprintSize.x,footprintSize.z)*.5,.72,3.2);
         const fittedPivotY=Number(model.position.y)||0;
         // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
         // otherwise shift the whole vehicle several metres above the road.
@@ -5303,8 +5336,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
     // Close third-person follow: keep the camera directly behind the current orbit heading.
-    const followDistance=activeVehicle?7.4:(landscapeFollow?2.05:2.25);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?1.78:1.92)+pitch*1.45,-Math.cos(yaw)*followDistance);
+    const followDistance=activeVehicle?7.4:(landscapeFollow?2.18:2.34);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?1.88:1.98)+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
