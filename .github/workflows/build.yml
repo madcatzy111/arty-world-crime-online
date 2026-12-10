@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
+    branches: [main, 'feature/**', 'work/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
     branches: [main, 'feature/e7da-reference-mainline-preview-20261211']
 
@@ -354,7 +354,7 @@ jobs:
       - name: Save human candidate geometry audit report in build artifact
         working-directory: source
         run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
-      - name: Validate Arty Bentley humanoid GLB rig and HD readiness
+      - name: Validate Arty Bentley uploaded mesh, 24-joint rig and seven native clips
         working-directory: source
         run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
       - name: Validate staged Sam hero UV and PBR texture readiness
