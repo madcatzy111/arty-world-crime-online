@@ -94,3 +94,21 @@ export function getFirearmLocomotionAction({ driving = false, covering = false, 
   if (aiming) return moving ? movingAction : idleAction;
   return null;
 }
+
+
+/** Resolve the authored ArtyBentley humanoid bones plus common Mixamo-style aliases. */
+export function resolveHeroBoneBindings(bones = []) {
+  const normalize = bone => String(bone?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  const entries = bones.map(bone => ({ bone, name: normalize(bone) }));
+  const pick = (...names) => entries.find(entry => names.some(name => entry.name.includes(name)))?.bone || null;
+  return {
+    rightHand: pick('righthand', 'handright', 'handr'),
+    leftHand: pick('lefthand', 'handleft', 'handl'),
+    rightUpperArm: pick('rightupperarm', 'upperarmright', 'upperarmr'),
+    rightForearm: pick('rightforearm', 'forearmright', 'lowerarmr'),
+    leftUpperArm: pick('leftupperarm', 'upperarmleft', 'upperarml'),
+    leftForearm: pick('leftforearm', 'forearmleft', 'lowerarml'),
+    rightUpperLeg: pick('rightupperleg', 'upperlegright', 'upperlegr', 'rightthigh'),
+    rightLowerLeg: pick('rightlowerleg', 'lowerlegright', 'lowerlegr', 'rightcalf')
+  };
+}
