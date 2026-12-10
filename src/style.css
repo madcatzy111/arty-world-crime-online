@@ -2792,3 +2792,69 @@ transform:rotate(-9deg);opacity:.96}
   .builder-panel .city-builder-transform button,
   .builder-panel .city-builder-toolbar button{min-height:40px!important}
 }
+
+
+/* City Editor is a separate, HUD-free editing mode. Keep the 3D canvas exposed
+   so placement, selection, road drawing and camera navigation receive pointer input. */
+.city-editor-open>.game-view{z-index:1!important;pointer-events:auto!important}
+.city-editor-open>:not(.game-view):not(.builder-panel){display:none!important}
+.city-editor-open>.builder-panel{
+  position:fixed!important;inset:0!important;z-index:130!important;
+  display:block!important;width:100vw!important;height:100dvh!important;
+  max-width:none!important;max-height:none!important;margin:0!important;
+  padding:0!important;overflow:hidden!important;border:0!important;
+  border-radius:0!important;background:transparent!important;
+  box-shadow:none!important;pointer-events:none!important;
+}
+.city-editor-open>.builder-panel>header{
+  position:absolute!important;top:max(6px,env(safe-area-inset-top))!important;
+  left:10px!important;right:10px!important;height:44px!important;min-height:44px!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  padding:5px 12px!important;border:1px solid #77c9e477!important;border-radius:12px!important;
+  background:rgba(7,18,29,.94)!important;color:#effbff!important;
+  backdrop-filter:blur(14px)!important;pointer-events:auto!important;
+}
+.city-editor-open>.builder-panel>header h2{font-size:15px!important;margin:0!important}
+.city-editor-open>.builder-panel>header small{font-size:8px!important;letter-spacing:1px!important}
+.city-editor-open>.builder-panel>.pause-profile-strip{display:none!important}
+.city-editor-open>.builder-panel>.pause-menu-tabs{
+  position:absolute!important;top:56px!important;left:10px!important;right:10px!important;
+  min-height:36px!important;max-height:40px!important;display:flex!important;
+  align-items:center!important;gap:6px!important;padding:3px 6px!important;
+  overflow-x:auto!important;white-space:nowrap!important;border:1px solid #78c7df55!important;
+  border-radius:10px!important;background:rgba(7,18,29,.88)!important;
+  backdrop-filter:blur(12px)!important;pointer-events:auto!important;
+}
+.city-editor-open>.builder-panel>.pause-menu-tabs button{
+  min-height:30px!important;flex:0 0 auto!important;padding:5px 11px!important;
+  font-size:10px!important;pointer-events:auto!important;
+}
+.city-editor-open>.builder-panel>.city-builder-workspace{
+  position:absolute!important;left:10px!important;top:104px!important;bottom:10px!important;
+  width:min(360px,40vw)!important;height:auto!important;max-height:none!important;
+  display:flex!important;flex-direction:column!important;gap:8px!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  padding:10px!important;border:1px solid #6dc5e477!important;border-radius:14px!important;
+  background:rgba(7,18,29,.91)!important;color:#edfaff!important;
+  box-shadow:0 12px 38px #0008!important;backdrop-filter:blur(15px)!important;
+  pointer-events:auto!important;overscroll-behavior:contain!important;
+}
+.city-editor-open .city-builder-toolbar{position:sticky!important;top:0!important;z-index:4!important}
+.city-editor-open .city-builder-assets{max-height:none!important;min-height:120px!important;overflow:auto!important}
+.city-editor-open .city-builder-categories{flex-wrap:nowrap!important;overflow-x:auto!important}
+.city-editor-open .city-builder-transform{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr))!important}
+.city-editor-open .city-builder-import{grid-column:1/-1!important}
+@media(max-width:760px){
+  .city-editor-open>.builder-panel>header{left:6px!important;right:6px!important;top:max(4px,env(safe-area-inset-top))!important;height:38px!important;min-height:38px!important;padding:4px 8px!important}
+  .city-editor-open>.builder-panel>header h2{font-size:12px!important}
+  .city-editor-open>.builder-panel>.pause-menu-tabs{top:46px!important;left:6px!important;right:6px!important;min-height:32px!important}
+  .city-editor-open>.builder-panel>.city-builder-workspace{
+    left:6px!important;top:84px!important;bottom:max(6px,env(safe-area-inset-bottom))!important;
+    width:min(310px,48vw)!important;padding:7px!important;gap:6px!important;
+  }
+  .city-editor-open .city-builder-assets{grid-template-columns:repeat(2,minmax(0,1fr))!important;max-height:none!important}
+}
+@media(max-width:480px){
+  .city-editor-open>.builder-panel>.city-builder-workspace{width:min(292px,62vw)!important}
+  .city-editor-open .city-builder-workspace>.info-card p{display:none!important}
+}
