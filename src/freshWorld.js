@@ -4312,8 +4312,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(file==='characters/ArtyBentley_V4_Rigged.glb'){
       let visibleHeroMeshes=0,hiddenDonorMeshes=0;
       avatar.traverse(node=>{
-        if(!node.isMesh)return;
-        const isArtyHeroMesh=node.name==='ArtyBentley_V4_SkinnedMesh';
+        // Only the uploaded Arty surface is allowed to render inside this avatar.
+        // Donor skeleton debug lines, point clouds, sprites and any legacy accessory
+        // geometry are hidden as well as donor body meshes.
+        const isRenderable=node.isMesh||node.isLine||node.isLineSegments||node.isPoints||node.isSprite;
+        if(!isRenderable)return;
+        const isArtyHeroMesh=node.isMesh&&node.name==='ArtyBentley_V4_SkinnedMesh';
         node.visible=isArtyHeroMesh;
         if(isArtyHeroMesh)visibleHeroMeshes++;else hiddenDonorMeshes++;
       });
@@ -4350,7 +4354,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    styleImportedModel(avatar,file);
+    if(file!=='characters/ArtyBentley_V4_Rigged.glb')styleImportedModel(avatar,file);
     if(file==='characters/ArtyBentley_V4_Rigged.glb'){
       // The uploaded Bentley GLB is the finished visual design. Do not recolor its
       // authored PBR materials or attach the retired procedural mint hair, cuffs,
