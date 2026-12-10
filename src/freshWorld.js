@@ -4306,6 +4306,24 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
     const avatar=fitModel(source,2.0);
+    // The generated Arty V4 GLB must render only its newly transferred hero mesh.
+    // Hide any donor/legacy body mesh that may be carried by a cached or malformed GLB;
+    // the donor contributes bones and clips, never a second visible polygon character.
+    if(file==='characters/ArtyBentley_V4_Rigged.glb'){
+      let visibleHeroMeshes=0,hiddenDonorMeshes=0;
+      avatar.traverse(node=>{
+        if(!node.isMesh)return;
+        const isArtyHeroMesh=node.name==='ArtyBentley_V4_SkinnedMesh';
+        node.visible=isArtyHeroMesh;
+        if(isArtyHeroMesh)visibleHeroMeshes++;else hiddenDonorMeshes++;
+      });
+      if(visibleHeroMeshes!==1){
+        console.error('[ArtyWorld] Expected exactly one visible Arty V4 hero mesh; refusing donor/legacy mesh substitutes.',{visibleHeroMeshes,hiddenDonorMeshes});
+        fallbackAvatarGroup.visible=false;
+        return false;
+      }
+      console.info('[ArtyWorld] Arty V4 mesh isolation:',{visibleHeroMeshes,hiddenDonorMeshes});
+    }
     // Preserve the source humanoid proportions; do not widen the torso/legs at import.
     avatar.scale.x*=0.98;avatar.scale.z*=0.98;avatar.updateMatrixWorld(true);
     // A real player character must contain a weighted SkinnedMesh and a usable
