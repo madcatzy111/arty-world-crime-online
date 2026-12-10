@@ -12,6 +12,7 @@ import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePrese
 import { intersectsVehicleBounds, intersectsVehicleAabb } from './vehicleCollision.js';
 import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffic.js';
 import { getTrafficSignalState } from './trafficRules.js';
+import { increaseWantedLevel, getPolicePursuitSpeed, isPoliceIntercepted } from './policeRules.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -1601,14 +1602,14 @@ function Game() {
       if(now<policeDispatchCooldown)return;
       policeDispatchCooldown=now+18000;
       policeBackupWave++;
-      const wantedLevel=Math.max(1,Math.min(5,Number(window.__artyWantedLevel)||1));
+      const wantedLevel=increaseWantedLevel(window.__artyWantedLevel,0)||1;
       window.__artyWantedLevel=wantedLevel;
       window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:wantedLevel,reason:'dispatch'}}));
       const offsets=[[-42,34],[38,-46]];
       offsets.forEach(([ox,oz],index)=>{
         const patrol=policeVehicle(player.position.x+ox,player.position.z+oz,Math.atan2(-ox,-oz));
         patrol.userData.redLight.emissiveIntensity=.2;patrol.userData.blueLight.emissiveIntensity=.2;
-        policeUnits.push({mesh:patrol,speed:(7.5+index*1.2)*(1+wantedLevel*.075),phase:index*.8,life:42,backup:policeBackupWave,intercepting:false});
+        policeUnits.push({mesh:patrol,speed:getPolicePursuitSpeed(7.5+index*1.2,wantedLevel),phase:index*.8,life:42,backup:policeBackupWave,intercepting:false});
         window.dispatchEvent(new CustomEvent('game-police-unit-dispatched',{detail:{unit:index+1,wave:policeBackupWave}}));
       });
       window.__artyPoliceDispatch={active:true,wave:policeBackupWave,wantedLevel,until:now+42000,backupAt:now+12000};
@@ -1679,7 +1680,7 @@ function Game() {
     const pedestrians=[];
     const reactToTrafficThreat=(entry,forceExit=false)=>{if(!entry||entry.hijacked||!entry.occupied)return;const now=performance.now();if(!forceExit&&entry.fleeUntil>now)return;if(!forceExit&&Math.random()<.62){entry.fleeUntil=now+6500;entry.speed=Math.max(entry.speed||0,10.5);const axis=entry.axis||'z',delta=axis==='x'?entry.mesh.position.x-player.position.x:entry.mesh.position.z-player.position.z;entry.direction=delta>=0?1:-1;entry.currentSpeed=entry.speed;entry.mesh.userData.hazardLights=true;return;}const driver=entry.mesh.userData.occupants?.find(npc=>npc.userData.isDriver);if(driver&&driver.parent===entry.mesh){scene.attach(driver);driver.visible=true;const away=new THREE.Vector3(driver.position.x-player.position.x,0,driver.position.z-player.position.z);if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();vehicleEscapers.push({mesh:driver,velocity:away.multiplyScalar(5.2),life:7});}entry.occupied=false;entry.fleeUntil=0;entry.speed=0;entry.currentSpeed=0;setVehicleDoorState(entry.mesh,true);entry.mesh.userData.doorCloseAt=now+1100;};
     // Gunshots / dispatches create a short-lived threat stimulus for nearby civilians.
-    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};window.__artyWantedLevel=Math.min(5,(Number(window.__artyWantedLevel)||0)+1);window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:window.__artyWantedLevel,reason:'gunfire'}}));dispatchPolice();const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
+    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};window.__artyWantedLevel=increaseWantedLevel(window.__artyWantedLevel,1);window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:window.__artyWantedLevel,reason:'gunfire'}}));dispatchPolice();const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
     const onCrowdDispatch=e=>{const z=e.detail?.zone;if(z)window.__artyNpcThreat={x:z.x,z:z.z,until:performance.now()+11000,kind:'police'};};
     window.addEventListener('game-player-fire',onCrowdGunshot);
     window.addEventListener('game-police-dispatch',onCrowdDispatch);
@@ -4060,7 +4061,7 @@ function Game() {
         mesh.rotation.y=THREE.MathUtils.damp(mesh.rotation.y,desiredYaw,2.8,dt);
         const interceptRadius=2.8+(unit.intercepting?1.2:0);
         const chaseSpeed=gap>interceptRadius?unit.speed:0;
-        unit.intercepting=gap<=interceptRadius;
+        unit.intercepting=isPoliceIntercepted(gap,interceptRadius);
         mesh.position.x+=Math.sin(mesh.rotation.y)*chaseSpeed*dt;
         mesh.position.z+=Math.cos(mesh.rotation.y)*chaseSpeed*dt;
         if(unit.intercepting&&!unit.reportedIntercept){
