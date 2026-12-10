@@ -2092,8 +2092,9 @@ function Game() {
       bounds=new THREE.Box3().setFromObject(imported);
       const center=bounds.getCenter(new THREE.Vector3());
       imported.position.set(-center.x,-bounds.min.y,-center.z);
+      const importedWheels=[];
       imported.traverse(node=>{
-        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
+        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;if(/wheel|tire|tyre/i.test(node.name||''))importedWheels.push(node);}
       });
       // Keep gameplay root, steering, traffic routing and hijack state; replace only its visual shell.
       car.children.forEach(child=>{child.visible=false;});
@@ -2118,6 +2119,7 @@ function Game() {
         car.userData.importedDoorAction=doorActions[0];
       }
       car.userData.spectralVehicleRoot=imported;
+      car.userData.importedCarWheels=importedWheels;
       car.userData.spectralVehicleActions=actions;
       car.userData.spectralVehicleAttached=true;
       modelMixers.push(mixer);
@@ -3744,6 +3746,7 @@ function Game() {
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
+          driveCar.userData.importedCarWheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
           player.position.set(driveCar.position.x,.06,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
