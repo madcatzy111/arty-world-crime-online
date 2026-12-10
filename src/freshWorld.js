@@ -1950,17 +1950,19 @@ export function createFreshWorld(host) {
   function attachNpcController(model,file,x,z,index){
     const clips=modelAnimations.get(file)||[];
     let mixer=clips.length?new THREE.AnimationMixer(model):null;
-    let walkAction=null,runAction=null,handsUpAction=null,idleAction=null;
+    let walkAction=null,runAction=null,handsUpAction=null,idleAction=null,enterVehicleAction=null;
     if(mixer){
       const findClip=pattern=>clips.find(v=>pattern.test(v.name));
       const walkClip=findClip(/walk|walking|locomotion|move/i);
       const runClip=findClip(/run|sprint|panic|flee/i);
       const handsClip=findClip(/hands.?up|surrender|give.?up|hands.?raised/i);
       const idleClip=findClip(/idle|stand|breath/i);
+      const enterClip=findClip(/enter.*(vehicle|car)|((vehicle|car).*enter)|get.?in/i);
       if(walkClip)walkAction=mixer.clipAction(walkClip);
       if(runClip)runAction=mixer.clipAction(runClip);
       if(handsClip)handsUpAction=mixer.clipAction(handsClip);
       if(idleClip)idleAction=mixer.clipAction(idleClip);
+      if(enterClip)enterVehicleAction=mixer.clipAction(enterClip);
       if(walkAction)walkAction.play();
       else {mixer.stopAllAction();mixer=null;}
     }
@@ -1975,8 +1977,8 @@ export function createFreshWorld(host) {
     });
     const sign=index%2?1:-1;
     npcControllers.push({
-      model,mixer,walkAction,runAction,handsUpAction,idleAction,activeAction:walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
-      aimed:false,panicTimer:0,fleeTarget:null,
+      model,mixer,walkAction,runAction,handsUpAction,idleAction,enterVehicleAction,activeAction:walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
+      aimed:false,panicTimer:0,fleeTarget:null,vehicleEscapeCar:null,vehicleEscapeState:'',vehicleEnterTimer:0,inVehicle:false,escapeDistance:0,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
       phase:index*1.7,speed:0.72+(index%4)*0.12,currentSpeed:0,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
@@ -4942,6 +4944,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
       }
       if(updateNpcRagdoll(npc,dt))continue;
+      if(npc.inVehicle&&npc.vehicleEscapeCar){
+        const car=npc.vehicleEscapeCar,heading=car.rotation.y,escapeSpeed=17;
+        car.position.x+=Math.sin(heading)*escapeSpeed*dt;car.position.z+=Math.cos(heading)*escapeSpeed*dt;npc.escapeDistance+=escapeSpeed*dt;
+        if(npc.escapeDistance>145){car.visible=false;car.userData.npcReservedBy=null;npc.inVehicle=false;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';npc.escapeDistance=0;}
+        continue;
+      }
+      if(npc.vehicleEscapeState==='entering'&&npc.vehicleEscapeCar){
+        npc.vehicleEnterTimer-=dt;
+        if(npc.mixer&&npc.enterVehicleAction&&npc.activeAction!==npc.enterVehicleAction){npc.activeAction?.fadeOut?.(.12);npc.enterVehicleAction.reset().fadeIn(.12).play();npc.activeAction=npc.enterVehicleAction;}
+        if(npc.vehicleEnterTimer<=0){npc.model.visible=false;npc.inVehicle=true;npc.vehicleEscapeState='driving';npc.escapeDistance=0;animateVehicleDoors(npc.vehicleEscapeCar,false,false);}
+        continue;
+      }
       const toNpc=npc.model.position.clone().add(new THREE.Vector3(0,1.05,0)).sub(camera.position);
       const alongAim=weaponAiming?toNpc.dot(npcAimRaycaster.ray.direction):-1;
       const lateralAim=weaponAiming&&alongAim>0?toNpc.clone().addScaledVector(npcAimRaycaster.ray.direction,-alongAim).length():Infinity;
@@ -4951,6 +4965,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         npc.panicTimer=Math.max(npc.panicTimer,4.5);
         const dx=npc.model.position.x-player.position.x,dz=npc.model.position.z-player.position.z,len=Math.max(.01,Math.hypot(dx,dz));
         npc.fleeTarget=new THREE.Vector3(npc.model.position.x+dx/len*28,0,npc.model.position.z+dz/len*28);
+        if(!npc.vehicleEscapeCar){
+          let escapeCar=null,escapeDistance=25;
+          for(const candidate of driveableVehicles){
+            if(!candidate?.visible||candidate===activeVehicle||candidate.userData?.npcReservedBy||!candidate.userData?.doorParts?.length)continue;
+            const d=Math.hypot(candidate.position.x-npc.model.position.x,candidate.position.z-npc.model.position.z);
+            if(d<escapeDistance){escapeCar=candidate;escapeDistance=d;}
+          }
+          if(escapeCar){npc.vehicleEscapeCar=escapeCar;npc.vehicleEscapeState='approach';escapeCar.userData.npcReservedBy=npc;const yaw=escapeCar.rotation.y;npc.fleeTarget=new THREE.Vector3(escapeCar.position.x+Math.cos(yaw)*2.05,0,escapeCar.position.z-Math.sin(yaw)*2.05);}
+        }
       }
       if(npc.aimed){npc.panicTimer=0;npc.fleeTarget=null;}
       else npc.panicTimer=Math.max(0,npc.panicTimer-dt);
@@ -4977,8 +5000,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const distance=Math.hypot(dx,dz);
       if(npc.aimed){npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,7,dt);if(npc.mixer&&npc.activeAction)npc.activeAction.timeScale=1;}
       else if(npc.panicTimer>0&&npc.fleeTarget){
-        npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,npc.speed*2.65,4.5,dt);
+        npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,npc.vehicleEscapeState==='approach'?npc.speed*1.7:npc.speed*2.65,4.5,dt);
         const step=Math.min(distance,npc.currentSpeed*dt);if(distance>.01){npc.model.position.x+=dx/distance*step;npc.model.position.z+=dz/distance*step;}
+        if(npc.vehicleEscapeState==='approach'&&distance<1.35&&npc.vehicleEscapeCar){animateVehicleDoors(npc.vehicleEscapeCar,true,false);npc.vehicleEscapeState='entering';npc.vehicleEnterTimer=.78;npc.currentSpeed=0;continue;}
         const desiredYaw=Math.atan2(dx,dz),yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));npc.model.rotation.y+=yawDelta*(1-Math.exp(-10*dt));npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase*1.45))*.035;
       }
       else if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer&&npc.walkAction)npc.walkAction.timeScale=0;}
