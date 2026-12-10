@@ -1294,6 +1294,7 @@ export function createFreshWorld(host) {
   const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?14:22,mobile?10:16);
   const treeTopGeometry=new THREE.SphereGeometry(1,mobile?16:24,mobile?12:18);
   const treeInstances={shadow:[],trunk:[],branch:[],leaf:[],top:[]};
+  const treeWindBatches=[];
   const treeDummy=new THREE.Object3D();
   function recordTreeInstance(bucket,x,y,z,rx,ry,rz,sx,sy,sz,color=null){
     treeDummy.position.set(x,y,z);treeDummy.rotation.set(rx,ry,rz);treeDummy.scale.set(sx,sy,sz);treeDummy.updateMatrix();
@@ -1327,6 +1328,7 @@ export function createFreshWorld(host) {
       batch.instanceMatrix.needsUpdate=true;
       if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
       batch.computeBoundingSphere();scene.add(batch);
+      if(name==='City tree foliage'||name==='City tree crowns')treeWindBatches.push({batch,baseMatrices:items.map(item=>item.matrix.clone())});
     };
     addBatch('City tree contact shadows',foliageShadowGeometry,foliageShadowMaterial,treeInstances.shadow);
     addBatch('City tree trunks',treeTrunkGeometry,treeBarkMat,treeInstances.trunk);
@@ -3566,7 +3568,7 @@ export function createFreshWorld(host) {
   if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
   grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
   // Lightweight wind animation: update instanced grass blades in small batches, not individual meshes.
-  let grassWindElapsed=0;const grassWindDummy=new THREE.Object3D();
+  let grassWindElapsed=0,treeWindElapsed=0;const grassWindDummy=new THREE.Object3D(),treeWindDummy=new THREE.Object3D(),treeWindPosition=new THREE.Vector3(),treeWindQuaternion=new THREE.Quaternion(),treeWindScale=new THREE.Vector3(),treeWindAxis=new THREE.Vector3(0,0,1),treeWindTilt=new THREE.Quaternion();
   const leafCount=mobile?(mobilePerformanceTier?12:20):64,leafGeometry=new THREE.PlaneGeometry(.18,.085);
   const leafMaterial=new THREE.MeshStandardMaterial({color:0x9a9d45,roughness:.88,side:THREE.DoubleSide,transparent:true,opacity:.94,depthWrite:false});
   const fallingLeaves=new THREE.InstancedMesh(leafGeometry,leafMaterial,leafCount);fallingLeaves.name='Wind-borne falling city leaves';fallingLeaves.frustumCulled=false;
@@ -4665,6 +4667,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         }
       }
       grassBladeMesh.instanceMatrix.needsUpdate=true;
+    }
+    treeWindElapsed+=dt;
+    if(treeWindElapsed>=.16){
+      treeWindElapsed=0;
+      for(const entry of treeWindBatches){
+        for(let i=0;i<entry.baseMatrices.length;i++){
+          entry.baseMatrices[i].decompose(treeWindPosition,treeWindQuaternion,treeWindScale);
+          const phase=treeWindPosition.x*.021+treeWindPosition.z*.017;
+          const sway=Math.sin(worldElapsed*1.05+phase)*.035;
+          treeWindTilt.setFromAxisAngle(treeWindAxis,sway);
+          treeWindDummy.position.copy(treeWindPosition);
+          treeWindDummy.position.x+=Math.sin(worldElapsed*.82+phase)*.075*treeWindScale.y;
+          treeWindDummy.position.z+=Math.cos(worldElapsed*.76+phase)*.06*treeWindScale.y;
+          treeWindDummy.quaternion.copy(treeWindQuaternion).multiply(treeWindTilt);
+          treeWindDummy.scale.copy(treeWindScale);treeWindDummy.updateMatrix();
+          entry.batch.setMatrixAt(i,treeWindDummy.matrix);
+        }
+        entry.batch.instanceMatrix.needsUpdate=true;
+      }
     }
     for(let i=0;i<leafStates.length;i++){
       const leaf=leafStates[i];leaf.y-=leaf.fall*dt;leaf.x+=leaf.drift*dt+Math.sin(worldElapsed*1.8+leaf.phase)*.12*dt;leaf.z+=Math.cos(worldElapsed*1.3+leaf.phase)*.08*dt;
