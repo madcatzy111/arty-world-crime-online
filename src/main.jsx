@@ -169,40 +169,41 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
+function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=null,className='district-minimap-svg',overview=false}){
   const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
-  const viewSize=420;
-  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
-  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewSize=540;
+  const viewX=overview?0:Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
+  const viewY=overview?0:Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewWidth=overview?1000:viewSize,viewHeight=overview?1200:viewSize;
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
-    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
+  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewWidth+' '+viewHeight} preserveAspectRatio={overview?'xMidYMid meet':'xMidYMid slice'} aria-hidden="true">
+    <rect x="0" y="0" width="1000" height="1200" fill="#252b30"/>
+    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#394147" stroke="#6c767d" strokeWidth="2"/>
     {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#1b3030" strokeWidth="11" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#d4d0bf" strokeWidth="6" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#f1eee2" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#10171c" strokeWidth="11" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#aeb5b9" strokeWidth="6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#d7dcdf" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
     </g>)}
     {vertical.map((v,i)=><g key={'mv'+i}>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#1b3030" strokeWidth="10" fill="none"/>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#d4d0bf" strokeWidth="5.5" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#10171c" strokeWidth="10" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#aeb5b9" strokeWidth="5.5" fill="none"/>
     </g>)}
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#493a25" strokeWidth="20" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#f0bd55" strokeWidth="14" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#fff0bb" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#1b3030" strokeWidth="24" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#161d22" strokeWidth="20" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#e0e3e4" strokeWidth="14" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#aeb6bd" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#10171c" strokeWidth="24" fill="none"/>
     <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#e9c36e" strokeWidth="15" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#123f54" strokeWidth="26" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#2795ad" strokeWidth="17" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#151e24" strokeWidth="26" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#858e94" strokeWidth="17" fill="none"/>
     {vertical.slice(0,-1).map((vx,i)=>horizontal.slice(0,-1).map((hz,j)=>{
       const nx=vertical[i+1],nz=horizontal[j+1],gx=nx-vx,gz=nz-hz,cx=(vx+nx)/2,cz=(hz+nz)/2;
       if(gx<24||gz<26||Math.abs(cz+245)<34||Math.abs(cz-735)<36||Math.abs(cz+78)<28||Math.abs(cx-(-980+160*((1250-cz)/1510)))<28)return null;
       const w=Math.min(14,gx*.54),h=Math.min(15,gz*.54);
-      const palette=['#263d35','#405447','#665b48','#4d6250','#75634d'];
+      const palette=['#434a50','#5c656b','#343b41','#697278','#4c555c'];
       const fill=palette[(i*3+j*7)%palette.length];
       return <g key={'mini-lot-'+i+'-'+j}>
         <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.5" fill={fill} stroke="#c4c5a9" strokeWidth="1.5"/>
@@ -210,12 +211,13 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='d
       </g>;
     }))}
     {pois.map(([px,pz,label],i)=>{
-      const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
+      const color=label==='H'?'#d8dce0':label==='7'?'#c5cbd0':label==='BC'?'#e6e9eb':label==='P'?'#b4bcc2':'#8e979d';
       return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
         <circle r="17" fill={color} stroke="#fff7dc" strokeWidth="4"/>
         <text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text>
       </g>;
     })}
+    {destination&&<g><path d={'M'+x(position.x)+' '+y(position.z)+' L'+x(destination.x)+' '+y(destination.z)} stroke="#11161c" strokeWidth="17" strokeLinecap="round" opacity=".76" fill="none"/><path d={'M'+x(position.x)+' '+y(position.z)+' L'+x(destination.x)+' '+y(destination.z)} stroke="#a36cff" strokeWidth="8" strokeLinecap="round" strokeDasharray="18 8" fill="none"/><circle cx={x(destination.x)} cy={y(destination.z)} r="18" fill="#a36cff" stroke="#f4f2fb" strokeWidth="4"/></g>}
     {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".2" stroke="#ff4b48" strokeWidth="7" strokeDasharray="16 10"/>}
     {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#e04a4a" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
     <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}>
@@ -253,10 +255,11 @@ function Game() {
   const [speed, setSpeed] = useState(false);
   const [driving, setDriving] = useState(false);
   const [panel, setPanel] = useState('');
+  const [nearbyActivity,setNearbyActivity]=useState(null);
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
+    const defaults={cash:5000,bankBalance:0,vehicleFuel:100,ownedVehicles:[],level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_V4_Rigged.glb',completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -266,6 +269,7 @@ function Game() {
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
   const [survival,setSurvival]=useState(()=>{try{return {...{hunger:100,thirst:100,energy:100,health:100},...JSON.parse(localStorage.getItem('arty-survival-state')||'{}')};}catch{return {hunger:100,thirst:100,energy:100,health:100};}});
+  const [armor,setArmor]=useState(0);
   const [vehicleIdentity,setVehicleIdentity]=useState('เดินเท้า');
   const [identityMask,setIdentityMask]=useState(0);
   const identityChangeRef=useRef({outfit:null,hat:null,vehicle:null,times:{}});
@@ -440,6 +444,53 @@ function Game() {
     return()=>{window.clearInterval(id);window.removeEventListener('game-survival-consume',onConsume);window.removeEventListener('game-player-damage',onDamage);window.removeEventListener('game-player-rest',onRest);};
   },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  useEffect(()=>{const onArmor=e=>setArmor(Math.max(0,Math.min(100,Number(e.detail?.value??e.detail?.armor)||0)));window.addEventListener('game-player-armor',onArmor);return()=>window.removeEventListener('game-player-armor',onArmor);},[]);
+  const useNearbyActivity=()=>{
+    if(!nearbyActivity)return;
+    window.dispatchEvent(new CustomEvent('game-rpg-use',{detail:nearbyActivity}));
+    const type=nearbyActivity.type;
+    if(type==='atm'){
+      const balance=Math.max(0,Number(profile.bankBalance)||0),cash=Math.max(0,Number(profile.cash)||0);
+      if(balance>=500){changeProfile({cash:cash+500,bankBalance:balance-500});setHint('ATM • ถอนเงินสด ฿500 สำเร็จ');}
+      else if(cash>=500){changeProfile({cash:cash-500,bankBalance:balance+500});setHint('ATM • ฝากเงินเข้าบัญชี ฿500 สำเร็จ');}
+      else setHint('ATM • เงินสดและยอดบัญชีไม่เพียงพอ');
+    }else if(type==='gas'){
+      if((profile.vehicleFuel??100)>=99){setHint('น้ำมันเต็มถังแล้ว');return;}
+      if(profile.cash<400){setHint('เงินไม่พอเติมน้ำมัน • ต้องใช้ ฿400');return;}
+      changeProfile({cash:profile.cash-400,vehicleFuel:100});setHint('เติมน้ำมันเต็มถังแล้ว • ฿400');
+      window.dispatchEvent(new CustomEvent('game-vehicle-refuel',{detail:{fuel:100}}));
+    }else if(type==='store'){
+      if(profile.cash<120){setHint('เงินไม่พอซื้ออาหารและน้ำดื่ม • ฿120');return;}
+      changeProfile({cash:profile.cash-120});
+      setBagItems(v=>{
+        const next=[...v];
+        for(const item of [{id:'food',name:'อาหารกล่อง',icon:'🍱',description:'ฟื้นฟูความหิวและพลังงาน',duration:'3 วินาที',quantity:2,kind:'food',amount:30},{id:'water',name:'น้ำดื่ม',icon:'🧴',description:'ลดความกระหายน้ำ',duration:'2 วินาที',quantity:2,kind:'drink',amount:35}]){
+          const i=next.findIndex(x=>x.id===item.id);if(i>=0)next[i]={...next[i],quantity:(next[i].quantity||0)+item.quantity};else next.push(item);
+        }return next;
+      });
+      setHint('ซื้ออาหารกล่อง 2 ชิ้นและน้ำดื่ม 2 ขวด • ฿120');
+    }else if(type==='dealer')setPanel('dealer');
+    else if(type==='gunshop'){setWeaponWheelOpen(true);setWeaponShopOpen(true);setInventoryPage(false);setHint('ร้านอาวุธ • เลือกซื้ออุปกรณ์จากรายการ');}
+    else if(type==='clothing')setPanel('wardrobe');
+    else if(type==='gym'){
+      changeProfile({fitness:Math.min(100,(Number(profile.fitness)||0)+1),endurance:Math.min(300,(Number(profile.endurance)||0)+1)});
+      setCombatSkills(v=>({...v,endurance:Math.min(300,(Number(v.endurance)||0)+1)}));
+      setSurvival(v=>({...v,energy:Math.max(0,v.energy-8)}));setStamina(100);staminaRef.current=100;setHint('ออกกำลังกายสำเร็จ • Fitness +1 • Endurance +1');
+    }else if(type==='phone')setHint('ตู้โทรศัพท์สาธารณะ • ระบบโทรเรียกบริการและรับภารกิจจะเชื่อมต่อในขั้นถัดไป');
+    else if(type==='home'){
+      window.dispatchEvent(new Event('game-player-rest'));
+      try{localStorage.setItem('arty-world-save-slot',JSON.stringify({profile,survival,position:playerMapPosition,savedAt:new Date().toISOString()}));}catch{}
+      setHint('พักผ่อนและบันทึกความคืบหน้าในเครื่องแล้ว');
+    }
+  };
+  useEffect(()=>{
+    const onNearby=e=>{const next=e.detail?.type?e.detail:null;setNearbyActivity(next);if(next)setHint('ใกล้ '+next.label+' • กด E เพื่อ '+next.actionLabel);};
+    window.addEventListener('game-rpg-nearby',onNearby);return()=>window.removeEventListener('game-rpg-nearby',onNearby);
+  },[]);
+  useEffect(()=>{
+    const onKey=e=>{if(e.code!=='KeyE'||e.repeat||driving||!nearbyActivity||panel)return;const tag=e.target?.tagName?.toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select')return;e.preventDefault();useNearbyActivity();};
+    window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
+  },[nearbyActivity,driving,panel,profile,bagItems,survival,playerMapPosition]);
   const roleplayXpAwardAt=useRef(0);
   useEffect(()=>{
     const award=e=>{
@@ -470,8 +521,8 @@ function Game() {
 
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
   const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
-  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color,characterAsset:''});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
-  const chooseCharacterAsset=asset=>{changeProfile({characterAsset:asset});window.dispatchEvent(new CustomEvent('game-profile-change',{detail:{...profile,characterAsset:asset}}));setNotice('เปลี่ยนโมเดลตัวละครแล้ว');};
+  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color,characterAsset:'characters/ArtyBentley_V4_Rigged.glb'});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนชุดโปรไฟล์แล้ว • คงโมเดล Arty V4'); };
+  const chooseCharacterAsset=()=>{const characterAsset='characters/ArtyBentley_V4_Rigged.glb';changeProfile({characterAsset});window.dispatchEvent(new CustomEvent('game-profile-change',{detail:{...profile,characterAsset}}));setNotice('ตัวละครหลักถูกกำหนดเป็น Arty V4 ที่คุณอัปโหลดแล้ว');};
   const chooseCharacterColor=(kind,color)=>{changeProfile({[kind]:color});window.dispatchEvent(new CustomEvent('game-change-character',{detail:{[kind]:color}}));setNotice('บันทึกการปรับแต่งตัวละครแล้ว');};
   const chooseAvatarPart=(key,value)=>{const avatarParts={...(profile.avatarParts||{}),[key]:value};changeProfile({avatarParts});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:avatarParts}));setNotice('ปรับแต่งตัวละครแล้ว');};
   const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
@@ -1731,8 +1782,7 @@ function Game() {
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
-    // Arty Bentley hero GLB: keep the existing procedural player visible until
-    // a real, skinned, validated player.glb has loaded successfully.
+    // Arty Bentley hero GLB: hide the old procedural/polygon placeholder and reveal only the uploaded Arty mesh after its transferred rig loads.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:true,backpack:true,hat:false,jacket:'black',shirt:'white',pants:'green',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
@@ -1824,7 +1874,6 @@ function Game() {
         if(bone){bone.attach(mesh);heroLookAttached.push(mesh);}
       });
     };
-    const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
     const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};if(d.down===false)return;
@@ -1840,13 +1889,14 @@ function Game() {
     window.addEventListener('game-fresh-action',onHeroGameplayAction);
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-player-fire',onHeroFire);
-    loadOptionalModel(modelAsset('assets/models/tevy/people/arty-hero-lod0.glb'),gltf=>{
+    player.children.forEach(child=>{child.visible=false;});
+    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
-      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('arty-hero-lod0.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
-      const model=prepareModel(gltf.scene,{height:1.84});
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; keeping placeholder meshes hidden');console.warn('[ArtyWorld] uploaded Arty V4 hero GLB is not rigged; no placeholder character will be shown.');return;}
+      const model=prepareModel(gltf.scene,{height:1.75});
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
-      heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      heroModel=model;player.add(heroModel);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
@@ -2440,13 +2490,21 @@ renderer.render(scene,camera);
       }
     };
     animate();
-    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setVehicleIdentity(e.detail?.vehicle||'รถไม่ทราบรุ่น');setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}else setVehicleIdentity('เดินเท้า');setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
   useEffect(()=>{const onRagdoll=()=>setAutoWalking(false);window.addEventListener('game-player-ragdoll',onRagdoll);return()=>window.removeEventListener('game-player-ragdoll',onRagdoll);},[]);
-  const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
+  const toggleVehicle=()=>nearbyActivity&&!driving?useNearbyActivity():window.dispatchEvent(new Event('game-toggle-vehicle'));
   const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
+  const dealerVehicles=[{kind:'sedan',icon:'🚗',label:'รถเก๋ง PBR',price:280000},{kind:'pickup',icon:'🛻',label:'รถกระบะ PBR',price:420000},{kind:'motorcycle',icon:'🏍️',label:'มอเตอร์ไซค์ PBR',price:85000},{kind:'taxi',icon:'🚕',label:'แท็กซี่ไทย',price:220000},{kind:'streetMotorcycle',icon:'🏍️',label:'มอเตอร์ไซค์สตรีท',price:95000},{kind:'bicycle',icon:'🚲',label:'จักรยาน',price:4500},{kind:'suv',icon:'🚙',label:'รถ SUV',price:360000}];
+  const buyDealerVehicle=kind=>{
+    const item=dealerVehicles.find(v=>v.kind===kind);if(!item)return;
+    const owned=Array.isArray(profile.ownedVehicles)&&profile.ownedVehicles.includes(kind);
+    if(!owned&&profile.cash<item.price){setHint('เงินไม่พอซื้อ'+item.label+' • ต้องใช้ ฿'+item.price.toLocaleString('th-TH'));return;}
+    if(!owned)changeProfile({cash:profile.cash-item.price,ownedVehicles:[...(profile.ownedVehicles||[]),kind],vehicleFuel:100});
+    spawnAdminVehicle(kind);setHint((owned?'เรียกรถที่เป็นเจ้าของแล้ว: ':'ซื้อและเรียกรถสำเร็จ: ')+item.label);
+  };
   const spawnAdminWeapon=id=>{if(!isGameAdmin)return;const def=weaponCatalog.find(w=>w.id===id);if(!def)return;const ammo=def.kind==='melee'?0:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1);window.dispatchEvent(new CustomEvent('game-admin-spawn-weapon',{detail:{weapon:id,ammo}}));setNotice('กำลังสร้าง '+def.name+' เป็นโมเดล 3D ด้านหน้าตัวละคร...');};
   useEffect(()=>{const onAdminWeapon=e=>setNotice(e.detail?.ok?'สร้างอาวุธ '+(weaponCatalog.find(w=>w.id===e.detail.weapon)?.name||e.detail.weapon)+' สำเร็จ • เดินไปกด PICK UP เพื่อเก็บ':(e.detail?.message||'สร้างอาวุธไม่สำเร็จ'));window.addEventListener('game-admin-weapon-spawned',onAdminWeapon);return()=>window.removeEventListener('game-admin-weapon-spawned',onAdminWeapon);},[]);
   useEffect(()=>{const onSpawn=e=>setNotice(e.detail?.ok?'เสกรถ '+e.detail.label+' สำเร็จแล้ว':(e.detail?.message||'เสกรถไม่สำเร็จ'));const onInteraction=e=>{if(e.detail?.message)setHint(e.detail.message);};window.addEventListener('game-vehicle-spawned',onSpawn);window.addEventListener('game-vehicle-interaction',onInteraction);return()=>{window.removeEventListener('game-vehicle-spawned',onSpawn);window.removeEventListener('game-vehicle-interaction',onInteraction);};},[]);
@@ -2494,17 +2552,16 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
-    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(12px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(12px, env(safe-area-inset-bottom))",width:"clamp(190px, 24vw, 285px)",height:"clamp(132px, 19vh, 178px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
-    <div className="minimap-steering-controls">{driving&&<><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀</button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶</button></>}</div>
+    <div className="gta-player-bars" aria-label="สุขภาพและเกราะ"><div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div><div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:armor+'%'}}/></i></div></div>
+    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(10px, calc(env(safe-area-inset-bottom) + 10px))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
+    
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
-      {cashHudVisible&&selectedWeapon!=='unarmed'&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
-      {selectedWeapon!=='unarmed'&&<button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
-        <WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>
-        <small>{activeWeapon.name}</small>
-      </button>}
-      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
-      {wantedState.level>0&&<div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small><small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small></div>}
+      {cashHudVisible&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
+      {(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></div>}
+      <div className="gta-status-icons" aria-label="สถานะตัวละคร"><span title="เกราะ">⬡</span><span title="กระเป๋า">▤</span><span title="เสื้อผ้า">♧</span><span title="ตัวละคร">♙</span><span title="อาวุธ">⌑</span></div>
+      {selectedWeapon!=='unarmed'&&<div className="weapon-current-label" aria-label={'อาวุธที่ถือ '+activeWeapon.name}><div className="weapon-current-copy"><b>{activeWeapon.name}</b></div><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></div>}
+      {[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].some(x=>Number(x.value)<30)&&<div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>Number(x.value)<30).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>}
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
     </div>
     <div className="mobile-controls gta-controls">
@@ -2521,7 +2578,7 @@ renderer.render(scene,camera);
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
-          <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
+          <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>{nearbyActivity&&!driving?nearbyActivity.actionLabel:'ENTER'}</small></button>
 
           <button className="action-btn gta-action-weapon-select" aria-label="เลือกอาวุธ" title="เลือกอาวุธ" onClick={()=>{setInventoryPage(false);setWeaponShopOpen(false);setTrainingOpen(false);setWeaponWheelOpen(true);}}><span>⚔</span><small>WEAPON</small></button>
           <button className="action-btn gta-action-bag" aria-label="เปิดกระเป๋าสัมภาระ" title="กระเป๋าสัมภาระ" onClick={()=>{setWeaponShopOpen(false);setTrainingOpen(false);setInventoryPage(true);setWeaponWheelOpen(true);}}><span>🎒</span><small>BAG</small></button>
@@ -2536,7 +2593,7 @@ renderer.render(scene,camera);
       :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''}`}>
-      <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ','admin-weapons':'เสกอาวุธแอดมิน','admin-weapons':'เสกอาวุธแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ','admin-weapons':'เสกอาวุธแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
       <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
         <button className={panel==='map'?'active':''} onClick={()=>setPanel('map')}>MAP</button>
@@ -2582,10 +2639,11 @@ renderer.render(scene,camera);
       {panel==='graphics' && <div className="panel-content graphics-settings"><div className="info-card"><b>🎮 กราฟิกแบบปรับตามกำลังเครื่อง</b><p>อุปกรณ์: RAM โดยประมาณ {navigator.deviceMemory||'ไม่เปิดเผย'} GB • การตั้งค่า Auto จะเลือกคุณภาพตามข้อมูลที่เบราว์เซอร์รายงาน ซึ่งอาจไม่ตรงกับ RAM จริง</p></div><div className="panel-grid">{[['auto','⚙️','อัตโนมัติ'],['low','📱','Low • ประหยัดพลังงาน'],['balanced','🏙️','Balanced • ภาพคมชัด'],['high','✨','Ultra • Upscale ภาพสูงสุด']].map(([mode,icon,label])=><button key={mode} className={graphicsMode===mode?'selected':''} onClick={()=>setGraphicsMode(mode)}><b>{icon}</b>{label}{graphicsMode===mode?' ✓':''}</button>)}</div><div className="info-card"><b>ระบบ Adaptive Quality</b><p>ปรับความละเอียดเรนเดอร์แบบ High-DPI, Anti-aliasing, เงาความละเอียดสูง, HDRI และการกรองพื้นผิว PBR ตามกำลัง GPU • มือถือสเปกเริ่มต้นจะลดรายละเอียดบางส่วนอัตโนมัติเพื่อป้องกันเกมค้าง</p><small>โหมดปัจจุบัน: {graphicsMode==='auto'?'Auto':graphicsMode.toUpperCase()}</small></div></div>}
       {panel==='main' && <div className="panel-grid">{[['missions','📋','ภารกิจ'],['jobs','💼','อาชีพ'],['wallet','💰','กระเป๋าเงิน'],['home','🏠','บ้าน'],['wardrobe','👕','แต่งตัว'],['online','🌐','ออนไลน์'],['builder','🏗️','สร้างเมือง'],['admin-vehicles','🚘','เสกรถ']].map(([id,ico,label])=><button key={id} onClick={()=>setPanel(id)}><b>{ico}</b>{label}</button>)}{isGameAdmin&&<><button onClick={()=>setPanel('time')}><b>🕒</b>ควบคุมเวลาแอดมิน</button><button onClick={()=>setPanel('admin-weapons')}><b>🔫</b>เสกอาวุธแอดมิน</button></>}<button onClick={()=>{const next=!rainMode;setRainMode(next);window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{rain:next}}));setNotice(next?'เริ่มมีฝนตกในเมืองแล้ว':'ฝนหยุดตกแล้ว');}}><b>🌦️</b>{rainMode?'หยุดฝน':'เริ่มฝนตก'}</button></div>}
       {panel==='admin-vehicles'&&<div className="panel-content"><div className="info-card"><b>🚘 VEHICLE SPAWNER</b><p>เลือกรถหรือมอเตอร์ไซค์จากโมเดล 3D จริง เพื่อสร้างใกล้ตำแหน่งตัวละคร แล้วกด E เพื่อขึ้นขับได้</p></div><div className="admin-vehicle-grid">{[['sedan','🚗','รถเก๋ง PBR'],['pickup','🛻','รถกระบะ PBR'],['police','🚓','รถตำรวจ PBR'],['motorcycle','🏍️','มอเตอร์ไซค์ PBR'],['taxi','🚕','แท็กซี่'],['suv','🚙','รถ SUV'],['delivery','🚐','รถส่งของ'],['kenneySedan','🚘','รถเก๋งสำรอง'],['kenneyPolice','🚔','รถตำรวจสำรอง']].map(([kind,icon,label])=><button key={kind} onClick={()=>spawnAdminVehicle(kind)}><b>{icon}</b><span>{label}</span></button>)}</div><small>โมเดล Mint PBR และโมเดล CC0 Kenney ที่บันเดิลอยู่ในเกม</small></div>}
+      {panel==='dealer'&&<div className="panel-content"><div className="info-card"><b>🚘 BANG PHLI MOTOR SHOWROOM</b><p>ซื้อรถเป็นเจ้าของแล้วเรียกมาส่งใกล้ตำแหน่งตัวละคร • รถที่ซื้อจะบันทึกในโปรไฟล์เครื่องนี้</p><strong>เงินสด ฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div><div className="admin-vehicle-grid">{dealerVehicles.map(v=>{const owned=(profile.ownedVehicles||[]).includes(v.kind);return <button key={v.kind} className={owned?'selected':''} onClick={()=>buyDealerVehicle(v.kind)}><b>{v.icon}</b><span>{v.label}</span><small>{owned?'เป็นเจ้าของแล้ว • เรียกรถ':('฿'+v.price.toLocaleString('th-TH'))}</small></button>;})}</div><small>รถตำรวจและรถบริการพิเศษยังไม่อยู่ในรายการซื้อของพลเมือง</small></div>}
       {panel==='admin-weapons'&&isGameAdmin&&<div className="panel-content"><div className="info-card"><b>🔫 ADMIN WEAPON SPAWNER</b><p>สร้างอาวุธเป็นโมเดล 3D จริงไว้ด้านหน้าตัวละคร แล้วเดินไปกด PICK UP เพื่อเก็บเข้าช่องอาวุธ</p><small>เฉพาะบัญชีที่มี role admin • โมเดลจะใช้ GLB จากคลังอาวุธในเกม</small></div><div className="admin-weapon-grid">{weaponCatalog.filter(w=>w.id!=='unarmed').map(w=><button key={w.id} onClick={()=>spawnAdminWeapon(w.id)}><span className="admin-weapon-preview"><WeaponGlyph type={w.icon} weaponId={w.id}/></span><b>{w.name}</b><small>{w.kind==='melee'?'MELEE':w.kind==='throwable'?'THROWABLE':w.kind.toUpperCase()}</small></button>)}</div></div>}
       {panel==='missions' && <div className="panel-content"><div className="info-card"><b>📦 ส่งพัสดุไปโรงพยาบาลสยามเบย์</b><p>เดินทางไปยัง Siam Bay General Hospital (สัญลักษณ์สีทอง) รับ ฿750 + 100 XP เมื่อเข้าใกล้จุดส่งของ</p><button disabled={!!activeMission} onClick={()=>startMission('ส่งพัสดุไปโรงพยาบาลสยามเบย์',-520,630)}>{activeMission?'กำลังทำภารกิจ':'รับภารกิจ'}</button></div><div className="info-card"><b>🚕 รับ–ส่งผู้โดยสารที่ Grand Siam Mall</b><p>ขับรถไปยังลานหน้า Grand Siam Mall แล้วรับรางวัลเมื่อถึงพื้นที่</p><button disabled={!!activeMission} onClick={()=>startMission('รับ–ส่งผู้โดยสารที่ Grand Siam Mall',420,-330)}>รับภารกิจ</button></div>{activeMission&&<div className="active-task"><b>กำลังทำ: {activeMission}</b><p>เดินทางไปยังวงแหวนสีทองเพื่อจบภารกิจโดยอัตโนมัติ</p></div>}<small>สำเร็จแล้ว {profile.completed} ภารกิจ</small></div>}
       {panel==='jobs' && <div className="panel-grid">{[['🚓','ตำรวจ'],['🚕','คนขับแท็กซี่'],['🛵','ส่งอาหาร'],['🔧','ช่างซ่อมรถ'],['📦','พนักงานส่งพัสดุ'],['🧑‍🍳','พ่อค้าแม่ค้า']].map(([ico,name])=><button key={name} className={profile.job===name?'selected':''} onClick={()=>chooseJob(name)}><b>{ico}</b>{name}{profile.job===name?' ✓':''}</button>)}</div>}
-      {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>ยอดเงินในเกม</small><strong>฿ {profile.cash.toLocaleString('th-TH')}</strong><span>ระดับ {profile.level} • {profile.xp} XP</span></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
+      {panel==='wallet' && <div className="panel-content"><div className="money-card"><small>เงินสด</small><strong>฿ {Number(profile.cash||0).toLocaleString('th-TH')}</strong><span>เงินฝากธนาคาร ฿{Number(profile.bankBalance||0).toLocaleString('th-TH')}</span><span>ระดับ {profile.level} • {profile.xp} XP</span></div><div className="info-card"><b>⛽ เชื้อเพลิงยานพาหนะ</b><p>{Math.round(profile.vehicleFuel??100)}% • เติมน้ำมันได้ที่สถานีบริการในเมือง</p></div><p>เงินและความคืบหน้าบันทึกไว้ในอุปกรณ์นี้</p><small>ระบบชำระเงินจริงและการซื้อขายระหว่างผู้เล่นยังไม่เปิดใช้งาน</small></div>}
       {panel==='home' && <div className="panel-grid">{[['🏠','อพาร์ตเมนต์เมืองสยามเบย์',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
       {panel==='wardrobe' && <div className="panel-content"><b>ชุดตัวละคร</b><div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70],['🧢','ชุดนักกีฬา',0x2f805e],['🦺','ชุดกู้ภัย',0xc44b32]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div><b>หมวก / อุปกรณ์พรางตัว</b><div className="panel-grid hat-choice-grid">{[['none','ไม่สวมหมวก','○'],['cap','หมวกแก๊ป','🧢'],['helmet','หมวกกันน็อก','⛑️'],['beanie','หมวกไหมพรม','🧶']].map(([id,label,ico])=><button key={id} className={(profile.avatarParts?.hat||'none')===id?'selected':''} onClick={()=>{const avatarParts={...(profile.avatarParts||{}),hat:id};changeProfile({avatarParts});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:avatarParts}));setNotice('เปลี่ยน '+label+' แล้ว');}}><b>{ico}</b>{label}</button>)}</div><small>การเปลี่ยนชุด หมวก และรถ จะช่วยลดโอกาสที่ตำรวจจดจำตัวตนระหว่างการหลบหนี</small><b>โมเดลตัวละคร 3D จริง (CC0)</b><div className="panel-grid character-model-grid">{[['casual-walker','🧍','พลเมือง'],['hiker','🥾','นักเดินทาง'],['road-worker','🦺','เจ้าหน้าที่'],['dog-walker','🐕','สตรีท'],['cyclist','🚴','นักกีฬา'],['pit-crew','🧰','ช่างทีมแข่ง']].map(([id,icon,label])=><button key={id} className={(profile.characterAsset||'tevy/people/casual-walker-lod0.glb')===`tevy/people/${id}-lod0.glb`?'selected':''} onClick={()=>chooseCharacterAsset(`tevy/people/${id}-lod0.glb`)}><b>{icon}</b>{label}</button>)}</div><small>เลือกโมเดล rigged ที่มีโครงกระดูกและแอนิเมชันจริง • ปรับสีผิว สีผม และชุดได้ด้านล่าง</small><b>โทนสีผิว</b><div className="color-swatches">{[[0xc98f6d,'ธรรมชาติ'],[0x8d5b43,'แทน'],[0xe0b18d,'สว่าง'],[0x684331,'เข้ม']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('skinColor',c)}/>)}</div><b>สีผม</b><div className="color-swatches">{[[0x211b19,'ดำ'],[0x68452c,'น้ำตาล'],[0xb58a45,'ทอง'],[0x8a3545,'แดงไวน์'],[0x293d65,'น้ำเงิน']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('hairColor',c)}/>)}</div><b>ทรงผมและใบหน้า</b><div className="panel-grid"><button className={(profile.avatarParts?.hair||'mint-swept')==='mint-swept'?'selected':''} onClick={()=>chooseAvatarPart('hair','mint-swept')}>💠 ผมปัดเป๋สีฟ้ามิ้นต์</button><button className={profile.avatarParts?.hair==='black'?'selected':''} onClick={()=>chooseAvatarPart('hair','black')}>ผมสีดำ</button><button className={profile.avatarParts?.hair==='none'?'selected':''} onClick={()=>chooseAvatarPart('hair','none')}>ไม่ใส่ทรงผมเสริม</button><button className={profile.avatarParts?.beard!==false?'selected':''} onClick={()=>chooseAvatarPart('beard',!(profile.avatarParts?.beard!==false))}>หนวดเครา</button><button className={profile.avatarParts?.hat?'selected':''} onClick={()=>chooseAvatarPart('hat',!profile.avatarParts?.hat)}>🧢 หมวก</button></div><b>เสื้อผ้าและอุปกรณ์สวมใส่</b><div className="panel-grid"><button className={(profile.avatarParts?.jacket||'black')==='black'?'selected':''} onClick={()=>chooseAvatarPart('jacket','black')}>🧥 แจ็คเก็ตดำ</button><button className={profile.avatarParts?.jacket==='navy'?'selected':''} onClick={()=>chooseAvatarPart('jacket','navy')}>แจ็คเก็ตกรมท่า</button><button className={profile.avatarParts?.shirt==='black'?'selected':''} onClick={()=>chooseAvatarPart('shirt',profile.avatarParts?.shirt==='black'?'white':'black')}>เสื้อยืดขาว/ดำ</button><button className={profile.avatarParts?.pants==='denim'?'selected':''} onClick={()=>chooseAvatarPart('pants',profile.avatarParts?.pants==='denim'?'green':'denim')}>กางเกงเขียว/ยีนส์</button><button className={profile.avatarParts?.shoes==='black'?'selected':''} onClick={()=>chooseAvatarPart('shoes',profile.avatarParts?.shoes==='black'?'white':'black')}>รองเท้าขาว/ดำ</button><button className={profile.avatarParts?.backpack!==false?'selected':''} onClick={()=>chooseAvatarPart('backpack',!(profile.avatarParts?.backpack!==false))}>🎒 กระเป๋าเป้</button><button className={profile.avatarParts?.watch!==false?'selected':''} onClick={()=>chooseAvatarPart('watch',!(profile.avatarParts?.watch!==false))}>⌚ นาฬิกา</button><button className={profile.avatarParts?.chain!==false?'selected':''} onClick={()=>chooseAvatarPart('chain',!(profile.avatarParts?.chain!==false))}>สร้อยเลส</button><button className={profile.avatarParts?.ring!==false?'selected':''} onClick={()=>chooseAvatarPart('ring',!(profile.avatarParts?.ring!==false))}>💍 แหวน</button><button className={profile.avatarParts?.tattoo!==false?'selected':''} onClick={()=>chooseAvatarPart('tattoo',!(profile.avatarParts?.tattoo!==false))}>รอยสัก Old School</button></div><div className="free-color-customizers"><label>สีผมอิสระ<input aria-label="เลือกสีผม" type="color" value={'#'+Number(profile.hairColor??0x211b19).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('hairColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีเสื้อผ้าอิสระ<input aria-label="เลือกสีเสื้อผ้า" type="color" value={'#'+Number(profile.outfitColor??0x315f78).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('outfitColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีผิวอิสระ<input aria-label="เลือกสีผิว" type="color" value={'#'+Number(profile.skinColor??0xc98f6d).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('skinColor',parseInt(e.target.value.slice(1),16))}/></label></div></div>}
       {panel==='builder' && <div className="panel-content builder-content">

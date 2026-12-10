@@ -4,14 +4,14 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/ArtyBentley_Hero_Complete_Animations.glb",
-      "runtimeId": "arty-bentley-custom-hero-complete-animations",
+      "path": "/assets/models/characters/ArtyBentley_V4_Rigged.glb",
+      "runtimeId": "arty-bentley-v4-original-mesh-skinned",
       "format": "glTF 2.0 binary",
-      "status": "Authored Arty Bentley hero GLB selected for the playable character; verified weighted SkinnedMesh with 24 joints and 7 native clips",
-      "targetHeightMeters": 1.84,
-      "appearance": "Mint swept hair, black jacket, white shirt, pants, shoes, skin, eyes and gold accessory material groups are authored in the GLB; runtime PBR enhancement preserves the model materials",
-      "source": "Bundled ArtyBentley_Hero_Complete_Animations.glb",
-      "required": "SkinnedMesh with 24-joint humanoid skeleton, skinIndex/skinWeight and native locomotion clips; runtime validates weighted skeleton",
+      "status": "Generated from the uploaded 4,188-vertex Arty character mesh. The legacy model contributes only its 24-joint skeleton and seven animation clips; legacy render meshes are stripped from the generated asset.",
+      "targetHeightMeters": 1.75,
+      "appearance": "The uploaded Arty mesh and its embedded base-color texture are the sole visible character geometry. Legacy mannequin mesh, hair, beard and accessory meshes are not used or layered on top. Runtime fits the visible hero to 1.75 m.",
+      "source": "Original mesh: public/assets/models/ArtyBentley_Hero_Complete_Animations.glb; skeleton and animations: public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb.",
+      "required": "GLB 2.0 with weighted SkinnedMesh, JOINTS_0/WEIGHTS_0, 24-joint skin and the 7 native Arty clips.",
       "animations": [
         "Arty_Idle",
         "Arty_Walk",
@@ -21,7 +21,7 @@
         "Arty_Aim",
         "Arty_Ride"
       ],
-      "validation": "Verified GLB metadata: one mesh, one 24-joint skin, 7 authored animation clips, 10 named material groups; runtime rejects files without weighted SkinnedMesh"
+      "validation": "CI requires exactly one visible mesh named ArtyBentley_V4_OriginalMesh, weighted skin attributes, the 24-joint rig and all seven native Arty clips."
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
@@ -112,6 +112,24 @@
       "license": "CC0-1.0",
       "targetHeightMeters": 9,
       "triangles": 19100
+    },
+    "streetMotorcycle": {
+      "path": "/assets/models/mint/blue-street-motorbike.glb",
+      "format": "glTF 2.0 binary",
+      "source": "https://mint.gg/free-3d-models/blue-street-motorbike",
+      "license": "CC0-1.0",
+      "triangles": 19336,
+      "targetLengthMeters": 1.91,
+      "description": "Realistic street motorbike with embedded PBR textures; custom Thai livery added at runtime."
+    },
+    "bicycle": {
+      "path": "/assets/models/mint/city-bicycle.glb",
+      "format": "glTF 2.0 binary",
+      "source": "https://mint.gg/free-3d-models/city-commuter-bicycle",
+      "license": "CC0-1.0",
+      "triangles": 19042,
+      "targetLengthMeters": 1.9,
+      "description": "Realistic city commuter bicycle with embedded textures; rideable with reduced urban speed."
     }
   },
   "mobileProfiles": {
@@ -139,7 +157,7 @@
     "embeddedTextures": true,
     "preferPbr": true,
     "noCommercialGameRips": true,
-    "heroCharacter": "The current rigged CC0 base is a temporary playable hero. Replace it with a custom licensed Arty Bentley GLB only after full skeleton, animation, mobile-memory and in-game tests."
+    "heroCharacter": "Use characters/ArtyBentley_V4_Rigged.glb. The uploaded Arty mesh is the sole visible geometry; the legacy source contributes only its skeleton and animation clips."
   },
   "realisticCitySet": {
     "runtimeFolder": "/assets/models/mint/",
@@ -218,6 +236,18 @@
           "file": "mint/motorcycle.glb",
           "role": "motorcycle",
           "targetLengthMeters": 2.25,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/blue-street-motorbike.glb",
+          "role": "additional Thai-style street motorcycle",
+          "targetLengthMeters": 1.91,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/city-bicycle.glb",
+          "role": "rideable city bicycle",
+          "targetLengthMeters": 1.9,
           "license": "CC0-1.0"
         }
       ],

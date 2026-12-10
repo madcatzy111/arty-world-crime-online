@@ -213,6 +213,8 @@ jobs:
           # Additional Thai street traffic and market props from the CC0 asset register.
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
+          download_mint "blue-street-motorbike" "https://cdn.mint.gg/owned-artifacts/3e7e6206c66300fda648a0570a411fcea5dd0d38b7c32edf48e53ae11aaf799e" 10000
+          download_mint "city-bicycle" "https://cdn.mint.gg/owned-artifacts/07ae96f706e052055aad955d94ed1736f1d40ac76c1e047b294734c052feb5d0" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
       - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
         run: |
@@ -248,10 +250,7 @@ jobs:
                   raise SystemExit(f"Character must be rigged and animated: {path}")
               print(f"{path.name}: {len(doc['skins'])} skin(s), {len(doc['animations'])} animation(s)")
           PY
-          # Give the styled player rig a stable, game-specific asset path.
-          # The runtime adds the mint hairstyle, jacket seams, backpack, tattoos and jewelry to this skinned GLB.
-          cp "$root/casual-walker-lod0.glb" "$root/arty-hero-lod0.glb"
-          test -s "$root/arty-hero-lod0.glb"
+          # Tevy models remain NPC assets; the playable hero is built from the uploaded Arty mesh and the separate legacy rig.
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Tevy CC0 humanoid characters
           https://tevy.dev/models/casual-walker
@@ -291,7 +290,7 @@ jobs:
               return names
 
           sam=read_gltf("source/public/assets/models/innerscene/sam-locomotion.glb")
-          tevy=read_gltf("source/public/assets/models/tevy/people/arty-hero-lod0.glb")
+          tevy=read_gltf("source/public/assets/models/tevy/people/casual-walker-lod0.glb")
           sam_names=skin_bones(sam); tevy_names=skin_bones(tevy)
           tevy_norm={normalize(n):n for n in tevy_names}
           common=sorted(set(normalize(n) for n in sam_names)&set(tevy_norm))
@@ -345,6 +344,9 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Generate Arty V4 skinned mesh from uploaded static GLB and preserve native rig animations
+        working-directory: source
+        run: node scripts/rig-arty-v4-mesh.mjs
       - name: Build
         working-directory: source
         run: npm run build
@@ -353,10 +355,7 @@ jobs:
         run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
-        run: node scripts/validate-arty-avatar.mjs
-      - name: Validate staged Sam hero UV and PBR texture readiness
-        working-directory: source
-        run: node scripts/validate-arty-hero-hd.mjs
+        run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
       - name: Verify bundled 3D model files
         working-directory: source
         run: |
@@ -375,7 +374,7 @@ jobs:
             test -s "dist/assets/models/tevy/people/$slug-lod0.glb"
             test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
           done
-          test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
+          test -s dist/assets/models/characters/ArtyBentley_V4_Rigged.glb
           test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
@@ -385,6 +384,8 @@ jobs:
           test -s dist/assets/models/mint/palm-tree.glb
           test -s dist/assets/models/mint/pickup.glb
           test -s dist/assets/models/mint/motorcycle.glb
+          test -s dist/assets/models/mint/blue-street-motorbike.glb
+          test -s dist/assets/models/mint/city-bicycle.glb
           test -s dist/assets/models/mint/police-car.glb
           test -s dist/assets/models/quaternius/building-large.glb
           test -s dist/assets/models/quaternius/bush-1.glb
@@ -421,7 +422,7 @@ jobs:
           test -s dist/assets/models/kenney/nature/k-nature-tree-palm.glb
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
-          test "$(wc -l < /tmp/mint-models.txt)" -eq 10
+          test "$(wc -l < /tmp/mint-models.txt)" -eq 12
           echo "Bundled Tevy humanoid character count:"
           find dist/assets/models/tevy/people -type f -name '*.glb' | wc -l
           echo "Bundled model count:"
@@ -433,6 +434,19 @@ jobs:
         with:
           name: arty-world-crime-online-web
           path: source/dist
+      - name: Deploy isolated Cloudflare preview
+        if: github.event_name == 'pull_request'
+        working-directory: source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::warning::Cloudflare preview not deployed. Add the repository Actions secret CLOUDFLARE_API_TOKEN to enable safe PR previews."
+            echo "Cloudflare preview skipped: repository secret CLOUDFLARE_API_TOKEN is not configured." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch="preview-pr-${{ github.event.pull_request.number }}"
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3

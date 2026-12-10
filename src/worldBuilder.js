@@ -35,6 +35,12 @@ const CATALOG = {
   pool:{label:'สระว่ายน้ำ',w:22,d:12,h:1,kind:'water'},
   canal:{label:'คลอง/แหล่งน้ำ',w:40,d:16,h:.2,kind:'water'},
   streetlight:{label:'เสาไฟถนน',w:1,d:1,h:8,kind:'light'},
+  trafficSign:{label:'ป้ายจราจร',w:1.1,d:.35,h:3.2,kind:'street'},
+  directionSign:{label:'ป้ายบอกทาง',w:2.8,d:.5,h:4.2,kind:'street'},
+  trafficlight:{label:'สัญญาณไฟจราจร',w:1.2,d:1.2,h:5.2,kind:'street'},
+  phonebooth:{label:'ตู้โทรศัพท์สาธารณะ',w:1.7,d:1.5,h:2.8,kind:'street'},
+  fireExtinguisher:{label:'ตู้ถังดับเพลิง',w:.9,d:.55,h:1.35,kind:'street'},
+  hydrant:{label:'หัวจ่ายน้ำดับเพลิง',w:.8,d:.8,h:1.05,kind:'street'},
   tree:{label:'ต้นไม้ 3 มิติ',w:7,d:7,h:10,kind:'green'},
   clothing:{label:'ร้านขายเสื้อผ้า',w:16,d:13,h:7,kind:'shop'},
   barber:{label:'ร้านตัดผม',w:12,d:11,h:7,kind:'shop'},
@@ -145,7 +151,7 @@ const box=(group,w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new RoundedBo
 
 function makeAsset(type,ghost=false){
   const def=CATALOG[type]||CATALOG.shop,group=new THREE.Group();
-  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:['shop','market','service','home','tower','factory'].includes(def.kind)||['foodcart','streetlight','fence'].includes(type),walkIn:['shop','market','service','home','tower','factory'].includes(def.kind)};
+  group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:['shop','market','service','home','tower','factory'].includes(def.kind)||['foodcart','streetlight','fence','trafficSign','directionSign','trafficlight','phonebooth','fireExtinguisher','hydrant'].includes(type),walkIn:['shop','market','service','home','tower','factory'].includes(def.kind)};
   const fade=ghost?.48:1;
   const wall=mat(ghost?0x9bd7ed:COLORS.wall,.82),roof=mat(ghost?0x6fb5d0:COLORS.roof,.9),glass=mat(ghost?0xb5f2ff:COLORS.glass,.24,.15),trim=mat(ghost?0xcaf6ff:COLORS.trim,.6),dark=mat(0x26343a),neon=new THREE.MeshStandardMaterial({color:ghost?0xc9f5ff:COLORS.neon,emissive:ghost?0x55bde0:0xd51b83,emissiveIntensity:ghost?.5:1.4,roughness:.35});
   if(!ghost){
@@ -216,7 +222,49 @@ function makeAsset(type,ghost=false){
     for(const x of [-def.w*.36,def.w*.36])for(const z of [-def.d*.31,def.d*.31])box(group,.15,2,.15,trim,x,1,z);
     for(const side of [-1,1]){box(group,def.w*.72,1.8,.3,mat(0x6c7478),0,.9,side*def.d*.42);for(let row=0;row<3;row++)box(group,def.w*.68,.35,.5,mat(0x386b9a),0,2+row*.45,side*(def.d*.42+row*.42));}
   } else if(type==='streetlight'){
-    box(group,.24,def.h,.24,dark,0,def.h/2,0);box(group,2,.16,.2,trim,.85,def.h-.2,0);box(group,.75,.18,.5,mat(0xffe3a1,.3),1.4,def.h-.28,0);
+    const pole=mat(0x3c474a,.55,.58),lamp=new THREE.MeshStandardMaterial({color:0xffe9b0,emissive:0xffbd5a,emissiveIntensity:1.1,roughness:.25});
+    box(group,.24,def.h,.24,pole,0,def.h/2,0);box(group,2,.16,.2,trim,.85,def.h-.2,0);box(group,.75,.18,.5,lamp,1.4,def.h-.28,0);
+  } else if(type==='trafficSign'||type==='directionSign'){
+    const pole=mat(0x647176,.48,.68),edge=mat(0xe6e9e6,.58),face=mat(type==='trafficSign'?0xe64b3d:0x146d49,.42);
+    const height=type==='trafficSign'?2.8:3.25,width=type==='trafficSign'?1.15:2.7;
+    box(group,.12,height,.12,pole,0,height/2,0);
+    box(group,width,.12,.16,edge,0,height+.18,0);
+    box(group,width-.12,type==='trafficSign'?1.0:1.02,.09,face,0,height+.2,.1);
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=240;const ctx=canvas.getContext('2d');
+    ctx.fillStyle=type==='trafficSign'?'#d83f35':'#126b48';ctx.fillRect(0,0,640,240);
+    ctx.strokeStyle='#ffffff';ctx.lineWidth=12;ctx.strokeRect(8,8,624,224);ctx.fillStyle='#ffffff';ctx.textAlign='center';ctx.textBaseline='middle';
+    if(type==='trafficSign'){ctx.font='bold 116px sans-serif';ctx.fillText('STOP',320,122);}
+    else{ctx.font='bold 62px sans-serif';ctx.fillText('CITY  →',320,91);ctx.font='bold 42px sans-serif';ctx.fillText('DOWNTOWN • MARKET',320,164);}
+    const map=new THREE.CanvasTexture(canvas);map.colorSpace=THREE.SRGBColorSpace;
+    const board=new THREE.Mesh(new THREE.PlaneGeometry(width-.16,.9),new THREE.MeshBasicMaterial({map,side:THREE.DoubleSide}));board.position.set(0,height+.2,.153);group.add(board);
+  } else if(type==='trafficlight'){
+    const pole=mat(0x344044,.5,.62),housing=mat(0x20282b,.46,.38);
+    box(group,.16,def.h,.16,pole,0,def.h/2,0);box(group,.72,2.05,.52,housing,.15,def.h-.95,.05);
+    const signalBulbs=[];
+    for(let i=0;i<3;i++){const color=[0xff332d,0xffc52e,0x37d96d][i],glow=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:i===0?1.5:.04,roughness:.24});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.22,20),glow);bulb.position.set(.15,def.h+.0-1.55+i*.62,.32);group.add(bulb);signalBulbs.push(glow);}
+    group.userData.trafficSignalBulbs=signalBulbs;group.userData.worldSolid=true;
+  } else if(type==='phonebooth'){
+    const red=mat(0xc62f35,.52),glass=new THREE.MeshPhysicalMaterial({color:0x8bc6d4,roughness:.12,transparent:true,opacity:.36,metalness:.12}),metal=mat(0x59666a,.42,.72);
+    box(group,1.55,.12,1.35,metal,0,.06,0);box(group,.12,2.65,.12,red,-.72,1.38,0);box(group,.12,2.65,.12,red,.72,1.38,0);box(group,1.55,.12,.12,red,0,2.7,0);box(group,1.55,.12,.12,red,0,.2,0);
+    box(group,1.35,2.25,.045,glass,0,1.42,.62);box(group,1.35,2.25,.045,glass,0,1.42,-.62);
+    box(group,.82,.08,.08,metal,0,1.35,.69);box(group,.12,.48,.08,metal,.35,1.12,.7);
+    const panel=new THREE.Mesh(new THREE.PlaneGeometry(.48,.72),new THREE.MeshBasicMaterial({color:0xe9e5d5}));panel.position.set(-.38,1.8,.68);group.add(panel);
+    const receiver=new THREE.Mesh(new THREE.CapsuleGeometry(.045,.42,4,8),mat(0x24292b,.4,.35));receiver.position.set(-.37,1.82,.74);receiver.rotation.z=.2;group.add(receiver);
+    const roof=new THREE.Mesh(new THREE.BoxGeometry(1.72,.16,1.5),red);roof.position.y=2.82;group.add(roof);
+  } else if(type==='fireExtinguisher'){
+    const red=mat(0xd82e2b,.36,.25),steel=mat(0x9aa4a4,.38,.72),glass=new THREE.MeshPhysicalMaterial({color:0x9bc6cf,transparent:true,opacity:.28,roughness:.12});
+    box(group,.88,1.32,.5,mat(0xc8c9c2,.78),0,.66,0);box(group,.78,1.18,.06,glass,0,.68,.27);
+    const tank=new THREE.Mesh(new THREE.CylinderGeometry(.2,.22,.82,18),red);tank.position.set(0,.63,.12);tank.castShadow=true;group.add(tank);
+    const neck=new THREE.Mesh(new THREE.CylinderGeometry(.07,.08,.16,12),steel);neck.position.set(0,1.12,.12);group.add(neck);
+    const handle=new THREE.Mesh(new THREE.TorusGeometry(.12,.025,6,12,Math.PI),steel);handle.position.set(.08,1.2,.12);handle.rotation.z=Math.PI;group.add(handle);
+    const hose=new THREE.Mesh(new THREE.TorusGeometry(.13,.025,6,14,Math.PI*1.25),mat(0x252b2d,.82));hose.position.set(.19,.85,.12);hose.rotation.z=Math.PI/2;group.add(hose);
+    const label=new THREE.Mesh(new THREE.PlaneGeometry(.55,.28),new THREE.MeshBasicMaterial({color:0xfff0dc}));label.position.set(0,.78,.31);group.add(label);
+  } else if(type==='hydrant'){
+    const red=mat(0xc92f2a,.42,.18),steel=mat(0x9da6a4,.4,.72);
+    const base=new THREE.Mesh(new THREE.CylinderGeometry(.32,.4,.22,18),steel);base.position.y=.11;group.add(base);
+    const body=new THREE.Mesh(new THREE.CylinderGeometry(.22,.3,.65,18),red);body.position.y=.52;group.add(body);
+    const cap=new THREE.Mesh(new THREE.SphereGeometry(.25,16,10),red);cap.position.y=.91;group.add(cap);
+    for(const side of [-1,1]){const outlet=new THREE.Mesh(new THREE.CylinderGeometry(.12,.14,.26,14),steel);outlet.rotation.z=Math.PI/2;outlet.position.set(side*.27,.58,0);group.add(outlet);}
   } else if(type==='tree'){
     const bark=mat(0x65432f,.96),leafMats=[0x2f713d,0x3c8446,0x57964e,0x6a9d53].map(color=>mat(color,.98));
     const trunk=new THREE.Mesh(new THREE.CylinderGeometry(.28,.58,5.8,18,4),bark);trunk.position.y=2.9;trunk.castShadow=true;group.add(trunk);
@@ -570,6 +618,29 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     {id:8402,type:'sportsfield',x:450,z:1305,source:'seed'},
     {id:8403,type:'parking',x:450,z:1343,source:'seed'}
   ];
+  // Street-level infrastructure: signs, wayfinding, public phones, fire safety and crossings.
+  const streetInfrastructureAssets=[
+    {id:8501,type:'trafficSign',x:190,z:96,rotation:Math.PI/2,source:'seed'},
+    {id:8502,type:'trafficSign',x:-188,z:296,rotation:-Math.PI/2,source:'seed'},
+    {id:8503,type:'trafficSign',x:190,z:496,rotation:Math.PI/2,source:'seed'},
+    {id:8504,type:'directionSign',x:184,z:695,rotation:Math.PI/2,source:'seed'},
+    {id:8505,type:'directionSign',x:-184,z:95,rotation:-Math.PI/2,source:'seed'},
+    {id:8506,type:'trafficlight',x:176,z:96,rotation:Math.PI/2,source:'seed'},
+    {id:8507,type:'trafficlight',x:-176,z:296,rotation:-Math.PI/2,source:'seed'},
+    {id:8508,type:'trafficlight',x:176,z:496,rotation:Math.PI/2,source:'seed'},
+    {id:8509,type:'phonebooth',x:220,z:60,rotation:Math.PI,source:'seed'},
+    {id:8510,type:'phonebooth',x:220,z:360,rotation:Math.PI,source:'seed'},
+    {id:8511,type:'phonebooth',x:-220,z:560,rotation:0,source:'seed'},
+    {id:8512,type:'fireExtinguisher',x:220,z:145,rotation:Math.PI,source:'seed'},
+    {id:8513,type:'fireExtinguisher',x:-220,z:345,rotation:0,source:'seed'},
+    {id:8514,type:'fireExtinguisher',x:220,z:545,rotation:Math.PI,source:'seed'},
+    {id:8515,type:'fireExtinguisher',x:-220,z:645,rotation:0,source:'seed'},
+    {id:8516,type:'hydrant',x:188,z:195,rotation:0,source:'seed'},
+    {id:8517,type:'hydrant',x:-188,z:395,rotation:0,source:'seed'},
+    {id:8518,type:'hydrant',x:188,z:595,rotation:0,source:'seed'},
+    {id:8519,type:'trafficSign',x:548,z:980,rotation:Math.PI/2,source:'seed'},
+    {id:8520,type:'directionSign',x:-548,z:1240,rotation:-Math.PI/2,source:'seed'}
+  ];
   // Populate the reserved inner-city blocks with every major Admin Building category.
   // The two columns sit between the residential road grid and the outer shop-house blocks.
   const cityFillAssets=[
@@ -634,7 +705,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     }
   }
   const savedSeedIds=new Set((saved?.items||[]).filter(item=>item.source==='seed').map(item=>Number(item.id)));
-  for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets,...landmarkCityAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
+  for(const item of [...starterCityAssets,...cityFillAssets,...northCityAssets,...landmarkCityAssets,...streetInfrastructureAssets])if(!savedSeedIds.has(Number(item.id))&&!removedBuildIds.has(Number(item.id)))add(item);
   save();
   const pickRoots=()=>{const list=[];for(const object of placed.values()){list.push(object);if(object.userData.editorProxy)list.push(object.userData.editorProxy);}return list;};
   const resolveEditorRoot=node=>{

@@ -50,3 +50,12 @@ The build also bundles Quaternius CC0-1.0 models for two residential house varia
 The 7-Eleven, Big C and Lotus's landmarks use the licensed CC0 Mint storefront/supermarket GLBs as the architectural base. Their in-game brand fascia, colour bands, glazing, canopy, air-conditioning condensers, service meters, bollards, trolley bay and forecourt details are authored in the game source. These are custom in-game recreations for recognizable locations; they are not official brand-supplied 3D building files.
 
 The build also bundles and verifies the Kenney CC0 vehicle set: sedan, taxi, police car, SUV and delivery van. Mint CC0 PBR models provide the higher-detail sedan, pickup, police car and motorcycle. All models are downloaded into the local build artifact so gameplay does not depend on third-party model hosts.
+
+## Additional realistic Thai street transport — Mint CC0
+
+| In-game role | Local GLB | Source page | Licence | Runtime use |
+|---|---|---|---|---|
+| Street motorcycle | `mint/blue-street-motorbike.glb` | https://mint.gg/free-3d-models/blue-street-motorbike | CC0 1.0 Universal | Additional drivable motorcycle with a Thai-style orange rear-carrier detail |
+| City bicycle | `mint/city-bicycle.glb` | https://mint.gg/free-3d-models/city-commuter-bicycle | CC0 1.0 Universal | Drivable bicycle with a slower pedal-powered speed cap |
+
+The build downloads the exact GLB artifacts, checks their binary headers and minimum file sizes, and verifies both are present in the final `dist` artifact. The source models retain their embedded PBR textures; runtime additions are separate lightweight meshes.

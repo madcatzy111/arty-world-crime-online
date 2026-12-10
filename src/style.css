@@ -1716,3 +1716,26 @@ transform:rotate(-9deg);opacity:.96}
 .weapon-wheel-quick .weapon-wheel-center b{font-size:clamp(10px,2vw,15px)!important;letter-spacing:.08em}
 .gta-action-weapon-select{border-color:#e0c989!important;background:linear-gradient(145deg,#6d5930,#171d20)!important}
 .gta-action-weapon-select:active,.gta-action-bag:active{transform:translateY(1px) scale(.96)}
+
+/* HUD restored to the approved 3df0846e preview layout. */
+.gta-player-bars{position:fixed!important;z-index:82!important;left:max(16px,env(safe-area-inset-left))!important;top:max(14px,env(safe-area-inset-top))!important;display:grid!important;gap:5px!important;width:clamp(146px,19vw,238px)!important;pointer-events:none!important;text-shadow:0 2px 4px #000!important}
+.gta-player-bar{display:grid!important;grid-template-columns:14px 42px 1fr!important;align-items:center!important;gap:5px!important;padding:4px 7px!important;border:1px solid #ffffff2c!important;border-radius:5px!important;background:#071018b8!important;box-shadow:0 3px 12px #0007!important;backdrop-filter:blur(5px)!important}
+.gta-player-bar>b{color:#f27b92!important;font-size:13px!important}.gta-player-bar>span{font-size:7px!important;letter-spacing:.8px!important;color:#eaf0f0!important;font-weight:900!important}
+.gta-player-bar>i{height:7px!important;border-radius:2px!important;background:#2b3038!important;overflow:hidden!important}.gta-player-bar>i>em{display:block;height:100%;background:linear-gradient(90deg,#e64b6b,#ff9ea5)!important;box-shadow:0 0 7px #ff7588!important}.gta-player-bar.armor>b{color:#7fdfff!important}.gta-player-bar.armor>i>em{background:linear-gradient(90deg,#278dcc,#8fe4ff)!important;box-shadow:0 0 7px #55caff!important}
+.gta-status-icons{display:flex;align-items:center;gap:6px;padding:5px 7px;border:1px solid #ffffff30;background:#071018b8;color:#eaf0f0;font-size:15px;line-height:1;box-shadow:0 3px 10px #0007}
+.gta-status-icons span{display:grid;place-items:center;min-width:17px;min-height:18px}
+.gta-top-right .weapon-current-label{display:flex!important;flex-direction:row!important;align-items:center!important;gap:7px!important;padding:5px 8px!important;border:1px solid #ffffff30!important;border-radius:5px!important;background:#07131bd9!important;color:#fff!important;text-shadow:0 2px 4px #000!important}
+.gta-top-right .weapon-current-label b{font-size:9px!important}.gta-top-right .weapon-current-label .weapon-glyph{width:28px;height:24px;object-fit:contain}
+.gta-wanted-stack{border:0!important;background:transparent!important;box-shadow:none!important;backdrop-filter:none!important;padding:0!important;min-width:96px!important;align-items:flex-end!important;gap:2px!important}
+.gta-wanted-stack .gta-wanted-stars{font-size:19px!important;letter-spacing:1px!important;padding:0!important;color:#777f86!important;text-shadow:0 2px 5px #000!important}
+.gta-wanted-stack .gta-wanted-stars .wanted-lit{color:#f4f1e9!important;text-shadow:0 0 8px #fff9,0 2px 5px #000!important}
+.gta-wanted-stack .wanted-heat-label,.gta-wanted-stack .wanted-heat-track,.gta-wanted-stack .wanted-status{display:flex!important;max-width:130px;text-shadow:0 2px 4px #000}
+.gta-wanted-stack .wanted-heat-label{justify-content:space-between;gap:10px;width:100%;font-size:8px;color:#e8edf0}
+.gta-wanted-stack .wanted-heat-label b{font-variant-numeric:tabular-nums;color:#ffd7a0}
+.gta-wanted-stack .wanted-heat-track{width:100%;height:4px;border-radius:9px;background:#ffffff24;overflow:hidden}
+.gta-wanted-stack .wanted-heat-track i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ffbf55,#ff6b4e,#f43c5e);box-shadow:0 0 10px #ff5b5688}
+.gta-wanted-stack .wanted-status{font-size:7px;line-height:1.1;padding:0}
+.minimap-gta{position:fixed!important;left:max(10px,env(safe-area-inset-left))!important;right:auto!important;top:auto!important;bottom:max(10px,env(safe-area-inset-bottom))!important;width:clamp(148px,19vw,220px)!important;height:clamp(98px,14vh,142px)!important;display:block!important;visibility:visible!important;opacity:1!important;z-index:70!important;overflow:hidden!important;border:1px solid #b8c0c6!important;border-radius:5px!important;background:#242a2f!important;box-shadow:0 3px 12px #0008!important;clip-path:none!important;pointer-events:none!important}
+.minimap-gta .minimap-live-svg{position:absolute!important;inset:0!important;width:100%!important;height:100%!important;display:block!important;opacity:1!important;visibility:visible!important}
+.minimap-gta:after{border:1px solid #ffffff20!important;background:linear-gradient(180deg,#0003,transparent 24%,transparent 80%,#0005)!important}
+@media(max-width:760px){.gta-player-bars{width:clamp(132px,38vw,178px)!important;top:max(8px,env(safe-area-inset-top))!important;left:max(8px,env(safe-area-inset-left))!important;gap:3px!important}.gta-player-bar{grid-template-columns:12px 36px 1fr!important;padding:3px 5px!important;gap:4px!important}.gta-player-bar>span{font-size:6px!important}.gta-player-bar>i{height:6px!important}.minimap-gta{width:108px!important;height:68px!important;left:max(8px,env(safe-area-inset-left))!important;bottom:max(8px,env(safe-area-inset-bottom))!important}}
