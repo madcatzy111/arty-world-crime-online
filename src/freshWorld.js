@@ -2236,15 +2236,15 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.7,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.3,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
-    motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
-    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
-    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
-    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
-    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
+    sedan:{file:'mint/sedan.glb',height:5.4,label:'รถเก๋ง'},
+    pickup:{file:'mint/pickup.glb',height:6.1,label:'รถกระบะ'},
+    police:{file:'mint/police-car.glb',height:5.65,label:'รถตำรวจ'},
+    motorcycle:{file:'mint/motorcycle.glb',height:2.6,label:'มอเตอร์ไซค์'},
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:5.4,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:5.5,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:5.4,label:'รถส่งของ'},
+    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.7,label:'รถเก๋งสำรอง'},
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.7,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
@@ -3903,7 +3903,7 @@ export function createFreshWorld(host) {
       const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,20),mat(0x171b20));
       wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
     }
-    g.position.set(x,0,z);scene.add(g);return g;
+    g.scale.setScalar(1.16);g.position.set(x,0,z);scene.add(g);return g;
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
 
@@ -4556,12 +4556,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
-    const avatar=fitModel(source,2.34);
-    // fitModel normalizes the source mesh pivot to its measured lowest vertex.
-    // Add a small explicit foot clearance because this GLB's authored shoe soles
-    // visually extend below its geometric bounds in the game camera.
-    avatar.position.y+=0.16;
-    avatar.userData.artyGroundClearance=0.16;
+    const avatar=fitModel(source,0.95);
+    // Normalize the supplied Arty GLB to the requested 0.95 m height while
+    // retaining its original proportions and mesh/material structure.
+    // Keep only a small proportional sole clearance above the measured ground.
+    avatar.position.y+=0.065;
+    avatar.userData.artyGroundClearance=0.065;
     avatar.updateMatrixWorld(true);
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
@@ -5381,16 +5381,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
     // Close third-person follow: keep the camera directly behind the current orbit heading.
-    const followDistance=activeVehicle?7.4:(landscapeFollow?2.18:2.34);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?1.88:1.98)+pitch*1.45,-Math.cos(yaw)*followDistance);
+    const followDistance=activeVehicle?7.4:(landscapeFollow?2.9:3.12);
+    const followHeight=activeVehicle?(landscapeFollow?1.88:1.98):(landscapeFollow?1.16:1.24);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,followHeight+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.28,0));
-    const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
+    lookAt.copy(player.position).add(new THREE.Vector3(0,activeVehicle?1.28:.62,0));
+    const cameraLookAhead=activeVehicle?(window.matchMedia('(orientation: landscape)').matches?1.75:1.1):(landscapeFollow?.8:.65);
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
     worldBuilder.update();
