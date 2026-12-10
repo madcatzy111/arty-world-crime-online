@@ -12,7 +12,7 @@ import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePrese
 import { intersectsVehicleBounds, intersectsVehicleAabb } from './vehicleCollision.js';
 import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffic.js';
 import { getTrafficSignalState } from './trafficRules.js';
-import { increaseWantedLevel, getPolicePursuitSpeed, isPoliceIntercepted } from './policeRules.js';
+import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -1605,7 +1605,7 @@ function Game() {
       const wantedLevel=increaseWantedLevel(window.__artyWantedLevel,0)||1;
       window.__artyWantedLevel=wantedLevel;
       window.dispatchEvent(new CustomEvent('game-wanted-level-change',{detail:{level:wantedLevel,reason:'dispatch'}}));
-      const offsets=[[-42,34],[38,-46]];
+      const offsets=[[-42,34],[38,-46],[-58,-18],[56,22],[-18,62]].slice(0,getPoliceResponseCount(wantedLevel));
       offsets.forEach(([ox,oz],index)=>{
         const patrol=policeVehicle(player.position.x+ox,player.position.z+oz,Math.atan2(-ox,-oz));
         patrol.userData.redLight.emissiveIntensity=.2;patrol.userData.blueLight.emissiveIntensity=.2;
