@@ -28,3 +28,18 @@ assert.ok(follow.upperX>0);
 assert.equal(recovered.active,false);
 assert.ok(Math.abs(release.upperZ)<1.5 && Math.abs(release.foreX)<1.2);
 console.log('Chair throw pose tests passed.');
+
+import { getHeroActionForInput, getWeaponJamPose } from '../src/heroMotion.js';
+assert.equal(getHeroActionForInput('fire','glock17',true),'drivebyFire');
+assert.equal(getHeroActionForInput('aim','ak47',true),'drivebyAim');
+assert.equal(getHeroActionForInput('cover'),'cover');
+assert.equal(getHeroActionForInput('uncover'),'idleRelaxed');
+assert.equal(getHeroActionForInput('clearjam'),'jamClear');
+assert.equal(getHeroActionForInput('melee','bat'),'clubSwing');
+assert.equal(getHeroActionForInput('melee','knife'),'knifeSlash');
+assert.equal(getHeroActionForInput('melee','unarmed'),'punchLeft');
+const jamStart=getWeaponJamPose(.08),jamTap=getWeaponJamPose(.25),jamEnd=getWeaponJamPose(.8);
+assert.equal(jamStart.active,true);
+assert.ok(jamTap.foreX>0 && jamTap.upperZ<0);
+assert.equal(jamEnd.active,false);
+console.log('Hero combat action routing and weapon jam pose tests passed.');
