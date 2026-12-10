@@ -11,6 +11,7 @@ import { upgradeHeroPbrMaterials } from './heroPbr.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 import { intersectsVehicleBounds, intersectsVehicleAabb } from './vehicleCollision.js';
 import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffic.js';
+import { getTrafficSignalState } from './trafficRules.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -1668,6 +1669,11 @@ function Game() {
       const legs=[],arms=[];
       const phone=new THREE.Mesh(new RoundedBoxGeometry(.095,.16,.025,3,.012),mat(0x171b20,.35,.3));phone.position.set(.34,1.05,.08);phone.visible=false;npc.add(phone);
       const shoppingBag=new THREE.Mesh(new RoundedBoxGeometry(.22,.28,.16,3,.035),mat(0x9c653b,.82));shoppingBag.position.set(-.36,.86,-.02);shoppingBag.visible=false;npc.add(shoppingBag);
+      const bench=new THREE.Group(),benchWood=mat(0x765039,.82),benchMetal=mat(0x333c42,.7,.45);
+      const benchSeat=new THREE.Mesh(new THREE.BoxGeometry(1.25,.12,.42),benchWood);benchSeat.position.y=.58;bench.add(benchSeat);
+      const benchBack=new THREE.Mesh(new THREE.BoxGeometry(1.25,.52,.1),benchWood);benchBack.position.set(0,.88,-.17);bench.add(benchBack);
+      for(const bx of [-.48,.48])for(const bz of [-.13,.13]){const leg=new THREE.Mesh(new THREE.BoxGeometry(.075,.56,.075),benchMetal);leg.position.set(bx,.29,bz);bench.add(leg);}
+      bench.position.set(x,0,z);bench.visible=false;scene.add(bench);
       for(const side of [-1,1]){
         const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,8,16),pants);leg.position.set(side*.11,.52,0);leg.castShadow=true;npc.add(leg);legs.push(leg);
         const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.31,8,16),top);arm.position.set(side*.29,1.3,0);arm.rotation.z=side*.12;arm.castShadow=true;npc.add(arm);arms.push(arm);
@@ -1680,7 +1686,7 @@ function Game() {
         commuteCar=vehicle(x+3.8,z+2.4,[0x354b5c,0x8c4b3e,0xd5d5ce][pedIndex%3],Math.PI);
         commuteCar.userData.npcCommuteCar=true;
       }
-      pedestrians.push({mesh:npc,legs,arms,torso,head,phone,shoppingBag,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5,lookPhase:Math.random()*Math.PI*2,activity:'walk',activityUntil:performance.now()+3500+pedIndex*430,activityPhase:0,commuteCar,commuteBusy:false});
+      pedestrians.push({mesh:npc,legs,arms,torso,head,phone,shoppingBag,bench,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5,lookPhase:Math.random()*Math.PI*2,activity:'walk',activityUntil:performance.now()+3500+pedIndex*430,activityPhase:0,commuteCar,commuteBusy:false});
     };
     for(let i=0;i<(mobileQuality?6:18);i++)makePed(-100+(i%6)*24,110+Math.floor(i/6)*16,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // Shoppers and vendors around the Kheha fresh market pedestrian lanes.
@@ -3976,8 +3982,8 @@ function Game() {
         const nearJunction=Math.abs(Math.abs(t.mesh.position[crossAxis])-5.1)<.8;
         if(nearJunction){
           const stopLine=t.direction>0?-9:9,remaining=(stopLine-t.mesh.position[key])*t.direction;
-          const green=axis==='z'?signalPhase===0:signalPhase===2;
-          const amber=axis==='z'?signalPhase===1:signalPhase===3;
+          const signal=getTrafficSignalState(axis,signalPhase);
+          const green=signal==='green',amber=signal==='amber';
           if(remaining>=0&&remaining<15){
             if(!green&&(!amber||remaining>4.5))target=0;
             else if(amber&&remaining<=4.5)target=Math.min(target,t.speed*.42);
@@ -4044,6 +4050,9 @@ function Game() {
         }
         p.phone.visible=p.activity==='phone';
         p.shoppingBag.visible=p.activity==='shop';
+        p.bench.visible=p.activity==='sit';
+        if(p.activity==='sit'&&!p.wasSitting){p.bench.position.set(p.mesh.position.x,0,p.mesh.position.z);p.wasSitting=true;}
+        if(p.activity!=='sit')p.wasSitting=false;
         if(threatActive&&threatGap<34){
           panicking=true;walking=true;p.routeWait=0;
           const inv=Math.max(threatGap,.001),escapeX=threatDx/inv,escapeZ=threatDz/inv;
