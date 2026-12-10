@@ -18,57 +18,84 @@ export function createFreshWorld(host) {
   scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
 
   const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
-  // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
+  // Treat narrow preview windows as constrained render targets too: the CI/browser
+  // preview commonly reports a desktop user agent at 1152 px, despite using a
+  // software renderer with far less headroom than a physical desktop GPU.
+  let mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1280px)').matches || (host.clientWidth||window.innerWidth||0)<=1280;
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
-  const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
+  let mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile || !mobilePerformanceTier,
+    antialias: !mobile,
     alpha: false,
-    powerPreference: mobile ? 'high-performance' : 'high-performance',
+    powerPreference: mobile ? 'low-power' : 'high-performance',
     precision: 'highp',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
+  // Detect SwiftShader/llvmpipe before building the dense city. Software GL can
+  // lose its context even at desktop sizes; move it onto the compact, low-cost path.
+  let gpuRendererName='unknown',softwareRenderer=false;
+  try{
+    const gl=renderer.getContext();
+    const debugInfo=gl.getExtension('WEBGL_debug_renderer_info');
+    gpuRendererName=debugInfo?String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)||'unknown'):String(gl.getParameter(gl.RENDERER)||'unknown');
+    softwareRenderer=/swiftshader|llvmpipe|softpipe|software rasterizer|software renderer/i.test(gpuRendererName);
+  }catch{}
+  if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
+  // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
+  // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
+  const reducedGpuMode=softwareRenderer||mobile;
+  window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.0),
-    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.5,
-    low:mobile?0.72:1.0,
-    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.65
+    high:mobile?(mobilePerformanceTier?1.0:1.25):Math.min(window.devicePixelRatio||1,1.5),
+    balanced:mobile?(mobilePerformanceTier?0.92:1.1):1.2,
+    low:mobile?(mobilePerformanceTier?0.78:0.94):0.95,
+    auto:mobile?(mobilePerformanceTier?0.9:1.08):1.2
   };
-  let activeGraphicsMode=window.__artyGraphicsMode||'high';
-  const getGraphicsPixelRatio=()=>graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high;
+  // Keep the compact mobile scene, but never force hardware-rendered phones to 0.44–0.48x.
+  // Only software GL keeps the very small safety cap; normal phones render close to native resolution.
+  let activeGraphicsMode=softwareRenderer?'low':mobile?'balanced':(window.__artyGraphicsMode||'balanced');
+  const getGraphicsPixelRatio=()=>Math.min(
+    graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,
+    softwareRenderer?0.42:(mobilePerformanceTier?0.92:(mobile?1.1:1.5))
+  );
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.04; // Preserve highlight detail while keeping a cinematic, less washed-out image.
-  // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
-  const pmremGenerator=new THREE.PMREMGenerator(renderer);
-  pmremGenerator.compileEquirectangularShader();
+  renderer.toneMappingExposure = 1.04;
   let hdriEnvironmentTarget=null;
+  let pmremGenerator=null;
   let worldDisposed=false;
-  const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
-  scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
-  new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
-    if(worldDisposed){texture.dispose();return;}
-    try{
-      texture.mapping=THREE.EquirectangularReflectionMapping;
-      hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
-      scene.environment=hdriEnvironmentTarget.texture;
-      scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
-      scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
-      console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
-    }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
-    texture.dispose();
-  },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
+  const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
+  // SwiftShader's PMREM shader compilation can exhaust software WebGL contexts.
+  // Preserve the procedural sky and PBR fallback there; hardware GPUs keep full HDRI.
+  scene.environmentIntensity=softwareRenderer?0.28:(reducedGpuMode?0.42:(mobile?0.68:1.0));
+  if(!reducedGpuMode){
+    pmremGenerator=new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
+      if(worldDisposed){texture.dispose();return;}
+      try{
+        texture.mapping=THREE.EquirectangularReflectionMapping;
+        hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
+        scene.environment=hdriEnvironmentTarget.texture;
+        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.68):1.0;
+        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
+        console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
+      }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
+      texture.dispose();
+    },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
+  }else{
+    console.warn('[ArtyWorld] Reduced GPU mode detected; using compact low-resolution city mode without PMREM/HDRI.',gpuRendererName);
+  }
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  renderer.shadowMap.enabled = !mobile || (!mobilePerformanceTier && activeGraphicsMode==='high');
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const realtimeShadowsAllowed=!reducedGpuMode&&(!mobile||!mobilePerformanceTier);
+  renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
+  renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
 
@@ -84,7 +111,7 @@ export function createFreshWorld(host) {
   const sunGlowTexture=new THREE.CanvasTexture(sunGlowCanvas);sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0xffe0b2,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
   sunGlow.scale.set(210,210,1);sunGlow.renderOrder=2;scene.add(sunGlow);
-  const cloudMat=new THREE.MeshPhysicalMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
+  const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
   const cloudGeo=new THREE.SphereGeometry(9,mobile?16:28,mobile?12:18);
@@ -114,14 +141,14 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : 3072, mobile ? (mobilePerformanceTier?512:1536) : 3072);
+  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1024) : 2048, mobile ? (mobilePerformanceTier?512:1024) : 2048);
   sun.shadow.bias = -0.00018;
   sun.shadow.normalBias = 0.035;
   sun.shadow.camera.left = -140;
   sun.shadow.camera.right = 140;
   sun.shadow.camera.top = 180;
   sun.shadow.camera.bottom = -180;
-  scene.add(sun);
+  scene.add(sun);scene.add(sun.target);
   const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
   const skyDomeMaterial=skyDome.material;
@@ -168,6 +195,7 @@ export function createFreshWorld(host) {
   // These base materials receive unique canvas maps and must not be shared with cached variants.
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
+  const paving = mat(0xffffff, 0.94, {}, false);
   const grass = mat(0xffffff, 1, {}, false);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
@@ -490,10 +518,9 @@ export function createFreshWorld(host) {
     terrainUvs.setXY(i,(terrainPositions.getX(i)+1100)/2200,(terrainPositions.getY(i)+1550)/2600);
   }
   terrainUvs.needsUpdate=true;
-  const terrain = new THREE.Mesh(
-    terrainGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
-  );
+  const terrainMaterial=new THREE.MeshStandardMaterial({color:0x6f984d,roughness:1,metalness:0});
+  terrainMaterial.userData.artySurface='grass';
+  const terrain = new THREE.Mesh(terrainGeometry,terrainMaterial);
   terrain.rotation.x = -Math.PI / 2;
   terrain.position.set(0, -0.04, 0);
   terrain.receiveShadow = true;
@@ -503,8 +530,55 @@ export function createFreshWorld(host) {
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
-  // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
-  const grassWindMaterials=[];
+  // Local, bundled CC0 photogrammetry maps from ambientCG upgrade the procedural fallbacks.
+  // The game never depends on a third-party runtime host: missing maps simply keep the fallback.
+  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
+  const surfaceTextureLoader=new THREE.TextureLoader();
+  const surfaceMapFiles=['color','normal','roughness'];
+  const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
+  const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
+    texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+    texture.repeat.set(repeatX,repeatY);texture.needsUpdate=true;
+    return texture;
+  };
+  const applyPbrSurface=(material,surface)=>{
+    if(!material)return;
+    const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
+    if(!maps)return;
+    if(surface!=='facade'&&maps.color)material.map=maps.color;
+    if(maps.normal){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
+    if(maps.roughness)material.roughnessMap=maps.roughness;
+    material.needsUpdate=true;
+  };
+  const loadPbrSurfaceMap=(asset,slot)=>{
+    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
+    surfaceTextureLoader.load(url,texture=>{
+      if(worldDisposed){texture.dispose();return;}
+      const surface=surfaceForAsset[asset];
+      if(!surface){texture.dispose();return;}
+      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
+      pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
+      const targets=surface==='concrete'?['concrete','facade']:[surface];
+      scene.traverse(object=>{
+        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
+        for(const material of materials){
+          const kind=material?.userData?.artySurface;
+          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+        }
+      });
+      console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
+    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+  };
+  for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
+  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
+  asphalt.roughness=.94;concrete.roughness=.92;paving.roughness=.94;grass.roughness=1;
+  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(paving,'paving');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
+
+  // Dense 3D grass blades use the standard Three.js material path.
+  // Avoid custom shader uniforms that can desynchronize renderer uniform refresh on mobile WebGL.
   function addGrassPatch(centerX,centerZ,width,depth,count){
     const vertices=[],indices=[];
     const bladeHeight=.34,bladeWidth=.048;
@@ -515,19 +589,6 @@ export function createFreshWorld(host) {
     geometry.setIndex(indices);geometry.computeVertexNormals();
     if(count<=0){geometry.dispose();return;}
     const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:.96,side:THREE.DoubleSide});
-    bladeMat.onBeforeCompile=shader=>{
-      shader.uniforms.uGrassTime={value:0};
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
-      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-        float bladeWeight=clamp(position.y/.34,0.0,1.0);
-        float windPhase=uGrassTime*1.55+instanceMatrix[3].x*.047+instanceMatrix[3].z*.039;
-        float gust=sin(uGrassTime*.42+instanceMatrix[3].x*.009+instanceMatrix[3].z*.012)*.38+.72;
-        transformed.x+=sin(windPhase)*bladeWeight*.17*gust;
-        transformed.z+=cos(windPhase*.73)*bladeWeight*.095*gust;`);
-      bladeMat.userData.windUniforms=shader.uniforms;
-    };
-    bladeMat.customProgramCacheKey=()=> 'arty-grass-wind-v2';
-    grassWindMaterials.push(bladeMat);
     const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
     const dummy=new THREE.Object3D();
     const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a,0x73954a];
@@ -762,10 +823,28 @@ export function createFreshWorld(host) {
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
   waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?2:4) : 8);
-  const canalMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
+  // OpenGL tangent-space ripple normal map: low-cost moving highlights add depth without a heavy water shader.
+  const waterNormalCanvas=document.createElement('canvas');waterNormalCanvas.width=512;waterNormalCanvas.height=256;
+  const waterNormalCtx=waterNormalCanvas.getContext('2d');
+  waterNormalCtx.fillStyle='rgb(128,128,252)';waterNormalCtx.fillRect(0,0,512,256);
+  for(let i=0;i<420;i++){
+    const x=Math.random()*512,y=Math.random()*256,w=8+Math.random()*58;
+    waterNormalCtx.strokeStyle=i%2?'rgba(146,112,250,.42)':'rgba(110,144,250,.36)';
+    waterNormalCtx.lineWidth=.8+Math.random()*1.4;
+    waterNormalCtx.beginPath();waterNormalCtx.moveTo(x,y);waterNormalCtx.quadraticCurveTo(x+w*.5,y-2-Math.random()*3,x+w,y+(Math.random()-.5)*3);waterNormalCtx.stroke();
+  }
+  const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);
+  waterNormalTexture.colorSpace=THREE.NoColorSpace;
+  waterNormalTexture.wrapS=waterNormalTexture.wrapT=THREE.RepeatWrapping;
+  waterNormalTexture.repeat.set(42,1);
+  waterNormalTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?2:8);
+  const canalMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.13,metalness:.12,clearcoat:.96,clearcoatRoughness:.055,envMapIntensity:mobile?.85:1.3,reflectivity:.72});
   canalMat.map=waterTexture;
+  canalMat.normalMap=waterNormalTexture;
+  canalMat.normalScale.set(.26,.14);
   for(const z of [-245,735]){
-    addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
+    addBox(1500,3.8,30,canalMat,0,-2.2,z,scene,false);
+    addBox(1500,0.36,30,concrete,0,-4.18,z,scene,false);
     for(const side of [-1,1]){
       addBox(1500,0.48,2.4,concrete,0,-0.22,z+side*16,scene,false);
       addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
@@ -890,9 +969,9 @@ export function createFreshWorld(host) {
       if(worldDisposed)return;
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
-      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
+      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.54,0));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
-      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.83+getDriveSurfaceHeight(player.position.x,player.position.z),player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
@@ -929,6 +1008,7 @@ export function createFreshWorld(host) {
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
+    // Low curb transitions are traversable; the suspension samples sidewalk elevation below.
     for(const collider of worldCollisionBoxes){
       const b=collider.bounds;
       if(b.max.y<object.position.y+0.25||b.min.y>object.position.y+2.15)continue;
@@ -948,8 +1028,10 @@ export function createFreshWorld(host) {
     object.position.x=x;object.position.z=z;
     return collided;
   }
-  const buildingDetailDistance=mobile?150:240;
-  const buildingProxyDistance=mobile?520:760;
+  // Aggressive near-field LOD: detailed buildings stay close to the player while
+  // far parcels use a single facade proxy, reducing first-frame draw calls sharply.
+  const buildingDetailDistance=reducedGpuMode?34:(mobile?150:240);
+  const buildingProxyDistance=reducedGpuMode?220:(mobile?520:760);
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
   const initialSpawnX=-9,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
@@ -964,7 +1046,8 @@ export function createFreshWorld(host) {
     const depth=kind==='tower'?23:kind==='apartment'?19:18;
     const floorHeight=3.15;
     const height=floors*floorHeight;
-    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
+    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.92,metalness:0.025});
+    facade.userData.artySurface='facade';applyPbrSurface(facade,'facade');
     const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
@@ -974,8 +1057,9 @@ export function createFreshWorld(host) {
     addBox(0.14,height-0.7,0.09,neonPinkMat,width/2-0.18,height/2,depth/2+0.12,group,false);
     addBox(width-0.36,0.09,0.09,neonPinkMat,0,height-0.28,depth/2+0.12,group,false);
     // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
-    const columns=kind==='tower'?5:4;
-    for(let f=0;f<floors;f++){
+    const columns=reducedGpuMode?2:(kind==='tower'?5:4);
+    const detailFloors=reducedGpuMode?Math.min(floors,2):floors;
+    for(let f=0;f<detailFloors;f++){
       const y=1.75+f*floorHeight;
       for(let c=0;c<columns;c++){
         const wx=-width/2+(c+0.5)*width/columns;
@@ -983,28 +1067,30 @@ export function createFreshWorld(host) {
         if(litWindow){
           addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
         }
-        if(kind!=='shop'&&f>0&&c%2===0){
+        if(!reducedGpuMode&&kind!=='shop'&&f>0&&c%2===0){
           addBox(width/columns*0.72,0.12,0.72,darkGlass,wx,y-0.93,depth/2+0.28,group,false);
           addBox(width/columns*0.72,0.72,0.08,mat(0x87969a,0.52,{metalness:0.38}),wx,y-0.53,depth/2+0.58,group,false);
         }
-        if((f+c+index)%3===0){
+        if(!reducedGpuMode&&(f+c+index)%3===0){
           addBox(0.72,0.48,0.52,mat(0xd5d6cf,0.72),wx+width/columns*0.25,y-0.72,depth/2+0.35,group,false);
           addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
         }
       }
     }
     // Rooftop water tank and service structures make the skyline less repetitive.
-    const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
-    tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
-    addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    if(!reducedGpuMode){
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
+      tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
+      addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    }
     if(isShop){
-      const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=180;
+      const signCanvas=document.createElement('canvas');signCanvas.width=mobile?384:768;signCanvas.height=mobile?90:180;
       const ctx=signCanvas.getContext('2d');
       const signColors=['#12647b','#a94335','#285b43','#8d5a28'];
       ctx.fillStyle=signColors[index%signColors.length];ctx.fillRect(0,0,768,180);
       ctx.fillStyle='#fff7e8';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',384,88);
-      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',signCanvas.width/2,signCanvas.height/2);
+      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;signTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?1:12);
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
       sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
       addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
@@ -1013,7 +1099,7 @@ export function createFreshWorld(host) {
       addBox(width*0.58,1.82,0.045,neonWindowWarm,0,1.2,depth/2+0.27,group,false);
       addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
     }else{
-      for(let f=0;f<Math.min(floors,5);f++){
+      for(let f=0;f<Math.min(floors,reducedGpuMode?2:5);f++){
         const y=1.5+f*floorHeight;
         addBox(0.14,1.9,0.18,mat(0xe1ded5),-width/2+0.3,y,depth/2+0.18,group,false);
         addBox(0.14,1.9,0.18,mat(0xe1ded5),width/2-0.3,y,depth/2+0.18,group,false);
@@ -1092,7 +1178,7 @@ export function createFreshWorld(host) {
   const southRoadXs=[-540,-360,-180,0,180,360,540];
   const southRoadZs=[850,980,1110,1240,1370];
   const southRoadLength=520;
-  const southSidewalkMat=concrete;
+  const southSidewalkMat=paving;
   for(const x of southRoadXs){
     const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
     addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
@@ -1216,8 +1302,9 @@ export function createFreshWorld(host) {
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
-  const sidewalkMat=concrete;
+  const sidewalkMat=paving;
   const arterialSidewalkMat=mat(0xc4c5bf,.93);
+  arterialSidewalkMat.userData.artySurface='paving';applyPbrSurface(arterialSidewalkMat,'paving');
   // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
@@ -1280,7 +1367,15 @@ export function createFreshWorld(host) {
   horizontalWalkSegments.forEach(segment=>collectCurb('horizontal',segment));
   // Tapered curb ramps at selected pedestrian crossings; the wheelbase can roll up smoothly.
   const curbRampMat=mat(0xaeb0aa,.94);
-  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(new THREE.BoxGeometry(axis==='x'?2.8:.95,.12,axis==='x'?.95:2.8),curbRampMat);ramp.position.set(x,.055,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;scene.add(ramp);};
+  const makeCurbRampGeometry=(axis)=>{
+    const width=axis==='x'?2.8:.95,depth=axis==='x'?.95:2.8;
+    const x0=-width/2,x1=width/2,z0=-depth/2,z1=depth/2;
+    const positions=axis==='x'
+      ?[x0,0,z0,x1,0,z0,x1,.12,z1,x0,.12,z1,x0,0,z1,x1,0,z1,x1,.12,z0,x0,.12,z0]
+      :[x0,0,z0,x1,0,z0,x1,.12,z1,x0,.12,z1,x0,.12,z0,x1,.12,z0,x1,0,z1,x0,0,z1];
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geometry.computeVertexNormals();return geometry;
+  };
+  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(makeCurbRampGeometry(axis),curbRampMat);ramp.position.set(x,0,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;ramp.userData={curbRamp:true,vehiclePassable:true};scene.add(ramp);};
   for(const x of districtRoadXs)for(const z of [95,295,495,695]){addCurbRamp(x-6.2,z,'x');addCurbRamp(x+6.2,z,'x');}
   for(const z of soiZs)for(const x of districtRoadXs){addCurbRamp(x,z-6.2,'z');addCurbRamp(x,z+6.2,'z');}
   curbPalettes.forEach((palette,style)=>palette.forEach((color,band)=>{
@@ -1377,7 +1472,7 @@ export function createFreshWorld(host) {
   const manholeGeo=new THREE.CylinderGeometry(.58,.58,.055,20);
   const manholeCount=mobile?18:44,manholes=new THREE.InstancedMesh(manholeGeo,manholeMat,manholeCount);manholes.name='Sewer inspection covers';
   for(let i=0;i<manholeCount;i++){const x=-680+(i*173)%1360,z=65+(i*97)%620;drainDummy.position.set(x,.012,z);drainDummy.rotation.set(0,0,0);drainDummy.scale.set(1,1,1);drainDummy.updateMatrix();manholes.setMatrixAt(i,drainDummy.matrix);}manholes.instanceMatrix.needsUpdate=true;scene.add(manholes);
-  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
+  const roadWetMaterial=new THREE.MeshStandardMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
   const makeWetPatchGeometry=(seed)=>{
     const points=[],segments=18;
     for(let i=0;i<segments;i++){
@@ -1779,16 +1874,37 @@ export function createFreshWorld(host) {
   let playerAnimationManifestPromise=null;
   const playerAnimationGltfCache=new Map();
   let playerAnimationLoadToken=0;
+  // Limit concurrent GLB parsing/upload on phones. The city contains many repeated
+  // placements, but only a small number of unique models; loading them all at once
+  // creates a burst of decoded geometry/materials that can reset mobile WebGL contexts.
+  const modelLoadQueue=[];
+  let activeModelLoadCount=0;
+  const maxConcurrentModelLoads=mobile?2:4;
+  const pumpModelLoadQueue=()=>{
+    while(activeModelLoadCount<maxConcurrentModelLoads&&modelLoadQueue.length){
+      const task=modelLoadQueue.shift();activeModelLoadCount++;
+      task();
+    }
+  };
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
-    const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
-      modelAnimations.set(file,gltf.animations||[]);
-      return gltf.scene;
-    }).catch(error => {
-      console.warn('Optional local GLB model failed:', file, error);
-      return null;
+    const promise=new Promise(resolve=>{
+      modelLoadQueue.push(()=>{
+        if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
+        modelLoader.loadAsync(modelRoot+file).then(gltf=>{
+          modelAnimations.set(file,gltf.animations||[]);
+          resolve(gltf.scene);
+        }).catch(error=>{
+          console.warn('Optional local GLB model failed:',file,error);
+          resolve(null);
+        }).finally(()=>{
+          activeModelLoadCount=Math.max(0,activeModelLoadCount-1);
+          pumpModelLoadQueue();
+        });
+      });
+      pumpModelLoadQueue();
     });
-    modelCache.set(file, promise);
+    modelCache.set(file,promise);
     return promise;
   }
   // Shared soft contact shadow anchors imported GLB assets to the terrain.
@@ -1824,7 +1940,7 @@ export function createFreshWorld(host) {
     const shadowDepth=THREE.MathUtils.clamp(size.z*0.92,1.4,18);
     const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(shadowWidth,shadowDepth),contactShadowMaterial);
     contactShadow.rotation.x=-Math.PI/2;
-    contactShadow.position.y=0.012;
+    contactShadow.position.y=-object.position.y+0.012;
     contactShadow.renderOrder=1;
     contactShadow.userData.contactShadow=true;
     object.add(contactShadow);
@@ -1833,14 +1949,67 @@ export function createFreshWorld(host) {
   const distanceManagedModels=[];
   const npcControllers=[];
   const driveableVehicles=[];
-  let activeVehicle=null;
-  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
+  let activeVehicle=null,vehiclePromptElapsed=0,lastNearbyVehicleId=null;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0,lastVehicleDamageAt=0;
+  let playerGroundY=0,playerGroundVelocity=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
     if(!parts.length)return;
     vehicleDoorMotion={vehicle,opening,closeAfterOpen,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
   };
+  // Deform the front/rear body panel on significant impacts. Each source geometry is
+  // cloned once, so shared GLB meshes on other vehicles remain undamaged.
+  const deformVehicleBody=(vehicle,impact,reverse=false)=>{
+    if(!vehicle||vehicle.userData?.vehicleType==='motorcycle')return false;
+    const selected=[];
+    vehicle.traverse(node=>{
+      if(!node.isMesh||node.isSkinnedMesh||!node.geometry||node.userData?.artyDamageBaseGeometry)return;
+      const label=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material?.name||'')).toLowerCase();
+      if(/body|paint|bonnet|hood|bumper|fender|panel|chassis/i.test(label)&&!/wheel|tire|tyre|glass|window|seat|interior/i.test(label))selected.push(node);
+    });
+    if(!selected.length){
+      let largest=null,largestArea=0;
+      vehicle.traverse(node=>{if(!node.isMesh||node.isSkinnedMesh||!node.geometry||node.userData?.artyDamageBaseGeometry)return;const label=(node.name||'').toLowerCase();if(/wheel|tire|tyre|glass|window|seat|interior|light/i.test(label))return;const box=node.geometry.boundingBox||new THREE.Box3().setFromBufferAttribute(node.geometry.attributes.position);const size=box.getSize(new THREE.Vector3());const area=size.x*size.y*size.z;if(area>largestArea){largest=node;largestArea=area;}});
+      if(largest)selected.push(largest);
+    }
+    let changed=false;
+    for(const node of selected){
+      const source=node.geometry;
+      source.computeBoundingBox();
+      const base=source.clone(),damaged=source.clone();
+      node.userData.artyDamageBaseGeometry=base;node.geometry=damaged;
+      const attribute=damaged.attributes.position,original=base.attributes.position;
+      const bounds=base.boundingBox,size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+      const edge=reverse?bounds.min.z:bounds.max.z,sign=reverse?-1:1;
+      const dentDepth=Math.min(.055,.012+Math.max(0,impact-4.5)*.0032);
+      for(let index=0;index<attribute.count;index++){
+        const x=original.getX(index),y=original.getY(index),z=original.getZ(index);
+        const edgeDistance=Math.abs(edge-z),sideDistance=Math.abs(x-center.x);
+        if(edgeDistance>.34||sideDistance>Math.max(.18,size.x*.34)||y<bounds.min.y+size.y*.22||y>bounds.min.y+size.y*.82)continue;
+        const weight=(1-edgeDistance/.34)*(1-sideDistance/Math.max(.18,size.x*.34));
+        attribute.setXYZ(index,x,y-dentDepth*.28*weight,z-sign*dentDepth*weight);
+      }
+      attribute.needsUpdate=true;damaged.computeVertexNormals();damaged.computeBoundingBox();damaged.computeBoundingSphere();node.userData.artyDamageDent=true;changed=true;
+    }
+    vehicle.userData.damageVisualStage=(vehicle.userData.damageVisualStage||0)+1;
+    return changed;
+  };
+  const resetVehicleDamageVisuals=vehicle=>{
+    vehicle?.traverse?.(node=>{
+      const base=node.userData?.artyDamageBaseGeometry;
+      if(!base)return;
+      node.geometry?.dispose?.();node.geometry=base.clone();base.dispose();
+      delete node.userData.artyDamageBaseGeometry;delete node.userData.artyDamageDent;
+    });
+    if(vehicle?.userData)vehicle.userData.damageVisualStage=0;
+  };
+  const onRepairVehicle=()=>{
+    if(!activeVehicle)return;
+    activeVehicle.userData.condition=100;activeVehicle.userData.driveable=true;resetVehicleDamageVisuals(activeVehicle);
+    window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:100,kind:activeVehicle.userData?.vehicleType||'car',repaired:true}}));
+  };
+  window.addEventListener('game-vehicle-repair-apply',onRepairVehicle);
   const onToggleVehicle=()=>{
     autoWalkActive=false;
     if(activeVehicle){
@@ -1849,7 +2018,7 @@ export function createFreshWorld(host) {
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
-      player.position.y=-0.1;
+      player.position.y=getDriveSurfaceHeight(player.position.x,player.position.z);
       const wasMotorcycle=/motorcycle/i.test(exited.userData?.vehicleType||exited.userData?.vehicleLabel||'');
       if(wasMotorcycle)resetMotorcycleRiderPose();
       activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
@@ -1861,14 +2030,14 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=14;
+    let nearest=null,nearestDistance=6.5;
     for(const vehicle of driveableVehicles){
       if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
@@ -1964,6 +2133,40 @@ export function createFreshWorld(host) {
     });
   }
 
+  // Shared subtle plaster/concrete micro-surface maps for imported building assets.
+  // These are lightweight procedural detail maps; original GLB albedo/UVs remain untouched.
+  let facadeMicroMaps=null;
+  function getFacadeMicroMaps(){
+    if(facadeMicroMaps)return facadeMicroMaps;
+    const size=256,normalCanvas=document.createElement('canvas'),roughCanvas=document.createElement('canvas');
+    normalCanvas.width=normalCanvas.height=roughCanvas.width=roughCanvas.height=size;
+    const normalCtx=normalCanvas.getContext('2d'),roughCtx=roughCanvas.getContext('2d');
+    const normalImage=normalCtx.createImageData(size,size),roughImage=roughCtx.createImageData(size,size);
+    const heightAt=(x,y)=>{
+      const wave=Math.sin(x*.19+Math.sin(y*.07)*1.7)*.22+Math.cos(y*.23-x*.035)*.18;
+      const hash=Math.sin(x*127.1+y*311.7)*43758.5453;
+      return wave+((hash-Math.floor(hash))-.5)*.34;
+    };
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const i=(y*size+x)*4,h=heightAt(x,y),dx=(heightAt((x+1)%size,y)-heightAt((x+size-1)%size,y))*1.6,dy=(heightAt(x,(y+1)%size)-heightAt(x,(y+size-1)%size))*1.6;
+      let nx=-dx,ny=-dy,nz=1.0,len=Math.hypot(nx,ny,nz);nx/=len;ny/=len;nz/=len;
+      normalImage.data[i]=Math.round((nx*.5+.5)*255);normalImage.data[i+1]=Math.round((ny*.5+.5)*255);normalImage.data[i+2]=Math.round((nz*.5+.5)*255);normalImage.data[i+3]=255;
+      const grain=Math.sin(x*.47+y*.31)*5+Math.cos(y*.18-x*.12)*4;
+      const rough=THREE.MathUtils.clamp(218+grain+h*18,190,245);
+      roughImage.data[i]=roughImage.data[i+1]=roughImage.data[i+2]=rough;roughImage.data[i+3]=255;
+    }
+    normalCtx.putImageData(normalImage,0,0);roughCtx.putImageData(roughImage,0,0);
+    const normalMap=new THREE.CanvasTexture(normalCanvas),roughnessMap=new THREE.CanvasTexture(roughCanvas);
+    for(const texture of [normalMap,roughnessMap]){
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,3);
+      texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+      texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:8);
+    }
+    normalMap.colorSpace=THREE.NoColorSpace;roughnessMap.colorSpace=THREE.NoColorSpace;
+    facadeMicroMaps={normalMap,roughnessMap};
+    return facadeMicroMaps;
+  }
+
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
@@ -2032,6 +2235,38 @@ export function createFreshWorld(host) {
           if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
           texture.needsUpdate=true;
         }
+        const isBuildingAsset=/\/buildings\/|house-|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path);
+        if(isBuildingAsset){
+          // Fine plaster grain and realistic matte response prevent large facades
+          // from reading as smooth, untextured plastic while retaining source albedo.
+          const detail=getFacadeMicroMaps();
+          // Only PBR-capable shaders expose these uniforms. Imported GLBs may
+          // contain MeshBasicMaterial; assigning normalMap/roughnessMap to those
+          // materials leaves refreshMaterialUniforms with missing uniform slots.
+          if((material.isMeshStandardMaterial||material.isMeshPhongMaterial)&&!material.normalMap){
+            material.normalMap=detail.normalMap;
+            material.normalScale?.set?.(.12,.12);
+          }
+          if(material.isMeshStandardMaterial&&!material.roughnessMap){
+            material.roughnessMap=detail.roughnessMap;
+          }
+          if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.82,.72,.96);
+          if('metalness' in material)material.metalness=0;
+          if('envMapIntensity' in material)material.envMapIntensity=mobile?.58:.82;
+        }
+        const isNatureAsset=path.includes('/nature/')||path.includes('tree-')||path.includes('bush-')||path.includes('palm-tree');
+        if(isNatureAsset){
+          // Preserve authored leaf/bark textures while giving foliage a soft, non-plastic outdoor response.
+          if(/leaf|leaves|foliage|crown|branch/i.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.9,.82,1);
+            if('metalness' in material)material.metalness=0;
+            material.side=THREE.DoubleSide;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.42:.62;
+          }else if(/trunk|bark|wood|stem/i.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.88,.78,1);
+            if('metalness' in material)material.metalness=0;
+          }
+        }
         const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
         if(isVehicleAsset){
           if(/window|glass|windshield|lens/.test(label)){
@@ -2087,16 +2322,36 @@ export function createFreshWorld(host) {
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
       model.userData.lodManaged=true;
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
-        path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
-        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (reducedGpuMode?85:(mobile?130:190)) :
+        path.includes('palm') || path.includes('/nature/') ? (reducedGpuMode?105:(mobile?175:230)) :
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (reducedGpuMode?320:(mobile?700:1100)) : (reducedGpuMode?125:(mobile ? 210 : 300));
       const maxViewDistance=model.userData.maxViewDistance;
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';
+        // Align the root to actual wheel meshes when present; preserve tyre contact margin.
+        const wheelBounds=new THREE.Box3();let wheelCount=0;model.updateMatrixWorld(true);
+        model.traverse(node=>{if(!node.isMesh||!/(wheel|tyre|tire)/i.test(node.name||''))return;const bounds=new THREE.Box3().setFromObject(node);if(!bounds.isEmpty()){wheelBounds.union(bounds);wheelCount++;}});
+        // Some GLBs have anonymous wheel meshes. Use their wheel bounds when available,
+        // otherwise align the complete model's lowest point to the road contact plane.
+        const modelContactBounds=new THREE.Box3().setFromObject(model);
+        const contactBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:modelContactBounds.min.y;
+        const wheelLift=THREE.MathUtils.clamp(.025-(Number.isFinite(contactBottom)?contactBottom:0),-1.25,1.25);
+        // Preserve the bottom-centre pivot created by fitModel. Replacing position.y
+        // with wheelLift alone discards the model's original bounds offset, which
+        // makes the body sink even though the wheel contact calculation is correct.
+        const fittedPivotY=Number(model.position.y)||0;
+        const driveGroundOffset=fittedPivotY+wheelLift;
+        model.userData.fitPivotY=fittedPivotY;
+        model.userData.driveGroundOffset=driveGroundOffset;
+        model.position.y=driveGroundOffset;
+        // fitModel recentres GLBs whose original origin is not at tyre level.
+        // Keep the contact-shadow plane at the world road surface after that pivot correction.
+        model.traverse(node=>{if(node.userData?.contactShadow)node.position.y=-model.position.y+0.012;});
+        model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -2107,6 +2362,8 @@ export function createFreshWorld(host) {
 
   let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0,fireCooldown=0,reloadCooldown=0;
+  let swimDepth=0,wasSwimming=false;
+  let meleeVariantCursor=0,kickVariantCursor=0;
   // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
   // joint with limits, impact impulses and a controlled recovery to the animation pose.
   let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0;
@@ -2184,8 +2441,9 @@ export function createFreshWorld(host) {
   }
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    const targetBones=new Map();
-    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
+    const sourceBones=new Map(),targetBones=new Map();
+    sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
+    targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     const tracks=[];
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
@@ -2193,11 +2451,27 @@ export function createFreshWorld(host) {
       const path=match[1],property=match[2];
       const bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const targetName=targetBones.get(normalizeBoneName(sourceBone));
-      if(!targetName)continue;
-      // Keep locomotion in place; the game controller owns world-space translation and jumping.
-      if(property==='position'&&/hips|pelvis|root/i.test(targetName))continue;
-      const cloned=track.clone();cloned.name=targetName+'.'+property;tracks.push(cloned);
+      const boneKey=normalizeBoneName(sourceBone);
+      const sourceNode=sourceBones.get(boneKey),targetNode=targetBones.get(boneKey);
+      if(!targetNode)continue;
+      // Keep world-space root motion under the game controller. Jump height, ground
+      // following and vehicle movement are simulated separately from the bone pose.
+      if(property==='position'&&/hips|pelvis|root/i.test(targetNode.name))continue;
+      const cloned=track.clone();cloned.name=targetNode.name+'.'+property;
+      // Retarget local rotations relative to each rig's bind pose. Copying absolute
+      // source quaternions directly onto a differently proportioned human rig makes
+      // wrists, ankles and shoes twist even when the joint names happen to match.
+      if(property==='quaternion'&&sourceNode){
+        const correction=targetNode.quaternion.clone().multiply(sourceNode.quaternion.clone().invert());
+        const values=cloned.values;
+        const sample=new THREE.Quaternion(),adjusted=new THREE.Quaternion();
+        for(let i=0;i+3<values.length;i+=4){
+          sample.set(values[i],values[i+1],values[i+2],values[i+3]).normalize();
+          adjusted.copy(correction).multiply(sample).normalize();
+          values[i]=adjusted.x;values[i+1]=adjusted.y;values[i+2]=adjusted.z;values[i+3]=adjusted.w;
+        }
+      }
+      tracks.push(cloned);
     }
     if(tracks.length<6){
       console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
@@ -2210,6 +2484,7 @@ export function createFreshWorld(host) {
     const action=playerActions[name]||playerActions.idle||playerActions.walk;
     if(!action)return;
     if(activePlayerAction===action){
+      activePlayerActionName=name;
       if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
       return;
     }
@@ -2221,9 +2496,27 @@ export function createFreshWorld(host) {
     activePlayerAction=action;activePlayerActionName=name;
   }
   const onGamePlayAnimation=e=>{
-    const key=String(e.detail?.key||'');
-    if(!key||!playerActions[key])return;
-    setPlayerAction(key,e.detail?.once!==false,0.18);
+    const requested=String(e.detail?.key||'').trim();
+    if(!requested)return;
+    const aliases={
+      stand:'idle',standing:'idle',move:'walk',walking:'walk',jog:'run',running:'run',
+      fast_run:'sprint',backward:'walkBackward',back:'walkBackward',
+      crouch_idle:'crouch',sneak:'crouchWalk',left:'strafeLeft',right:'strafeRight',
+      motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
+      fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',weapon_ready:'weaponReadyPistol',
+      weapon_holster:'holster',firearm_aim:'aim',aim_rifle:'aimRifle',shoot_rifle:'shootRifle',reload_rifle:'reloadRifle',
+      draw_rifle:'drawRifle',pistol_idle:'weaponReadyPistol',sword_idle:'weaponReadyMelee',
+      punch_left:'punchJab',punch_right:'punchCross',punch_hook:'punchHook',sword_attack:'swordAttack',
+      damage:'hitReact',hurt:'hitReact',pickup:'interact'
+    };
+    const normalized=requested.toLowerCase().replace(/[\\s-]+/g,'_');
+    const directKey=Object.keys(playerActions).find(key=>key.toLowerCase()===requested.toLowerCase());
+    const key=directKey||aliases[normalized]||requested;
+    if(!playerActions[key]){
+      window.dispatchEvent(new CustomEvent('game-animation-unavailable',{detail:{requested,key,available:window.__artyAnimationAvailability||{}}}));
+      return;
+    }
+    setPlayerAction(key,e.detail?.once!==false,Math.max(.06,Math.min(.35,Number(e.detail?.fade)||.18)));
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
   async function loadPlayerAnimationSet(avatar){
@@ -2278,7 +2571,42 @@ export function createFreshWorld(host) {
       });
       await Promise.all(workers);
       if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
+      // Load Quaternius Universal Animation Library Standard (CC0) for the live
+      // Arty Bentley renderer too. The alternate legacy renderer is not the default.
+      // Keep only its bone hierarchy; all 3D weapon meshes remain in the game asset set.
+      try{
+        const ualCacheKey='__quaternius_ual1_standard__';
+        if(!playerAnimationGltfCache.has(ualCacheKey)){
+          playerAnimationGltfCache.set(ualCacheKey,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/ual/UAL1_Standard.glb').then(gltf=>{
+            const root=new THREE.Group();root.name='QuaterniusUAL1SourceRig';
+            gltf.scene.traverse(node=>{
+              if(node.isBone&&(!node.parent||!node.parent.isBone))root.add(node.clone(true));
+              if(node.isMesh){
+                node.geometry?.dispose();
+                for(const material of Array.isArray(node.material)?node.material:[node.material]){
+                  for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap'])material?.[key]?.dispose?.();
+                  material?.dispose?.();
+                }
+              }
+            });
+            return {root,animations:gltf.animations||[]};
+          }));
+        }
+        const ual=await playerAnimationGltfCache.get(ualCacheKey);
+        for(const sourceClip of ual.animations){
+          const label=sourceClip.name||'motion';
+          const key='ual1_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+          const clip=retargetPlayerClip(sourceClip,ual.root,avatar,key);
+          if(!clip)continue;
+          actions[key]=mixer.clipAction(clip);
+          libraryEntries.push({name:label,key,duration:sourceClip.duration,source:'Quaternius UAL1 CC0'});
+        }
+      }catch(ualError){
+        console.warn('[ArtyWorld] Optional Quaternius UAL1 animations unavailable; retaining validated CC0 library:',ualError);
+      }
+      if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
       const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?actions[entry.key]:null;};
+      const findNamedAction=name=>{const entry=libraryEntries.find(item=>item.name.toLowerCase()===String(name).toLowerCase());return entry?actions[entry.key]:null;};
       actions.idle=findAction([/idle.*relax/i,/idle/i]);
       actions.walk=findAction([/walk.*forward/i,/walk/i]);
       actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
@@ -2294,6 +2622,34 @@ export function createFreshWorld(host) {
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i,/crouch.*right/i]);
       actions.walkBackward=findAction([/walk.*backward/i,/backpedal/i,/walk.*back/i]);
+      // Prefer the matching Quaternius in-place locomotion/firearm clips after rig retarget.
+      // UAL1 is authored on the UE5 mannequin skeleton and build-validated against this hero.
+      const preferredUalActions={
+        idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',sprint:'Sprint_Loop',
+        jumpTakeoff:'Jump_Start',jumpAir:'Jump_Loop',jumpLand:'Jump_Land',
+        crouch:'Crouch_Idle_Loop',crouchWalk:'Crouch_Fwd_Loop',
+        aimPistol:'Pistol_Aim_Neutral',shootPistol:'Pistol_Shoot',reloadPistol:'Pistol_Reload',
+        weaponReadyPistol:'Pistol_Idle_Loop',weaponReadyMelee:'Sword_Idle',drive:'Driving_Loop',
+        punchJab:'Punch_Jab',punchCross:'Punch_Cross',swordAttack:'Sword_Attack',walkFormal:'Walk_Formal_Loop'
+      };
+      Object.entries(preferredUalActions).forEach(([action,clipName])=>{
+        const clip=findNamedAction(clipName);
+        if(clip)actions[action]=clip;
+      });
+      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook.*right/i,/melee.*hook/i]);
+      actions.punchUppercut=findAction([/uppercut/i,/punch.*upper/i]);
+      actions.kickFront=findAction([/front.*kick/i,/kick.*front/i]);
+      actions.kickRoundhouse=findAction([/roundhouse/i,/side.*kick/i]);
+      actions.aimRifle=findAction([/aim.*rifle/i,/rifle.*aim/i,/aim.*long.?gun/i]);
+      actions.shootRifle=findAction([/shoot.*rifle/i,/rifle.*shoot/i,/fire.*rifle/i,/rifle.*fire/i]);
+      actions.reloadRifle=findAction([/reload.*rifle/i,/rifle.*reload/i]);
+      actions.drawRifle=findAction([/draw.*rifle/i,/rifle.*draw/i,/equip.*rifle/i]);
+      actions.aim=actions.aim||actions.aimPistol;
+      actions.weaponReadyRifle=actions.aimRifle||findAction([/idle.*rifle/i,/hold.*rifle/i,/rifle.*ready/i])||actions.aim;
+      actions.walkArmed=findAction([/walk.*weapon/i,/walk.*rifle/i,/walk.*pistol/i,/walk.*carry/i]);
+      actions.shoot=actions.shoot||actions.shootPistol;
+      actions.reload=actions.reload||actions.reloadPistol;
+      if(actions.punchJab)actions.punch=actions.punchJab;
       actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
       actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
       actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
@@ -2335,6 +2691,30 @@ export function createFreshWorld(host) {
       bindNative('crouch',/arty[_ -]?crouch|crouch/i);
       bindNative('aim',/arty[_ -]?aim|aim/i);
       bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
+      // The movement controller owns translation, so these fallbacks keep animation state
+      // coherent when a particular CC0 pack does not contain a dedicated variant.
+      if(!actions.crouchWalk)actions.crouchWalk=actions.walk||null;
+      if(!actions.walkBackward)actions.walkBackward=actions.walk||null;
+      if(!actions.strafeLeft)actions.strafeLeft=actions.walk||null;
+      if(!actions.strafeRight)actions.strafeRight=actions.walk||null;
+      if(!actions.jumpTakeoff&&actions.jump)actions.jumpTakeoff=actions.jump;
+      if(!actions.jumpAir&&actions.jump)actions.jumpAir=actions.jump;
+      if(!actions.jumpLand&&actions.jump)actions.jumpLand=actions.jump;
+      if(!actions.drive&&actions.motorcycle)actions.drive=actions.motorcycle;
+      if(!actions.ride&&actions.drive)actions.ride=actions.drive;
+      const aliasFrom=(target,pattern)=>{if(actions[target])return;const match=Object.entries(actions).find(([key])=>pattern.test(key));if(match)actions[target]=match[1];};
+      aliasFrom('swimForward',/(swim|swimming).*(forward|loop)|(forward|loop).*(swim|swimming)/i);
+      aliasFrom('swimIdle',/(swim|swimming).*(idle|stand)|(idle|stand).*(swim|swimming)/i);
+      aliasFrom('climb',/climb.*(ladder|up|loop)/i);
+      aliasFrom('sit',/sit.*(idle|loop)|sitting/i);
+      aliasFrom('pickup',/pick.?up|pickup/i);
+      aliasFrom('talk',/talk|conversation/i);
+      aliasFrom('dance',/dance/i);
+      aliasFrom('wave',/wave.*(hand|hello)|greet/i);
+      aliasFrom('roll',/dodge.*roll|roll.*forward/i);
+      aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
+      aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
       if(!actions.run)actions.run=actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
@@ -2342,8 +2722,21 @@ export function createFreshWorld(host) {
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
+      mixer.addEventListener('finished',event=>{
+        if(event.action===activePlayerAction&&activePlayerActionName!=='idle'&&activePlayerActionName!=='motorcycle'){
+          setPlayerAction('idle',false,0.14);
+        }
+      });
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
       window.__artyAnimationLibrary=libraryEntries;
+      window.__artyAnimationAvailability=Object.fromEntries([
+        'idle','walk','walkFormal','walkArmed','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
+        'walkBackward','strafeLeft','strafeRight','cover','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle',
+        'reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','holster',
+        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse',
+        'swordAttack','hitReact','getUp','interact','sit','drive','swimForward','swimIdle','climb','pickup','talk','dance','wave','roll'
+      ].map(key=>[key,!!actions[key]]));
+      window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
       console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
@@ -2376,12 +2769,15 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
-    // Honor a saved custom character asset on first boot. Place custom GLBs under
-    // public/assets/models/ and store their relative path in profile.characterAsset.
-    // Keep the procedural hero as a safe first-frame fallback when no asset is configured.
-    const heroFile=window.__artyProfile?.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb';
+    // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
+    // values are intentionally ignored because they can point to the retired blocky avatar.
+    const heroFile='characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
-    if(!heroReady)fallbackAvatarGroup.visible=true;
+    if(!heroReady){
+      fallbackAvatarGroup.visible=false;
+      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile}}));
+      console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; blocky fallback suppressed.');
+    }
     if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
@@ -2439,11 +2835,14 @@ export function createFreshWorld(host) {
       ['mint/apartment.glb',599.2,135,8.2,0],
       ['mint/apartment.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
-      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
+      ...southPbrLots.map(([x,z],i)=>[i%6===0?'mint/thai-stilt-house.glb':i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%6===0?8.8:i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
-    await Promise.all(buildings.map(args=>addImportedModel(...args)));
+    // Mobile uses the dense procedural city as its base and streams a representative PBR subset.
+    // Avoid cloning dozens of large GLB façades onto constrained GPUs; desktop keeps every authored lot.
+    const activeBuildings=mobile?buildings.filter((_,index)=>index%4===0).slice(0,26):buildings;
+    await Promise.all(activeBuildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
@@ -2468,8 +2867,26 @@ export function createFreshWorld(host) {
     for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
       trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
     }
+    // Additional authored broadleaf GLB trees diversify the real 3D canopy
+    // around the outer sois and greenbelt while staying clear of road lanes.
+    for(const [i,[x,z]] of [[-760,70],[-760,250],[-760,430],[-760,610],[760,90],[760,270],[760,450],[760,630],[-610,790],[-430,790],[-250,790],[250,790],[430,790],[610,790],[-610,1330],[-430,1330],[430,1330],[610,1330]].entries()){
+      trees.push([i%3===0?'quaternius/tree-3.glb':'quaternius/tree-1.glb',x,z,8.2+(i%3)*.55,(i%2)*Math.PI]);
+    }
     for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
-    await Promise.all(trees.map(args=>addImportedModel(...args)));
+    // Add a second layer of bundled PBR palms along canal greenbelts and southern roadside verges.
+    // Positions stay outside carriageways, bridge decks, and building footprints.
+    for(const x of [-660,-420,-300,-60,60,300,420,660]){
+      trees.push(['mint/palm-tree.glb',x,690,8.5,0]);
+      trees.push(['mint/palm-tree.glb',x,780,8.5,Math.PI]);
+    }
+    for(const x of [-540,-180,180,540]){
+      for(const z of [900,1140,1300]){
+        trees.push(['mint/palm-tree.glb',x-11.5,z,7.8,Math.PI/2]);
+        trees.push(['mint/palm-tree.glb',x+11.5,z+35,7.8,-Math.PI/2]);
+      }
+    }
+    const activeTrees=mobile?trees.filter((_,index)=>index%3===0).slice(0,30):trees;
+    await Promise.all(activeTrees.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const streetFurniture=[
@@ -2530,7 +2947,7 @@ export function createFreshWorld(host) {
       ['tevy/people/dog-walker-lod1.glb',-306,515,1.82,Math.PI/2],
       ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
     ];
-    const activePeople=people.slice(0,mobile?26:people.length);
+    const activePeople=mobile?people.filter((_,index)=>index%3===0).slice(0,10):people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -2563,7 +2980,8 @@ export function createFreshWorld(host) {
       ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
     ];
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    const activeVehicles=mobile?vehicles.filter((_,index)=>index<8||index>=18):vehicles;
+    await Promise.all(activeVehicles.map(args=>addImportedModel(...args)));
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
@@ -2580,6 +2998,39 @@ export function createFreshWorld(host) {
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
   }
+  // Thai urban street furniture: physical, selectable props placed on existing pedestrian aprons.
+  const cityPropMetal=mat(0x59666b,.58,{metalness:.52}),cityPropDark=mat(0x20292d,.78),cityPropWhite=mat(0xe4e2d8,.84),cityPropGlass=mat(0x9bc8d0,.2,{transparent:true,opacity:.58});
+  const cityPropRoots=[];
+  function makeCityProp(type,x,z,rotation=0){
+    const g=new THREE.Group();g.name='ArtyCityProp_'+type;g.userData={editorSelectable:true,editorKind:'street-prop',editorLabel:({payphone:'ตู้โทรศัพท์',atm:'ตู้ ATM',mailbox:'ตู้ไปรษณีย์',extinguisher:'ตู้ถังดับเพลิง',bus:'ที่รอรถเมล์',billboard:'ป้ายโฆษณา',lcd:'จอ LCD',direction:'ป้ายบอกทาง',traffic:'ไฟจราจร',market:'ซุ้มตลาดสด',toll:'ด่านเก็บเงินทางด่วน',lamp:'ไฟถนน',soi:'ป้ายบอกซอย'})[type]||type,editorKey:'city-prop:'+type+':'+x+':'+z,worldSolid:['atm','payphone','mailbox','extinguisher'].includes(type)};
+    const b=(w,h,d,c,px,py,pz)=>addBox(w,h,d,c,px,py,pz,g,!mobile);
+    const pole=(px,py,pz,h)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,h,8),cityPropMetal);m.position.set(px,py,pz);g.add(m);};
+    if(type==='payphone'){b(.92,2.12,.42,mat(0x126b62,.52),0,1.06,0);b(.76,.82,.08,cityPropGlass,0,1.47,.24);b(.72,.16,.1,mat(0xf0d54b,.5),0,2.12,.24);b(1.08,.13,.64,mat(0x0d514b,.55),0,2.22,.03);}
+    else if(type==='atm'){b(1.15,2.05,.68,mat(0x344b59,.48),0,1.02,0);b(.78,.58,.06,cityPropDark,0,1.55,.36);b(.54,.32,.05,cityPropGlass,0,1.54,.405);b(.68,.09,.08,cityPropMetal,0,1.05,.39);}
+    else if(type==='mailbox'){pole(0,.9,0,1.5);b(.86,.78,.62,mat(0x1d6591,.48),0,1.7,0);b(.52,.07,.04,cityPropDark,0,1.86,.33);}
+    else if(type==='extinguisher'){b(.72,1.32,.34,mat(0xd52e28,.48),0,.68,0);b(.32,.18,.2,cityPropMetal,0,1.42,0);b(.34,.06,.28,cityPropDark,.12,1.5,.02);}
+    else if(type==='bus'){for(const px of [-2,2])pole(px,1.65,0,3.3);b(4.35,.18,1.55,mat(0x316b80,.48),0,3.35,0);b(3.8,.12,.72,mat(0x6d7d7d,.62),0,1.25,-.12);b(3.5,1.35,.06,cityPropGlass,0,2.3,-.48);makeCitySign(0,3.95,.82,3.4,.55,'รถเมล์ • BUS STOP','#164c68','#fff','BANG PHLI');}
+    else if(type==='billboard'||type==='lcd'){pole(-2.1,3,0,6);pole(2.1,3,0,6);b(5.1,2.7,.3,cityPropDark,0,5.1,0);b(4.82,2.42,.04,mat(0x1a3851,.2,{emissive:0x123b64,emissiveIntensity:.8}),0,5.1,.18);makeCitySign(0,5.1,.22,4.65,2.25,type==='lcd'?'ARTY MALL • LCD':'โฆษณา • BANG PHLI','#164c68','#fff','LOCAL BUSINESS');}
+    else if(type==='direction'||type==='soi'||type==='traffic'){pole(0,2.1,0,4.2);b(type==='traffic'?1.15:3.5,type==='traffic'?2.45:1.05,.2,type==='traffic'?cityPropDark:mat(type==='soi'?0x1c6a49:0x16527a,.5),0,3.25,0);if(type==='traffic'){for(let i=0;i<3;i++){const c=[0xd8322e,0xe6b938,0x35a85b][i],lamp=new THREE.Mesh(new THREE.CircleGeometry(.19,16),mat(c,.35,{emissive:c,emissiveIntensity:.8}));lamp.position.set(0,4.05-i*.66,.13);g.add(lamp);}}else makeCitySign(0,3.25,.13,3.28,.82,type==='soi'?'ซอยบางพลี':'ทางหลวง • HIGHWAY',type==='soi'?'#1c6a49':'#16527a','#fff','SOI / ROUTE');}
+    else if(type==='market'){for(const px of [-2,2])for(const pz of [-1.2,1.2])pole(px,1.55,pz,3.1);b(4.6,.14,3,mat(0xe0b34e,.72),0,3.15,0);b(4.1,.1,2.6,mat(0x8d3c37,.74),0,1.45,0);makeCitySign(0,2.55,1.48,3.8,.62,'ตลาดสด • FRESH MARKET','#a13e32','#fff','OPEN DAILY');}
+    else if(type==='toll'){b(5,.32,3.4,mat(0x7d8583,.8),0,.16,0);b(2.5,2.6,2.2,cityPropWhite,-1.45,1.3,0);b(2.1,1.15,.08,cityPropGlass,-1.45,1.7,1.14);pole(1.5,2.1,-.2,4.2);b(5,.12,.16,mat(0xf2e9d6,.62),4,3.9,-.2);b(3.6,.16,.18,mat(0xe4c04c,.58),3.9,3.9,-.2);}
+    else if(type==='lamp'){pole(0,4.5,0,9);b(1.55,.12,.14,cityPropMetal,.68,8.7,0);const bulb=new THREE.Mesh(new THREE.BoxGeometry(.58,.18,.32),new THREE.MeshStandardMaterial({color:0xffc36b,emissive:0xff9c35,emissiveIntensity:1.2}));bulb.position.set(1.25,8.58,0);g.add(bulb);}
+    else if(type==='tuktuk'||type==='jpickup'){
+      const body=type==='tuktuk'?mat(0x248b72,.48):mat(0xd9d7cc,.52),glass=cityPropGlass;
+      b(type==='tuktuk'?1.55:1.85,.72,type==='tuktuk'?2.55:3.7,body,0,.88,0);
+      b(type==='tuktuk'?1.42:.1,.68,.1,glass,0,1.45,-.65);
+      if(type==='tuktuk'){b(1.65,.12,2.7,mat(0x27383b,.7),0,1.78,0);b(1.42,.55,.1,glass,0,1.38,.95);}
+      else{b(1.7,.72,1.35,body,0,1.62,-.9);b(1.68,.62,1.05,mat(0x7c8582,.78),0,1.55,1.3);}
+      for(const px of [-.72,.72])for(const pz of (type==='tuktuk'?[-.8,.8]:[-1.35,1.35])){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.12,8,16),mat(0x1b1d1f,.98));wheel.rotation.y=Math.PI/2;wheel.position.set(px,.36,pz);g.add(wheel);}
+    }else if(type==='bicycle'){
+      const rubber=mat(0x191d20,.98),frame=mat(0x286e8d,.48,{metalness:.3});
+      for(const pz of [-.92,.92]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.48,pz);g.add(wheel);}
+      b(.08,.08,1.65,frame,0,.86,0);b(.08,.72,.08,frame,0,.82,-.42);b(.08,.08,.62,frame,0,1.16,.18);b(.08,.08,.42,cityPropMetal,0,1.36,-.3);b(.62,.08,.08,cityPropDark,0,1.43,-.3);b(.55,.09,.12,cityPropDark,0,1.03,.1);
+    }
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);cityPropRoots.push(g);if(g.userData.worldSolid)registerWorldSolid(g);return g;
+  }
+  const cityPropPlacements=[['payphone',-176,278,Math.PI/2],['payphone',426,278,-Math.PI/2],['extinguisher',-170,278,0],['extinguisher',430,278,0],['mailbox',-82,178,Math.PI/2],['mailbox',82,478,-Math.PI/2],['atm',225,278,Math.PI/2],['atm',-405,578,-Math.PI/2],['bus',-465,278,Math.PI/2],['bus',465,478,-Math.PI/2],['billboard',-440,-95,0],['lcd',390,345,0],['direction',-770,-92,Math.PI/2],['direction',740,735,-Math.PI/2],['traffic',-255,-100,Math.PI/2],['traffic',255,-56,-Math.PI/2],['market',-465,578,Math.PI/2],['market',465,578,-Math.PI/2],['toll',-820,-320,Math.PI/2],['soi',-65,92,0],['soi',65,392,Math.PI],['lamp',-185,192,0],['lamp',185,392,Math.PI],['lamp',-465,392,0],['lamp',465,192,Math.PI],['tuktuk',642.5,366,Math.PI/2],['jpickup',-480,278,Math.PI/2],['bicycle',-70,278,Math.PI/2],['bicycle',70,478,-Math.PI/2]];
+  for(const args of cityPropPlacements)makeCityProp(...args);
   // Give the small corner shops in residential rows real street-facing shopfronts.
   for(const p of housePlots){
     if(!p.shop)continue;
@@ -2971,6 +3422,19 @@ export function createFreshWorld(host) {
   grassBladeMesh.count=grassBladeIndex;grassBladeMesh.instanceMatrix.needsUpdate=true;
   if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
   grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
+  // Lightweight wind animation: update instanced grass blades in small batches, not individual meshes.
+  let grassWindElapsed=0;const grassWindDummy=new THREE.Object3D();
+  const leafCount=mobile?(mobilePerformanceTier?12:20):64,leafGeometry=new THREE.PlaneGeometry(.18,.085);
+  const leafMaterial=new THREE.MeshStandardMaterial({color:0x9a9d45,roughness:.88,side:THREE.DoubleSide,transparent:true,opacity:.94,depthWrite:false});
+  const fallingLeaves=new THREE.InstancedMesh(leafGeometry,leafMaterial,leafCount);fallingLeaves.name='Wind-borne falling city leaves';fallingLeaves.frustumCulled=false;
+  const leafTreeBases=treeInstances.trunk.map(item=>{const position=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();item.matrix.decompose(position,rotation,scale);return {x:position.x,y:position.y+3.5*scale.y,z:position.z,scale:scale.y};});
+  const leafStates=[];const leafDummy=new THREE.Object3D();
+  for(let i=0;i<leafCount;i++){
+    const base=leafTreeBases[i%Math.max(1,leafTreeBases.length)]||{x:(Math.random()-.5)*500,y:7,z:(Math.random()-.5)*500,scale:1};
+    const state={base,phase:Math.random()*Math.PI*2,x:base.x+(Math.random()-.5)*3,y:base.y+Math.random()*2,z:base.z+(Math.random()-.5)*3,fall:.45+Math.random()*.65,drift:(Math.random()-.5)*.55};leafStates.push(state);
+    leafDummy.position.set(state.x,state.y,state.z);leafDummy.rotation.set(Math.random(),Math.random()*Math.PI,Math.random());leafDummy.scale.setScalar(.65+Math.random()*.65);leafDummy.updateMatrix();fallingLeaves.setMatrixAt(i,leafDummy.matrix);fallingLeaves.setColorAt(i,new THREE.Color([0x8c9c42,0xb19a4b,0x9c6b3d,0x6d8c3d][i%4]));
+  }
+  fallingLeaves.instanceMatrix.needsUpdate=true;if(fallingLeaves.instanceColor)fallingLeaves.instanceColor.needsUpdate=true;scene.add(fallingLeaves);
 
   // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
@@ -3276,12 +3740,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'procedural-arty-hero',
-    'ชุดตำรวจ':'procedural-arty-hero',
-    'ชุดช่าง':'procedural-arty-hero',
-    'ชุดสตรีท':'procedural-arty-hero',
-    'ชุดนักกีฬา':'procedural-arty-hero',
-    'ชุดกู้ภัย':'procedural-arty-hero'
+    'ชุดพลเมือง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดช่าง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_Hero_Complete_Animations.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -3375,7 +3839,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       for(const x of [-.17,.17])for(const z of [-.16,.16]){const leg=part(new THREE.CylinderGeometry(.012,.016,.52,8),frame,x,-.24,z);leg.rotation.z=x*.55;}
       box(.04,.48,.035,frame,-.18,.02,-.17);box(.04,.48,.035,frame,.18,.02,-.17);
     }else if(id==='bottle'){
-      const glass=new THREE.MeshPhysicalMaterial({color:0x477b61,roughness:.16,metalness:.05,transmission:.35,transparent:true,opacity:.88});
+      const glass=new THREE.MeshStandardMaterial({color:0x477b61,roughness:.16,metalness:.05,transmission:.35,transparent:true,opacity:.88});
       part(new THREE.CylinderGeometry(.075,.095,.27,16),glass,0,0,0);
       part(new THREE.CylinderGeometry(.032,.042,.1,12),glass,0,.18,0);
       part(new THREE.CylinderGeometry(.035,.035,.035,12),grip,0,.245,0);
@@ -3486,25 +3950,44 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       equippedWeaponVisual=visual;attachDualVisual(visual);
     }).catch(error=>console.warn('[ArtyWorld] Optional CC0 weapon model unavailable:',assetFile,error));
   };
+  let artyHeroFabricMap=null;
   const applyImportedAvatarProfile=(avatar,profile={})=>{
     if(!avatar||!profile)return;
+    avatar.updateMatrixWorld(true);
+    const bodyBounds=new THREE.Box3().setFromObject(avatar),bodyHeight=Math.max(.001,bodyBounds.max.y-bodyBounds.min.y);
+    const soleMeshes=[];
+    if(!artyHeroFabricMap){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#deddd6';ctx.fillRect(0,0,128,128);
+      for(let i=0;i<128;i+=4){ctx.fillStyle='rgba(60,72,76,.07)';ctx.fillRect(i,0,1,128);ctx.fillRect(0,i,128,1);}
+      for(let i=0;i<420;i++){const x=(i*37)%128,y=(i*61)%128;ctx.fillStyle=i%2?'rgba(20,30,35,.05)':'rgba(255,255,255,.12)';ctx.fillRect(x,y,1,1);}
+      artyHeroFabricMap=new THREE.CanvasTexture(canvas);artyHeroFabricMap.colorSpace=THREE.SRGBColorSpace;artyHeroFabricMap.wrapS=artyHeroFabricMap.wrapT=THREE.RepeatWrapping;artyHeroFabricMap.repeat.set(2,2);
+    }
     avatar.traverse(node=>{
-      if(!node.isMesh)return;
-      const materials=Array.isArray(node.material)?node.material:[node.material];
-      for(const material of materials){
-        if(!material?.color)continue;
-        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
-        if(/skin|face|hand|body_skin|head_skin/.test(label)){
-          if(Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
-        }else if(/hair|brow/.test(label)){
-          if(Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
-        }else if(!/eye|teeth|mouth|glass|lens/.test(label)&&Number.isFinite(Number(profile.outfitColor))){
-          // Generic material names are common in CC0 exports: tint all non-skin outfit meshes.
-          material.color.setHex(Number(profile.outfitColor));
-        }
+      if(!node.isMesh||!node.material)return;
+      const bounds=new THREE.Box3().setFromObject(node),center=bounds.isEmpty()?bodyBounds.getCenter(new THREE.Vector3()):bounds.getCenter(new THREE.Vector3());
+      const heightRatio=(center.y-bodyBounds.min.y)/bodyHeight;
+      const label=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material.name||'')).toLowerCase();
+      let role='fabric';
+      if(/skin|face|hand|body_skin|head_skin|ear|neck/.test(label))role='skin';
+      else if(/hair|brow|scalp/.test(label))role='hair';
+      else if(/shoe|boot|sneaker|trainer|footwear/.test(label)||heightRatio<.105)role='shoes';
+      else if(/pant|trouser|jean|cargo|legging/.test(label)||heightRatio<.56)role='pants';
+      else if(/shirt|tee|undershirt|vest/.test(label))role='shirt';
+      else if(/jacket|coat|outerwear|hoodie|top/.test(label)||heightRatio<.84)role='jacket';
+      if(role==='shoes')soleMeshes.push(node);
+      const colors={skin:Number.isFinite(Number(profile.skinColor))?Number(profile.skinColor):0xc98f6d,hair:Number.isFinite(Number(profile.hairColor))?Number(profile.hairColor):0x5dc7bb,shoes:0xecebe6,pants:0x56674c,shirt:0xe7e5dd,jacket:0x263746,fabric:0x87939a};
+      for(const material of (Array.isArray(node.material)?node.material:[node.material])){
+        if(!material?.color||/eye|teeth|mouth|glass|lens|metal|zip|button|jewel/.test(label))continue;
+        material.color.setHex(colors[role]);
+        if(role==='skin'&&'roughness' in material)material.roughness=Math.max(.62,material.roughness||.7);
+        else if(['fabric','pants','shirt','jacket'].includes(role)&&'roughness' in material){material.roughness=Math.max(.72,material.roughness||.75);if(!material.map&&material.isMeshStandardMaterial){material.map=artyHeroFabricMap;material.needsUpdate=true;}}
         material.needsUpdate=true;
       }
     });
+    avatar.userData.artyFabricTexture=artyHeroFabricMap;
+    avatar.userData.artySoleMeshes=soleMeshes;
+    avatar.userData.artySoleOffset=Number(avatar.userData.artySoleOffset)||0;
   };
   // Fine wearable details follow the actual skeleton, so tattoos and jewelry stay attached
   // during locomotion, aiming and motorcycle riding rather than floating beside the rig.
@@ -3518,7 +4001,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.94,roughness:.2});
     const ink=new THREE.MeshStandardMaterial({color:0x233b40,roughness:.9,transparent:true,opacity:.8,depthWrite:false});
     const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.88,transparent:true,opacity:.48,depthWrite:false});
-    const hairMat=new THREE.MeshPhysicalMaterial({color:0x58c6bd,roughness:.34,metalness:.02,clearcoat:.28,clearcoatRoughness:.3});
+    const hairMat=new THREE.MeshStandardMaterial({color:0x58c6bd,roughness:.34,metalness:.02,clearcoat:.28,clearcoatRoughness:.3});
     const hairLight=new THREE.MeshStandardMaterial({color:0x83ddd1,roughness:.4});
     const jacketMat=new THREE.MeshStandardMaterial({color:0x111518,roughness:.76});
     const trimMat=new THREE.MeshStandardMaterial({color:0x323a3d,roughness:.62,metalness:.12});
@@ -3539,6 +4022,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     });
     // Swept mint hair is attached to the head joint and follows every animation.
     if(head){
+      // Fitted face details follow the skeleton so the hero reads as a human, not a blank mask.
+      const faceSkin=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.72});
+      const eyeWhite=new THREE.MeshStandardMaterial({color:0xf6f4ec,roughness:.42});
+      const eyeDark=new THREE.MeshStandardMaterial({color:0x20252b,roughness:.35});
+      const faceDetail=new THREE.Group();faceDetail.name='ArtyFaceDetails';faceDetail.position.set(0,-.006,.076);head.add(faceDetail);
+      for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.009,12,10),eyeWhite);eye.position.set(side*.031,.016,.012);faceDetail.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.0048,10,8),eyeDark);pupil.position.set(side*.031,.016,.020);faceDetail.add(pupil);const brow=new THREE.Mesh(new THREE.BoxGeometry(.026,.004,.005),trimMat);brow.position.set(side*.031,.032,.01);brow.rotation.z=side*.08;faceDetail.add(brow);}
+      const nose=new THREE.Mesh(new THREE.SphereGeometry(.008,12,10),faceSkin);nose.position.set(0,.002,.022);faceDetail.add(nose);
+      const mouth=new THREE.Mesh(new THREE.BoxGeometry(.022,.003,.003),eyeDark);mouth.position.set(0,-.018,.018);faceDetail.add(mouth);
+      faceDetail.traverse(node=>{if(node.isMesh)node.castShadow=true;});
       const cap=new THREE.Mesh(new THREE.SphereGeometry(.108,24,16,0,Math.PI*2,0,Math.PI*.68),hairMat);
       cap.name='ArtyMintHairCap';cap.position.set(0,.035,0);cap.scale.set(1.12,.9,1.02);cap.castShadow=true;head.add(cap);
       const locks=[
@@ -3647,8 +4139,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
-    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
+    if(!file)file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    // Legacy saved profiles and outfit presets previously selected the blocky procedural fallback.
+    // Keep every outfit on the same rigged human GLB; wardrobe changes must never replace the body.
+    if(file==='mint/pedestrian.glb'||file==='procedural-arty-hero')file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     if(file==='procedural-arty-hero'){
@@ -3662,6 +4156,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
     const avatar=fitModel(source,1.92);
+    // A slightly broader silhouette keeps the hero proportionate on the mobile camera.
+    avatar.scale.x*=1.055;avatar.scale.z*=1.055;avatar.updateMatrixWorld(true);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -3717,8 +4213,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'characters/ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb');
-    if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
+    // Never let a stale saved characterAsset replace Arty Bentley with a legacy blocky avatar.
+    const file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
@@ -3747,7 +4244,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       for(const x of [-.19,.19]){const support=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,.52,8),metal);support.position.set(x,.12,-.12);support.rotation.z=x*.6;root.add(support);}
     }else if(id==='bottle'){
       body.visible=false;grip.visible=false;
-      const glass=new THREE.MeshPhysicalMaterial({color:0x477b61,roughness:.18,transparent:true,opacity:.86});
+      const glass=new THREE.MeshStandardMaterial({color:0x477b61,roughness:.18,transparent:true,opacity:.86});
       const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.065,.085,.25,14),glass);bottle.rotation.z=Math.PI/2;bottle.castShadow=true;root.add(bottle);
       const neck=new THREE.Mesh(new THREE.CylinderGeometry(.027,.035,.1,12),glass);neck.rotation.z=Math.PI/2;neck.position.x=.16;root.add(neck);
     }else if(id==='rock'){
@@ -3815,7 +4312,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-stop-walk',onStopWalk);
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
-  const onGameWeaponChange=e=>{const savedStyle=window.__artyCombatStyle||{};activeFireStyle=savedStyle.fire||activeFireStyle;activeMeleeStyle=savedStyle.melee||activeMeleeStyle;activeKickStyle=savedStyle.kick||activeKickStyle;activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
+  const isLongGunWeapon=id=>/^(?:uzi|mp5|mini_uzi|ak47|m4a1|m16|shotgun|combat_shotgun|sniper|rpg|minigun)$/.test(String(id||''));
+  const isSidearmWeapon=id=>/^(?:colt|glock17|eagle|revolver38)$/.test(String(id||''));
+  const isBladeWeapon=id=>/^(?:knife|katana)$/.test(String(id||''));
+  const onGameWeaponChange=e=>{
+    const savedStyle=window.__artyCombatStyle||{};
+    activeFireStyle=savedStyle.fire||activeFireStyle;activeMeleeStyle=savedStyle.melee||activeMeleeStyle;activeKickStyle=savedStyle.kick||activeKickStyle;
+    activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);
+    if(activeWeaponId!=='unarmed'&&!activeVehicle){
+      if(isLongGunWeapon(activeWeaponId)&&playerActions.weaponReadyRifle)setPlayerAction('weaponReadyRifle',false,.12);
+      else if(isSidearmWeapon(activeWeaponId)&&playerActions.weaponReadyPistol)setPlayerAction('weaponReadyPistol',false,.12);
+      else if(isBladeWeapon(activeWeaponId)&&playerActions.weaponReadyMelee)setPlayerAction('weaponReadyMelee',false,.12);
+      else setPlayerAction('draw',true,.1);
+    }else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);
+  };
   const onCombatStyle=e=>{const d=e.detail||{};activeFireStyle=d.fire||'normal';activeMeleeStyle=d.melee||'normal';activeKickStyle=d.kick||'normal';if(activePlayerAvatar&&activeWeaponId!=='unarmed')equipWeaponVisual(activeWeaponId);};
   window.addEventListener('game-combat-style',onCombatStyle);
   window.addEventListener('game-weapon-change',onGameWeaponChange);
@@ -3854,9 +4364,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onGraphicsChange=e=>{
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
-    renderer.shadowMap.enabled=activeGraphicsMode==='high'&&(!mobile||!mobilePerformanceTier);
+    renderer.shadowMap.enabled=!reducedGpuMode&&(!mobile||!mobilePerformanceTier)&&activeGraphicsMode!=='low';
+    renderer.shadowMap.type=mobile?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.castShadow=renderer.shadowMap.enabled;
-    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1536):3072,mobile?(mobilePerformanceTier?512:1536):3072);
+    sun.shadow.mapSize.set(mobile?(mobilePerformanceTier?512:1024):2048,mobile?(mobilePerformanceTier?512:1024):2048);
     renderer.shadowMap.needsUpdate=true;
     resize();
   };
@@ -3877,10 +4388,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onContextLost=event=>{
     event.preventDefault();contextLost=true;cancelAnimationFrame(raf);
-    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
+    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU: '+gpuRendererName+' | Software: '+softwareRenderer+' | GPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
   };
   const onContextRestored=()=>{
-    try{contextLost=false;renderer.resetState();resize();if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;raf=requestAnimationFrame(animate);}
+    try{
+      // A browser GPU reset is recovered in a conservative mode before returning to play.
+      activeGraphicsMode='low';renderer.setPixelRatio(getGraphicsPixelRatio());
+      renderer.shadowMap.enabled=false;sun.castShadow=false;renderer.resetState();resize();
+      if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;
+      contextLost=false;raf=requestAnimationFrame(animate);
+    }
     catch(error){showRuntimePanel('กู้คืนกราฟิกไม่สำเร็จ: '+String(error?.message||error));}
   };
   renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
@@ -3908,7 +4425,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
     sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
-    sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
+    sun.target.position.set(player.position.x,player.position.y,player.position.z);
+    sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
+    sun.target.updateMatrixWorld(true);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
@@ -3928,7 +4447,29 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       attr.needsUpdate=true;
     }
+    grassWindElapsed+=dt;
+    if(grassWindElapsed>=.12){
+      grassWindElapsed=0;
+      for(let i=0;i<grassBladePositions.length;i++){
+        const [x,y,z]=grassBladePositions[i];
+        for(let blade=0;blade<3;blade++){
+          const sway=Math.sin(worldElapsed*1.65+i*.17+blade*1.9)*.16;
+          grassWindDummy.position.set(x+(blade-1)*.1,y,z+(blade%2)*.12);
+          grassWindDummy.rotation.set(sway,(i*1.71+blade*2.1),Math.cos(worldElapsed*1.2+i*.11+blade)*.1);
+          const scale=.65+((i*7+blade*3)%9)*.055;grassWindDummy.scale.set(scale,scale,scale);grassWindDummy.updateMatrix();grassBladeMesh.setMatrixAt(i*3+blade,grassWindDummy.matrix);
+        }
+      }
+      grassBladeMesh.instanceMatrix.needsUpdate=true;
+    }
+    for(let i=0;i<leafStates.length;i++){
+      const leaf=leafStates[i];leaf.y-=leaf.fall*dt;leaf.x+=leaf.drift*dt+Math.sin(worldElapsed*1.8+leaf.phase)*.12*dt;leaf.z+=Math.cos(worldElapsed*1.3+leaf.phase)*.08*dt;
+      if(leaf.y<.08){leaf.x=leaf.base.x+(Math.random()-.5)*3;leaf.y=leaf.base.y+Math.random()*1.8;leaf.z=leaf.base.z+(Math.random()-.5)*3;}
+      leafDummy.position.set(leaf.x,leaf.y,leaf.z);leafDummy.rotation.set(Math.sin(worldElapsed+leaf.phase)*.6,leaf.phase+worldElapsed*.7,Math.cos(worldElapsed*.8+leaf.phase)*.5);leafDummy.scale.setScalar(.72+Math.sin(leaf.phase)*.18);leafDummy.updateMatrix();fallingLeaves.setMatrixAt(i,leafDummy.matrix);
+    }
+    fallingLeaves.instanceMatrix.needsUpdate=true;
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
+    waterNormalTexture.offset.x=(waterNormalTexture.offset.x+dt*0.0038)%1;
+    waterNormalTexture.offset.y=(waterNormalTexture.offset.y+dt*0.00055)%1;
     for(const cloud of cloudGroups){
       const gust=1+Math.sin(worldElapsed*.24+cloud.userData.gustPhase)*.22;
       cloud.position.x+=cloud.userData.drift*gust*dt;
@@ -3938,10 +4479,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     sunGlow.position.copy(sunDisc.position);sunGlow.visible=sunDisc.visible;
     sunGlow.material.opacity=daylight>.12?.24+daylight*.46:0;
-    for(const material of grassWindMaterials){
-      const wind=material.userData.windUniforms?.uGrassTime;
-      if(wind)wind.value=worldElapsed;
-    }
     for(const traffic of ambientTraffic){
       let blocked=false;
       const along=traffic.axis==='z'?'z':'x';
@@ -3963,6 +4500,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
       else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
     }
+    vehiclePromptElapsed+=dt;
+    if(vehiclePromptElapsed>=.2){
+      vehiclePromptElapsed=0;let nearest=null,nearestDistance=6.5;
+      if(!activeVehicle){for(const candidate of driveableVehicles){if(!candidate?.visible||candidate.userData?.driveable===false)continue;const distance=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);if(distance<nearestDistance){nearest=candidate;nearestDistance=distance;}}}
+      const identity=nearest?(nearest.uuid||nearest.userData?.vehicleLabel||'nearby-vehicle'):null;
+      if(identity!==lastNearbyVehicleId){lastNearbyVehicleId=identity;window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:nearest?{nearby:true,label:nearest.userData?.vehicleLabel||'รถยนต์',distance:nearestDistance}:{nearby:false}}));}
+    }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
@@ -3975,7 +4519,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
     const survivalMoveMultiplier=THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier)||1,.55,1);
-    const moveSpeed=(isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4)*survivalMoveMultiplier;
+    const nearCanalWater=Math.abs(player.position.x)<748&&((Math.abs(player.position.z+245)<15)||(Math.abs(player.position.z-735)<15));
+    const moveSpeed=(nearCanalWater?2.35:(isCrouching?1.45:isCovering?1.2:sprinting?7.2:3.3))*survivalMoveMultiplier;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
@@ -3985,12 +4530,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
       const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
+      const engineDisabled=Number(activeVehicle.userData?.condition??100)<=0||activeVehicle.userData?.driveable===false;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
       const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
       const changingToForward=wantsForward&&vehicleSpeed<-.35;
-      const targetSpeed=handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
+      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
       const accel=handbrake?38:brakeHeld?22:reverseRequested?(changingToReverse?17:3.6):wantsForward?(changingToForward?17:4.8):2.4;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
@@ -4006,16 +4552,35 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      const driveGroundOffset=Number(activeVehicle.userData?.driveGroundOffset??0.025);
+      // driveGroundOffset includes the fitted GLB root-pivot correction. Clamp the
+      // suspension target, not the absolute root height: a centred-origin vehicle
+      // can legitimately need a root Y well above 0.2m to put its tyres on the road.
+      const targetSurfaceY=THREE.MathUtils.clamp(getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+driveGroundOffset,-2,5);
+      if(!Number.isFinite(vehicleSurfaceY))vehicleSurfaceY=targetSurfaceY;
+      if(!Number.isFinite(vehicleSurfaceVelocity))vehicleSurfaceVelocity=0;
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
-      vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceVelocity=THREE.MathUtils.clamp(vehicleSurfaceVelocity+surfaceAcceleration*dt,-4,4);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY+vehicleSurfaceVelocity*dt,-2,5);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       let trafficImpact=null;
       if(!vehicleHit&&Math.abs(vehicleSpeed)>.55){for(const other of driveableVehicles){if(!other||other===activeVehicle||!other.visible)continue;const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;const gap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);if(Math.hypot(dx,dz)<gap){trafficImpact=other;other.position.x-=dx*.04;other.position.z-=dz*.04;break;}}}
-      if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}}
+      if(vehicleHit||trafficImpact){
+         const impact=Math.abs(vehicleSpeed),now=performance.now();
+         if(impact>4.5&&now-lastVehicleDamageAt>650){
+           lastVehicleDamageAt=now;
+           const damage=impact>=10?32+(impact-10)*7:(impact-4.5)*5;
+           const condition=Math.max(0,Number(activeVehicle.userData.condition??100)-damage);
+           activeVehicle.userData.condition=condition;
+           deformVehicleBody(activeVehicle,impact,vehicleSpeed<0);
+           if(condition<=0){activeVehicle.userData.driveable=false;vehicleSpeed=0;vehicleLateralSpeed=0;}
+           window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition,kind:activeVehicle.userData?.vehicleType||'car',impact,disabled:condition<=0}}));
+         }
+         vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
+         if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&now-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=now;wantedHeat=0;raiseWanted('police-vehicle-collision');}
+       }
       const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
       activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
       activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028+(vehicleSurfaceVelocity*.035),3.5,dt);
@@ -4027,22 +4592,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
       speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Camera-relative movement: signed stick X/Y always means left/right/forward/back
-      // from the camera's current view. Avatar faces the travel vector instead of spinning in place.
+      // On-foot stick X is a real turn control: rotate the avatar in place while
+      // the camera tracks behind. Stick Y independently moves forward/back along the
+      // character heading; auto-walk continues to follow the orbit camera heading.
       const stickMagnitude=Math.hypot(analogMoveX,analogMoveY),hasStickInput=stickMagnitude>.055;
-      const keyboardStrafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-      const localStrafe=autoWalkActive?0:hasStickInput?analogMoveX:keyboardStrafe;
-      const localForward=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
-      let moveX=Math.sin(yaw)*localForward+Math.cos(yaw)*localStrafe;
-      let moveZ=Math.cos(yaw)*localForward-Math.sin(yaw)*localStrafe;
+      // GTA-style directional movement: the stick gives a camera-relative travel vector,
+      // and the character turns smoothly to face the direction actually being travelled.
+      // The camera orbit remains independent; left/right no longer spins the avatar in place.
+      const moveInputX=autoWalkActive?0:(hasStickInput?analogMoveX:keyboardTurn);
+      const moveInputY=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
+      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
+      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
+      let moveX=cameraForwardX*moveInputY+cameraRightX*moveInputX;
+      let moveZ=cameraForwardZ*moveInputY+cameraRightZ*moveInputX;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
-      const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
-      if(inputLength>0.045){
-        const targetHeading=Math.atan2(moveX,moveZ);
-        const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-12*dt));
+      if(inputLength>.055){
+        const targetYaw=Math.atan2(moveX,moveZ);
+        const yawDelta=THREE.MathUtils.euclideanModulo(targetYaw-playerYaw+Math.PI,Math.PI*2)-Math.PI;
+        playerYaw+=yawDelta*(1-Math.exp(-14*dt));
       }
+      const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
       const targetVelocity=direction.multiplyScalar(moveSpeed*analogMagnitude);
@@ -4057,11 +4627,21 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
-    if(!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
+    const inCanalWater=!activeVehicle&&Math.abs(player.position.x)<748&&((Math.abs(player.position.z+245)<14.6)||(Math.abs(player.position.z-735)<14.6));
+    if(inCanalWater){
+      isGrounded=false;jumpHeight=0;jumpVelocity=0;
+      if(keys.Space)swimDepth=Math.max(-.15,swimDepth-dt*1.05);
+      else if(isCrouching)swimDepth=Math.min(1.15,swimDepth+dt*1.05);
+      else swimDepth=THREE.MathUtils.damp(swimDepth,0,1.8,dt);
+      speed=Math.min(speed,2.35);
+      if(!wasSwimming||activePlayerActionName!=='swimForward')setPlayerAction(playerActions.swimForward?'swimForward':playerActions.swimIdle?'swimIdle':'walk',false,.2);
+    }else if(wasSwimming){swimDepth=0;isGrounded=true;playerVelocity.y=0;setPlayerAction('idle',false,.2);}
+    wasSwimming=inCanalWater;
+    if(!inCanalWater&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
       keys.Space=false;isGrounded=false;jumpVelocity=7.25;jumpAnimationElapsed=0;
       setPlayerAction(playerActions.jumpTakeoff?'jumpTakeoff':'jump',true,0.08);
     }
-    if(!isGrounded){
+    if(!isGrounded&&!inCanalWater){
       jumpAnimationElapsed+=dt;
       if(jumpAnimationElapsed>0.16&&playerActions.jumpAir&&activePlayerActionName!=='jumpAir')setPlayerAction('jumpAir',false,0.1);
       jumpVelocity-=19.5*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
@@ -4078,8 +4658,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // Keep the rider attached to the vehicle's suspension height; ground-following
       // must not overwrite the seat position after the vehicle controller updates it.
       player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+    }else if(inCanalWater){
+      // The canal surface is at -0.30 m; keep the hero buoyant with the head above water.
+      playerGroundVelocity=0;playerGroundY=-1.62;player.position.y=playerGroundY+swimDepth;
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,-.22,3.2,dt);
     }else{
-      player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+      // Smooth foot contact over road-to-sidewalk transitions. The raised sidewalk
+      // is a real walkable surface; a damped spring prevents snapping or foot sinking.
+      const targetPlayerGroundY=getDriveSurfaceHeight(player.position.x,player.position.z);
+      const groundAcceleration=(targetPlayerGroundY-playerGroundY)*52-playerGroundVelocity*13;
+      playerGroundVelocity+=groundAcceleration*dt;
+      playerGroundY+=playerGroundVelocity*dt;
+      playerGroundY=THREE.MathUtils.clamp(playerGroundY,-.015,.15);
+      if(isGrounded&&Math.abs(targetPlayerGroundY-playerGroundY)<.002&&Math.abs(playerGroundVelocity)<.015){playerGroundY=targetPlayerGroundY;playerGroundVelocity=0;}
+      player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0);
     }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
@@ -4087,14 +4679,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
     const ridingMotorcycle=!!activeVehicle&&/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
-    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
+    const gaitAmount=!activeVehicle&&!inCanalWater?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
     if(ragdollPoseActive){
       player.rotation.x=ragdollRootRotation.x;
       player.rotation.z=ragdollRootRotation.y;
     }else{
       player.rotation.z=THREE.MathUtils.damp(player.rotation.z,ridingMotorcycle?-turn*THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/15,0,1)*.16:-movementLean,8,dt);
-      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,ridingMotorcycle?-.13:0,7,dt);
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,inCanalWater?-.22:ridingMotorcycle?-.13:0,7,dt);
     }
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
@@ -4103,7 +4695,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     updateWanted(dt);
     fireCooldown=Math.max(0,fireCooldown-dt);reloadCooldown=Math.max(0,reloadCooldown-dt);
     if(keys.ActionReload&&reloadCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'){
-      keys.ActionReload=false;setPlayerAction('reload',true,.08);reloadCooldown=Math.max(.9,playerActions.reload?.getClip().duration||1.25);
+      keys.ActionReload=false;
+      const reloadPose=isLongGunWeapon(activeWeaponId)&&playerActions.reloadRifle?'reloadRifle':isSidearmWeapon(activeWeaponId)&&playerActions.reloadPistol?'reloadPistol':'reload';
+      setPlayerAction(reloadPose,true,.08);reloadCooldown=Math.max(.9,playerActions[reloadPose]?.getClip().duration||1.25);
     }
     if(keys.ActionDrop&&!activeVehicle&&activeWeaponId!=='unarmed'){
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
@@ -4114,15 +4708,28 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
       keys.ActionFire=false;
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
-      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
+      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':isLongGunWeapon(activeWeaponId)&&playerActions.shootRifle?'shootRifle':isSidearmWeapon(activeWeaponId)&&playerActions.shootPistol?'shootPistol':'shoot';setPlayerAction(shootPose,true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
     }
-    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
+    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&!/^shoot|^reload/i.test(activePlayerActionName)){
+      const aimPose=isLongGunWeapon(activeWeaponId)&&playerActions.aimRifle?'aimRifle':isSidearmWeapon(activeWeaponId)&&playerActions.aimPistol?'aimPistol':'aim';
+      if(playerActions[aimPose])setPlayerAction(aimPose,false,.12);
+    }
     punchCooldown=Math.max(0,punchCooldown-dt);
     kickCooldown=Math.max(0,kickCooldown-dt);
-    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){keys.ActionKick=false;const kickPose=activeKickStyle==='taekwondo'&&playerActions.taekwondoKick?'taekwondoKick':playerActions.kick?'kick':'punch';setPlayerAction(kickPose,true,.07);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);}
+    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+      keys.ActionKick=false;
+      const kickVariants=activeKickStyle==='taekwondo'?['taekwondoKick','kickRoundhouse','kickFront','kick']:['kickFront','kickRoundhouse','kick','taekwondoKick'];
+      const availableKicks=kickVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
+      const kickPose=availableKicks.length?availableKicks[kickVariantCursor++%availableKicks.length]:'punch';
+      setPlayerAction(kickPose,true,.07);
+      window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));
+      kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);
+    }
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      const punchPose=activeMeleeStyle==='boxing'&&playerActions.punchBoxing?'punchBoxing':'punch';
+      const punchVariants=activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
+      const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
+      const punchPose=availablePunches.length?availablePunches[meleeVariantCursor++%availablePunches.length]:'punch';
       setPlayerAction(punchPose,true,0.07);
       window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'melee',amount:1}}));
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
@@ -4132,22 +4739,56 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if(punchCooldown>0&&activePlayerActionName==='punch'){}
-        else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
-        else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
-        else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
+        else if(punchCooldown>0&&/^(?:punch|melee)/i.test(activePlayerActionName)){}
+        else if(reloadCooldown>0&&/^reload/i.test(activePlayerActionName)){}
+        else if(fireCooldown>0&&/^shoot/i.test(activePlayerActionName)){}
+        else if(keys.ActionAim&&(playerActions.aimRifle||playerActions.aimPistol||playerActions.aim)){
+          const aimPose=isLongGunWeapon(activeWeaponId)&&playerActions.aimRifle?'aimRifle':isSidearmWeapon(activeWeaponId)&&playerActions.aimPistol?'aimPistol':'aim';
+          setPlayerAction(aimPose);
+        }
         else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
+        else if(isWalking&&activeWeaponId!=='unarmed'&&playerActions.walkArmed)setPlayerAction('walkArmed');
         else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
+        else if(isLongGunWeapon(activeWeaponId)&&playerActions.weaponReadyRifle)setPlayerAction('weaponReadyRifle');
+        else if(isSidearmWeapon(activeWeaponId)&&playerActions.weaponReadyPistol)setPlayerAction('weaponReadyPistol');
+        else if(isBladeWeapon(activeWeaponId)&&playerActions.weaponReadyMelee)setPlayerAction('weaponReadyMelee');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
+      if((activePlayerActionName==='walk'||activePlayerActionName==='walkArmed')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
+    }
+    // Keep the bottoms of the actual shoe meshes on the current road/sidewalk plane.
+    // This is a small damped root correction, not a fake foot animation: each foot
+    // still follows its retargeted skeleton pose, but the soles cannot sink deeply
+    // through the ground when a clip has a different bind-pose ankle angle.
+    if(activePlayerAvatar&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+      const soles=activePlayerAvatar.userData.artySoleMeshes||[];
+      const currentSoleOffset=Number(activePlayerAvatar.userData.artySoleOffset)||0;
+      let nextSoleOffset=0;
+      if(isGrounded&&soles.length){
+        activePlayerAvatar.updateMatrixWorld(true);
+        let lowestSole=Infinity;
+        for(const mesh of soles){
+          if(!mesh.visible)continue;
+          const bounds=new THREE.Box3().setFromObject(mesh);
+          if(!bounds.isEmpty())lowestSole=Math.min(lowestSole,bounds.min.y);
+        }
+        if(Number.isFinite(lowestSole)){
+          const desiredSoleY=player.position.y+0.012;
+          // lowestSole already includes currentSoleOffset, so add the measured
+          // correction to the current local offset to obtain the new absolute target.
+          nextSoleOffset=THREE.MathUtils.clamp(currentSoleOffset+desiredSoleY-lowestSole,-0.045,0.085);
+        }
+      }
+      const soleOffset=THREE.MathUtils.damp(currentSoleOffset,nextSoleOffset,isGrounded?11:8,dt);
+      activePlayerAvatar.position.y=soleOffset;
+      activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
     // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
     // until a custom weighted version of this exact hero is exported with a skeleton.
@@ -4292,7 +4933,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activeVehicle||ragdollActive){
         // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
         // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
-        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.8,z:player.position.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.83+getDriveSurfaceHeight(player.position.x,player.position.z),z:player.position.z});
         rapierWorld.step();
         rapierLastPosition={x:player.position.x,z:player.position.z};
       }else{
@@ -4300,7 +4941,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
         rapierController.computeColliderMovement(rapierPlayerCollider,desired);
         const movement=rapierController.computedMovement();
-        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
+        const nextX=previous.x+movement.x,nextZ=previous.z+movement.z;
+        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:0.83+getDriveSurfaceHeight(nextX,nextZ),z:nextZ});
         rapierWorld.step();
         const physicsPosition=rapierPlayerBody.translation();
         player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
@@ -4320,7 +4962,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     worldDisposed=true;
     if(rapierWorld){try{rapierWorld.free();}catch{}}
     if(hdriEnvironmentTarget)hdriEnvironmentTarget.dispose();
-    pmremGenerator.dispose();
+    if(pmremGenerator)pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
@@ -4331,6 +4973,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
+    window.removeEventListener('game-vehicle-repair-apply',onRepairVehicle);
+    window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:{nearby:false}}));
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
     window.removeEventListener('game-analog-move',onAnalogMove);
     window.removeEventListener('game-fresh-input',onFreshInput);
@@ -4348,7 +4992,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
-    waterTexture.dispose();
+    waterTexture.dispose();waterNormalTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
