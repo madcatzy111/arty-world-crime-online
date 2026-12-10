@@ -1485,6 +1485,7 @@ function Game() {
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
+      car.scale.setScalar(1.08); // Match sedan proportions to the playable hero without stretching individual axes.
       car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
@@ -1790,6 +1791,7 @@ function Game() {
     const tail=bikeAdd(new THREE.BoxGeometry(.24,.12,.1),new THREE.MeshStandardMaterial({color:0xe43b31,emissive:0x79100b,emissiveIntensity:.55}),0,1.12,-1.03);
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
+    motorcycle.scale.setScalar(1.06); // Bring motorcycle seat/handlebar height closer to the hero's proportions.
     motorcycle.position.set(2,.08,8);scene.add(motorcycle);
     // Align each drivable vehicle from its actual wheel/body bounds, rather than
     // assuming a fixed root height. This prevents different model sizes from
@@ -2391,7 +2393,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(1.2);
+      model.scale.multiplyScalar(1.12); // Slightly smaller hero while preserving the authored skeleton and clips.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
