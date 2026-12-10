@@ -50,3 +50,20 @@ The build also bundles Quaternius CC0-1.0 models for two residential house varia
 The 7-Eleven, Big C and Lotus's landmarks use the licensed CC0 Mint storefront/supermarket GLBs as the architectural base. Their in-game brand fascia, colour bands, glazing, canopy, air-conditioning condensers, service meters, bollards, trolley bay and forecourt details are authored in the game source. These are custom in-game recreations for recognizable locations; they are not official brand-supplied 3D building files.
 
 The build also bundles and verifies the Kenney CC0 vehicle set: sedan, taxi, police car, SUV and delivery van. Mint CC0 PBR models provide the higher-detail sedan, pickup, police car and motorcycle. All models are downloaded into the local build artifact so gameplay does not depend on third-party model hosts.
+
+
+## Photoreal city-detail props — Poly Haven (CC0-1.0)
+
+The isolated city-detail pass adds five realistic, PBR-textured environment props through the Poly Haven public asset API. Build-time downloads are pinned by the model file metadata and MD5 hashes in `public/assets/models/polyhaven/manifest.json`; the game does not fetch model files from a third-party host at runtime.
+
+| In-game role | Asset | Creator | Source | Licence |
+|---|---|---|---|---|
+| Sidewalk waste bins | Metal Trash Can | GurJas Studios | https://polyhaven.com/a/metal_trash_can | CC0-1.0 |
+| Industrial yard drums | Barrel 01 | Jorge Camacho | https://polyhaven.com/a/Barrel_01 | CC0-1.0 |
+| Service-yard generator | Portable Generator | James Ray Cock | https://polyhaven.com/a/portable_generator | CC0-1.0 |
+| Shopfront / apartment planters | Potted Plant 01 | Rico Cilliers | https://polyhaven.com/a/potted_plant_01 | CC0-1.0 |
+| Workshop service prop | Metal Tool Chest | Yann Kervran; John Hutcheson | https://polyhaven.com/a/metal_tool_chest | CC0-1.0 |
+
+Models are loaded as additive scene dressing, normalized to measured in-game heights, and passed through the existing PBR material normalization, mobile texture budget, frustum culling and distance-based detail handling. Placements are restricted to reserved sidewalk and service-yard areas; they do not replace the frozen map, vehicle lanes, HUD, controls or gameplay systems.
+
+Poly Haven's model assets are CC0. The public API asks projects that use it to identify Poly Haven as an asset source; the downloadable manifest and attribution file are bundled with the game. See https://polyhaven.com/license and https://polyhaven.com/our-api.
