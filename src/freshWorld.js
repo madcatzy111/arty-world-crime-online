@@ -348,6 +348,27 @@ export function createFreshWorld(host) {
   concreteCtx.strokeStyle='rgba(53,57,56,0.24)';concreteCtx.lineWidth=2;
   for(let x=0;x<=512;x+=128){concreteCtx.beginPath();concreteCtx.moveTo(x,0);concreteCtx.lineTo(x,512);concreteCtx.stroke();}
   for(let y=0;y<=512;y+=128){concreteCtx.beginPath();concreteCtx.moveTo(0,y);concreteCtx.lineTo(512,y);concreteCtx.stroke();}
+  // Fine hairline fractures, chipped joints and traffic grime give sidewalks
+  // their own aged concrete response instead of repeating a clean tile.
+  for(let i=0;i<(mobile?22:96);i++){
+    let x=Math.random()*512,y=Math.random()*512;
+    const branches=2+Math.floor(Math.random()*4);
+    for(let j=0;j<branches;j++){
+      const nx=x+(Math.random()-.5)*18,ny=y+(Math.random()-.5)*24;
+      concreteCtx.strokeStyle='rgba(48,49,46,'+(0.10+Math.random()*.16)+')';
+      concreteCtx.lineWidth=.35+Math.random()*.65;
+      concreteCtx.beginPath();concreteCtx.moveTo(x,y);concreteCtx.lineTo(nx,ny);concreteCtx.stroke();
+      concreteCtx.strokeStyle='rgba(232,229,216,0.14)';concreteCtx.lineWidth=.45;
+      concreteCtx.beginPath();concreteCtx.moveTo(x+1,y+1);concreteCtx.lineTo(nx+1,ny+1);concreteCtx.stroke();
+      x=nx;y=ny;
+    }
+  }
+  for(let i=0;i<(mobile?90:360);i++){
+    const x=Math.random()*512,y=Math.random()*512,r=1+Math.random()*8;
+    const grime=concreteCtx.createRadialGradient(x,y,0,x,y,r);
+    grime.addColorStop(0,'rgba(65,66,60,0.10)');grime.addColorStop(1,'rgba(65,66,60,0)');
+    concreteCtx.fillStyle=grime;concreteCtx.beginPath();concreteCtx.ellipse(x,y,r*1.8,r*.55,Math.random(),0,Math.PI*2);concreteCtx.fill();
+  }
   const concreteTexture=new THREE.CanvasTexture(concreteCanvas);
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
