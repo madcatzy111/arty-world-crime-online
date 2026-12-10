@@ -9,6 +9,8 @@ import './style.css';
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
+import { intersectsVehicleBounds, intersectsVehicleAabb } from './vehicleCollision.js';
+import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffic.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -1507,6 +1509,21 @@ function Game() {
       const hoodHinge=new THREE.Group();hoodHinge.position.set(0,1.02,1.0);const hood=new THREE.Mesh(new RoundedBoxGeometry(2.02,.17,1.12,4,.07),paint);hood.position.set(0,.08,.5);hoodHinge.add(hood);car.add(hoodHinge);car.userData.hoodHinge=hoodHinge;car.userData.hoodOpen=false;
       const trunk=new THREE.Mesh(new RoundedBoxGeometry(2.0,.19,.9,4,.07),paint);trunk.position.set(0,1.08,-1.72);car.add(trunk);
       const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.76,.86,2.18,6,.22),glass);cabin.position.set(0,1.4,-.18);cabin.castShadow=true;car.add(cabin);
+      // Visible cabin details: dashboard, steering wheel, centre console and front/rear seats.
+      // These are lightweight authored meshes, so the interior is present even on low-end devices.
+      const cabinDark=mat(0x20272b,.78,.12),seatMat=mat(0x343a3e,.88,.04),trimMat=mat(0x9da6a8,.38,.58);
+      const dashboard=new THREE.Mesh(new RoundedBoxGeometry(1.58,.22,.34,4,.06),cabinDark);dashboard.position.set(0,1.17,.72);car.add(dashboard);
+      const instrumentPanel=new THREE.Mesh(new RoundedBoxGeometry(.56,.16,.045,4,.025),trimMat);instrumentPanel.position.set(-.48,1.29,.53);car.add(instrumentPanel);
+      const steeringColumn=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.28,10),cabinDark);steeringColumn.rotation.x=Math.PI/2;steeringColumn.position.set(-.52,1.22,.48);car.add(steeringColumn);
+      const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.17,.027,8,20),cabinDark);steeringWheel.position.set(-.52,1.31,.34);car.add(steeringWheel);
+      const steeringHub=new THREE.Mesh(new THREE.SphereGeometry(.052,10,8),trimMat);steeringHub.position.copy(steeringWheel.position);car.add(steeringHub);
+      for(const seatX of [-.46,.46]){
+        const cushion=new THREE.Mesh(new RoundedBoxGeometry(.56,.16,.66,5,.07),seatMat);cushion.position.set(seatX,.88,.12);car.add(cushion);
+        const backrest=new THREE.Mesh(new RoundedBoxGeometry(.56,.66,.16,5,.07),seatMat);backrest.position.set(seatX,1.19,-.17);backrest.rotation.x=-.08;car.add(backrest);
+        const headrest=new THREE.Mesh(new RoundedBoxGeometry(.28,.22,.13,4,.05),seatMat);headrest.position.set(seatX,1.62,-.2);car.add(headrest);
+      }
+      const rearBench=new THREE.Mesh(new RoundedBoxGeometry(1.32,.22,.48,5,.08),seatMat);rearBench.position.set(0,.91,-.92);car.add(rearBench);
+      const centreConsole=new THREE.Mesh(new RoundedBoxGeometry(.22,.18,.62,4,.045),cabinDark);centreConsole.position.set(.02,1.02,.03);car.add(centreConsole);
       const roof=new THREE.Mesh(new RoundedBoxGeometry(1.62,.13,1.72,4,.05),paint);roof.position.set(0,1.87,-.2);car.add(roof);
       // Hinged front doors and two seated NPC silhouettes are shared by ambient and player vehicles.
       const doorHinges=[];for(const side of [-1,1]){const hinge=new THREE.Group();hinge.position.set(side*.88,1.04,-.22);const panel=new THREE.Mesh(new RoundedBoxGeometry(.09,.48,1.02,4,.035),paint);panel.position.set(side*.035,-.16,0);hinge.add(panel);const windowPane=new THREE.Mesh(new RoundedBoxGeometry(.045,.34,.82,4,.025),glass);windowPane.position.set(side*.035,.25,0);hinge.add(windowPane);const handle=new THREE.Mesh(new THREE.BoxGeometry(.035,.045,.2),mat(0xb7c1c5,.32,.7));handle.position.set(side*.085,-.12,.22);hinge.add(handle);hinge.userData.openSign=side;car.add(hinge);doorHinges.push(hinge);}
@@ -1879,7 +1896,8 @@ function Game() {
       }
       return rise;
     };
-    let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
+    let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike',vehicleCollisionCooldownUntil=0;
+    const trafficCollisionBounds=t=>({x:t.mesh.position.x,z:t.mesh.position.z,yaw:t.mesh.rotation.y,halfLength:t.kind==='pickup'||t.kind==='suv'||t.kind==='delivery'?2.75:2.4,halfWidth:t.kind==='pickup'||t.kind==='suv'?1.12:1.02});
     let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,bikeFuelType='91',carFuelType='91',lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
     const vehicleStateKey='arty-world-vehicle-state-v1';
     try{const saved=JSON.parse(localStorage.getItem(vehicleStateKey)||'{}');bikeFuel=THREE.MathUtils.clamp(Number(saved.bikeFuel??100),0,100);carFuel=THREE.MathUtils.clamp(Number(saved.carFuel??100),0,100);bikeCondition=THREE.MathUtils.clamp(Number(saved.bikeCondition??100),0,100);carCondition=THREE.MathUtils.clamp(Number(saved.carCondition??100),0,100);bikeFuelType=String(saved.bikeFuelType||'91');carFuelType=String(saved.carFuelType||'91');}catch{}
@@ -3202,6 +3220,45 @@ function Game() {
       {x:-720,z:720,rotation:.15},{x:720,z:720,rotation:-.2},
       {x:-720,z:-720,rotation:.35},{x:720,z:-720,rotation:-.3}
     ]});
+    // Photoreal CC0 street and utility props from Poly Haven; downloaded at build time.
+    // Small props use the same texture budget, frustum culling and distance LOD policy as vehicles.
+    const loadPolyHavenProp=(slug,{height=1.2,placements=[]}={})=>{
+      const url=modelAsset('assets/models/polyhaven/'+slug+'/model.gltf');
+      loadTrackedModel(url,gltf=>{
+        const template=prepareModel(gltf.scene,{height});
+        let instances=0;
+        placements.forEach(({x,z,rotation=0,scale=1})=>{
+          if(!isBuildingSiteClear(x,z,1.6,1.6,2))return;
+          const instance=cloneSkinnedModel(template);
+          instance.position.set(x,0,z);instance.rotation.y=rotation;instance.scale.multiplyScalar(scale);
+          instance.userData.assetSource='Poly Haven CC0';
+          instance.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=!mobileQuality;}});
+          scene.add(instance);instances++;
+        });
+        window.__artyPolyHavenPropsStatus ||= {};
+        window.__artyPolyHavenPropsStatus[slug]={loaded:true,instances,license:'CC0-1.0'};
+      },error=>{
+        window.__artyPolyHavenPropsStatus ||= {};
+        window.__artyPolyHavenPropsStatus[slug]={loaded:false,error:String(error?.message||error)};
+      });
+    };
+    // Weathered street bins and planters dress sidewalks without narrowing vehicle lanes.
+    loadPolyHavenProp('metal_trash_can',{height:1.05,placements:[
+      {x:-628,z:660},{x:-628,z:670},{x:628,z:660}
+    ]});
+    loadPolyHavenProp('potted_plant_01',{height:1.35,placements:[
+      {x:-674,z:660,scale:.82},{x:-674,z:670,scale:.82},{x:646,z:540,scale:.8}
+    ]});
+    // Industrial details for service yards and the outer workshop area.
+    loadPolyHavenProp('Barrel_01',{height:.9,placements:[
+      {x:720,z:700},{x:724,z:700,rotation:.4},{x:728,z:700,rotation:.8}
+    ]});
+    loadPolyHavenProp('portable_generator',{height:.72,placements:[
+      {x:738,z:700},{x:744,z:700,rotation:Math.PI*.5}
+    ]});
+    loadPolyHavenProp('metal_tool_chest',{height:.82,placements:[
+      {x:750,z:700,rotation:Math.PI*.5}
+    ]});
     // Optional assets are only requested when their exact local path is included in the build.
     // Pedestrian crowd remains procedural to avoid replacing every actor with a single huge skinned GLB.
     /*
@@ -3498,6 +3555,7 @@ function Game() {
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
       if(drivingRef.current){
+        input.current.brake=false;input.current.gas=false;input.current.back=false;input.current.forward=false;
         window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
         drivingRef.current=false;
         if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,.02,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
@@ -3508,7 +3566,7 @@ function Game() {
       const trafficCandidate=traffic.filter(t=>!t.hijacked).map(t=>({entry:t,distance:Math.hypot(player.position.x-t.mesh.position.x,player.position.z-t.mesh.position.z)})).sort((a,b)=>a.distance-b.distance)[0];
       if(Math.min(bd,cd,trafficCandidate?.distance??Infinity)>5.5){setHint('เดินเข้าใกล้รถหรือมอเตอร์ไซค์ก่อนเพื่อขึ้นขับ');return;}
       if(trafficCandidate&&trafficCandidate.distance<Math.min(bd,cd)){driveCar=trafficCandidate.entry.mesh;reactToTrafficThreat(trafficCandidate.entry,true);trafficCandidate.entry.hijacked=true;trafficCandidate.entry.currentSpeed=0;trafficCandidate.entry.speed=0;setHint('กำลังแย่งชิงรถ • คนขับกำลังหนี');}
-      activeVehicle=bd<Math.min(cd,trafficCandidate?.distance??Infinity)?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car'){player.visible=false;const playerDriver=driveCar.userData.occupants?.find(npc=>npc.userData.isDriver);if(playerDriver)playerDriver.visible=false;setVehicleDoorState(driveCar,true);}
+      activeVehicle=bd<Math.min(cd,trafficCandidate?.distance??Infinity)?'bike':'car';drivingRef.current=true;input.current.brake=false;input.current.gas=false;input.current.back=false;input.current.forward=false;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car'){player.visible=false;const playerDriver=driveCar.userData.occupants?.find(npc=>npc.userData.isDriver);if(playerDriver)playerDriver.visible=false;setVehicleDoorState(driveCar,true);}
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:activeVehicle==='bike'?'มอเตอร์ไซค์':'รถยนต์',kind:activeVehicle,fuel:currentFuel(),condition:currentCondition()}}));
       if(activeVehicle==='car'){driveCar.userData.doorCloseAt=performance.now()+720;window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:'interact',once:true}}));}
       setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก':'เปิดประตูและขึ้นรถยนต์แล้ว • GAS เร่ง • BRAKE เบรก');
@@ -3625,7 +3683,7 @@ function Game() {
         }else setHint('เข้าใกล้รถยนต์เพื่อเปิดฝากระโปรง');
         e.preventDefault();return;
       }
-      const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}
+      if(e.code==='Space'&&drivingRef.current){input.current.brake=down;e.preventDefault();return;}const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}
     };
     const onAnalogMove=e=>{const d=e.detail||{};touch.current.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touch.current.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
     const clearAnalogMove=()=>{touch.current.x=0;touch.current.y=0;};
@@ -3745,7 +3803,7 @@ function Game() {
       const turnInput=0;
       if(!drivingRef.current&&window.__artyHeroAiming)player.rotation.y=yaw;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
-      const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)):((keys.right?1:0)-(keys.left?1:0)+touch.current.x);
+      const keyboardSteer=(keys.right?1:0)-(keys.left?1:0);const side=THREE.MathUtils.clamp(keyboardSteer+touch.current.x,-1,1);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
@@ -3754,8 +3812,9 @@ function Game() {
       const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land|draw|aim|fire|reload|holster|melee|punch|kick|hit|hurt)/i.test(activeClipName);
       switchPlayerAnimation(locomotionAction,{force:interruptAction});
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
-      let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
-      let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
+      const footVectorLength=Math.hypot(forward,side);const footVectorScale=!drivingRef.current&&footVectorLength>1?1/footVectorLength:1;
+       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed*footVectorScale;
+      let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed*footVectorScale;
       // The avatar turns into the movement direction with a short GTA-style body turn,
       // rather than snapping or free-spinning independently of the walking vector.
       if(drivingRef.current){
@@ -3764,10 +3823,13 @@ function Game() {
         if(fuelEmpty||vehicleBroken){bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,8,dt);carVelocity=THREE.MathUtils.damp(carVelocity,0,8,dt);}
         if(activeVehicle==='bike'){
           bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);if(keys.brake)bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-          bikeSteer=THREE.MathUtils.damp(bikeSteer,side,8.5,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.max(.28,Math.min(1,Math.abs(bikeVelocity)*.20));
+          bikeSteer=THREE.MathUtils.damp(bikeSteer,Math.abs(side)<.08?0:side,7.2,dt);const bikeSpeedFactor=THREE.MathUtils.clamp(Math.abs(bikeVelocity)/5,0,1);if(Math.abs(bikeVelocity)>.18)motorcycle.rotation.y+=bikeSteer*dt*(.22+bikeSpeedFactor*.62)*Math.sign(bikeVelocity);
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
-          const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
-          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
+          const bikeBounds={x:bx,z:bz,yaw:motorcycle.rotation.y,halfLength:1.18,halfWidth:.48};
+          const hitWorld=blockers.some(box=>intersectsVehicleAabb(bikeBounds,box,.12));
+          const hitTraffic=traffic.find(t=>!t.hijacked&&intersectsVehicleBounds(bikeBounds,trafficCollisionBounds(t)));
+          const hit=hitWorld||!!hitTraffic;
+          if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else{if(hitTraffic)reactToTrafficThreat(hitTraffic,false);if(Math.abs(bikeVelocity)>4&&performance.now()>vehicleCollisionCooldownUntil){applyVehicleDamage(Math.abs(bikeVelocity)*.34);vehicleCollisionCooldownUntil=performance.now()+650;}bikeVelocity*=.18;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           const bikeFork=motorcycle.userData.importedFork;if(bikeFork)bikeFork.rotation.y=THREE.MathUtils.damp(bikeFork.rotation.y,(motorcycle.userData.importedForkBaseY||0)+bikeSteer*.42,10,dt);else bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);(motorcycle.userData.importedBikeWheels||wheelMeshes).forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
@@ -3776,10 +3838,13 @@ function Game() {
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         }else{
           carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
-          carSteer=THREE.MathUtils.damp(carSteer,side,7.5,dt);driveCar.rotation.y+=carSteer*dt*Math.max(.24,Math.min(1,Math.abs(carVelocity)*.12))*(carVelocity<0?-1:1);
+          carSteer=THREE.MathUtils.damp(carSteer,Math.abs(side)<.07?0:side,6.4,dt);const carSpeedFactor=THREE.MathUtils.clamp(Math.abs(carVelocity)/7,0,1);if(Math.abs(carVelocity)>.2)driveCar.rotation.y+=carSteer*dt*(.18+carSpeedFactor*.58)*Math.sign(carVelocity);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
-          const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);const struckTraffic=traffic.find(t=>!t.hijacked&&Math.hypot(cx-t.mesh.position.x,cz-t.mesh.position.z)<3.2);if(struckTraffic)reactToTrafficThreat(struckTraffic,false);
-          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,(driveCar.userData.roadContactY??.025)+sidewalkRiseAt(cx,cz,.8),8,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
+          const carBounds={x:cx,z:cz,yaw:driveCar.rotation.y,halfLength:2.42,halfWidth:1.16};
+          const hitWorld=blockers.some(box=>intersectsVehicleAabb(carBounds,box,.16));
+          const struckTraffic=traffic.find(t=>!t.hijacked&&intersectsVehicleBounds(carBounds,trafficCollisionBounds(t)));
+          const hit=hitWorld||!!struckTraffic;
+          if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,(driveCar.userData.roadContactY??.025)+sidewalkRiseAt(cx,cz,.8),8,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else{if(struckTraffic)reactToTrafficThreat(struckTraffic,false);if(Math.abs(carVelocity)>4&&performance.now()>vehicleCollisionCooldownUntil){applyVehicleDamage(Math.abs(carVelocity)*.22);vehicleCollisionCooldownUntil=performance.now()+650;}carVelocity*=.16;}
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
@@ -3878,7 +3943,10 @@ function Game() {
         legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
         arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
-      traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.fleeUntil>now?Math.max(t.speed,10.5):t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+      traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';
+        // Yield at pedestrian crossings: only actors directly ahead in this lane affect traffic.
+        const pedestrianAhead=pedestrians.some(p=>isPedestrianAhead(t,p));
+        let target=pedestrianAhead?0:(t.fleeUntil>now?Math.max(t.speed,10.5):t.speed);if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       driveCar.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign||(index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*(driveCar.userData.doorTarget||0),8,dt);});if(driveCar.userData.doorCloseAt&&now>driveCar.userData.doorCloseAt){driveCar.userData.doorTarget=0;driveCar.userData.doorCloseAt=0;}
       vehicleEscapers.forEach((npc,index)=>{npc.life-=dt;npc.mesh.position.addScaledVector(npc.velocity,dt);npc.mesh.rotation.y=Math.atan2(npc.velocity.x,npc.velocity.z);npc.mesh.position.y=Math.abs(Math.sin(now*.012+index))*0.06;if(npc.life<=0||Math.hypot(npc.mesh.position.x-player.position.x,npc.mesh.position.z-player.position.z)>95){scene.remove(npc.mesh);vehicleEscapers.splice(index,1);}});
       pedestrians.forEach((p,index)=>{
@@ -3889,6 +3957,7 @@ function Game() {
         const threatDx=p.mesh.position.x-threatX,threatDz=p.mesh.position.z-threatZ;
         const threatGap=Math.hypot(threatDx,threatDz);
         // Civilians react to nearby gunfire/dispatch: look first, then flee while keeping separation.
+        const roadThreat=traffic.find(t=>isPedestrianInVehiclePath(t,p));
         if(threatActive&&threatGap<34){
           panicking=true;walking=true;p.routeWait=0;
           const inv=Math.max(threatGap,.001),escapeX=threatDx/inv,escapeZ=threatDz/inv;
@@ -3900,6 +3969,14 @@ function Game() {
           p.mesh.position.x+=moveX/len*runSpeed*dt;p.mesh.position.z+=moveZ/len*runSpeed*dt;
           p.mesh.rotation.y=Math.atan2(moveX,moveZ);
           p.panicUntil=threat.until;
+        }else if(roadThreat){
+          // Step out of the vehicle lane and pause briefly; traffic simultaneously yields.
+          const axis=roadThreat.axis||'z',crossAxis=axis==='x'?'z':'x';
+          const laneOffset=p.mesh.position[crossAxis]-roadThreat.mesh.position[crossAxis];
+          const evadeSign=Math.abs(laneOffset)>.12?Math.sign(laneOffset):((index%2)?1:-1);
+          p.mesh.position[crossAxis]+=evadeSign*2.8*dt;
+          p.mesh.rotation.y=axis==='x'?(evadeSign>0?Math.PI/2:-Math.PI/2):(evadeSign>0?0:Math.PI);
+          p.phase+=dt*2.2;walking=true;panicking=true;p.routeWait=.7;
         }else if(p.route?.length){
           const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
           if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
@@ -4178,7 +4255,7 @@ try{
       :weaponShopOpen?<div className="weapon-shop-list"><div className="weapon-bag-offer"><div><b>กระเป๋าเก็บอาวุธ</b><small>เพิ่มความจุจาก 4 เป็น 8 ช่อง</small></div><button disabled={weaponInventory.bag||profile.cash<2500} onClick={buyWeaponBag}>{weaponInventory.bag?'ซื้อแล้ว':'ซื้อ ฿2,500'}</button></div><div className="weapon-shop-grid">{weaponCatalog.filter(w=>w.id!=='unarmed'&&!ownedWeapons.some(x=>x.id===w.id)).map(w=><button key={w.id} onClick={()=>buyWeapon(w.id)} disabled={ownedWeapons.length>=weaponCapacity||profile.cash<(weaponPrices[w.id]||500)}><WeaponGlyph type={w.icon} weaponId={w.id}/><span>{w.name}</span><b>฿{(weaponPrices[w.id]||500).toLocaleString('th-TH')}</b></button>)}</div></div>
       :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
-    {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''}`}>
+    {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''} ${panel==='admin-vehicles'||panel==='admin-weapons'?'pause-spawner-panel':''}`}>
       <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',roleplay:'LIFE • ROLEPLAY SYSTEMS',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ','admin-weapons':'เสกอาวุธแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
       <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
