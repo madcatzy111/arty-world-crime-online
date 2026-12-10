@@ -42,8 +42,8 @@ for(const asset of assets){
   const downloaded=[];
   const includes=model.include||{};
   for(const [relative,file] of Object.entries(includes)){
-    const safe=path.normalize(relative).replace(/^([.][.][/\\\\])+/, '');
-    if(path.isAbsolute(safe)||safe.startsWith('..'))throw new Error('Unsafe Poly Haven include path '+relative);
+    const safe=path.normalize(relative);
+    if(path.isAbsolute(safe)||safe==='..'||safe.startsWith('..'+path.sep))throw new Error('Unsafe Poly Haven include path '+relative);
     downloaded.push(await download(file,path.join(folder,safe)));
   }
   const main=await download(model,path.join(folder,'model.gltf'));
