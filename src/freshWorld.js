@@ -5162,7 +5162,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('game-auto-walk',onAutoWalk);
     window.removeEventListener('game-stop-walk',onStopWalk);
     window.removeEventListener('game-fresh-run',onFreshRun);
-    window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);
+    window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);window.removeEventListener('game-weapon-jammed',onWeaponJammed);
     window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
     window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);
