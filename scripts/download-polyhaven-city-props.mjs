@@ -30,6 +30,7 @@ async function download(file,destination){
   await fs.writeFile(destination,bytes);
   return {path:destination,size:bytes.length,md5:file.md5||null};
 }
+const catalog=await getJson('https://api.polyhaven.com/assets?t=models');
 const manifest={schemaVersion:1,source:'Poly Haven public API',license:'CC0-1.0',assets:[]};
 for(const asset of assets){
   const files=await getJson('https://api.polyhaven.com/files/'+encodeURIComponent(asset.slug));
@@ -50,7 +51,7 @@ for(const asset of assets){
   manifest.assets.push({
     slug:asset.slug,role:asset.role,resolution,license:'CC0-1.0',
     sourceUrl:'https://polyhaven.com/a/'+asset.slug,
-    authors:Object.keys((await getJson('https://api.polyhaven.com/assets?t=models'))[asset.slug]?.authors||{}),
+    authors:Object.keys(catalog[asset.slug]?.authors||{}),
     entry:'assets/models/polyhaven/'+asset.slug+'/model.gltf',
     files:downloaded
   });
