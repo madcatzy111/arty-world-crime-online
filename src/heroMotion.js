@@ -58,3 +58,11 @@ export function getWeaponJamPose(elapsed) {
   const tap = t < 0.16 ? t / 0.16 : t < 0.34 ? 1 : t < 0.52 ? 1 - (t - 0.34) / 0.18 : Math.max(0, 1 - (t - 0.52) / 0.20);
   return { active: true, upperX: -0.16 * tap, upperZ: -0.22 * tap, foreX: 0.42 * tap, foreZ: 0.18 * tap };
 }
+
+/** Compact lower-body kick envelope, normalized over a single strike. */
+export function getKickPose(elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.62) return { active: false, thighX: 0, shinX: 0 };
+  const rise = t < 0.18 ? t / 0.18 : t < 0.34 ? 1 : Math.max(0, 1 - (t - 0.34) / 0.28);
+  return { active: true, thighX: -0.92 * rise, shinX: 1.08 * rise };
+}
