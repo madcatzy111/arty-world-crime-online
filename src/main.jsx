@@ -1225,6 +1225,33 @@ function Game() {
     const sidewalkDetailNormal=mobileQuality?null:makeNormalTexture(sidewalkDetailMap.image,1.35);
     const asphaltMat=new THREE.MeshStandardMaterial({color:0x777b7b,map:asphaltDetailMap,normalMap:asphaltDetailNormal,normalScale:new THREE.Vector2(.16,.16),roughness:.97,metalness:0});
     const sidewalkDetailMat=new THREE.MeshStandardMaterial({color:0xbab8ae,map:sidewalkDetailMap,normalMap:sidewalkDetailNormal,normalScale:new THREE.Vector2(.12,.12),roughness:.94,metalness:0});
+    // Replace the procedural close-up surfaces with verified ambientCG CC0 PBR maps
+    // when available; retain the procedural textures as an immediate offline-safe fallback.
+    const loadAmbientPbr=(id,material,repeat,normalStrength=1)=>{
+      const loader=new THREE.TextureLoader();
+      const configure=(texture,colorSpace=THREE.NoColorSpace)=>{
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.repeat.set(repeat[0],repeat[1]);
+        texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:16);
+        texture.colorSpace=colorSpace;
+        texture.needsUpdate=true;
+        return texture;
+      };
+      const load=(kind,colorSpace)=>new Promise(resolve=>{
+        loader.load(modelAsset('assets/textures/ambientcg/'+id+'/'+kind+'.jpg'),texture=>resolve(configure(texture,colorSpace)),undefined,()=>resolve(null));
+      });
+      Promise.all([load('color',THREE.SRGBColorSpace),mobileQuality?Promise.resolve(null):load('normal',THREE.NoColorSpace),load('roughness',THREE.NoColorSpace)]).then(([color,normal,roughness])=>{
+        if(color){material.map=color;material.color.set(0xffffff);}
+        if(normal){material.normalMap=normal;material.normalScale.set(normalStrength,normalStrength);}
+        if(roughness)material.roughnessMap=roughness;
+        material.needsUpdate=true;
+      }).catch(error=>console.warn('ambientCG PBR fallback:',id,error));
+    };
+    loadAmbientPbr('Road014C',roadMat,[5,35],.32);
+    loadAmbientPbr('Grass001',groundMat,[85,85],.22);
+    loadAmbientPbr('Concrete049',sidewalkMat,[4,35],.24);
+    loadAmbientPbr('Road014C',asphaltMat,[5,35],.16);
+    loadAmbientPbr('Concrete049',sidewalkDetailMat,[4,35],.12);
     // Rain reveals low-cost puddle reflections and a darker wet asphalt response.
     const puddleMaterial=new THREE.MeshStandardMaterial({color:0x344c5b,roughness:.12,metalness:.38,clearcoat:1,clearcoatRoughness:.06,transparent:true,opacity:.38,depthWrite:false});
     const puddleGeometry=new THREE.PlaneGeometry(1,1);
