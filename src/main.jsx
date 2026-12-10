@@ -2615,7 +2615,7 @@ function Game() {
     let punchComboIndex=0;
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
-      if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
+      if(d.down===false){if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=false;return;}
       if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
