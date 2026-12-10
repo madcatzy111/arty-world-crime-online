@@ -19,6 +19,8 @@ jobs:
   build:
     runs-on: ubuntu-latest
     steps:
+      - name: Record exact source revision
+        run: echo "Building commit $GITHUB_SHA from $GITHUB_REF"
       - name: Download source archive
         run: |
           mkdir source
