@@ -66,3 +66,10 @@ export function getKickPose(elapsed) {
   const rise = t < 0.18 ? t / 0.18 : t < 0.34 ? 1 : Math.max(0, 1 - (t - 0.34) / 0.28);
   return { active: true, thighX: -0.92 * rise, shinX: 1.08 * rise };
 }
+
+/** Release an object only after the wind-up reaches the hand-release beat. */
+export function getThrowableReleaseState(elapsed, releaseAt = 0.18) {
+  const time = Math.max(0, Number(elapsed) || 0);
+  const release = Math.max(0, Number(releaseAt) || 0);
+  return { released: time >= release, progress: release > 0 ? Math.max(0, Math.min(1, time / release)) : 1 };
+}
