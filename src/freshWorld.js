@@ -4975,7 +4975,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           if(escapeCar){npc.vehicleEscapeCar=escapeCar;npc.vehicleEscapeState='approach';escapeCar.userData.npcReservedBy=npc;const yaw=escapeCar.rotation.y;npc.fleeTarget=new THREE.Vector3(escapeCar.position.x+Math.cos(yaw)*2.05,0,escapeCar.position.z-Math.sin(yaw)*2.05);}
         }
       }
-      if(npc.aimed){npc.panicTimer=0;npc.fleeTarget=null;}
+      if(npc.aimed){npc.panicTimer=0;npc.fleeTarget=null;if(npc.vehicleEscapeState==='approach'&&npc.vehicleEscapeCar){npc.vehicleEscapeCar.userData.npcReservedBy=null;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';}}
       else npc.panicTimer=Math.max(0,npc.panicTimer-dt);
       const desiredNpcAction=npc.aimed?(npc.handsUpAction||npc.idleAction):npc.panicTimer>0?(npc.runAction||npc.walkAction):npc.walkAction;
       if(npc.mixer&&desiredNpcAction&&npc.activeAction!==desiredNpcAction){
@@ -4999,7 +4999,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
       if(npc.aimed){npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,7,dt);if(npc.mixer&&npc.activeAction)npc.activeAction.timeScale=1;}
-      else if(npc.panicTimer>0&&npc.fleeTarget){
+      else if((npc.panicTimer>0||npc.vehicleEscapeState==='approach')&&npc.fleeTarget){
         npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,npc.vehicleEscapeState==='approach'?npc.speed*1.7:npc.speed*2.65,4.5,dt);
         const step=Math.min(distance,npc.currentSpeed*dt);if(distance>.01){npc.model.position.x+=dx/distance*step;npc.model.position.z+=dz/distance*step;}
         if(npc.vehicleEscapeState==='approach'&&distance<1.35&&npc.vehicleEscapeCar){animateVehicleDoors(npc.vehicleEscapeCar,true,false);npc.vehicleEscapeState='entering';npc.vehicleEnterTimer=.78;npc.currentSpeed=0;continue;}
