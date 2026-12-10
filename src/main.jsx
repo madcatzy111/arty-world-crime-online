@@ -169,40 +169,41 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
+function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=null,className='district-minimap-svg',overview=false}){
   const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
-  const viewSize=420;
-  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
-  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewSize=540;
+  const viewX=overview?0:Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
+  const viewY=overview?0:Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewWidth=overview?1000:viewSize,viewHeight=overview?1200:viewSize;
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
-    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
+  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewWidth+' '+viewHeight} preserveAspectRatio={overview?'xMidYMid meet':'xMidYMid slice'} aria-hidden="true">
+    <rect x="0" y="0" width="1000" height="1200" fill="#252b30"/>
+    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#394147" stroke="#6c767d" strokeWidth="2"/>
     {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#1b3030" strokeWidth="11" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#d4d0bf" strokeWidth="6" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#f1eee2" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#10171c" strokeWidth="11" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#aeb5b9" strokeWidth="6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#d7dcdf" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
     </g>)}
     {vertical.map((v,i)=><g key={'mv'+i}>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#1b3030" strokeWidth="10" fill="none"/>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#d4d0bf" strokeWidth="5.5" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#10171c" strokeWidth="10" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#aeb5b9" strokeWidth="5.5" fill="none"/>
     </g>)}
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#493a25" strokeWidth="20" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#f0bd55" strokeWidth="14" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#fff0bb" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#1b3030" strokeWidth="24" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#161d22" strokeWidth="20" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#e0e3e4" strokeWidth="14" fill="none"/>
+    <path d={'M0 '+y(-78)+'H1000'} stroke="#aeb6bd" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
+    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#10171c" strokeWidth="24" fill="none"/>
     <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#e9c36e" strokeWidth="15" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#123f54" strokeWidth="26" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#2795ad" strokeWidth="17" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#151e24" strokeWidth="26" fill="none"/>
+    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#858e94" strokeWidth="17" fill="none"/>
     {vertical.slice(0,-1).map((vx,i)=>horizontal.slice(0,-1).map((hz,j)=>{
       const nx=vertical[i+1],nz=horizontal[j+1],gx=nx-vx,gz=nz-hz,cx=(vx+nx)/2,cz=(hz+nz)/2;
       if(gx<24||gz<26||Math.abs(cz+245)<34||Math.abs(cz-735)<36||Math.abs(cz+78)<28||Math.abs(cx-(-980+160*((1250-cz)/1510)))<28)return null;
       const w=Math.min(14,gx*.54),h=Math.min(15,gz*.54);
-      const palette=['#263d35','#405447','#665b48','#4d6250','#75634d'];
+      const palette=['#434a50','#5c656b','#343b41','#697278','#4c555c'];
       const fill=palette[(i*3+j*7)%palette.length];
       return <g key={'mini-lot-'+i+'-'+j}>
         <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.5" fill={fill} stroke="#c4c5a9" strokeWidth="1.5"/>
@@ -210,12 +211,13 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='d
       </g>;
     }))}
     {pois.map(([px,pz,label],i)=>{
-      const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
+      const color=label==='H'?'#d8dce0':label==='7'?'#c5cbd0':label==='BC'?'#e6e9eb':label==='P'?'#b4bcc2':'#8e979d';
       return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
         <circle r="17" fill={color} stroke="#fff7dc" strokeWidth="4"/>
         <text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text>
       </g>;
     })}
+    {destination&&<g><path d={'M'+x(position.x)+' '+y(position.z)+' L'+x(destination.x)+' '+y(destination.z)} stroke="#11161c" strokeWidth="17" strokeLinecap="round" opacity=".76" fill="none"/><path d={'M'+x(position.x)+' '+y(position.z)+' L'+x(destination.x)+' '+y(destination.z)} stroke="#a36cff" strokeWidth="8" strokeLinecap="round" strokeDasharray="18 8" fill="none"/><circle cx={x(destination.x)} cy={y(destination.z)} r="18" fill="#a36cff" stroke="#f4f2fb" strokeWidth="4"/></g>}
     {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".2" stroke="#ff4b48" strokeWidth="7" strokeDasharray="16 10"/>}
     {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#e04a4a" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
     <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}>
@@ -267,6 +269,7 @@ function Game() {
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
   const [survival,setSurvival]=useState(()=>{try{return {...{hunger:100,thirst:100,energy:100,health:100},...JSON.parse(localStorage.getItem('arty-survival-state')||'{}')};}catch{return {hunger:100,thirst:100,energy:100,health:100};}});
+  const [armor,setArmor]=useState(0);
   const [vehicleIdentity,setVehicleIdentity]=useState('เดินเท้า');
   const [identityMask,setIdentityMask]=useState(0);
   const identityChangeRef=useRef({outfit:null,hat:null,vehicle:null,times:{}});
@@ -441,6 +444,7 @@ function Game() {
     return()=>{window.clearInterval(id);window.removeEventListener('game-survival-consume',onConsume);window.removeEventListener('game-player-damage',onDamage);window.removeEventListener('game-player-rest',onRest);};
   },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  useEffect(()=>{const onArmor=e=>setArmor(Math.max(0,Math.min(100,Number(e.detail?.value??e.detail?.armor)||0)));window.addEventListener('game-player-armor',onArmor);return()=>window.removeEventListener('game-player-armor',onArmor);},[]);
   const useNearbyActivity=()=>{
     if(!nearbyActivity)return;
     window.dispatchEvent(new CustomEvent('game-rpg-use',{detail:nearbyActivity}));
@@ -2549,17 +2553,16 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
-    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(12px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(12px, env(safe-area-inset-bottom))",width:"clamp(190px, 24vw, 285px)",height:"clamp(132px, 19vh, 178px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
-    <div className="minimap-steering-controls">{driving&&<><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀</button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶</button></>}</div>
+    <div className="gta-player-bars" aria-label="สุขภาพและเกราะ"><div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div><div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:armor+'%'}}/></i></div></div>
+    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(10px, calc(env(safe-area-inset-bottom) + 10px))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
+    
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
-      {cashHudVisible&&selectedWeapon!=='unarmed'&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
-      {selectedWeapon!=='unarmed'&&<button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
-        <WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>
-        <small>{activeWeapon.name}</small>
-      </button>}
-      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
-      {wantedState.level>0&&<div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small><small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small></div>}
+      {cashHudVisible&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
+      {(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></div>}
+      <div className="gta-status-icons" aria-label="สถานะตัวละคร"><span title="เกราะ">⬡</span><span title="กระเป๋า">▤</span><span title="เสื้อผ้า">♧</span><span title="ตัวละคร">♙</span><span title="อาวุธ">⌑</span></div>
+      {selectedWeapon!=='unarmed'&&<div className="weapon-current-label" aria-label={'อาวุธที่ถือ '+activeWeapon.name}><div className="weapon-current-copy"><b>{activeWeapon.name}</b></div><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></div>}
+      {[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].some(x=>Number(x.value)<30)&&<div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>Number(x.value)<30).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>}
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
     </div>
     <div className="mobile-controls gta-controls">
