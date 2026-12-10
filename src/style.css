@@ -3043,3 +3043,39 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
 .gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs) *{
   overscroll-behavior:contain;
 }
+
+ 
+/* Readable GTA-inspired gameplay HUD: slightly larger minimap and vital bars. */
+.minimap.minimap-gta{
+  width:clamp(154px,20vw,190px)!important;
+  height:clamp(98px,15vh,126px)!important;
+}
+.gta-player-bars{
+  width:clamp(150px,20vw,188px)!important;
+  gap:6px!important;
+}
+.gta-player-bar{
+  grid-template-columns:14px 46px minmax(72px,1fr)!important;
+  gap:7px!important;
+}
+.gta-player-bar>b{font-size:13px!important}
+.gta-player-bar>span{display:block!important;font-size:8px!important;letter-spacing:.7px!important}
+.gta-player-bar>i{height:7px!important;border-radius:6px!important}
+@media(max-width:900px){
+  .minimap.minimap-gta{
+    width:clamp(148px,27vw,180px)!important;
+    height:clamp(92px,15vh,112px)!important;
+  }
+  .gta-player-bars{
+    width:clamp(138px,26vw,168px)!important;
+    bottom:calc(max(10px,env(safe-area-inset-bottom)) + clamp(96px,14vh,112px))!important;
+  }
+  .gta-player-bar{grid-template-columns:13px 40px minmax(66px,1fr)!important;gap:6px!important}
+  .gta-player-bar>b{font-size:12px!important}
+  .gta-player-bar>span{font-size:7px!important}
+  .gta-player-bar>i{height:6px!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .minimap.minimap-gta{width:138px!important;height:88px!important}
+  .gta-player-bars{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 88px)!important}
+}
