@@ -120,6 +120,11 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
         <filter id="live-player-glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
       </defs>
       <rect width="1000" height="1200" fill="url(#live-map-ground)"/>
+      <g className="live-map-district-labels" opacity=".92">
+        <text x="500" y={mapY(-805)} textAnchor="middle" fill="#f4f1dc" fontSize="22" fontWeight="900">เขตโรงงาน • คลังสินค้า • ถนนสายอุตสาหกรรม</text>
+        <text x="500" y={mapY(250)} textAnchor="middle" fill="#f4f1dc" fontSize="24" fontWeight="900">เคหะบางพลี • ย่านพาณิชย์และที่อยู่อาศัย</text>
+        <text x="500" y={mapY(1090)} textAnchor="middle" fill="#f4f1dc" fontSize="22" fontWeight="900">ชุมชนฝั่งใต้ • บ้านพัก • ห้องเช่า • บริการเมือง</text>
+      </g>
       <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#a8bd82" opacity=".24"/>
       <rect x="0" y={mapY(-910)} width="1000" height={mapY(-650)-mapY(-910)} fill="url(#live-map-industrial)" opacity=".76"/>
       {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#71816d" stroke="#c7d0b1" strokeWidth="1.5"/>))}
@@ -263,7 +268,8 @@ function Game() {
   const [vehicleFuel,setVehicleFuel]=useState({fuel:100,kind:'bike',nearStation:false});
   const [vehicleCondition,setVehicleCondition]=useState(100);
   const [fuelGrade,setFuelGrade]=useState('91');
-  const [panel, setPanel] = useState('');
+  const cityEditorStandalone = new URLSearchParams(window.location.search).get('cityEditor') === '1';
+  const [panel, setPanel] = useState(()=>cityEditorStandalone?'builder':'');
   const [interactionNearby,setInteractionNearby]=useState(null);
   const [interactionMenu,setInteractionMenu]=useState('');
   const [fuelPayment,setFuelPayment]=useState('200');
@@ -1441,11 +1447,25 @@ function Game() {
     const traffic=[];
     const vehicleEscapers=[];
     const setVehicleDoorState=(car,open)=>{if(!car?.userData?.doors)return;car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;};
+    const vehicleContactBounds=root=>{
+      root.updateMatrixWorld(true);
+      const wheels=new THREE.Box3();
+      let count=0;
+      root.traverse(node=>{
+        if(node.isMesh&&node.userData?.roadContactWheel){
+          wheels.expandByObject(node);
+          count++;
+        }
+      });
+      return count&&!wheels.isEmpty()?wheels:new THREE.Box3().setFromObject(root);
+    };
     const settleVehicleOnRoad=(root,contactY=.025)=>{
       root.updateMatrixWorld(true);
-      const bounds=new THREE.Box3().setFromObject(root);
+      const bounds=vehicleContactBounds(root);
+      const bottomOffset=bounds.isEmpty()?0:bounds.min.y-root.position.y;
       if(!bounds.isEmpty())root.position.y+=contactY-bounds.min.y;
       root.userData.roadContactY=root.position.y;
+      root.userData.roadBottomOffset=bottomOffset;
       root.updateMatrixWorld(true);
       return root.userData.roadContactY;
     };
@@ -1474,7 +1494,7 @@ function Game() {
       for(const sx of [-1,1]){
         const mirror=new THREE.Mesh(new THREE.BoxGeometry(.22,.16,.3),paint);mirror.position.set(sx*.95,1.35,.55);car.add(mirror);
         for(const wz of [-1.48,1.48]){
-          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.09,.4,wz);tire.castShadow=true;car.add(tire);rollingWheels.push(tire);
+          const tire=new THREE.Mesh(new THREE.CylinderGeometry(.36,.36,.24,18),mat(0x17191b));tire.rotation.z=Math.PI/2;tire.position.set(sx*1.09,.4,wz);tire.castShadow=true;tire.userData.roadContactWheel=true;car.add(tire);rollingWheels.push(tire);
           const rim=new THREE.Mesh(new THREE.CylinderGeometry(.19,.19,.255,16),chrome);rim.rotation.z=Math.PI/2;rim.position.set(sx*1.09,.4,wz);car.add(rim);
         }
       }
@@ -1546,7 +1566,7 @@ function Game() {
       add(new THREE.BoxGeometry(2.08,.18,.18),dark,0,.48,-2.13);
       // Four road wheels with metallic hubs and arch lips.
       for(const sx of [-1,1])for(const wz of [-1.48,1.48]){
-        const tire=add(new THREE.CylinderGeometry(.39,.39,.25,20),rubber,sx*1.02,.4,wz);tire.rotation.z=Math.PI/2;
+        const tire=add(new THREE.CylinderGeometry(.39,.39,.25,20),rubber,sx*1.02,.4,wz);tire.rotation.z=Math.PI/2;tire.userData.roadContactWheel=true;
         const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
         const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
       }
@@ -1738,7 +1758,7 @@ function Game() {
     // Wheels, hubs, spokes and brake discs.
     const wheelMeshes=[];
     for(const z of [-.86,.88]){
-      const tire=bikeAdd(new THREE.TorusGeometry(.36,.095,10,24),bikeRubber,0,.43,z);tire.rotation.y=Math.PI/2;wheelMeshes.push(tire);
+      const tire=bikeAdd(new THREE.TorusGeometry(.36,.095,10,24),bikeRubber,0,.43,z);tire.rotation.y=Math.PI/2;tire.userData.roadContactWheel=true;wheelMeshes.push(tire);
       const rim=bikeAdd(new THREE.TorusGeometry(.255,.025,7,24),bikeChrome,0,.43,z);rim.rotation.y=Math.PI/2;
       const hub=bikeAdd(new THREE.CylinderGeometry(.115,.115,.16,16),bikeMetal,0,.43,z);hub.rotation.z=Math.PI/2;
       for(let s=0;s<2;s++){
@@ -1788,19 +1808,7 @@ function Game() {
     // Align each drivable vehicle from its actual wheel/body bounds, rather than
     // assuming a fixed root height. This prevents different model sizes from
     // clipping into the road surface and keeps the same contact height in motion.
-    const alignVehicleToRoad=(root,contactY=.025)=>{
-      root.updateMatrixWorld(true);
-      const bounds=new THREE.Box3().setFromObject(root);
-      const bottomOffset=bounds.isEmpty()?0:bounds.min.y-root.position.y;
-      // bounds.min.y is a WORLD-space coordinate. Correct the root by the
-      // difference between the desired tyre contact plane and that world bound;
-      // subtracting only the local offset repeatedly lifts the vehicle on every fit.
-      if(!bounds.isEmpty())root.position.y+=contactY-bounds.min.y;
-      root.userData.roadContactY=root.position.y;
-      root.userData.roadBottomOffset=bottomOffset;
-      root.updateMatrixWorld(true);
-      return root.userData.roadContactY;
-    };
+    const alignVehicleToRoad=(root,contactY=.025)=>settleVehicleOnRoad(root,contactY);
     alignVehicleToRoad(motorcycle,.025);
     // Character showcase disabled while city environment is being polished.
     let driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
@@ -1827,6 +1835,18 @@ function Game() {
         }
       }
       return rise;
+    };
+    const maintainVehicleGroundContact=(root,contactY,dt)=>{
+      root.updateMatrixWorld(true);
+      const bounds=vehicleContactBounds(root);
+      if(bounds.isEmpty())return;
+      const correction=contactY-bounds.min.y;
+      // Correct large offsets immediately (e.g. imported models with a different
+      // origin); keep small suspension changes smooth while driving.
+      if(Math.abs(correction)>.2)root.position.y+=correction;
+      else root.position.y=THREE.MathUtils.damp(root.position.y,root.position.y+correction,22,dt);
+      root.userData.roadContactY=root.position.y;
+      root.updateMatrixWorld(true);
     };
     let bikeVelocity=0,bikeSteer=0,carVelocity=0,carSteer=0,activeVehicle='bike';
     let bikeFuel=100,carFuel=100,bikeCondition=100,carCondition=100,bikeFuelType='91',carFuelType='91',lastFuelHudAt=0,lastFuelStationAt=0,nearFuelStation=false;
@@ -1926,6 +1946,7 @@ function Game() {
         ['walkCrouched',/^walk.?crouch/],['standUp',/^stand.?up/],['sitDown',/^sit.?down/],
         ['idle',/^(idle|stand|breath|relax)(?:$|[ _-])/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
+        ['dive',/dive|underwater/],['swim',/swim|swimming/],['grenadeThrow',/grenade.?throw|throw.?grenade/],['throw',/throw|toss/],['batAttack',/bat|club|baseball/],['knifeAttack',/knife|dagger|stab/],
         ['dodge',/dodge|roll/],['getup',/get.?up|rise.?from.?ground/],
         ['pickup',/pick.?up|pickup/],['talk',/talk|speaking/],['dance',/dance|dancing/],['interact',/interact/],['block',/block|guard/],['swordAttack',/sword.?slash|sword.?attack/],['death',/death|die|dead/],
         // Weapon/combat aliases are deliberately explicit: generic "attack" or
@@ -1933,7 +1954,7 @@ function Game() {
         ['pistolIdle',/^(?:draw|weapon[ _-]?draw|unholster|equip|pistol[ _-]?idle|weapon[ _-]?(?:idle|ready|hold)|holding[ _-]?weapon)(?:$|[ _-])/],
         ['aim',/^(?:aim|aiming|target|weapon[ _-]?aim)(?:$|[ _-])/],
         ['fire',/^(?:fire|firing|shoot|shooting)(?:$|[ _-])/],
-        ['reload',/^(?:reload|reloading|magazine[ _-]?reload)(?:$|[ _-])/],
+        ['reload',/^(?:reload|reloading|magazine[ _-]?reload|jam|misfire|clear.?jam)(?:$|[ _-])/],
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
@@ -1951,7 +1972,7 @@ function Game() {
         const variants=['punchLeft','punchRight','punchHookRight'];
         action=variants[heroPunchVariantIndex++%variants.length];
       }
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle'];
+      const looping=['idle','walk','run','jog','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle','swim','dive'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
@@ -1977,7 +1998,7 @@ function Game() {
       // UAL clips (pistol aim/fire/reload and vehicle driving) are loaded on demand
       // from their own CC0 GLB. Route both retarget libraries through the same
       // request path so these actions do not fall through as "animation-not-found".
-      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
+      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action]||heroUalClipSearch[action])){
         const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
         result={ok:false,requested:raw,action,pending:true,source:actionSource,reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
@@ -2060,9 +2081,16 @@ function Game() {
     // Arty Bentley hero GLB: keep the existing procedural player visible until
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
-    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
+    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',clearJam:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
+    // Optional UAL actions are discovered by name at runtime; a missing clip is
+    // reported as unavailable rather than substituting an unrelated pose.
+    const heroUalClipSearch={
+      swim:/\bswim(?:ming)?\b/i,dive:/\b(?:dive|underwater)\b/i,
+      throw:/\b(?:throw|toss)\b/i,grenadeThrow:/\b(?:throw|toss).*(?:grenade|object|overhand)\b/i
+    };
     const heroRetargetClipNames={
-      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
+      idle:'Idle_relaxed',walk:'Walk_forwards',run:'Run_sprint',jog:'Run_jog_forwards',
+      jump:'Jump_in_the_air',land:'Jump_landing',batAttack:'Sword_slash',knifeAttack:'Sword_slash',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
@@ -2071,20 +2099,23 @@ function Game() {
     };
     let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
     const heroRetargetPromises=new Map();
+    const heroLocomotionRequested=new Set();
     const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
     const ensureRetargetedHeroAction=action=>{
       if(playerAnimation.actions[action])return Promise.resolve(true);
       if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
       const ualClipName=heroUalClipNames[action];
-      const clipName=ualClipName||heroRetargetClipNames[action];
-      if(!clipName||!heroModel||!playerAnimation.mixer)return Promise.resolve(false);
+      const ualClipPattern=heroUalClipSearch[action];
+      const useUal=!!ualClipName||!!ualClipPattern;
+      const clipName=ualClipName||heroRetargetClipNames[action]||null;
+      if((!clipName&&!ualClipPattern)||!heroModel||!playerAnimation.mixer)return Promise.resolve(false);
       const task=(async()=>{
         let sourceRig=null,sourceClip=null,clipGltf=null;
-        if(ualClipName){
+        if(useUal){
           if(!heroUalSourcePromise)heroUalSourcePromise=loadHeroGltf(modelAsset('assets/animations/ual/UAL1_Standard.glb')).catch(error=>{heroUalSourcePromise=null;throw error;});
           sourceRig=await heroUalSourcePromise;
-          sourceClip=sourceRig.animations?.find(clip=>clip.name.toLowerCase()===ualClipName.toLowerCase());
-          if(!sourceClip)throw new Error('Quaternius UAL1 clip missing: '+ualClipName);
+          sourceClip=sourceRig.animations?.find(clip=>ualClipName?clip.name.toLowerCase()===ualClipName.toLowerCase():ualClipPattern.test(clip.name));
+          if(!sourceClip)throw new Error('Quaternius UAL1 gameplay clip unavailable for action: '+action);
         }else{
           if(!heroRetargetManifestPromise)heroRetargetManifestPromise=fetch(modelAsset('assets/animations/manifest.json')).then(response=>{if(!response.ok)throw new Error('CC0 animation manifest unavailable');return response.json();}).catch(error=>{heroRetargetManifestPromise=null;throw error;});
           const manifest=await heroRetargetManifestPromise;
@@ -2159,12 +2190,21 @@ function Game() {
         playerAnimation.actions[action]=actionObject;
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:useUal?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
       heroRetargetPromises.set(action,task);
       return task;
+    };
+    const requestHeroLocomotionAction=action=>{
+      if(!heroModel||playerAnimation.actions[action]||!heroRetargetClipNames[action]||heroLocomotionRequested.has(action))return;
+      heroLocomotionRequested.add(action);
+      ensureRetargetedHeroAction(action).catch(error=>{
+        window.__artyHeroRetargetErrors??={};
+        window.__artyHeroRetargetErrors[action]=String(error?.message||error);
+        window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:{action,reason:'locomotion-retarget-failed',message:String(error?.message||error)}}));
+      });
     };
     const heroMaterialColor=(material,color)=>{if(material?.color)material.color.setHex(color);};
     const applyHeroLook=(options={})=>{
@@ -3342,7 +3382,7 @@ function Game() {
     let yaw=0, pitch=0.22, cameraRecoil=0, frame=0, previous=performance.now(), animation=0;
     const onCameraRecoil=e=>{cameraRecoil=Math.min(.12,cameraRecoil+THREE.MathUtils.clamp(Number(e.detail?.amount)||.035,0,.08));};
     window.addEventListener('game-camera-recoil',onCameraRecoil);
-    const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
+    const onCameraDrag=(event)=>{yaw=THREE.MathUtils.euclideanModulo(yaw+event.detail.dx*0.0042+Math.PI,Math.PI*2)-Math.PI;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.0035,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
       if(drivingRef.current){
@@ -3594,6 +3634,7 @@ function Game() {
       // Ground movement or entering a vehicle can interrupt ordinary one-shot
       // actions, but never cut off a jump/landing pose while airborne or landing.
       const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land|draw|aim|fire|reload|holster|melee|punch|kick|hit|hurt)/i.test(activeClipName);
+      if(!playerAnimation.actions[locomotionAction]&&heroRetargetClipNames[locomotionAction])requestHeroLocomotionAction(locomotionAction);
       switchPlayerAnimation(locomotionAction,{force:interruptAction});
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
@@ -3613,6 +3654,7 @@ function Game() {
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
           bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
+          maintainVehicleGroundContact(motorcycle,.025+sidewalkRiseAt(motorcycle.position.x,motorcycle.position.z,.55),dt);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
           torso.position.y=1.23;torso.rotation.x=-.2-THREE.MathUtils.clamp(Math.abs(bikeVelocity)*.004,0,.11);torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-bikeSteer*.13,7,dt);head.position.y=2.04;head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-bikeSteer*.055,6,dt);legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
@@ -3625,6 +3667,7 @@ function Game() {
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
+          maintainVehicleGroundContact(driveCar,.025+sidewalkRiseAt(driveCar.position.x,driveCar.position.z,.8),dt);
           player.position.set(driveCar.position.x,.06,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
@@ -3956,11 +3999,17 @@ try{
   },[]);
 
   const requestLandscape=()=>{const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(!touchMode||window.innerWidth>=window.innerHeight)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});screen.orientation?.lock?.('landscape').catch(()=>{});};
+  const openCityEditorTab=()=>{
+    const editorUrl=new URL(window.location.href);
+    editorUrl.searchParams.set('cityEditor','1');
+    const opened=window.open(editorUrl.toString(),'_blank');
+    if(!opened){setPanel('builder');setNotice('เบราว์เซอร์บล็อกการเปิดแท็บใหม่ • อนุญาต Pop-up เพื่อเปิด City Editor แยก');}
+  };
   const startLook=e=>{if(builderModeRef.current)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;requestLandscape();if(touchMode&&e.clientX<window.innerWidth*0.46)return;cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
   const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Natural orbit direction: swipe/drag left turns the view left; drag right turns it right. Keep movement aligned to the same yaw. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
-  return <main className="game-shell pc-console-ui" onPointerDownCapture={requestLandscape}>
+  return <main className={'game-shell pc-console-ui'+(cityEditorStandalone?' city-editor-standalone':'')} onPointerDownCapture={requestLandscape}>
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-player-bars" aria-label="สุขภาพและเกราะ"><div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div><div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:armor+'%'}}/></i></div></div>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและเส้นทาง GPS" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(10px, calc(env(safe-area-inset-bottom) + 10px))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute}/><span className="minimap-north">N</span><span className="minimap-distance">{missionRoute?'GPS • '+Math.round(Math.hypot(missionRoute.x-playerMapPosition.x,missionRoute.z-playerMapPosition.z))+' m':'GPS • BANG PHLI'}</span></div>
@@ -4008,7 +4057,7 @@ try{
       :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
     {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''}`}>
-      <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',roleplay:'LIFE • ROLEPLAY SYSTEMS',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ','admin-weapons':'เสกอาวุธแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
+      <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',roleplay:'LIFE • ROLEPLAY SYSTEMS',animations:'CC0 • ANIMATION LIBRARY',builder:'ARTYENGINE • CITY EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ','admin-weapons':'เสกอาวุธแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>{if(cityEditorStandalone){const gameUrl=new URL(window.location.href);gameUrl.searchParams.delete('cityEditor');window.location.replace(gameUrl.toString());}else setPanel('');}}>✕</button></header>
       <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
       <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
         <button className={panel==='map'?'active':''} onClick={()=>setPanel('map')}>MAP</button>
@@ -4017,10 +4066,24 @@ try{
         <button className={panel==='graphics'?'active':''} onClick={()=>setPanel('graphics')}>SETTINGS</button>
         <button className={panel==='main'?'active':''} onClick={()=>setPanel('main')}>GAME</button>
         <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
-        <button className={panel==='builder'?'active':''} onClick={()=>setPanel('builder')}>🏗 CITY BUILDER</button>
+        <button className={panel==='builder'?'active':''} onClick={openCityEditorTab}>↗ CITY EDITOR • เปิดแท็บใหม่</button>
         <button className={panel==='animations'?'active':''} onClick={()=>setPanel('animations')}>🎭 ANIMATIONS</button>
         <button className={panel==='admin-weapons'?'active':''} onClick={()=>setPanel('admin-weapons')}>🔫 WEAPON SPAWNER</button>
       </nav>
+      {panel==='map' && <div className="panel-content city-map-workspace">
+        <div className="map-workspace-intro">
+          <b>แผนผังเมืองเคหะบางพลี • มุมมองทั้งเขต</b>
+          <span>แสดงตำแหน่งผู้เล่นและพิกัดจริงในโลกเกม • ลากเพื่อเลื่อน • ซูมเพื่อดูถนน ซอย และจุดสำคัญ</span>
+        </div>
+        <DistrictPlanMap position={playerMapPosition}/>
+      </div>}
+      {panel==='map' && <div className="panel-content city-map-workspace">
+        <div className="map-workspace-intro">
+          <b>แผนผังเมืองเคหะบางพลี • มุมมองทั้งเขต</b>
+          <span>แสดงตำแหน่งผู้เล่นและพิกัดจริงในโลกเกม • ลากเพื่อเลื่อน • ซูมเพื่อดูถนน ซอย และจุดสำคัญ</span>
+        </div>
+        <DistrictPlanMap position={playerMapPosition}/>
+      </div>}
       {panel==='builder' && <div className="panel-content city-builder-workspace">
         <div className="info-card"><b>ARTY ENGINE • CITY SOURCE EDITOR</b><p>โหมดมุมมองด้านบน • เลือกสินทรัพย์แล้วคลิกตำแหน่งในฉากเพื่อวาง ลากวัตถุเพื่อย้าย และใช้เครื่องมือด้านล่างเพื่อหมุน/ปรับขนาด/บันทึกผังเมือง</p><span className="connection-state">● EDIT MODE • {builderSelection?.label||'ยังไม่ได้เลือกวัตถุ'}</span></div>
         <div className="city-builder-toolbar">
