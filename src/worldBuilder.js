@@ -747,7 +747,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
       selected=root;selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();announceSelection();
       drag={id:e.pointerId,mode:'move',offset:{x:root.position.x-point.x,z:root.position.z-point.z},origin:{x:root.position.x,z:root.position.z}};return;
     }
-    if(preview){preview.position.set(snap(point.x),0,snap(point.z));if(overlaps(preview)){tint(preview,false);return;}const item={id:nextId++,type:preview.userData.type,x:preview.position.x,y:preview.position.y,z:preview.position.z,rotation:preview.rotation.y,scale:preview.scale.x};const object=add(item);selected=object;removePreview();selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}
+    if(preview){preview.position.set(snap(point.x),0,snap(point.z));if(overlaps(preview)){tint(preview,false);return;}const item={id:nextId++,type:preview.userData.type,x:preview.position.x,y:preview.position.y,z:preview.position.z,rotation:preview.rotation.y,scale:preview.scale.x};const object=add(item);selected=object;removePreview();selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();commitHistory();announceSelection();}
   };
   const move=e=>{
     if(!active||!drag||drag.id!==e.pointerId)return;
