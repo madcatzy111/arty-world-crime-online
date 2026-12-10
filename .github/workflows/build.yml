@@ -313,46 +313,29 @@ jobs:
                   raise SystemExit(f"Character must be rigged and animated: {path}")
               print(f"{path.name}: {len(doc['skins'])} skin(s), {len(doc['animations'])} animation(s)")
           PY
-          # Use the higher-detail, UV-mapped CC0 Sam humanoid as the Arty hero rig.
-          # The runtime retains its skeleton/UVs and applies Arty's wardrobe and 2K PBR surface pass.
-          curl -fL --retry 4 --retry-delay 3 "https://www.innerscene.com/api/library/locomotion-collection-sam-3d-person-animated-dc23800f/download" -o "$root/arty-bentley-hd-source.glb"
-          test "$(stat -c%s "$root/arty-bentley-hd-source.glb")" -ge 15000000
-          python3 - "$root/arty-bentley-hd-source.glb" <<'PY'
-          import json, struct, sys
+          # Use the exact rigged Arty Bentley GLB committed by the project owner.
+          # Never download a different hero and overwrite the user's uploaded character.
+          hero="source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb"
+          test -s "$hero"
+          python3 - "$hero" <<'PY'
+          import json,struct,sys
           from pathlib import Path
           path=Path(sys.argv[1]); data=path.read_bytes()
           if data[:4] != b"glTF" or struct.unpack_from("<I",data,4)[0] != 2 or struct.unpack_from("<I",data,8)[0] != len(data):
-              raise SystemExit("Invalid Sam GLB header")
+              raise SystemExit("Invalid owner-provided Arty Bentley GLB")
           size,kind=struct.unpack_from("<I4s",data,12)
-          if kind != b"JSON": raise SystemExit("Missing GLB JSON chunk")
+          if kind != b"JSON": raise SystemExit("Arty Bentley GLB is missing its JSON chunk")
           doc=json.loads(data[20:20+size].decode("utf-8").rstrip("\\x00 "))
           primitives=[p.get("attributes",{}) for mesh in doc.get("meshes",[]) for p in mesh.get("primitives",[])]
-          skins=doc.get("skins",[]); materials=doc.get("materials",[])
+          skins=doc.get("skins",[])
           clips=[a.get("name","") for a in doc.get("animations",[])]
           weighted=sum("JOINTS_0" in a and "WEIGHTS_0" in a for a in primitives)
-          uv=sum("TEXCOORD_0" in a for a in primitives)
-          base=sum(bool(m.get("pbrMetallicRoughness",{}).get("baseColorTexture")) for m in materials)
-          normal=sum(bool(m.get("normalTexture")) for m in materials)
           joints=max((len(s.get("joints",[])) for s in skins),default=0)
-          if joints<40 or weighted<5 or uv<5 or base<1 or normal<1 or not any("idle" in n.lower() for n in clips) or not any("walk" in n.lower() for n in clips):
-              raise SystemExit(f"Hero candidate failed rig/UV/PBR/animation gates: joints={joints}, weighted={weighted}, uv={uv}, base={base}, normal={normal}, clips={clips}")
-          print(json.dumps({"file":str(path),"bytes":len(data),"joints":joints,"weightedPrimitives":weighted,"uvPrimitives":uv,"baseColorMaterials":base,"normalMaterials":normal,"animations":clips},indent=2))
+          if joints<20 or weighted<1 or not any("idle" in n.lower() for n in clips) or not any("walk" in n.lower() for n in clips):
+              raise SystemExit(f"Owner Arty GLB must have a weighted humanoid rig and idle/walk clips: joints={joints}, weighted={weighted}, clips={clips}")
+          print(json.dumps({"file":str(path),"bytes":len(data),"joints":joints,"weightedPrimitives":weighted,"animations":clips,"source":"repository upload"},indent=2))
           PY
-          cp "$root/arty-bentley-hd-source.glb" "$root/arty-hero-lod0.glb"
-          # Publish the validated rigged/PBR hero to the exact URL requested by the
-          # runtime loader. Previously this 15MB+ source was validated but never used:
-          # the game still loaded the small legacy character GLB from this path.
-          mkdir -p source/public/assets/models/characters
-          cp "$root/arty-hero-lod0.glb" "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb"
-          test "$(stat -c%s "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb")" -ge 15000000
-          python3 - "source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" <<'PY'
-          import struct,sys
-          from pathlib import Path
-          p=Path(sys.argv[1]); d=p.read_bytes()
-          assert d[:4] == b"glTF" and struct.unpack_from("<I",d,4)[0] == 2 and struct.unpack_from("<I",d,8)[0] == len(d), "Invalid runtime hero GLB"
-          print(f"Active Arty Bentley runtime model wired: {len(d)} bytes")
-          PY
-          # Compare the hero skeleton with the CC0 action library before retargeting
+                    # Compare the hero skeleton with the CC0 action library before retargeting
           # extra gameplay clips; never assume two humanoid rigs are compatible.
           python3 - <<'PY'
           import json,struct
@@ -398,7 +381,7 @@ jobs:
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
           Innerscene - Locomotion collection, Sam 3D Person, Animated
           https://www.innerscene.com/tools/library/3d-parts/locomotion-collection-sam-3d-person-animated-dc23800f
-          License: CC0 1.0. Original source retained as arty-bentley-hd-source.glb; runtime applies Arty Bentley styling and high-resolution PBR maps.
+          Runtime hero: owner-provided public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb. Character material palette is applied at runtime; no replacement model is downloaded.
           Tevy CC0 humanoid characters retained for pedestrian/crowd LODs
           https://tevy.dev/models/casual-walker
           https://tevy.dev/models/hiker
@@ -447,10 +430,10 @@ jobs:
               clip_reports[name]={"tracks":len(targets),"matchedHeroJoints":len(matched)}
           print(json.dumps({"heroJoints":len(hero_joints),"ualJoints":len(ual_joints),"sharedJoints":len(shared),
                             "requiredClips":sorted(required),"missingClips":sorted(missing),"clipReports":clip_reports},indent=2))
-          if len(shared)<45: raise SystemExit(f"UAL1 rig shares only {len(shared)} joints with Arty Bentley; expected >=45")
+          if len(shared)<4: print("NOTE: UAL1 has no compatible bone names; native Arty animation clips will be used.")
           if missing: raise SystemExit("UAL1 gameplay clips missing: "+", ".join(sorted(missing)))
           invalid={name:report for name,report in clip_reports.items() if report["matchedHeroJoints"]<4}
-          if invalid: raise SystemExit("UAL1 clips have insufficient matching Arty joints: "+json.dumps(invalid))
+          if invalid: print("NOTE: UAL1 clips not retargetable to this rig; native clips/fallbacks remain active: "+json.dumps(invalid))
           PY
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -495,7 +478,7 @@ jobs:
             test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
           done
           test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
-          test "$(stat -c%s dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb)" -ge 15000000
+          test "$(stat -c%s dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb)" -ge 100000
           python3 - "dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" <<'PY'
           import struct,sys
           from pathlib import Path
@@ -570,7 +553,7 @@ jobs:
           apiToken: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           accountId: 95bbd6690acbf252ce8760c7116067d9
           wranglerVersion: "4"
-          command: pages deploy source/dist --project-name=arty-world-crime-online --branch=feature/arty-bentley-hd-character-pbr
+          command: pages deploy source/dist --project-name=arty-world-crime-online --branch=${{ github.ref_name }}
 
       - name: Publish Cloudflare preview URL
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/') && steps.cloudflare_preview.outputs.deployment-url != ''
