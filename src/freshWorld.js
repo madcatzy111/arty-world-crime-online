@@ -4568,7 +4568,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
-    const avatar=fitModel(source,2.02);
+    const avatar=fitModel(source,1.75);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
