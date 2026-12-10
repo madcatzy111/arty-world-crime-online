@@ -2386,7 +2386,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.set(model.scale.x*1.18,model.scale.y*1.22,model.scale.z*1.18);
+      model.scale.multiplyScalar(1.2);
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
