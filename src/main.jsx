@@ -2485,10 +2485,10 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.72});
-      // Slightly broader, more substantial PC-proportioned hero silhouette.
-      // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(0.90); // Final hero stature is about 1.55 m; preserve the original rig and animation clips.
+      const model=prepareModel(gltf.scene,{height:1.48});
+      // Reduce Arty Bentley's in-game stature further while preserving the full
+      // skinned mesh, skeleton hierarchy and native animation clips.
+      model.scale.multiplyScalar(0.90); // Target stature about 1.33 m; root-only scaling keeps the rig linked.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3882,7 +3882,7 @@ function Game() {
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.30,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:(drivingRef.current?3.95:3.35), horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const distance=builderTopDown?builderCameraHeight:(drivingRef.current?3.95:3.65), horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
       cameraRecoil=THREE.MathUtils.damp(cameraRecoil,0,9,dt);
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch+cameraRecoil)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
