@@ -2762,3 +2762,33 @@ transform:rotate(-9deg);opacity:.96}
   .builder-panel .city-builder-transform{grid-column:2!important;grid-row:5 / span 2!important;align-content:start!important}
   .builder-panel .city-builder-transform>b{grid-column:1/-1!important}
 }
+
+
+/* Keep editor sub-panels touch-scrollable without stealing the 3D canvas gestures. */
+.builder-panel .city-builder-categories,
+.builder-panel .city-builder-assets{
+  overscroll-behavior:contain!important;
+  scrollbar-gutter:stable!important;
+  -webkit-overflow-scrolling:touch!important;
+}
+.builder-panel .city-builder-categories button,
+.builder-panel .city-builder-assets button,
+.builder-panel .city-builder-toolbar button,
+.builder-panel .city-builder-transform button{
+  touch-action:manipulation!important;
+  user-select:none!important;
+  -webkit-user-select:none!important;
+}
+.builder-panel .city-builder-search input{
+  touch-action:pan-y!important;
+  -webkit-user-select:text!important;
+  user-select:text!important;
+}
+@media(max-width:700px){
+  .builder-panel .city-builder-categories{scroll-snap-type:x proximity!important}
+  .builder-panel .city-builder-categories button{scroll-snap-align:start!important}
+  .builder-panel .city-builder-assets{scroll-snap-type:y proximity!important}
+  .builder-panel .city-builder-assets button{min-height:54px!important}
+  .builder-panel .city-builder-transform button,
+  .builder-panel .city-builder-toolbar button{min-height:40px!important}
+}
