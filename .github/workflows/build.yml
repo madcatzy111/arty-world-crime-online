@@ -214,6 +214,16 @@ jobs:
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
+      - name: Download pinned CC0 Spectral GT RS sedan with cockpit
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/spectral"
+          mkdir -p "$root"
+          url="https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb"
+          curl -fL --retry 4 --retry-delay 2 "$url" -o "$root/spectral-gt-rs.glb"
+          test "$(stat -c%s "$root/spectral-gt-rs.glb")" -ge 4000000
+          test "$(od -An -tx1 -N4 "$root/spectral-gt-rs.glb" | tr -d '[:space:]')" = "676c5446"
+          echo "Verified pinned CC0 Spectral GT RS GLB ($(stat -c%s "$root/spectral-gt-rs.glb") bytes)"
       - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
         run: |
           set -euo pipefail
@@ -390,6 +400,7 @@ jobs:
           test -s dist/assets/models/mint/pickup.glb
           test -s dist/assets/models/mint/motorcycle.glb
           test -s dist/assets/models/mint/police-car.glb
+          test -s dist/assets/models/spectral/spectral-gt-rs.glb
           test -s dist/assets/models/quaternius/building-large.glb
           test -s dist/assets/models/quaternius/bush-1.glb
           test -s dist/assets/models/quaternius/bush-2.glb
