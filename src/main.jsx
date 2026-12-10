@@ -1438,6 +1438,8 @@ function Game() {
     [[-31,-28],[-29,28],[12,42],[47,-13],[48,48],[-5,54]].forEach(([x,z])=>tree(x,z,1.05));
     // Lightweight ambient traffic and local residents for a living Thai neighborhood.
     const traffic=[];
+    const vehicleEscapers=[];
+    const setVehicleDoorState=(car,open)=>{if(!car?.userData?.doors)return;car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;};
     const settleVehicleOnRoad=(root,contactY=.025)=>{
       root.updateMatrixWorld(true);
       const bounds=new THREE.Box3().setFromObject(root);
@@ -1456,6 +1458,10 @@ function Game() {
       const trunk=new THREE.Mesh(new RoundedBoxGeometry(2.0,.19,.9,4,.07),paint);trunk.position.set(0,1.08,-1.72);car.add(trunk);
       const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.76,.86,2.18,6,.22),glass);cabin.position.set(0,1.4,-.18);cabin.castShadow=true;car.add(cabin);
       const roof=new THREE.Mesh(new RoundedBoxGeometry(1.62,.13,1.72,4,.05),paint);roof.position.set(0,1.87,-.2);car.add(roof);
+      // Hinged front doors and two seated NPC silhouettes are shared by ambient and player vehicles.
+      const doorHinges=[];for(const side of [-1,1]){const hinge=new THREE.Group();hinge.position.set(side*.88,1.04,-.22);const panel=new THREE.Mesh(new RoundedBoxGeometry(.09,.48,1.02,4,.035),paint);panel.position.set(side*.035,-.16,0);hinge.add(panel);const windowPane=new THREE.Mesh(new RoundedBoxGeometry(.045,.34,.82,4,.025),glass);windowPane.position.set(side*.035,.25,0);hinge.add(windowPane);const handle=new THREE.Mesh(new THREE.BoxGeometry(.035,.045,.2),chrome);handle.position.set(side*.085,-.12,.22);hinge.add(handle);hinge.userData.openSign=side;car.add(hinge);doorHinges.push(hinge);}
+      const occupants=[];for(const seatX of [-.46,.46]){const npc=new THREE.Group(),skin=mat(0xc58d6b,.82),shirt=mat(seatX<0?0x344d68:0x6d5540,.86),pants=mat(0x29323a,.9);const torso=new THREE.Mesh(new THREE.CapsuleGeometry(.19,.32,6,10),shirt);torso.position.y=1.18;npc.add(torso);const head=new THREE.Mesh(new THREE.SphereGeometry(.145,12,10),skin);head.position.set(0,1.55,.015);npc.add(head);const hair=new THREE.Mesh(new THREE.SphereGeometry(.15,12,8,0,Math.PI*2,0,Math.PI*.55),mat(0x29211e,.95));hair.position.set(0,1.59,-.015);npc.add(hair);const legs=new THREE.Mesh(new THREE.BoxGeometry(.32,.18,.4),pants);legs.position.set(0,.91,-.08);npc.add(legs);npc.position.set(seatX,0,-.18);npc.userData.isDriver=seatX<0;npc.traverse(o=>{if(o.isMesh){o.castShadow=!mobileQuality;o.renderOrder=2;}});car.add(npc);occupants.push(npc);}
+      car.userData.doors=doorHinges;car.userData.occupants=occupants;car.userData.doorTarget=0;
       const bumperMat=mat(0x262b2e,.55,.25),chrome=mat(0xb7c1c5,.32,.7);
       for(const zf of [-2.28,2.28]){
         const bumper=new THREE.Mesh(new THREE.BoxGeometry(2.24,.19,.17),bumperMat);bumper.position.set(0,.48,zf);car.add(bumper);
@@ -1551,7 +1557,7 @@ function Game() {
       const paint=kind==='taxi'?0xe8bd36:kind==='suv'?0x35434b:kind==='delivery'?0xe7e7df:[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5];
       const car=kind==='police'?policeVehicle(i%2?-5.1:5.1,z,i%2?0:Math.PI):(kind==='pickup'||kind==='suv'||kind==='delivery')?pickupVehicle(i%2?-5.1:5.1,z,paint,i%2?0:Math.PI):vehicle(i%2?-5.1:5.1,z,paint,i%2?0:Math.PI);
       car.userData.vehicleType=kind;
-      traffic.push({mesh:car,kind,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125});
+      traffic.push({mesh:car,kind,direction:i%2?1:-1,speed:2.2+(i%3)*.45,axis:'z',min:-125,max:125,occupied:true,hijacked:false,fleeUntil:0});
     }
     // Light ambient traffic on outer arterial roads, with independent district routes.
     const outerTrafficCount=mobileQuality?4:10;
@@ -1559,11 +1565,12 @@ function Game() {
       const route=i%5,lane=route===0?-750:route===1?750:route===2?-900:route===3?900:0;
       const x=-760+(i%5)*340,z=lane+(i%2?5:-5);
       const car=vehicle(x,z,[0xe2e2dc,0x2d6591,0x9d4238,0x252b31,0xc6a64f][i%5],Math.PI/2);
-      traffic.push({mesh:car,kind:'sedan',direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180});
+      traffic.push({mesh:car,kind:'sedan',direction:i%2?1:-1,speed:4.5+(i%3)*.7,axis:'x',min:-1180,max:1180,occupied:true,hijacked:false,fleeUntil:0});
     }
     const pedestrians=[];
+    const reactToTrafficThreat=(entry,forceExit=false)=>{if(!entry||entry.hijacked)return;const now=performance.now();if(!forceExit&&entry.fleeUntil>now)return;if(!forceExit&&Math.random()<.62){entry.fleeUntil=now+6500;entry.speed=Math.max(entry.speed||0,10.5);const axis=entry.axis||'z',delta=axis==='x'?entry.mesh.position.x-player.position.x:entry.mesh.position.z-player.position.z;entry.direction=delta>=0?1:-1;entry.currentSpeed=entry.speed;entry.mesh.userData.hazardLights=true;return;}const driver=entry.mesh.userData.occupants?.find(npc=>npc.userData.isDriver);if(driver&&driver.parent===entry.mesh){scene.attach(driver);driver.visible=true;const away=new THREE.Vector3(driver.position.x-player.position.x,0,driver.position.z-player.position.z);if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();vehicleEscapers.push({mesh:driver,velocity:away.multiplyScalar(5.2),life:7});}entry.occupied=false;entry.fleeUntil=0;entry.speed=0;entry.currentSpeed=0;setVehicleDoorState(entry.mesh,true);entry.mesh.userData.doorCloseAt=now+1100;};
     // Gunshots / dispatches create a short-lived threat stimulus for nearby civilians.
-    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};};
+    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
     const onCrowdDispatch=e=>{const z=e.detail?.zone;if(z)window.__artyNpcThreat={x:z.x,z:z.z,until:performance.now()+11000,kind:'police'};};
     window.addEventListener('game-player-fire',onCrowdGunshot);
     window.addEventListener('game-police-dispatch',onCrowdDispatch);
@@ -1795,7 +1802,7 @@ function Game() {
     };
     alignVehicleToRoad(motorcycle,.025);
     // Character showcase disabled while city environment is being polished.
-    const driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
+    let driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
     // Driver/passenger seats, dashboard and steering wheel are separate cabin meshes.
     const cabinSeatMat=mat(0x242b30,.82,.04),cabinTrimMat=mat(0x9b9d99,.48,.24);
     for(const side of [-1,1]){const seat=new THREE.Mesh(new RoundedBoxGeometry(.72,.18,.72,5,.09),cabinSeatMat);seat.position.set(side*.48,.92,-.45);driveCar.add(seat);const back=new THREE.Mesh(new RoundedBoxGeometry(.72,.92,.18,5,.08),cabinSeatMat);back.position.set(side*.48,1.34,-.82);driveCar.add(back);}
@@ -3234,11 +3241,11 @@ function Game() {
       const rw=Math.abs(Math.cos(target.rotation.y))*w/2+Math.abs(Math.sin(target.rotation.y))*d/2;
       const rd=Math.abs(Math.sin(target.rotation.y))*w/2+Math.abs(Math.cos(target.rotation.y))*d/2;
       if(Math.abs(target.position.x)>1260||Math.abs(target.position.z)>1260)return false;
-      const isBuilding=!['road','plaza','streetlight','fence','water','parking'].includes(target.userData.type);
+      const isBuilding=!['road','roadSmall','roadLocal','roadMain','roadHighway','plaza','streetlight','fence','water','canal','parking'].includes(target.userData.type);
       if(isBuilding&&roadFootprintBlocked(target.position.x,target.position.z,rw,rd,0.5))return false;
       const overlaps=(x,z,bw,bd)=>Math.abs(target.position.x-x)<rw+bw/2+1.2&&Math.abs(target.position.z-z)<rd+bd/2+1.2;
-      if(!['road','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
-      for(const other of placedBuilds.values()){if(other===target)continue;if(['road','plaza'].includes(target.userData.type)&&['road','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
+      if(!['road','roadSmall','roadLocal','roadMain','roadHighway','plaza'].includes(target.userData.type)&&buildingBlockers.some(([x,z,bw,bd])=>overlaps(x,z,bw,bd)))return false;
+      for(const other of placedBuilds.values()){if(other===target)continue;if(['road','roadSmall','roadLocal','roadMain','roadHighway','plaza'].includes(target.userData.type)&&['road','roadSmall','roadLocal','roadMain','roadHighway','plaza'].includes(other.userData.type))continue;if(overlaps(other.position.x,other.position.z,other.userData.width*other.scale.x,other.userData.depth*other.scale.z))return false;}
       return true;
     };
     const tintPreview=valid=>{if(!builderPreview)return;builderPreview.traverse(o=>{if(o.isMesh&&o.material?.color)o.material.color.setHex(valid?0x9bc8d8:0xef7777);});};
@@ -3318,14 +3325,17 @@ function Game() {
         window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
         drivingRef.current=false;
         if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,.02,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
-        else{carVelocity=0;player.visible=true;player.position.set(driveCar.position.x+2.1,.02,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('ลงจากรถยนต์แล้ว');}
+        else{carVelocity=0;setVehicleDoorState(driveCar,true);driveCar.userData.doorCloseAt=performance.now()+720;player.visible=true;player.position.set(driveCar.position.x+2.1,.02,driveCar.position.z);player.rotation.y=driveCar.rotation.y;driveCar.rotation.z=0;setHint('เปิดประตูและลงจากรถยนต์แล้ว');}
         return;
       }
       const bd=Math.hypot(player.position.x-motorcycle.position.x,player.position.z-motorcycle.position.z),cd=Math.hypot(player.position.x-driveCar.position.x,player.position.z-driveCar.position.z);
-      if(Math.min(bd,cd)>5.5){setHint('เดินเข้าใกล้มอเตอร์ไซค์หรือรถยนต์ก่อนเพื่อขึ้นขับ');return;}
-      activeVehicle=bd<=cd?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car')player.visible=false;
+      const trafficCandidate=traffic.filter(t=>!t.hijacked).map(t=>({entry:t,distance:Math.hypot(player.position.x-t.mesh.position.x,player.position.z-t.mesh.position.z)})).sort((a,b)=>a.distance-b.distance)[0];
+      if(Math.min(bd,cd,trafficCandidate?.distance??Infinity)>5.5){setHint('เดินเข้าใกล้รถหรือมอเตอร์ไซค์ก่อนเพื่อขึ้นขับ');return;}
+      if(trafficCandidate&&trafficCandidate.distance<Math.min(bd,cd)){driveCar=trafficCandidate.entry.mesh;trafficCandidate.entry.hijacked=true;trafficCandidate.entry.currentSpeed=0;trafficCandidate.entry.speed=0;reactToTrafficThreat(trafficCandidate.entry,true);setHint('กำลังแย่งชิงรถ • คนขับกำลังหนี');}
+      activeVehicle=bd<Math.min(cd,trafficCandidate?.distance??Infinity)?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car'){player.visible=false;setVehicleDoorState(driveCar,true);}
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:activeVehicle==='bike'?'มอเตอร์ไซค์':'รถยนต์',kind:activeVehicle,fuel:currentFuel(),condition:currentCondition()}}));
-      setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก':'ขึ้นรถยนต์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก');
+      if(activeVehicle==='car'){driveCar.userData.doorCloseAt=performance.now()+720;window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:'interact',once:true}}));}
+      setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก':'เปิดประตูและขึ้นรถยนต์แล้ว • GAS เร่ง • BRAKE เบรก');
     };
     window.addEventListener('game-toggle-vehicle',onToggleVehicle);
     const assetWorldPosition=new THREE.Vector3();
@@ -3586,7 +3596,7 @@ function Game() {
           carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
           carSteer=THREE.MathUtils.damp(carSteer,side,7.5,dt);driveCar.rotation.y+=carSteer*dt*Math.max(.24,Math.min(1,Math.abs(carVelocity)*.12))*(carVelocity<0?-1:1);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
-          const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);
+          const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);const struckTraffic=traffic.find(t=>!t.hijacked&&Math.hypot(cx-t.mesh.position.x,cz-t.mesh.position.z)<3.2);if(struckTraffic)reactToTrafficThreat(struckTraffic,false);
           if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,(driveCar.userData.roadContactY??.025)+sidewalkRiseAt(cx,cz,.8),8,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
@@ -3673,7 +3683,9 @@ function Game() {
         legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
         arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
-      traffic.forEach(t=>{const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+      traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.fleeUntil>now?Math.max(t.speed,10.5):t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+      driveCar.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign||(index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*(driveCar.userData.doorTarget||0),8,dt);});if(driveCar.userData.doorCloseAt&&now>driveCar.userData.doorCloseAt){driveCar.userData.doorTarget=0;driveCar.userData.doorCloseAt=0;}
+      vehicleEscapers.forEach((npc,index)=>{npc.life-=dt;npc.mesh.position.addScaledVector(npc.velocity,dt);npc.mesh.rotation.y=Math.atan2(npc.velocity.x,npc.velocity.z);npc.mesh.position.y=Math.abs(Math.sin(now*.012+index))*0.06;if(npc.life<=0||Math.hypot(npc.mesh.position.x-player.position.x,npc.mesh.position.z-player.position.z)>95){scene.remove(npc.mesh);vehicleEscapers.splice(index,1);}});
       pedestrians.forEach((p,index)=>{
         let walking=true,panicking=false;
         const threat=window.__artyNpcThreat;
