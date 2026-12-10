@@ -1424,16 +1424,16 @@ export function createFreshWorld(host) {
   }
   // Give the sidewalk itself a physical top surface so the character can step up onto it
   // instead of falling through the rendered pavement. The controller autostep handles the curb rise.
-  const sidewalkTopY=sidewalkY+sidewalkThickness/2;
+  const sidewalkTopY=sidewalkY+sidewalkThickness/2; // Keep the rendered walking height; deepen only the hidden collider so Rapier accepts it.
   for(const segment of verticalWalkSegments){
     worldStaticCollisionBounds.push(new THREE.Box3(
-      new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-sidewalkThickness/2,segment.z-segment.length/2),
+      new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-0.18,segment.z-segment.length/2),
       new THREE.Vector3(segment.x+sidewalkWidth/2,sidewalkTopY,segment.z+segment.length/2)
     ));
   }
   for(const segment of horizontalWalkSegments){
     worldStaticCollisionBounds.push(new THREE.Box3(
-      new THREE.Vector3(segment.x-segment.length/2,sidewalkY-sidewalkThickness/2,segment.z-sidewalkWidth/2),
+      new THREE.Vector3(segment.x-segment.length/2,sidewalkY-0.18,segment.z-sidewalkWidth/2),
       new THREE.Vector3(segment.x+segment.length/2,sidewalkTopY,segment.z+sidewalkWidth/2)
     ));
   }
@@ -1962,17 +1962,30 @@ export function createFreshWorld(host) {
     shrubPositions.push([x,-266],[x,772]);
   }
   for(let z=90;z<=690;z+=60){shrubPositions.push([-795,z],[795,z+24]);}
-  const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
-  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.98});
-  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length);
+  // Build each shrub as a compact cluster of overlapping leaf masses instead of one faceted blob.
+  // Instancing keeps the richer silhouette inexpensive on mobile GPUs.
+  const shrubGeometry=new THREE.IcosahedronGeometry(1,2);
+  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.96});
+  const shrubClusterSize=5;
+  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length*shrubClusterSize);
   const shrubDummy=new THREE.Object3D();
-  const shrubPalette=[0x3f7541,0x518848,0x668e4b,0x376b3c,0x779954];
+  const shrubPalette=[0x356b3d,0x477d43,0x568b49,0x638f4b,0x789b55,0x3b7540];
+  const shrubOffsets=[[0,0,0],[.34,.08,.08],[-.32,.05,.16],[.12,.1,-.34],[-.18,.02,.36]];
   shrubPositions.forEach(([x,z],i)=>{
-    shrubDummy.position.set(x,.55,z);shrubDummy.rotation.y=(i%7)*.74;
-    const scale=.72+(i%4)*.1;shrubDummy.scale.set(1.35*scale,.68*scale,1.08*scale);shrubDummy.updateMatrix();
-    shrubMesh.setMatrixAt(i,shrubDummy.matrix);shrubMesh.setColorAt(i,new THREE.Color(shrubPalette[i%shrubPalette.length]));
+    const base=.72+(i%4)*.1;
+    shrubOffsets.forEach(([ox,oy,oz],j)=>{
+      const k=i*shrubClusterSize+j;
+      const spread=j===0?1:.68+(j%3)*.08;
+      shrubDummy.position.set(x+ox*base,.30+oy*base,z+oz*base);
+      shrubDummy.rotation.set((i%3)*.08,(i*1.71+j*1.13)%(Math.PI*2),(j%2)*.06);
+      shrubDummy.scale.set(1.02*base*spread,.66*base*(j===0?1:.9),.92*base*spread);
+      shrubDummy.updateMatrix();
+      shrubMesh.setMatrixAt(k,shrubDummy.matrix);
+      shrubMesh.setColorAt(k,new THREE.Color(shrubPalette[(i+j*2)%shrubPalette.length]));
+    });
   });
-  shrubMesh.instanceMatrix.needsUpdate=true;if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
+  shrubMesh.instanceMatrix.needsUpdate=true;
+  if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
   shrubMesh.castShadow=!mobile;shrubMesh.receiveShadow=true;scene.add(shrubMesh);
   // Add grounded transit shelters and public street furniture after the road/sidewalk network exists.
   addThaiTransitStops(scene,THREE,mobile);
@@ -3655,50 +3668,8 @@ export function createFreshWorld(host) {
   };
   loadDetailedCityTrees();
 
-  // Replace low-detail shrub placeholders with bundled Quaternius GLB bushes.
-  // Keep the instanced fallback until both licensed models have loaded successfully.
-  const loadDetailedCityShrubs=async()=>{
-    try{
-      const [bushA,bushB]=await Promise.all([loadModel('quaternius/bush-1.glb'),loadModel('quaternius/bush-2.glb')]);
-      if(!bushA||!bushB||worldDisposed)return;
-      const models=[bushA,bushB].map(root=>{
-        root.updateMatrixWorld(true);
-        const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-        const parts=[];
-        root.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)parts.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
-        return {height:Math.max(.1,size.y),bottom:bounds.min.y,center,parts};
-      });
-      if(models.some(model=>!model.parts.length))return;
-      const batches=new Map();
-      shrubPositions.forEach(([x,z],index)=>{
-        const modelIndex=index%2,model=models[modelIndex];
-        const targetHeight=.82+(index%4)*.09,scale=targetHeight/model.height;
-        const yaw=((index*2.399963229728653)%(Math.PI*2));
-        const placementMatrix=new THREE.Matrix4().makeTranslation(x,.02,z)
-          .multiply(new THREE.Matrix4().makeRotationY(yaw))
-          .multiply(new THREE.Matrix4().makeScale(scale,scale,scale))
-          .multiply(new THREE.Matrix4().makeTranslation(-model.center.x,-model.bottom,-model.center.z));
-        model.parts.forEach((part,partIndex)=>{
-          const key=modelIndex+':'+partIndex;
-          if(!batches.has(key))batches.set(key,{part,matrices:[]});
-          batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(placementMatrix,part.matrix));
-        });
-      });
-      for(const {part,matrices} of batches.values()){
-        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
-        mesh.name='Quaternius detailed shrub instances';mesh.castShadow=!mobile;mesh.receiveShadow=true;
-        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
-        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
-      }
-      if(shrubMesh.parent)shrubMesh.parent.remove(shrubMesh);
-      window.__artyCityShrubAssets={loaded:true,models:['quaternius/bush-1.glb','quaternius/bush-2.glb'],instances:shrubPositions.length,license:'CC0'};
-      console.info('[ArtyWorld] Detailed CC0 city shrub assets loaded',window.__artyCityShrubAssets);
-    }catch(error){
-      window.__artyCityShrubAssets={loaded:false,error:String(error?.message||error),fallback:'instanced shrubs'};
-      console.warn('[ArtyWorld] Detailed shrub GLB load failed; keeping instanced fallback.',error);
-    }
-  };
-  loadDetailedCityShrubs();
+  // Shrub clusters are bundled procedurally above; no missing runtime GLB paths are requested.
+
 
   // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
   const grassBladePositions=[];
