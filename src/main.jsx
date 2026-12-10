@@ -2014,6 +2014,8 @@ function Game() {
       if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
         const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
         scheduleRetargetedAction(actionSource);
+      }else if(!result.ok&&heroUal2ClipNames[action]){
+        scheduleRetargetedAction('quaternius-ual2-cc0');
       }else if(!result.ok&&heroUalClipSearch[action]){
         scheduleRetargetedAction('quaternius-ual-cc0');
       }
@@ -2086,6 +2088,8 @@ function Game() {
     // a real, skinned, validated player.glb has loaded successfully.
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
+    // Additional CC0 UAL2 actions for object throws and distinct melee/impact styles.
+    const heroUal2ClipNames={batAttack:'TreeChopping_Loop',knifeAttack:'Sword_Regular_A',punchHookRight:'Melee_Hook',throw:'OverhandThrow',grenadeThrow:'OverhandThrow'};
     // Optional UAL actions are discovered by name at runtime; a missing clip is
     // reported as unavailable rather than substituting an unrelated pose.
     const heroUalClipSearch={
@@ -2101,7 +2105,7 @@ function Game() {
       talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
       swordAttack:'Sword_slash',death:'Death_fall_backwards'
     };
-    let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
+    let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null,heroUal2SourcePromise=null;
     const heroRetargetPromises=new Map();
     const heroLocomotionRequested=new Set();
     const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
@@ -2109,13 +2113,20 @@ function Game() {
       if(playerAnimation.actions[action])return Promise.resolve(true);
       if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
       const ualClipName=heroUalClipNames[action];
+      const ual2ClipName=heroUal2ClipNames[action];
       const ualClipPattern=heroUalClipSearch[action];
       const useUal=!!ualClipName||!!ualClipPattern;
-      const clipName=ualClipName||heroRetargetClipNames[action]||null;
+      const useUal2=!!ual2ClipName;
+      const clipName=ualClipName||ual2ClipName||heroRetargetClipNames[action]||null;
       if((!clipName&&!ualClipPattern)||!heroModel||!playerAnimation.mixer)return Promise.resolve(false);
       const task=(async()=>{
         let sourceRig=null,sourceClip=null,clipGltf=null;
-        if(useUal){
+        if(useUal2){
+          if(!heroUal2SourcePromise)heroUal2SourcePromise=loadHeroGltf(modelAsset('assets/animations/ual/UAL2_Standard.glb')).catch(error=>{heroUal2SourcePromise=null;throw error;});
+          sourceRig=await heroUal2SourcePromise;
+          sourceClip=sourceRig.animations?.find(clip=>clip.name.toLowerCase()===ual2ClipName.toLowerCase());
+          if(!sourceClip)throw new Error('Quaternius UAL2 gameplay clip unavailable: '+ual2ClipName);
+        }else if(useUal){
           if(!heroUalSourcePromise)heroUalSourcePromise=loadHeroGltf(modelAsset('assets/animations/ual/UAL1_Standard.glb')).catch(error=>{heroUalSourcePromise=null;throw error;});
           sourceRig=await heroUalSourcePromise;
           sourceClip=sourceRig.animations?.find(clip=>ualClipName?clip.name.toLowerCase()===ualClipName.toLowerCase():ualClipPattern.test(clip.name));
@@ -2194,7 +2205,7 @@ function Game() {
         playerAnimation.actions[action]=actionObject;
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:useUal?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:useUal2?'Quaternius_UAL2_Standard':useUal?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
@@ -2202,7 +2213,7 @@ function Game() {
       return task;
     };
     const requestHeroLocomotionAction=action=>{
-      if(!heroModel||playerAnimation.actions[action]||!(heroRetargetClipNames[action]||heroUalClipNames[action])||heroLocomotionRequested.has(action))return;
+      if(!heroModel||playerAnimation.actions[action]||!(heroRetargetClipNames[action]||heroUalClipNames[action]||heroUal2ClipNames[action])||heroLocomotionRequested.has(action))return;
       heroLocomotionRequested.add(action);
       ensureRetargetedHeroAction(action).catch(error=>{
         window.__artyHeroRetargetErrors??={};
