@@ -60,7 +60,7 @@ const report={
  uvMappedPrimitives:primitives.filter(p=>p.attributes.TEXCOORD_0!==undefined).length,
  hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
  runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights&&onlyUploadedHeroMesh&&missing.length===0,
- onlyUploadedHeroMesh,renderMeshNodeCount,
+ onlyUploadedHeroMesh,onlyUploadedHeroMeshVisible,renderMeshNodeCount,
  v4MeshBounds:v4Bounds,v4MeshAligned,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
