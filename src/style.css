@@ -3079,3 +3079,40 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
   .minimap.minimap-gta{width:138px!important;height:88px!important}
   .gta-player-bars{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 88px)!important}
 }
+
+
+/* 2026-12 driving touch polish: suppress Android long-press selection/copy UI on controls. */
+.game-shell,.game-view,.game-view canvas,.mobile-controls,.mobile-controls *,
+.direction-pad,.direction-pad *,.action-zone,.action-zone *,.quick-menu,.quick-menu *{
+  -webkit-touch-callout:none!important;
+  -webkit-user-select:none!important;
+  user-select:none!important;
+}
+.game-shell input,.game-shell textarea,[contenteditable="true"]{
+  -webkit-user-select:text!important;user-select:text!important;
+}
+.game-view{-webkit-touch-callout:none!important}
+.mobile-controls button,.direction-pad button,.action-zone button{
+  touch-action:none!important;
+}
+
+/* Keep every pause/admin page anchored to the true viewport centre on phones and desktop. */
+.gta-pause-fullscreen{
+  position:fixed!important;
+  left:50%!important;top:50%!important;
+  right:auto!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(96vw,1180px)!important;
+  height:min(92dvh,900px)!important;
+  max-width:96vw!important;max-height:92dvh!important;
+  margin:0!important;
+}
+.gta-pause-fullscreen>header,
+.gta-pause-fullscreen>.pause-profile-strip,
+.gta-pause-fullscreen>.pause-menu-tabs{flex-shrink:0!important}
+@media(max-width:760px){
+  .gta-pause-fullscreen{
+    width:96vw!important;height:92dvh!important;
+    max-width:96vw!important;max-height:92dvh!important;
+  }
+}
