@@ -2070,7 +2070,7 @@ export function createFreshWorld(host) {
     if(activeVehicle){
       const exited=activeVehicle;
       animateVehicleDoors(exited,true,true);
-      setPlayerAction(playerActions.closeDoor?'closeDoor':'interact',true,.08);
+      setPlayerAction(playerActions.openDoor?'openDoor':'interact',true,.08);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
@@ -2703,6 +2703,8 @@ export function createFreshWorld(host) {
       actions.knifeAttack=findAction([/knife.*(slash|stab|attack)/i,/(slash|stab).*knife/i,/sword.*attack/i]);
       actions.openDoor=findAction([/open.*door/i,/door.*open/i]);
       actions.closeDoor=findAction([/close.*door/i,/door.*close/i]);
+      actions.sitDown=findAction([/sit.*down/i,/action.*sit/i]);
+      actions.standUp=findAction([/stand.*up/i,/rise.*from.*sit/i]);
       actions.carjack=findAction([/carjack/i,/steal.*car/i,/vehicle.*hijack/i]);
       actions.cover=findAction([/cover.*idle/i,/block/i,/guard/i,/defend/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
@@ -2819,6 +2821,8 @@ export function createFreshWorld(host) {
       aliasFrom('openDoor',/open.*door|door.*open/i);
       aliasFrom('closeDoor',/close.*door|door.*close/i);
       aliasFrom('carjack',/carjack|steal.*car|vehicle.*hijack/i);
+      aliasFrom('sitDown',/sit.*down|action.*sit/i);
+      aliasFrom('standUp',/stand.*up|rise.*from.*sit/i);
       aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
       aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
@@ -2839,7 +2843,7 @@ export function createFreshWorld(host) {
         'idle','walk','walkFormal','walkArmed','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
         'walkBackward','strafeLeft','strafeRight','cover','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle',
         'reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','holster',
-        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse','throw','clearJam','knifeAttack','openDoor','closeDoor','carjack',
+        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse','throw','clearJam','knifeAttack','openDoor','closeDoor','carjack','sitDown','standUp',
         'swordAttack','hitReact','getUp','interact','sit','drive','swimForward','swimIdle','climb','pickup','talk','dance','wave','roll'
       ].map(key=>[key,!!actions[key]]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
