@@ -10,7 +10,7 @@ The build script `scripts/rig-arty-v4-mesh.mjs` combines the uploaded static mes
 `public/assets/models/ArtyBentley_Hero_Complete_Animations.glb` with the existing Arty humanoid skeleton and animation library from
 `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`.
 
-The uploaded mesh has 4,188 vertices, 5,400 triangles, UV coordinates and an embedded base-color texture. The build script transforms the source mesh into the rig's character-space height range, generates vertex normals and normalized four-bone skin weights for the 24-joint Arty skeleton. CI also checks the generated mesh bounds so a centered source mesh cannot silently ship misaligned with the skeleton. It preserves the seven original clips:
+The uploaded mesh has 4,188 vertices, 5,400 triangles, UV coordinates and an embedded base-color texture. The build script transforms the source mesh into the rig's character-space height range, generates vertex normals and normalized four-bone skin weights for the 24-joint Arty skeleton, then fits the playable model to 1.75 m. CI also checks the generated mesh bounds so a centered source mesh cannot silently ship misaligned with the skeleton. It preserves the seven original clips:
 `Arty_Idle`, `Arty_Walk`, `Arty_Run`, `Arty_Jump`, `Arty_Crouch`, `Arty_Aim`, and `Arty_Ride`.
 
 The generated rig transfer uses only the uploaded Arty mesh as visible geometry. All legacy mannequin mesh nodes are stripped from the generated output; the old file contributes only its skeleton hierarchy, inverse-bind matrices and animation channels. The source files remain unchanged. Automated nearest-bone weights are validated structurally in CI; shoulders, elbows, hips, knees and feet still require visual deformation testing in the game.
