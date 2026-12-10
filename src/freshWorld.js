@@ -4358,8 +4358,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    // Never let a stale saved characterAsset replace Arty Bentley with a legacy blocky avatar.
+    applyAvatarProfile(profile);
+    // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
     const file='ArtyBentley_Hero_Complete_Animations.glb';
     if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
