@@ -15,6 +15,7 @@ import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
 import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose } from './heroMotion.js';
+import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -2628,6 +2629,7 @@ function Game() {
     const heroFirearmIds=new Set(['colt','glock17','eagle','revolver38','uzi','mp5','mini_uzi','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun']);
     const onHeroWeaponChange=e=>{
       const weapon=String(e.detail?.weapon||'unarmed');
+      if(heroFirearmIds.has(weapon))ensureRetargetedHeroAction('pistolIdle').catch(error=>console.warn('[ArtyWorld] pistol idle retarget unavailable',error));
       const previous=String(window.__artyHeroWeaponState?.weapon||'unarmed');
       window.__artyHeroAiming=false;
       // Play a holster request when leaving an equipped item; idle is not
@@ -3802,7 +3804,8 @@ function Game() {
     };
     const onCombatExplosion=e=>{
       const d=e.detail||{},p=d.position||{};
-      spawnCombatBurst(d.kind==='molotov'?'molotov':d.kind==='bottle'?'bottle':'grenade',{x:Number(p.x??player.position.x)||0,y:Number(p.y??.25)||.25,z:Number(p.z??player.position.z)||0});
+      const kind=d.kind==='molotov'?'molotov':d.kind==='bottle'?'bottle':d.kind==='flashbang'?'flashbang':'grenade';
+      spawnCombatBurst(kind,{x:Number(p.x??player.position.x)||0,y:Number(p.y??.25)||.25,z:Number(p.z??player.position.z)||0});
     };
     window.addEventListener('game-weapon-shot',onCombatShot);
     window.addEventListener('game-grenade-explode',onCombatExplosion);
@@ -3813,16 +3816,17 @@ function Game() {
       const weapon=String(e.detail?.weapon||'bottle');
       const origin=player.getWorldPosition(new THREE.Vector3());
       const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-      const isChair=weapon==='folding_chair'||weapon==='chair';
+      const throwableKind=resolveThrowableKind(weapon);
+      const isChair=throwableKind==='chair';
       const object=isChair?makeFoldingChair():new THREE.Group();
-      const glass=mat(weapon==='molotov'?0x6b9a4c:weapon==='bottle'?0x8fc7d4:0x555d61,.28,.18);
+      const glass=mat(throwableKind==='molotov'?0x6b9a4c:throwableKind==='bottle'?0x8fc7d4:0x555d61,.28,.18);
       if(!isChair){
-        if(weapon==='rock'){
+        if(throwableKind==='rock'){
           object.add(new THREE.Mesh(new THREE.DodecahedronGeometry(.22,1),mat(0x777b79,.96)));
         }else{
           const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,.48,10),glass);bottle.rotation.x=Math.PI/2;object.add(bottle);
           const neck=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.16,8),glass);neck.position.z=.28;neck.rotation.x=Math.PI/2;object.add(neck);
-          if(weapon==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23d}));wick.position.z=.38;object.add(wick);}
+          if(throwableKind==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23d}));wick.position.z=.38;object.add(wick);}
         }
       }
       if(isChair)syncHeroHeldChair(false);
@@ -3831,7 +3835,7 @@ function Game() {
       if(heroRightHandBone){heroRightHandBone.updateWorldMatrix(true,false);heroRightHandBone.getWorldPosition(origin);object.position.copy(origin).addScaledVector(forward,.18);object.position.y+=.02;}
       else{object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;}
       object.rotation.y=player.rotation.y;scene.add(object);
-      thrownObjects.push({object,weapon,velocity:forward.multiplyScalar(isChair?12:15).add(new THREE.Vector3(0,isChair?7:8,0)),life:3.2});
+      thrownObjects.push({object,weapon,throwableKind,velocity:forward.multiplyScalar(isChair?12:15).add(new THREE.Vector3(0,isChair?7:8,0)),life:3.2});
       playHeroAction?.('throw',true);
     };
     window.addEventListener('game-player-throw',onThrowObject);
@@ -3979,9 +3983,9 @@ function Game() {
         const hitWall=blockers.some(([x,z,w,d])=>Math.abs(item.object.position.x-x)<w/2+.18&&Math.abs(item.object.position.z-z)<d/2+.18&&item.object.position.y<3);
         if(hitGround||hitWall||item.life<=0){
           const pos=item.object.position.clone();scene.remove(item.object);
-          if(item.weapon==='grenade'||item.weapon==='flashbang')window.dispatchEvent(new CustomEvent('game-grenade-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:item.weapon}}));
-          else if(item.weapon==='molotov')window.dispatchEvent(new CustomEvent('game-molotov-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'molotov'}}));
-          else if(item.weapon==='bottle')window.dispatchEvent(new CustomEvent('game-bottle-break',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'bottle'}}));
+          if(item.throwableKind==='grenade'||item.throwableKind==='flashbang')window.dispatchEvent(new CustomEvent('game-grenade-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:item.throwableKind}}));
+          else if(item.throwableKind==='molotov')window.dispatchEvent(new CustomEvent('game-molotov-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'molotov'}}));
+          else if(item.throwableKind==='bottle')window.dispatchEvent(new CustomEvent('game-bottle-break',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'bottle'}}));
           thrownObjects.splice(i,1);
         }
       }
@@ -4027,7 +4031,9 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
       const keyboardSteer=(keys.right?1:0)-(keys.left?1:0);const side=THREE.MathUtils.clamp(keyboardSteer+touch.current.x,-1,1);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      let locomotionAction=drivingRef.current?'ride':(heroCovering?(moving?'walkCrouched':'cover'):(window.__artyHeroAiming?'aim':(heroHeldChairRequested?(moving?'carry':'idle'):(!moving?'idle':(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk')))));
+      const equippedWeaponId=String(window.__artyHeroWeaponState?.weapon||'unarmed');
+      const weaponIdleAction=getEquippedWeaponIdleAction(equippedWeaponId);
+      let locomotionAction=drivingRef.current?'ride':(heroCovering?(moving?'walkCrouched':'cover'):(window.__artyHeroAiming?'aim':(heroHeldChairRequested?(moving?'carry':'idle'):(weaponIdleAction&&!moving?weaponIdleAction:(!moving?'idle':(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk'))))));
       if(!drivingRef.current&&!window.__artyHeroAiming&&!heroHeldChairRequested&&!moving){
         if(idleVariationRemaining>0){idleVariationRemaining=Math.max(0,idleVariationRemaining-dt);if(idleVariationRemaining>0)locomotionAction=idleVariationCurrent;else idleVariationElapsed=0;}
         else{idleVariationElapsed+=dt;if(idleVariationElapsed>17){const variants=['idleRelaxed','idleFolded'].filter(key=>!!playerAnimation.actions[key]);if(variants.length){idleVariationCurrent=variants[idleVariationIndex++%variants.length];idleVariationRemaining=3.8;locomotionAction=idleVariationCurrent;}idleVariationElapsed=0;}}
