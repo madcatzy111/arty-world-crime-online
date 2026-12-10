@@ -2092,9 +2092,8 @@ function Game() {
       bounds=new THREE.Box3().setFromObject(imported);
       const center=bounds.getCenter(new THREE.Vector3());
       imported.position.set(-center.x,-bounds.min.y,-center.z);
-      const importedWheels=[];
       imported.traverse(node=>{
-        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;if(/wheel|tire|tyre/i.test(node.name||''))importedWheels.push(node);}
+        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
       });
       // Keep gameplay root, steering, traffic routing and hijack state; replace only its visual shell.
       car.children.forEach(child=>{child.visible=false;});
