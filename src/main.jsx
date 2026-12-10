@@ -1865,8 +1865,20 @@ function Game() {
         boneNames:heroRigBones.map(b=>b.name),
         footBoneNames:heroFootBones.map(b=>b.name),
         sample:()=>{
+          player.updateMatrixWorld(true);
           heroModel.updateMatrixWorld(true);
-          return heroFootBones.map(b=>{const p=b.getWorldPosition(new THREE.Vector3());return {name:b.name,x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4)),z:Number(p.z.toFixed(4))};});
+          heroGroundProbeBounds.setFromObject(heroModel,true);
+          const footClearance=heroGroundProbeBounds.min.y-playerGroundY;
+          const footBones=heroFootBones.map(b=>{const p=b.getWorldPosition(new THREE.Vector3());return {name:b.name,x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4)),z:Number(p.z.toFixed(4))};});
+          return {
+            frame,
+            grounded:isGrounded,
+            playerRootY:Number(player.position.y.toFixed(4)),
+            floorY:Number(playerGroundY.toFixed(4)),
+            modelMinY:Number(heroGroundProbeBounds.min.y.toFixed(4)),
+            footClearance:Number(footClearance.toFixed(4)),
+            footBones
+          };
         }
       };
       if(gltf.animations?.length){
