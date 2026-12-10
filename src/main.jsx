@@ -180,7 +180,7 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=
   const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
-  const viewSize=420;
+  const viewSize=540;
   const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
   const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
@@ -3960,7 +3960,7 @@ try{
   const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Natural orbit direction: swipe/drag left turns the view left; drag right turns it right. Keep movement aligned to the same yaw. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
-  return <main className="game-shell pc-console-ui" onPointerDownCapture={requestLandscape}>
+  return <main className={"game-shell pc-console-ui "+(panel==="builder"?"city-editor-open":"")} onPointerDownCapture={requestLandscape}>
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-player-bars" aria-label="สุขภาพและเกราะ"><div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div><div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:armor+'%'}}/></i></div></div>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและเส้นทาง GPS" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(10px, calc(env(safe-area-inset-bottom) + 10px))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute}/><span className="minimap-north">N</span><span className="minimap-distance">{missionRoute?'GPS • '+Math.round(Math.hypot(missionRoute.x-playerMapPosition.x,missionRoute.z-playerMapPosition.z))+' m':'GPS • BANG PHLI'}</span></div>
