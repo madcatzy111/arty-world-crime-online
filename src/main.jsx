@@ -3817,7 +3817,8 @@ function Game() {
       const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.10+daylight*.17;
       streetLightPool.forEach(light=>{light.intensity=(1-daylight*.84)*(mobileQuality?11:16);});
       neonPools.forEach((light,i)=>{light.intensity=(1-daylight*.78)*(mobileQuality?5:8)*(i%2===0?.92:1);});
-      const signalPhase=Math.floor(clock.elapsedTime/6)%3;
+      // Four-stage intersection cycle: north/south green+amber, then east/west green+amber.
+      const signalPhase=Math.floor(clock.elapsedTime/8)%4;
       trafficSignals.forEach(lamps=>lamps.forEach((material,i)=>{material.emissiveIntensity=i===signalPhase?1.35:.035;}));
       const timeNode=document.getElementById('world-clock');
       if(timeNode&&frame%12===0){const hh=Math.floor(gameHours),mm=Math.floor((gameHours-hh)*60);timeNode.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
@@ -3971,7 +3972,57 @@ function Game() {
       traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';
         // Yield at pedestrian crossings: only actors directly ahead in this lane affect traffic.
         const pedestrianAhead=pedestrians.some(p=>isPedestrianAhead(t,p));
-        let target=pedestrianAhead?0:(t.fleeUntil>now?Math.max(t.speed,10.5):t.speed);if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+        let target=pedestrianAhead?0:(t.fleeUntil>now?Math.max(t.speed,10.5):t.speed);
+        const nearJunction=Math.abs(Math.abs(t.mesh.position[crossAxis])-5.1)<.8;
+        if(nearJunction){
+          const stopLine=t.direction>0?-9:9,remaining=(stopLine-t.mesh.position[key])*t.direction;
+          const green=axis==='z'?signalPhase===0:signalPhase===2;
+          const amber=axis==='z'?signalPhase===1:signalPhase===3;
+          if(remaining>=0&&remaining<15){
+            if(!green&&(!amber||remaining>4.5))target=0;
+            else if(amber&&remaining<=4.5)target=Math.min(target,t.speed*.42);
+          }
+        }
+        // Change lane only to avoid a slower vehicle; never cross into an occupied adjacent lane.
+        if(!pedestrianAhead&&t.fleeUntil<=now&&!nearJunction){
+          const aheadVehicle=traffic.find(other=>other!==t&&!other.hijacked&&other.axis===axis&&Math.abs(other.mesh.position[crossAxis]-t.mesh.position[crossAxis])<1.1&&((other.mesh.position[key]-t.mesh.position[key])*t.direction)>0&&((other.mesh.position[key]-t.mesh.position[key])*t.direction)<12);
+          if(aheadVehicle&&!t.laneChangeTarget){
+            const shift=(index%2?1:-1)*1.15, candidate=t.mesh.position[crossAxis]+shift;
+            const occupied=traffic.some(other=>other!==t&&other.axis===axis&&Math.abs(other.mesh.position[crossAxis]-candidate)<1.25&&Math.abs(other.mesh.position[key]-t.mesh.position[key])<13);
+            if(!occupied){t.laneChangeTarget=candidate;t.laneChangeUntil=now+2600;}
+          }
+        }
+        if(t.laneChangeTarget!==undefined){
+          t.mesh.position[crossAxis]=THREE.MathUtils.damp(t.mesh.position[crossAxis],t.laneChangeTarget,2.4,dt);
+          if(Math.abs(t.mesh.position[crossAxis]-t.laneChangeTarget)<.12||now>(t.laneChangeUntil||0))delete t.laneChangeTarget;
+        }
+        t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,(!target||target<t.speed*.5)?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+      // Dispatch units pursue the active crime scene, flash emergency lights and call backup.
+      for(let i=policeUnits.length-1;i>=0;i--){
+        const unit=policeUnits[i],mesh=unit.mesh;
+        unit.life-=dt;unit.phase+=dt*7;
+        const activeThreat=window.__artyNpcThreat&&now<window.__artyNpcThreat.until;
+        const targetX=activeThreat?window.__artyNpcThreat.x:player.position.x;
+        const targetZ=activeThreat?window.__artyNpcThreat.z:player.position.z;
+        const dx=targetX-mesh.position.x,dz=targetZ-mesh.position.z,gap=Math.hypot(dx,dz);
+        const desiredYaw=Math.atan2(dx,dz);
+        mesh.rotation.y=THREE.MathUtils.damp(mesh.rotation.y,desiredYaw,2.8,dt);
+        const chaseSpeed=gap>8?unit.speed:gap>3?2.2:0;
+        mesh.position.x+=Math.sin(mesh.rotation.y)*chaseSpeed*dt;
+        mesh.position.z+=Math.cos(mesh.rotation.y)*chaseSpeed*dt;
+        const flash=Math.sin(unit.phase)>0?1.9:.12;
+        mesh.userData.redLight.emissiveIntensity=flash;
+        mesh.userData.blueLight.emissiveIntensity=2.05-flash*.82;
+        mesh.userData.wheels?.forEach(w=>w.rotation.x+=chaseSpeed*dt*2.2);
+        if(unit.life<=0||(!activeThreat&&gap>115)){scene.remove(mesh);policeUnits.splice(i,1);}
+      }
+      if(window.__artyPoliceDispatch?.active&&now>window.__artyPoliceDispatch.until){
+        window.__artyPoliceDispatch.active=false;
+        window.dispatchEvent(new CustomEvent('game-police-dispatch-ended',{detail:{wave:window.__artyPoliceDispatch.wave}}));
+      }
+      if(window.__artyPoliceDispatch?.active&&now>(window.__artyPoliceDispatch.backupAt||Infinity)&&policeUnits.length<3){
+        window.__artyPoliceDispatch.backupAt=now+15000;dispatchPolice();
+      }
       driveCar.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign||(index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*(driveCar.userData.doorTarget||0),8,dt);});if(driveCar.userData.doorCloseAt&&now>driveCar.userData.doorCloseAt){driveCar.userData.doorTarget=0;driveCar.userData.doorCloseAt=0;}
       vehicleEscapers.forEach((npc,index)=>{npc.life-=dt;npc.mesh.position.addScaledVector(npc.velocity,dt);npc.mesh.rotation.y=Math.atan2(npc.velocity.x,npc.velocity.z);npc.mesh.position.y=Math.abs(Math.sin(now*.012+index))*0.06;if(npc.life<=0||Math.hypot(npc.mesh.position.x-player.position.x,npc.mesh.position.z-player.position.z)>95){scene.remove(npc.mesh);vehicleEscapers.splice(index,1);}});
       pedestrians.forEach((p,index)=>{
@@ -4058,6 +4109,7 @@ function Game() {
           if(gap>0.001&&gap<.9){const force=(.9-gap)*Math.min(1,dt*3.2);crowdX+=cx/gap*force;crowdZ+=cz/gap*force;}
         }
         p.mesh.position.x+=crowdX;p.mesh.position.z+=crowdZ;
+        if(p.activity!=='sit'&&p.mesh.position.y<0)p.mesh.position.y=THREE.MathUtils.damp(p.mesh.position.y,0,6,dt);
         const nearPlayer=playerGap<8&&!drivingRef.current;
         const desiredLook=panicking?Math.atan2(threatX-p.mesh.position.x,threatZ-p.mesh.position.z)-p.mesh.rotation.y:nearPlayer?Math.atan2(player.position.x-p.mesh.position.x,player.position.z-p.mesh.position.z)-p.mesh.rotation.y:0;
         p.lookPhase=THREE.MathUtils.damp(p.lookPhase||0,desiredLook,panicking?7:nearPlayer?3.5:2,dt);
@@ -4114,8 +4166,12 @@ function Game() {
           mesh.getWorldPosition(assetWorldPosition);
           const dx=assetWorldPosition.x-px;
           const dz=assetWorldPosition.z-pz;
-          const range=mobileQuality?limit:limit*1.8;
-          mesh.visible=dx*dx+dz*dz<range*range;
+          const range=mobileQuality?(lowEndDevice?limit*.72:limit*1.05):limit*(activeGraphicsTier==='high'?2.2:1.7);
+          const distanceSq=dx*dx+dz*dz,rangeSq=range*range;
+          const wasVisible=mesh.userData.artyLodVisible!==false;
+          const hysteresis=wasVisible?1.12:.88;
+          const visible=distanceSq<rangeSq*hysteresis*hysteresis;
+          if(visible!==wasVisible){mesh.visible=visible;mesh.userData.artyLodVisible=visible;}
         });
       }
 try{
