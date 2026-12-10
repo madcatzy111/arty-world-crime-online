@@ -15,9 +15,10 @@ import { addThaiTransitStops } from './thaiTransit.js';
 export function createFreshWorld(host) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bc8e6);
-  scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
+  // Keep distant city geometry crisp; haze starts only near the horizon.
+  scene.fog = new THREE.Fog(0xa8c9d8, 1150, 6200);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
+  const camera = new THREE.PerspectiveCamera(56, 1, 0.1, 6200);
   // Treat narrow preview windows as constrained render targets too: the CI/browser
   // preview commonly reports a desktop user agent at 1152 px, despite using a
   // software renderer with far less headroom than a physical desktop GPU.
@@ -49,17 +50,17 @@ export function createFreshWorld(host) {
   const reducedGpuMode=softwareRenderer||mobile;
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.0:1.25):Math.min(window.devicePixelRatio||1,1.5),
-    balanced:mobile?(mobilePerformanceTier?0.92:1.1):1.2,
-    low:mobile?(mobilePerformanceTier?0.78:0.94):0.95,
-    auto:mobile?(mobilePerformanceTier?0.9:1.08):1.2
+    high:mobile?(mobilePerformanceTier?0.96:1.15):Math.min(window.devicePixelRatio||1,1.5),
+    balanced:mobile?(mobilePerformanceTier?0.94:1.08):1.2,
+    low:mobile?(mobilePerformanceTier?0.82:0.96):0.95,
+    auto:mobile?(mobilePerformanceTier?0.94:1.08):1.2
   };
   // Keep the compact mobile scene, but never force hardware-rendered phones to 0.44–0.48x.
   // Only software GL keeps the very small safety cap; normal phones render close to native resolution.
   let activeGraphicsMode=softwareRenderer?'low':mobile?'balanced':(window.__artyGraphicsMode||'balanced');
   const getGraphicsPixelRatio=()=>Math.min(
     graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,
-    softwareRenderer?0.42:(mobilePerformanceTier?0.92:(mobile?1.1:1.5))
+    softwareRenderer?0.42:(mobilePerformanceTier?0.96:(mobile?1.15:1.5))
   );
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -2498,6 +2499,23 @@ export function createFreshWorld(host) {
     const sourceBones=new Map(),targetBones=new Map();
     sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
     targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
+    // Never apply a merely name-similar animation skeleton to the hero. Different
+    // pelvis/hip and leg-parent layouts are the common cause of twisted knees/feet.
+    const comparableCount=Math.min(sourceBones.size,targetBones.size);
+    let matchedBones=0,parentMatches=0;
+    for(const [key,sourceBone] of sourceBones){
+      const targetBone=targetBones.get(key);if(!targetBone)continue;
+      matchedBones++;
+      const sourceParent=sourceBone.parent?.isBone?normalizeBoneName(sourceBone.parent.name):'';
+      const targetParent=targetBone.parent?.isBone?normalizeBoneName(targetBone.parent.name):'';
+      if(sourceParent===targetParent)parentMatches++;
+    }
+    const boneCoverage=comparableCount?matchedBones/comparableCount:0;
+    const hierarchyCoverage=matchedBones?parentMatches/matchedBones:0;
+    if(matchedBones<20||boneCoverage<0.72||hierarchyCoverage<0.72){
+      console.warn('[ArtyWorld] Rejected incompatible animation rig:',actionName,{matchedBones,sourceBones:sourceBones.size,targetBones:targetBones.size,boneCoverage,hierarchyCoverage});
+      return null;
+    }
     const tracks=[];
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion)$/);
@@ -4229,8 +4247,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
     const avatar=fitModel(source,2.0);
-    // A slightly broader silhouette keeps the hero proportionate on the mobile camera.
-    avatar.scale.x*=1.07;avatar.scale.z*=1.07;avatar.updateMatrixWorld(true);
+    // Preserve the source humanoid proportions; do not widen the torso/legs at import.
+    avatar.scale.x*=0.98;avatar.scale.z*=0.98;avatar.updateMatrixWorld(true);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -4430,10 +4448,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!gameplayUnlocked)return;
     const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
     if(Math.abs(dx)+Math.abs(dy)<0.01)return;
-    // Positive screen drag is a right turn; negative screen drag is a left turn.
-    yaw=THREE.MathUtils.euclideanModulo(yaw+dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
+    // Invert horizontal drag so dragging left turns the view left and vice versa.
+    yaw=THREE.MathUtils.euclideanModulo(yaw-dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
     pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);
-    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));
+    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'left':'right'}}));
   };
   window.addEventListener('game-camera-drag',onCameraDrag);
 
@@ -4456,7 +4474,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;};
+  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?720:1150;scene.fog.far=rainActive?4200:6200;};
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
@@ -4962,8 +4980,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    const followDistance=activeVehicle?7.4:(landscapeFollow?5.35:6.2);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.9:3.65)+pitch*2.5,-Math.cos(yaw)*followDistance);
+    const followDistance=activeVehicle?7.4:(landscapeFollow?4.25:4.8);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.45:2.85)+pitch*2.2,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
@@ -4971,7 +4989,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
-    const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?2.35:1.5;
+    const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
     worldBuilder.update();
