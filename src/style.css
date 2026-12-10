@@ -2959,3 +2959,71 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
   .city-map-overview-side{display:grid;grid-template-columns:1fr 1fr}
   .city-map-overview-side .info-card{grid-column:1/-1}
 }
+
+
+/* Arty pause interface: original GTA-inspired layout, without copied GTA artwork or branding. */
+.gta-pause-fullscreen{
+  border:1px solid #8d9691!important;
+  border-radius:3px!important;
+  background:linear-gradient(180deg,#171a19f7,#202522f5 54%,#151918f7)!important;
+  box-shadow:0 28px 100px #000e,0 0 0 1px #0009!important;
+  color:#f3f2e9!important;
+}
+.gta-pause-fullscreen>header{
+  min-height:68px!important;padding:14px 22px!important;
+  background:linear-gradient(90deg,#343b37,#252b28 62%,#1b201e)!important;
+  border-bottom:1px solid #8d969155!important;
+}
+.gta-pause-fullscreen>header small{color:#b9c5ba!important;letter-spacing:2.2px!important}
+.gta-pause-fullscreen>header h2{color:#f5f4e9!important;font-size:clamp(18px,2vw,27px)!important;letter-spacing:1.8px!important}
+.gta-pause-fullscreen>header>button{border-radius:2px!important;background:#111715!important;border:1px solid #89958d!important}
+.gta-pause-fullscreen>.pause-profile-strip{
+  background:#101513!important;border-bottom:1px solid #ffffff20!important;
+  color:#f3f2e9!important;padding:10px 20px!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs{
+  display:flex!important;flex:0 0 auto!important;gap:0!important;
+  overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;
+  scrollbar-width:thin;scrollbar-color:#a7b2a9 #151a17;
+  background:#0d1210!important;border-bottom:2px solid #9ca89d!important;
+  overscroll-behavior-x:contain!important;touch-action:pan-x pan-y!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs button{
+  flex:0 0 auto!important;min-width:112px!important;min-height:48px!important;
+  padding:0 17px!important;border-right:1px solid #ffffff1b!important;
+  color:#c4cbc4!important;font-size:11px!important;letter-spacing:1.5px!important;
+  background:transparent!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs button.active{
+  color:#101612!important;background:#c8d2c8!important;
+  box-shadow:inset 0 -3px #718a70!important;
+}
+.gta-pause-fullscreen>.panel-content,
+.gta-pause-fullscreen>.map-panel-content,
+.gta-pause-fullscreen>.panel-grid{
+  flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;touch-action:pan-y!important;
+  scrollbar-width:thin;scrollbar-color:#849087 #151a17;
+  padding:16px 20px 24px!important;
+}
+.gta-pause-fullscreen .panel-content{color:#edf0e9!important}
+.gta-pause-fullscreen .info-card,
+.gta-pause-fullscreen .active-task{
+  border-radius:2px!important;border:1px solid #77827a55!important;
+  background:#ffffff0a!important;
+}
+.gta-pause-fullscreen .panel-grid>button{
+  border-radius:2px!important;background:#252d29!important;
+  border:1px solid #7f8d83!important;
+}
+.gta-pause-fullscreen button:focus-visible{
+  outline:2px solid #d7e3d7!important;outline-offset:2px!important;
+}
+@media(max-width:760px){
+  .gta-pause-fullscreen{width:98vw!important;height:96dvh!important;max-height:96dvh!important}
+  .gta-pause-fullscreen .pause-menu-tabs button{min-width:100px!important;min-height:46px!important;padding:0 13px!important}
+  .gta-pause-fullscreen>.panel-content,
+  .gta-pause-fullscreen>.map-panel-content,
+  .gta-pause-fullscreen>.panel-grid{padding:12px 12px 22px!important}
+}
