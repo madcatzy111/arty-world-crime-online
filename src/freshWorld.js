@@ -1298,6 +1298,8 @@ export function createFreshWorld(host) {
   const treeTopGeometry=new THREE.SphereGeometry(1,mobile?16:24,mobile?12:18);
   const treeInstances={shadow:[],trunk:[],branch:[],leaf:[],top:[]};
   const treeWindBatches=[];
+  const treeProceduralBatches=[];
+  const treePlacements=[];
   const treeDummy=new THREE.Object3D();
   function recordTreeInstance(bucket,x,y,z,rx,ry,rz,sx,sy,sz,color=null){
     treeDummy.position.set(x,y,z);treeDummy.rotation.set(rx,ry,rz);treeDummy.scale.set(sx,sy,sz);treeDummy.updateMatrix();
@@ -1305,6 +1307,7 @@ export function createFreshWorld(host) {
   }
   function makeTree(x,z,scale=1){
     const s=scale;
+    treePlacements.push({x,z,scale:s});
     recordTreeInstance('shadow',x,-0.018,z,-Math.PI/2,0,0,4.6*s,3.9*s,1);
     recordTreeInstance('trunk',x,2.55*s,z,0,0,0,s,s,s);
     for(let i=0;i<(mobile?2:4);i++){
@@ -1330,7 +1333,7 @@ export function createFreshWorld(host) {
       }
       batch.instanceMatrix.needsUpdate=true;
       if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
-      batch.computeBoundingSphere();scene.add(batch);
+      batch.computeBoundingSphere();scene.add(batch);treeProceduralBatches.push(batch);
       if(name==='City tree foliage'||name==='City tree crowns')treeWindBatches.push({batch,baseMatrices:items.map(item=>item.matrix.clone())});
     };
     addBatch('City tree contact shadows',foliageShadowGeometry,foliageShadowMaterial,treeInstances.shadow);
@@ -3567,6 +3570,53 @@ export function createFreshWorld(host) {
 
   // Upload all city tree geometry as instanced batches after the final tree placement.
   flushTreeInstances();
+  // Replace the temporary procedural canopy with bundled CC0 Quaternius tree GLBs.
+  // Geometry is instanced per mesh/material to retain detail without creating one draw call per tree.
+  const loadDetailedCityTrees=async()=>{
+    try{
+      const [treeA,treeB]=await Promise.all([loadModel('quaternius/tree-1.glb'),loadModel('quaternius/tree-3.glb')]);
+      if(!treeA||!treeB||worldDisposed)return;
+      const models=[treeA,treeB].map(root=>{
+        root.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const parts=[];
+        root.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)parts.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
+        return {height:Math.max(.1,size.y),bottom:bounds.min.y,center,parts};
+      });
+      if(models.some(model=>!model.parts.length))return;
+      const batches=new Map();
+      treePlacements.forEach((placement,index)=>{
+        const modelIndex=index%4===0?1:0,model=models[modelIndex];
+        const targetHeight=(mobile?6.8:7.5)*placement.scale,scale=targetHeight/model.height;
+        const yaw=((index*2.399963229728653)%(Math.PI*2));
+        const placementMatrix=new THREE.Matrix4().makeTranslation(placement.x,0,placement.z)
+          .multiply(new THREE.Matrix4().makeRotationY(yaw))
+          .multiply(new THREE.Matrix4().makeScale(scale,scale,scale))
+          .multiply(new THREE.Matrix4().makeTranslation(-model.center.x,-model.bottom,-model.center.z));
+        model.parts.forEach((part,partIndex)=>{
+          const key=modelIndex+':'+partIndex;
+          if(!batches.has(key))batches.set(key,{part,matrices:[]});
+          batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(placementMatrix,part.matrix));
+        });
+      });
+      for(const {part,matrices} of batches.values()){
+        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        mesh.name='CC0 detailed city tree instances';mesh.castShadow=!mobile;mesh.receiveShadow=true;mesh.frustumCulled=true;
+        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
+      }
+      // Remove only the temporary stylized tree batches after both real GLBs are ready.
+      treeProceduralBatches.forEach(mesh=>{if(mesh.parent)mesh.parent.remove(mesh);});
+      treeWindBatches.length=0;
+      window.__artyCityTreeAssets={loaded:true,models:['tree-1.glb','tree-3.glb'],instances:treePlacements.length,license:'CC0'};
+      console.info('[ArtyWorld] Detailed CC0 city tree assets loaded',window.__artyCityTreeAssets);
+    }catch(error){
+      window.__artyCityTreeAssets={loaded:false,error:String(error?.message||error),fallback:'procedural trees'};
+      console.warn('[ArtyWorld] Detailed tree GLB load failed; keeping procedural tree fallback.',error);
+    }
+  };
+  loadDetailedCityTrees();
+
   // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
   const grassBladePositions=[];
   const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
