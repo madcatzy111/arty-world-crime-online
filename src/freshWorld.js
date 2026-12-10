@@ -4983,7 +4983,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(npc.mixer)npc.mixer.update(dt);
         for(const item of npc.bones){
           const name=(item.bone.name||'').toLowerCase();
-          const side=/left|\\.l\\b|_l\\b/.test(name)?-1:1;
+          const side=/left|\.l\b|_l\b/.test(name)?-1:1;
           if(/upper.?arm|shoulder/i.test(name)){
             item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x-.72,8,dt);
             item.bone.rotation.z=THREE.MathUtils.damp(item.bone.rotation.z,item.base.z+side*.42,8,dt);
