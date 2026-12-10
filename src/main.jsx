@@ -3537,6 +3537,7 @@ function Game() {
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
       if(drivingRef.current){
+        input.current.brake=false;input.current.gas=false;input.current.back=false;input.current.forward=false;
         window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
         drivingRef.current=false;
         if(activeVehicle==='bike'){bikeVelocity=0;player.position.set(motorcycle.position.x+1.35,.02,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;motorcycle.rotation.z=0;bikeHandlebar.rotation.y=0;setHint('ลงจากมอเตอร์ไซค์แล้ว');}
@@ -3547,7 +3548,7 @@ function Game() {
       const trafficCandidate=traffic.filter(t=>!t.hijacked).map(t=>({entry:t,distance:Math.hypot(player.position.x-t.mesh.position.x,player.position.z-t.mesh.position.z)})).sort((a,b)=>a.distance-b.distance)[0];
       if(Math.min(bd,cd,trafficCandidate?.distance??Infinity)>5.5){setHint('เดินเข้าใกล้รถหรือมอเตอร์ไซค์ก่อนเพื่อขึ้นขับ');return;}
       if(trafficCandidate&&trafficCandidate.distance<Math.min(bd,cd)){driveCar=trafficCandidate.entry.mesh;reactToTrafficThreat(trafficCandidate.entry,true);trafficCandidate.entry.hijacked=true;trafficCandidate.entry.currentSpeed=0;trafficCandidate.entry.speed=0;setHint('กำลังแย่งชิงรถ • คนขับกำลังหนี');}
-      activeVehicle=bd<Math.min(cd,trafficCandidate?.distance??Infinity)?'bike':'car';drivingRef.current=true;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car'){player.visible=false;const playerDriver=driveCar.userData.occupants?.find(npc=>npc.userData.isDriver);if(playerDriver)playerDriver.visible=false;setVehicleDoorState(driveCar,true);}
+      activeVehicle=bd<Math.min(cd,trafficCandidate?.distance??Infinity)?'bike':'car';drivingRef.current=true;input.current.brake=false;input.current.gas=false;input.current.back=false;input.current.forward=false;bikeVelocity=0;carVelocity=0;if(activeVehicle==='car'){player.visible=false;const playerDriver=driveCar.userData.occupants?.find(npc=>npc.userData.isDriver);if(playerDriver)playerDriver.visible=false;setVehicleDoorState(driveCar,true);}
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:activeVehicle==='bike'?'มอเตอร์ไซค์':'รถยนต์',kind:activeVehicle,fuel:currentFuel(),condition:currentCondition()}}));
       if(activeVehicle==='car'){driveCar.userData.doorCloseAt=performance.now()+720;window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:'interact',once:true}}));}
       setHint(activeVehicle==='bike'?'ขึ้นขี่มอเตอร์ไซค์แล้ว • จอยซ้ายลากเลี้ยว/ถอย • GAS เร่ง • BRAKE เบรก':'เปิดประตูและขึ้นรถยนต์แล้ว • GAS เร่ง • BRAKE เบรก');
@@ -3793,8 +3794,9 @@ function Game() {
       const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land|draw|aim|fire|reload|holster|melee|punch|kick|hit|hurt)/i.test(activeClipName);
       switchPlayerAnimation(locomotionAction,{force:interruptAction});
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
-      let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
-      let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
+      const footVectorLength=Math.hypot(forward,side);const footVectorScale=!drivingRef.current&&footVectorLength>1?1/footVectorLength:1;
+       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed*footVectorScale;
+      let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed*footVectorScale;
       // The avatar turns into the movement direction with a short GTA-style body turn,
       // rather than snapping or free-spinning independently of the walking vector.
       if(drivingRef.current){
