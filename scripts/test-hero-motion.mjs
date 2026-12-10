@@ -52,3 +52,12 @@ assert.equal(kickWind.active,true);
 assert.ok(kickStrike.thighX<0 && kickStrike.shinX>0);
 assert.equal(kickDone.active,false);
 console.log('Hero kick pose tests passed.');
+
+import { getTwoHandAimPose } from '../src/heroMotion.js';
+const relaxedAim=getTwoHandAimPose(false),activeAim=getTwoHandAimPose(true);
+assert.equal(relaxedAim.active,false);
+assert.equal(activeAim.active,true);
+assert.equal(activeAim.weight,1);
+assert.ok(activeAim.leftUpper.x<activeAim.rightUpper.x);
+assert.ok(activeAim.rightFore.x<0 && activeAim.leftFore.x<0);
+console.log('Two-hand firearm aim pose tests passed.');
