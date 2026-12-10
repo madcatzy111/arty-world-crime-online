@@ -758,10 +758,13 @@ function Game() {
     const sun = new THREE.DirectionalLight(0x9bb9ff, 0.16);
     sun.position.set(-42, 72, 32); sun.castShadow = !mobileQuality;
     sun.shadow.mapSize.set(lowEndDevice ? 512 : mobileQuality ? 1024 : 2048, lowEndDevice ? 512 : mobileQuality ? 1024 : 2048);
-    sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
-    sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
+    // Keep the real-time shadow frustum tight around the player instead of wasting
+    // texels on the entire world; it will follow the player in the render loop.
+    sun.shadow.camera.left = -52; sun.shadow.camera.right = 52;
+    sun.shadow.camera.top = 52; sun.shadow.camera.bottom = -52;
+    sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 220;
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
-    sun.shadow.radius = 3; scene.add(sun);
+    sun.shadow.radius = 3; scene.add(sun); scene.add(sun.target);
 
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
@@ -802,12 +805,41 @@ function Game() {
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const makeNoiseTexture=(base,spread=18)=>{
-      const canvas=document.createElement('canvas');canvas.width=mobileQuality?384:512;canvas.height=mobileQuality?384:512;
-      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,canvas.width,canvas.height);
-      for(let i=0;i<(mobileQuality?4200:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*canvas.width,Math.random()*canvas.height,1.5,1.5);}
+      // Higher-resolution multi-scale surface grain for desktop; keep phone uploads bounded.
+      const size=mobileQuality?384:1024;
+      const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
+      const grains=mobileQuality?5200:52000;
+      for(let i=0;i<grains;i++){
+        const v=Math.floor(Math.random()*spread),alpha=.07+Math.random()*.12;
+        ctx.fillStyle=`rgba(${v},${v},${v},${alpha})`;
+        const radius=mobileQuality?.8:0.65+Math.random()*1.5;
+        ctx.fillRect(Math.random()*size,Math.random()*size,radius,radius);
+      }
+      const stains=mobileQuality?36:180;
+      for(let i=0;i<stains;i++){
+        const x=Math.random()*size,y=Math.random()*size,r=8+Math.random()*(mobileQuality?28:72);
+        const gradient=ctx.createRadialGradient(x,y,1,x,y,r);
+        gradient.addColorStop(0,`rgba(18,20,18,${mobileQuality?.035:.045})`);
+        gradient.addColorStop(1,'rgba(18,20,18,0)');
+        ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+      }
       const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
+    // Fine hairline wear and repaired seams make asphalt read as a road surface at close range.
+    if(!mobileQuality){
+      const roadCanvas=asphaltMap.image,roadCtx=roadCanvas.getContext('2d');
+      for(let i=0;i<95;i++){
+        const x=Math.random()*roadCanvas.width,y=Math.random()*roadCanvas.height;
+        roadCtx.beginPath();roadCtx.moveTo(x,y);
+        roadCtx.lineTo(x+(Math.random()-.5)*28,y+4+Math.random()*34);
+        roadCtx.lineWidth=.45+Math.random()*.65;
+        roadCtx.strokeStyle=i%3===0?'rgba(190,185,165,.10)':'rgba(8,10,11,.18)';
+        roadCtx.stroke();
+      }
+      asphaltMap.needsUpdate=true;
+    }
     const concreteMap=makeNoiseTexture('#aaa89f',28);concreteMap.repeat.set(4,35);
     const terrainMap=makeNoiseTexture('#71885a',34);terrainMap.repeat.set(85,85);
     const facadeMap=makeNoiseTexture('#e4e0d6',22);facadeMap.repeat.set(1.2,2.4);
@@ -2161,6 +2193,7 @@ function Game() {
     });
     // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
     player.children.forEach(child=>{child.visible=false;});
+    const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
@@ -3685,7 +3718,13 @@ function Game() {
       const sleepOffset=Number(window.__artyWorldTimeOffset)||0;
       const gameHours=adminOverride?.enabled?adminOverride.hours:(12+clock.elapsedTime/20+sleepOffset)%24;
       const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
-      sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
+      // Track the shadow camera with the player so nearby buildings, trees and vehicles
+      // keep receiving crisp shadows while exploring beyond the city origin.
+      const sunOffsetX=Math.cos(gameHours/24*Math.PI*2)*90;
+      const sunHeight=Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105);
+      sun.target.position.set(player.position.x,player.position.y,player.position.z);
+      sun.position.set(player.position.x+sunOffsetX,player.position.y+sunHeight,player.position.z+32);
+      sun.target.updateMatrixWorld();sun.updateMatrixWorld();
       sun.intensity=.08+daylight*2.55;sun.color.setRGB(.58+.42*daylight,.66+.31*daylight,.94-.35*daylight);
       scene.background.setRGB(.006+daylight*.36,.012+daylight*.44,.035+daylight*.56);
       // Match atmospheric haze to the changing sky so daylight scenes do not retain a night-blue fog tint.
@@ -3805,6 +3844,19 @@ function Game() {
           if(player.position.y===0){jumpVelocity=0;isGrounded=true;if(playerAnimation.actions.land)playHeroAction('land',true);}
         }
       }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
+      // Keep the uploaded Arty GLB's animated feet on the floor, correcting gradually
+      // from the deformed skinned-mesh bounds instead of the bind-pose bounds.
+      if(heroModel&&!drivingRef.current&&isGrounded&&frame%4===0){
+        player.updateMatrixWorld(true);
+        heroModel.updateMatrixWorld(true);
+        heroGroundProbeBounds.setFromObject(heroModel,true);
+        const footClearance=heroGroundProbeBounds.min.y;
+        if(Number.isFinite(footClearance)&&Math.abs(footClearance)<1.0){
+          const correction=THREE.MathUtils.clamp(footClearance,-.06,.06);
+          player.position.y-=correction;
+          player.updateMatrixWorld(true);
+        }
+      }
       // Ground contact shadow stays beneath the character and fades naturally while airborne.
       if(playerContactShadow){
         playerContactShadow.position.set(player.position.x,.018,player.position.z);
