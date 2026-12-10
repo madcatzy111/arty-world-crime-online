@@ -2488,7 +2488,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(1.04); // Lower overall hero height to fit the imported vehicle cabin; skeleton/clips stay unchanged.
+      model.scale.multiplyScalar(0.92); // Reduce the complete hero silhouette to a more realistic cabin/vehicle proportion; preserve rig and clips.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3882,7 +3882,7 @@ function Game() {
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.30,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:3.35, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const distance=builderTopDown?builderCameraHeight:(drivingRef.current?3.95:3.35), horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
       cameraRecoil=THREE.MathUtils.damp(cameraRecoil,0,9,dt);
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch+cameraRecoil)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
@@ -4025,7 +4025,7 @@ try{
   const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
-  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
+  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space',gas:'KeyW',brake:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
   const updateAnalog=(e,origin=analogOriginRef.current)=>{const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),dx=(e.clientX-r.left-origin.x)/radius,dy=(e.clientY-r.top-origin.y)/radius,len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));};
   const startAnalog=e=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),origin={x:Math.max(radius,Math.min(r.width-radius,e.clientX-r.left)),y:Math.max(radius,Math.min(r.height-radius,e.clientY-r.top))};analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e,origin);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
@@ -4051,7 +4051,7 @@ try{
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
   const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
   const dropWeapon=()=>{if(selectedWeapon==='unarmed'){setHint('เลือกอาวุธที่ต้องการทิ้งก่อน');return;}const item=ownedWeapons.find(x=>x.id===selectedWeapon);if(!item)return;window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:item.id,ammo:item.ammo}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==selectedWeapon)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('ทิ้ง '+(weaponCatalog.find(w=>w.id===item.id)?.name||'อาวุธ')+' แล้ว');};
-  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,false);};
+  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space',gas:'KeyW',brake:'Space'})[key];if(movementKey)emitFreshInput(movementKey,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
   const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
   const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);window.dispatchEvent(new Event('game-stamina-use'));setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
