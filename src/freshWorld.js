@@ -1841,6 +1841,8 @@ export function createFreshWorld(host) {
   }
   const distanceManagedModels=[];
   const npcControllers=[];
+  const npcAimRaycaster=new THREE.Raycaster();
+  const npcAimScreenCenter=new THREE.Vector2(0,0);
   const driveableVehicles=[];
   let activeVehicle=null;
   let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
@@ -1948,10 +1950,18 @@ export function createFreshWorld(host) {
   function attachNpcController(model,file,x,z,index){
     const clips=modelAnimations.get(file)||[];
     let mixer=clips.length?new THREE.AnimationMixer(model):null;
-    let walkAction=null;
+    let walkAction=null,runAction=null,handsUpAction=null,idleAction=null;
     if(mixer){
-      const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
-      if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
+      const findClip=pattern=>clips.find(v=>pattern.test(v.name));
+      const walkClip=findClip(/walk|walking|locomotion|move/i);
+      const runClip=findClip(/run|sprint|panic|flee/i);
+      const handsClip=findClip(/hands.?up|surrender|give.?up|hands.?raised/i);
+      const idleClip=findClip(/idle|stand|breath/i);
+      if(walkClip)walkAction=mixer.clipAction(walkClip);
+      if(runClip)runAction=mixer.clipAction(runClip);
+      if(handsClip)handsUpAction=mixer.clipAction(handsClip);
+      if(idleClip)idleAction=mixer.clipAction(idleClip);
+      if(walkAction)walkAction.play();
       else {mixer.stopAllAction();mixer=null;}
     }
     const bones=[],ragdollBones=[];
@@ -1965,7 +1975,8 @@ export function createFreshWorld(host) {
     });
     const sign=index%2?1:-1;
     npcControllers.push({
-      model,mixer,walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
+      model,mixer,walkAction,runAction,handsUpAction,idleAction,activeAction:walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
+      aimed:false,panicTimer:0,fleeTarget:null,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
       phase:index*1.7,speed:0.72+(index%4)*0.12,currentSpeed:0,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
@@ -4632,7 +4643,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           if(ahead>0&&ahead<12&&Math.abs(npc.model.position[across]-traffic.car.position[across])<2.1){blocked=true;break;}
         }
       }
-      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
+      const gunfireThreat=!activeVehicle&&keys.ActionFire&&activeWeaponId!=='unarmed'&&Math.hypot(traffic.car.position.x-player.position.x,traffic.car.position.z-player.position.z)<55;
+      traffic.panicTimer=gunfireThreat?Math.max(traffic.panicTimer||0,2.2):Math.max(0,(traffic.panicTimer||0)-dt);
+      const targetTrafficSpeed=blocked?0:traffic.speed*(traffic.panicTimer>0?1.75:1);
+      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,targetTrafficSpeed,blocked?5.2:traffic.panicTimer>0?3.8:1.15,dt);
       traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
       const limit=traffic.axis==='z'?760:820;
       if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
@@ -4918,6 +4932,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     lookAt.x+=Math.sin(yaw)*2.05;lookAt.z+=Math.cos(yaw)*2.05;
     camera.lookAt(lookAt);
     worldBuilder.update();
+    // Aim detection uses the center camera ray; NPCs only react when the player is actually aiming a weapon at them.
+    const weaponAiming=!activeVehicle&&activeWeaponId!=='unarmed'&&!!keys.ActionAim;
+    if(weaponAiming)npcAimRaycaster.setFromCamera(npcAimScreenCenter,camera);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
       if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
@@ -4925,21 +4942,44 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
       }
       if(updateNpcRagdoll(npc,dt))continue;
+      const toNpc=npc.model.position.clone().add(new THREE.Vector3(0,1.05,0)).sub(camera.position);
+      const alongAim=weaponAiming?toNpc.dot(npcAimRaycaster.ray.direction):-1;
+      const lateralAim=weaponAiming&&alongAim>0?toNpc.clone().addScaledVector(npcAimRaycaster.ray.direction,-alongAim).length():Infinity;
+      npc.aimed=weaponAiming&&alongAim<34&&alongAim>0&&lateralAim<Math.max(1.15,npc.model.userData.aimRadius||1.35);
+      const playerDistance=Math.hypot(npc.model.position.x-player.position.x,npc.model.position.z-player.position.z);
+      if(keys.ActionFire&&activeWeaponId!=='unarmed'&&playerDistance<42&&!npc.aimed){
+        npc.panicTimer=Math.max(npc.panicTimer,4.5);
+        const dx=npc.model.position.x-player.position.x,dz=npc.model.position.z-player.position.z,len=Math.max(.01,Math.hypot(dx,dz));
+        npc.fleeTarget=new THREE.Vector3(npc.model.position.x+dx/len*28,0,npc.model.position.z+dz/len*28);
+      }
+      if(npc.aimed){npc.panicTimer=0;npc.fleeTarget=null;}
+      else npc.panicTimer=Math.max(0,npc.panicTimer-dt);
+      const desiredNpcAction=npc.aimed?(npc.handsUpAction||npc.idleAction):npc.panicTimer>0?(npc.runAction||npc.walkAction):npc.walkAction;
+      if(npc.mixer&&desiredNpcAction&&npc.activeAction!==desiredNpcAction){
+        npc.activeAction?.fadeOut?.(.18);desiredNpcAction.reset().fadeIn(.18).play();npc.activeAction=desiredNpcAction;
+      }
       // Keep footstep/limb cycles synchronized with actual eased movement speed.
       npc.phase+=dt*npc.currentSpeed*5.2;
-      if(npc.mixer)npc.mixer.update(dt);
+      if(npc.mixer){npc.mixer.update(dt);if(npc.activeAction)npc.activeAction.timeScale=npc.aimed?1:npc.panicTimer>0?1.22:1;}
       if(!npc.mixer&&npc.bones.length){
         for(const item of npc.bones){
           const name=(item.bone.name||'').toLowerCase();
-          const arm=/arm|forearm/i.test(name);
-          const swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.48);
-          item.bone.rotation.x=item.base.x+(arm?-swing:swing);
+          const arm=/upper.?arm|shoulder/i.test(name);
+          if(npc.aimed&&arm){const side=/left|\.l\\b|_l\\b/.test(name)?-1:1;item.bone.rotation.z=item.base.z+side*1.28;item.bone.rotation.x=item.base.x-.28;}
+          else if(arm){item.bone.rotation.z=THREE.MathUtils.damp(item.bone.rotation.z,item.base.z,8,dt);item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x,8,dt);}
+          else {const swing=Math.sin(npc.phase+(item.phase||0))*(/arm|forearm/i.test(name)?0.34:0.48);item.bone.rotation.x=item.base.x+(npc.aimed?0:swing);}
         }
       }
-      const target=npc.points[npc.point];
+      const target=npc.aimed?npc.model.position:npc.panicTimer>0&&npc.fleeTarget?npc.fleeTarget:npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
+      if(npc.aimed){npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,7,dt);if(npc.mixer&&npc.activeAction)npc.activeAction.timeScale=1;}
+      else if(npc.panicTimer>0&&npc.fleeTarget){
+        npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,npc.speed*2.65,4.5,dt);
+        const step=Math.min(distance,npc.currentSpeed*dt);if(distance>.01){npc.model.position.x+=dx/distance*step;npc.model.position.z+=dz/distance*step;}
+        const desiredYaw=Math.atan2(dx,dz),yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));npc.model.rotation.y+=yawDelta*(1-Math.exp(-10*dt));npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase*1.45))*.035;
+      }
+      else if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer&&npc.walkAction)npc.walkAction.timeScale=0;}
       else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer)npc.mixer.timeScale=0;}
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
