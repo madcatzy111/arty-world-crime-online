@@ -4077,13 +4077,6 @@ try{
         </div>
         <DistrictPlanMap position={playerMapPosition}/>
       </div>}
-      {panel==='map' && <div className="panel-content city-map-workspace">
-        <div className="map-workspace-intro">
-          <b>แผนผังเมืองเคหะบางพลี • มุมมองทั้งเขต</b>
-          <span>แสดงตำแหน่งผู้เล่นและพิกัดจริงในโลกเกม • ลากเพื่อเลื่อน • ซูมเพื่อดูถนน ซอย และจุดสำคัญ</span>
-        </div>
-        <DistrictPlanMap position={playerMapPosition}/>
-      </div>}
       {panel==='builder' && <div className="panel-content city-builder-workspace">
         <div className="info-card"><b>ARTY ENGINE • CITY SOURCE EDITOR</b><p>โหมดมุมมองด้านบน • เลือกสินทรัพย์แล้วคลิกตำแหน่งในฉากเพื่อวาง ลากวัตถุเพื่อย้าย และใช้เครื่องมือด้านล่างเพื่อหมุน/ปรับขนาด/บันทึกผังเมือง</p><span className="connection-state">● EDIT MODE • {builderSelection?.label||'ยังไม่ได้เลือกวัตถุ'}</span></div>
         <div className="city-builder-toolbar">
