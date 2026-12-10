@@ -14,6 +14,7 @@ import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffi
 import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
+import { getLocomotionTimeScale, getHeroBodyLean } from './heroMotion.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -760,7 +761,7 @@ function Game() {
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer.toneMappingExposure = 1.08;
+    renderer.toneMappingExposure = mobileQuality ? 1.04 : 1.12;
     // Modern physically based light response while retaining the classic PC-era contrast grade.
     if ('useLegacyLights' in renderer) renderer.useLegacyLights = false;
     renderer.setClearColor(0x071126, 1);
@@ -795,9 +796,9 @@ function Game() {
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
       low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.9 : 1.12) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.7, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
       // Typical phones render above native CSS resolution; only genuinely low-memory/low-core devices stay below 1x.
-      high: {pixelRatio: mobileQuality ? (lowEndDevice ? 1.0 : 1.4) : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
+      high: {pixelRatio: mobileQuality ? (lowEndDevice ? 1.0 : 1.4) : 2.0, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
     let activeGraphicsTier = 'balanced';
     const applyGraphicsMode = mode => {
@@ -2290,7 +2291,7 @@ function Game() {
     // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
     player.children.forEach(child=>{child.visible=false;});
     const heroGroundProbeBounds=new THREE.Box3();
-    let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
+    let heroModel=null,heroBaseRotation={x:0,z:0},heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
       jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
@@ -2821,7 +2822,7 @@ function Game() {
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
-      player.children.forEach(child=>{child.visible=false;});heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      player.children.forEach(child=>{child.visible=false;});heroModel=model;heroBaseRotation={x:model.rotation.x,z:model.rotation.z};player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
@@ -3911,6 +3912,16 @@ function Game() {
       // actions, but never cut off a jump/landing pose while airborne or landing.
       const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land|draw|aim|fire|reload|holster|melee|punch|kick|hit|hurt)/i.test(activeClipName);
       switchPlayerAnimation(locomotionAction,{force:interruptAction});
+      if(!playerAnimation.oneShot&&playerAnimation.active){
+        const gaitAmount=THREE.MathUtils.clamp(Math.abs(forward)+Math.abs(side),0,1);
+        playerAnimation.active.timeScale=getLocomotionTimeScale(locomotionAction,gaitAmount,!!keys.sprint);
+      }
+      if(heroModel){
+        const lean=getHeroBodyLean(side,forward,drivingRef.current);
+        const secondaryMotion=playerAnimation.oneShot?{roll:0,pitch:0}:lean;
+        heroModel.rotation.z=THREE.MathUtils.damp(heroModel.rotation.z,heroBaseRotation.z+secondaryMotion.roll,8,dt);
+        heroModel.rotation.x=THREE.MathUtils.damp(heroModel.rotation.x,heroBaseRotation.x+secondaryMotion.pitch,8,dt);
+      }
       const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
       const footVectorLength=Math.hypot(forward,side);const footVectorScale=!drivingRef.current&&footVectorLength>1?1/footVectorLength:1;
        let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed*footVectorScale;
