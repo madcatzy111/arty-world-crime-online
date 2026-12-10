@@ -4305,15 +4305,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
     const avatar=fitModel(source,2.34);
-    // Re-check the imported model's actual lowest vertex after all import transforms.
-    // Correct the local pivot from measured geometry, not the GLB's authored origin.
+    // fitModel normalizes the source mesh pivot to its measured lowest vertex.
+    // Add a small explicit foot clearance because this GLB's authored shoe soles
+    // visually extend below its geometric bounds in the game camera.
+    avatar.position.y+=0.16;
+    avatar.userData.artyGroundClearance=0.16;
     avatar.updateMatrixWorld(true);
-    const heroFootBounds=new THREE.Box3().setFromObject(avatar);
-    if(Number.isFinite(heroFootBounds.min.y)){
-      avatar.position.y-=heroFootBounds.min.y;
-      avatar.userData.artyMeasuredFootOffset=-heroFootBounds.min.y;
-      avatar.updateMatrixWorld(true);
-    }
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
     // animation clips. Do not filter its meshes or mix in the old low-poly donor.
@@ -4395,7 +4392,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.025,18);scene.add(player);
+  player.position.set(-9,0,18);playerGroundY=0;playerGroundVelocity=0;scene.add(player);
   // Start streaming after the real player group and wardrobe state exist; no substitute body is enabled.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics().then(()=>setWorldBootProgress(58,'ระบบฟิสิกส์และการชนพร้อมแล้ว'));
@@ -4920,7 +4917,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const groundAcceleration=(targetPlayerGroundY-playerGroundY)*52-playerGroundVelocity*13;
       playerGroundVelocity+=groundAcceleration*dt;
       playerGroundY+=playerGroundVelocity*dt;
-      playerGroundY=THREE.MathUtils.clamp(playerGroundY,-.015,.15);
+      playerGroundY=THREE.MathUtils.clamp(playerGroundY,0,.15);
       if(isGrounded&&Math.abs(targetPlayerGroundY-playerGroundY)<.002&&Math.abs(playerGroundVelocity)<.015){playerGroundY=targetPlayerGroundY;playerGroundVelocity=0;}
       player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0);
     }
