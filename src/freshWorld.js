@@ -2069,7 +2069,7 @@ export function createFreshWorld(host) {
     autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
-      animateVehicleDoors(exited,true,false);
+      animateVehicleDoors(exited,true,true);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
@@ -2091,7 +2091,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
+    if(nearest){if(!nearest.userData?.adminSpawned&&!nearest.userData?.stolen){nearest.userData.stolen=true;raiseWanted('vehicle-theft');window.dispatchEvent(new CustomEvent('game-vehicle-stolen',{detail:{vehicle:nearest.userData?.vehicleLabel||'รถยนต์',position:{x:nearest.position.x,z:nearest.position.z}}}));}activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
