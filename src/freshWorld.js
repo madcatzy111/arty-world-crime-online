@@ -1984,11 +1984,15 @@ export function createFreshWorld(host) {
     pickup:{file:'mint/pickup.glb',height:5.3,label:'รถกระบะ'},
     police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
     motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
+    streetMotorcycle:{file:'mint/blue-street-motorbike.glb',height:1.91,label:'มอเตอร์ไซค์ไทยสตรีท'},
+    bicycle:{file:'mint/city-bicycle.glb',height:1.9,label:'จักรยาน'}
     taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
     suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
     delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
     kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'},
+    streetMotorcycle:{file:'mint/blue-street-motorbike.glb',height:1.91,label:'มอเตอร์ไซค์ไทยสตรีท'},
+    bicycle:{file:'mint/city-bicycle.glb',height:1.9,label:'จักรยาน'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
@@ -2330,7 +2334,7 @@ const scoreRoadCorridor=(x,z,heading)=>{
           if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
           texture.needsUpdate=true;
         }
-        const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
+        const isVehicleAsset=path.includes('/vehicles/')||/motorcycle|motorbike|bicycle/.test(path)||path.includes('mint/sedan')||path.includes('mint/pickup');
         if(isVehicleAsset){
           if(/window|glass|windshield|lens/.test(label)){
             if('roughness' in material)material.roughness=Math.min(material.roughness??.24,.22);
@@ -2358,7 +2362,7 @@ const scoreRoadCorridor=(x,z,heading)=>{
 
   function addThaiVehicleLivery(model,file,bounds){
     const path=file.toLowerCase(),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-    if(!path.includes('taxi')&&!path.includes('police')&&!path.includes('motorcycle'))return;
+    if(!path.includes('taxi')&&!path.includes('police')&&!/motorcycle|motorbike|bicycle/.test(path))return;
     const detail=new THREE.Group();detail.name='THAI_VEHICLE_LIVERY';detail.userData.dynamic=false;
     const box=(w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.castShadow=false;mesh.receiveShadow=true;detail.add(mesh);return mesh;};
     const decal=(label,sub,color)=>{
@@ -2397,7 +2401,7 @@ const scoreRoadCorridor=(x,z,heading)=>{
       box(size.x*.15,.12,.2,red,-size.x*.085,barY+.08,0);
       box(size.x*.15,.12,.2,blue,size.x*.085,barY+.08,0);
       model.userData.thaiLivery='thai-police-patrol';
-    }else{
+    }else if(/motorcycle|motorbike/.test(path)){
       // Orange rear carrier and small taxi vest marker make motorcycles recognizable
       // as common Thai street bikes without changing the underlying licensed mesh.
       const orange=new THREE.MeshStandardMaterial({color:0xf28a18,roughness:.72});
@@ -2447,7 +2451,7 @@ const scoreRoadCorridor=(x,z,heading)=>{
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||/mint\/(motorcycle|blue-street-motorbike|city-bicycle|police-car|auto-rickshaw)/.test(path)){model.userData.driveable=true;model.userData.vehicleType=/motorcycle|motorbike|bicycle/.test(path)?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('city-bicycle')?'จักรยาน':path.includes('blue-street-motorbike')?'มอเตอร์ไซค์ไทยสตรีท':path.includes('motorcycle')||path.includes('motorbike')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -3092,6 +3096,8 @@ const scoreRoadCorridor=(x,z,heading)=>{
       ['mint/pickup.glb',90,595,5.3,-Math.PI/2,true],
       ['mint/pickup.glb',-30,195,5.3,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.25,-Math.PI/2,true],
+      ['mint/blue-street-motorbike.glb',-620,295,1.91,Math.PI/2,true],
+      ['mint/city-bicycle.glb',-620,315,1.9,Math.PI/2,true],
       ['mint/police-car.glb',30,495,4.9,Math.PI/2,true],
       // Supplementary taxis, SUVs and delivery traffic are loaded from the verified CC0 vehicle pack.
       ['kenney/vehicles/k-car-taxi.glb',-430,295,4.7,Math.PI/2,true],
@@ -4926,7 +4932,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const brakeHeld=!!(keys.Space||keys.KeyS);
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
-      const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
+      const isBicycle=activeVehicle.userData?.vehicleLabel==='จักรยาน';
+      const maxForward=isBicycle?6.2:11.5; // Bicycles use a slower pedal-powered urban pace.
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
