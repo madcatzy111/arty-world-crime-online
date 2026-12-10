@@ -3000,7 +3000,7 @@ function Game() {
         model.name='ArtyTraffic_'+kind;
         enhanceVehicleMaterials(model,{mobile:mobileQuality});
         addVehicleContactShadow(model,{length,width,opacity:mobileQuality?.32:.52});
-        item.mesh.clear();item.mesh.add(model);
+        const doors=item.mesh.userData.doors||[],occupants=item.mesh.userData.occupants||[];item.mesh.clear();item.mesh.add(model,...doors,...occupants);
       });
     };
     loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
