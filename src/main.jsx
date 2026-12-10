@@ -14,6 +14,7 @@ import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffi
 import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
+import { getVehicleSteeringDelta, getVehicleCameraYaw } from './vehicleHandling.js';
 import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose } from './heroMotion.js';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
@@ -1980,7 +1981,7 @@ function Game() {
     };
     alignVehicleToRoad(motorcycle,.025);
     // Character showcase disabled while city environment is being polished.
-    let driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.userData.vehicleType='player-sedan';
+    let driveCar=vehicle(-5.1,8,0xd8d9d5,0);driveCar.scale.multiplyScalar(1.05);driveCar.userData.vehicleType='player-sedan';
     // Driver/passenger seats, dashboard and steering wheel are separate cabin meshes.
     const cabinSeatMat=mat(0x242b30,.82,.04),cabinTrimMat=mat(0x9b9d99,.48,.24);
     for(const side of [-1,1]){const seat=new THREE.Mesh(new RoundedBoxGeometry(.72,.18,.72,5,.09),cabinSeatMat);seat.position.set(side*.48,.92,-.45);driveCar.add(seat);const back=new THREE.Mesh(new RoundedBoxGeometry(.72,.92,.18,5,.08),cabinSeatMat);back.position.set(side*.48,1.34,-.82);driveCar.add(back);}
@@ -2673,7 +2674,7 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.75});
+      const model=prepareModel(gltf.scene,{height:1.78});
       // Normalize Arty Bentley to a realistic 1.75 m human game-world height.
       // prepareModel applies one uniform root scale, preserving the complete
       // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
@@ -4086,9 +4087,9 @@ function Game() {
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         }else{
           carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
-          carSteer=THREE.MathUtils.damp(carSteer,Math.abs(side)<.07?0:side,6.4,dt);const carSpeedFactor=THREE.MathUtils.clamp(Math.abs(carVelocity)/7,0,1);if(Math.abs(carVelocity)>.2)driveCar.rotation.y+=carSteer*dt*(.18+carSpeedFactor*.58)*Math.sign(carVelocity);
+          carSteer=THREE.MathUtils.damp(carSteer,Math.abs(side)<.07?0:side,6.4,dt);const carSpeedFactor=THREE.MathUtils.clamp(Math.abs(carVelocity)/7,0,1);if(Math.abs(carVelocity)>.2)driveCar.rotation.y+=getVehicleSteeringDelta(carSteer,carVelocity,dt);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
-          const carBounds={x:cx,z:cz,yaw:driveCar.rotation.y,halfLength:2.42,halfWidth:1.16};
+          const carBounds={x:cx,z:cz,yaw:driveCar.rotation.y,halfLength:2.55,halfWidth:1.22};
           const hitWorld=blockers.some(box=>intersectsVehicleAabb(carBounds,box,.16));
           const struckTraffic=traffic.find(t=>!t.hijacked&&intersectsVehicleBounds(carBounds,trafficCollisionBounds(t)));
           const hit=hitWorld||!!struckTraffic;
@@ -4365,6 +4366,7 @@ function Game() {
       });
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
+      if(drivingRef.current&&activeVehicle==='car')yaw=getVehicleCameraYaw(yaw,driveCar.rotation.y,dt,4.2);
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.30,player.position.z);
       const distance=builderTopDown?builderCameraHeight:(drivingRef.current?3.95:3.65), horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
