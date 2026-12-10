@@ -3664,7 +3664,7 @@ function Game() {
         }else setHint('เข้าใกล้รถยนต์เพื่อเปิดฝากระโปรง');
         e.preventDefault();return;
       }
-      const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}
+      if(e.code==='Space'&&drivingRef.current){input.current.brake=down;e.preventDefault();return;}const k=keyMap[e.code];if(k){input.current[k]=down;e.preventDefault();}
     };
     const onAnalogMove=e=>{const d=e.detail||{};touch.current.x=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);touch.current.y=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);};
     const clearAnalogMove=()=>{touch.current.x=0;touch.current.y=0;};
@@ -3784,7 +3784,7 @@ function Game() {
       const turnInput=0;
       if(!drivingRef.current&&window.__artyHeroAiming)player.rotation.y=yaw;
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
-      const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)):((keys.right?1:0)-(keys.left?1:0)+touch.current.x);
+      const keyboardSteer=(keys.right?1:0)-(keys.left?1:0);const side=THREE.MathUtils.clamp(keyboardSteer+touch.current.x,-1,1);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
@@ -3803,7 +3803,7 @@ function Game() {
         if(fuelEmpty||vehicleBroken){bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,8,dt);carVelocity=THREE.MathUtils.damp(carVelocity,0,8,dt);}
         if(activeVehicle==='bike'){
           bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);if(keys.brake)bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-          bikeSteer=THREE.MathUtils.damp(bikeSteer,side,8.5,dt);motorcycle.rotation.y+=bikeSteer*dt*Math.max(.28,Math.min(1,Math.abs(bikeVelocity)*.20));
+          bikeSteer=THREE.MathUtils.damp(bikeSteer,Math.abs(side)<.08?0:side,7.2,dt);const bikeSpeedFactor=THREE.MathUtils.clamp(Math.abs(bikeVelocity)/5,0,1);if(Math.abs(bikeVelocity)>.18)motorcycle.rotation.y+=bikeSteer*dt*(.22+bikeSpeedFactor*.62)*Math.sign(bikeVelocity);
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(bx-x)<w/2+1&&Math.abs(bz-z)<d/2+1);
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
@@ -3815,7 +3815,7 @@ function Game() {
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
         }else{
           carVelocity=THREE.MathUtils.damp(carVelocity,targetSpeed,keys.brake?9:1.65,dt);if(keys.brake)carVelocity=THREE.MathUtils.damp(carVelocity,0,10,dt);
-          carSteer=THREE.MathUtils.damp(carSteer,side,7.5,dt);driveCar.rotation.y+=carSteer*dt*Math.max(.24,Math.min(1,Math.abs(carVelocity)*.12))*(carVelocity<0?-1:1);
+          carSteer=THREE.MathUtils.damp(carSteer,Math.abs(side)<.07?0:side,6.4,dt);const carSpeedFactor=THREE.MathUtils.clamp(Math.abs(carVelocity)/7,0,1);if(Math.abs(carVelocity)>.2)driveCar.rotation.y+=carSteer*dt*(.18+carSpeedFactor*.58)*Math.sign(carVelocity);
           const cx=driveCar.position.x+Math.sin(driveCar.rotation.y)*carVelocity*dt,cz=driveCar.position.z+Math.cos(driveCar.rotation.y)*carVelocity*dt;
           const hit=blockers.some(([x,z,w,d])=>Math.abs(cx-x)<w/2+1.35&&Math.abs(cz-z)<d/2+2.2);const struckTraffic=traffic.find(t=>!t.hijacked&&Math.hypot(cx-t.mesh.position.x,cz-t.mesh.position.z)<3.2);if(struckTraffic)reactToTrafficThreat(struckTraffic,false);
           if(!hit){driveCar.position.x=THREE.MathUtils.clamp(cx,-1320,1320);driveCar.position.y=THREE.MathUtils.damp(driveCar.position.y,(driveCar.userData.roadContactY??.025)+sidewalkRiseAt(cx,cz,.8),8,dt);driveCar.position.z=THREE.MathUtils.clamp(cz,-1320,1320);}else if(Math.abs(carVelocity)>4){applyVehicleDamage(Math.abs(carVelocity)*.22);carVelocity*=.18;}
@@ -4217,7 +4217,7 @@ try{
       :weaponShopOpen?<div className="weapon-shop-list"><div className="weapon-bag-offer"><div><b>กระเป๋าเก็บอาวุธ</b><small>เพิ่มความจุจาก 4 เป็น 8 ช่อง</small></div><button disabled={weaponInventory.bag||profile.cash<2500} onClick={buyWeaponBag}>{weaponInventory.bag?'ซื้อแล้ว':'ซื้อ ฿2,500'}</button></div><div className="weapon-shop-grid">{weaponCatalog.filter(w=>w.id!=='unarmed'&&!ownedWeapons.some(x=>x.id===w.id)).map(w=><button key={w.id} onClick={()=>buyWeapon(w.id)} disabled={ownedWeapons.length>=weaponCapacity||profile.cash<(weaponPrices[w.id]||500)}><WeaponGlyph type={w.icon} weaponId={w.id}/><span>{w.name}</span><b>฿{(weaponPrices[w.id]||500).toLocaleString('th-TH')}</b></button>)}</div></div>
       :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
-    {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''}`}>
+    {panel && <section className={`game-panel ${panel==='builder'?'builder-panel':''} ${panel==='builder'&&builderTopDown?'builder-topdown':''} ${panel==='map'?'gta-map-panel':''} ${panel!=='builder'?'gta-pause-fullscreen':''} ${panel==='admin-vehicles'||panel==='admin-weapons'?'pause-spawner-panel':''}`}>
       <header><div><small>{panel==='map'?'THE DARKSIDE CRIME • CITY NAVIGATION':'THE DARKSIDE CRIME • KHAHA BANGPHIL CITY'}</small><h2>{({main:'เมนูเมือง',missions:'ภารกิจ',map:'แผนที่เมือง',graphics:'ตั้งค่ากราฟิก',jobs:'ระบบอาชีพ',wallet:'กระเป๋าเงิน',home:'บ้านและอสังหาริมทรัพย์',wardrobe:'แต่งตัวละคร',online:'Multiplayer',roleplay:'LIFE • ROLEPLAY SYSTEMS',animations:'CC0 • ANIMATION LIBRARY',builder:'SOURCE ENGINE • WORLD EDITOR',time:'ควบคุมเวลาแอดมิน','admin-vehicles':'เสกรถและยานพาหนะ','admin-weapons':'เสกอาวุธแอดมิน'})[panel]||'เมนูเกม'}</h2></div><button onClick={()=>setPanel('')}>✕</button></header>
       <div className="pause-profile-strip"><div className="pause-avatar">{(profile.characterName||'AW').slice(0,2).toUpperCase()}</div><div><b>{profile.characterName||'ARTY CITIZEN'}</b><small>{'Sunday • BANG PHLI • LEVEL '+(profile.level||1)}</small></div><strong>฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div>
       <nav className="pause-menu-tabs" aria-label="เมนูพักเกม">
