@@ -2014,6 +2014,7 @@ export function createFreshWorld(host) {
       aimed:false,panicTimer:0,fleeTarget:null,vehicleEscapeCar:null,vehicleEscapeState:'',vehicleEnterTimer:0,inVehicle:false,escapeDistance:0,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
       phase:index*1.7,speed:0.72+(index%4)*0.12,currentSpeed:0,
+      homeX:x,homeZ:z,routineSlot:-1,routineActivity:'home',routineSide:sign,routineIndex:index,
       points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
       point:0,wait:0,baseY:model.position.y
     });
@@ -5144,7 +5145,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       if(npc.aimed){npc.panicTimer=0;npc.fleeTarget=null;if(npc.vehicleEscapeState==='approach'&&npc.vehicleEscapeCar){npc.vehicleEscapeCar.userData.npcReservedBy=null;npc.vehicleEscapeCar=null;npc.vehicleEscapeState='';}}
       else npc.panicTimer=Math.max(0,npc.panicTimer-dt);
-      const desiredNpcAction=npc.aimed?(npc.handsUpAction||npc.idleAction):npc.panicTimer>0?(npc.runAction||npc.walkAction):npc.walkAction;
+      const desiredNpcAction=npc.aimed?(npc.handsUpAction||npc.idleAction):npc.panicTimer>0?(npc.runAction||npc.walkAction):npc.wait>0?(npc.idleAction||npc.walkAction):npc.walkAction;
       if(npc.mixer&&desiredNpcAction&&npc.activeAction!==desiredNpcAction){
         npc.activeAction?.fadeOut?.(.18);desiredNpcAction.reset().fadeIn(.18).play();npc.activeAction=desiredNpcAction;
       }
@@ -5162,6 +5163,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           else {const swing=Math.sin(npc.phase+(item.phase||0))*(/arm|forearm/i.test(name)?0.34:0.48);item.bone.rotation.x=item.base.x+(npc.aimed?0:swing);}
         }
       }
+      // Daily civilian schedules: commute, errands, recreation and returning home.
+      // Each pedestrian keeps a small local route so the behavior remains cheap on mobile.
+      if(npc.panicTimer<=0&&!npc.aimed&&!npc.inVehicle&&npc.vehicleEscapeState!=='approach'){
+        const slot=gameHours<5?0:gameHours<9?1:gameHours<16?2:gameHours<20?3:4;
+        if(npc.routineSlot!==slot){
+          npc.routineSlot=slot;
+          const hx=npc.homeX,hz=npc.homeZ,side=npc.routineSide||1,variant=npc.routineIndex%4;
+          const activity=slot===0?'พักผ่อนที่บ้าน':slot===1?'เดินทางไปทำงาน':slot===2?'ออกไปซื้อของและทำธุระ':slot===3?'พักผ่อนที่สวนและพื้นที่สาธารณะ':'เดินทางกลับบ้าน';
+          npc.routineActivity=activity;
+          const routes=[
+            [[0,1],[side*.8,2],[side*.3,1],[-side*.4,.5]],
+            [[0,7],[side*4,12],[side*4,19],[side,25]],
+            [[side*7,5],[side*11,11],[side*7,17],[0,21]],
+            [[-side*6,6],[-side*11,12],[-side*7,18],[0,22]],
+            [[0,8],[-side*4,13],[-side*2,6],[0,1]]
+          ];
+          const route=routes[slot];
+          npc.points=route.map(([ox,oz],i)=>new THREE.Vector3(hx+ox+(variant%2?1.1:0),0,hz+oz+(variant===3&&i===1?1.4:0)));
+          npc.point=0;npc.wait=slot===0?1.8:slot===2?1.25:slot===3?2.1:.35;
+        }
+      }
       const target=npc.aimed?npc.model.position:npc.panicTimer>0&&npc.fleeTarget?npc.fleeTarget:npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
@@ -5172,8 +5194,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(npc.vehicleEscapeState==='approach'&&distance<1.35&&npc.vehicleEscapeCar){animateVehicleDoors(npc.vehicleEscapeCar,true,false);npc.vehicleEscapeState='entering';npc.vehicleEnterTimer=.78;npc.currentSpeed=0;continue;}
         const desiredYaw=Math.atan2(dx,dz),yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));npc.model.rotation.y+=yawDelta*(1-Math.exp(-10*dt));npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase*1.45))*.035;
       }
-      else if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer&&npc.walkAction)npc.walkAction.timeScale=0;}
-      else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer)npc.mixer.timeScale=0;}
+      else if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;const pause=(npc.routineSlot===2||npc.routineSlot===3)?1.8:0.9;npc.wait=pause+(npc.point%3)*0.35;}
+      else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);}
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
         const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
