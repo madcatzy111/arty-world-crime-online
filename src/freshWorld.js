@@ -2755,16 +2755,24 @@ export function createFreshWorld(host) {
       // animation pack is absent. Arty Bentley's GLB ships its own named clips.
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
+      const nativeBoneNames=new Set();
+      avatar.traverse(node=>{if(node.isBone)nativeBoneNames.add(node.name);});
       const bindNative=(key,pattern,{prefer=false,exclude=/pistol|rifle|weapon|aim|crouch|sit|drive|motorcycle|dance|attack|shoot|reload/i}={})=>{
-        // Same-file clips share the hero's exact bind pose and bone hierarchy.
-        // Prefer them for core locomotion instead of retargeting another skeleton.
+        // Same-file clips share the exact hero rig. Keep only bone rotations:
+        // root translation/scale tracks must never stretch, drift or tilt the player.
         const clip=nativeAction(pattern);
         if(!clip||(!prefer&&actions[key])||clip.duration<0.22||clip.tracks.length<8)return null;
         if(exclude.test(clip.name||''))return null;
-        const quaternionTracks=clip.tracks.filter(track=>/\.quaternion$/.test(track.name)).length;
-        if(quaternionTracks<6)return null;
-        actions[key]=mixer.clipAction(clip);
-        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration,source:'hero-native'});
+        const tracks=clip.tracks.filter(track=>{
+          const match=track.name.match(/^(.*)\.(quaternion)$/);
+          if(!match)return false;
+          const boneName=match[1].split(/[|/]/).pop().replace(/^.*:/,'');
+          return nativeBoneNames.has(boneName)&&! /^(root|armature|skeleton|scene)$/i.test(boneName);
+        }).map(track=>track.clone());
+        if(tracks.length<6)return null;
+        const safeClip=new THREE.AnimationClip('hero_'+key,clip.duration,tracks);
+        actions[key]=mixer.clipAction(safeClip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration,source:'hero-native-filtered'});
         return actions[key];
       };
       bindNative('idle',/idle/i,{prefer:true,exclude:/pistol|rifle|weapon|aim|crouch|sit|drive|motorcycle|dance|attack|shoot|reload/i});
