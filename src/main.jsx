@@ -10,6 +10,7 @@ import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 import { intersectsVehicleBounds, intersectsVehicleAabb } from './vehicleCollision.js';
+import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffic.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -3944,7 +3945,7 @@ function Game() {
       }
       traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';
         // Yield at pedestrian crossings: only actors directly ahead in this lane affect traffic.
-        const pedestrianAhead=pedestrians.some(p=>{const lateral=Math.abs(p.mesh.position[crossAxis]-t.mesh.position[crossAxis]);const ahead=(p.mesh.position[key]-t.mesh.position[key])*t.direction;return lateral<2.35&&ahead>-1.8&&ahead<8.5;});
+        const pedestrianAhead=pedestrians.some(p=>isPedestrianAhead(t,p));
         let target=pedestrianAhead?0:(t.fleeUntil>now?Math.max(t.speed,10.5):t.speed);if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       driveCar.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign||(index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*(driveCar.userData.doorTarget||0),8,dt);});if(driveCar.userData.doorCloseAt&&now>driveCar.userData.doorCloseAt){driveCar.userData.doorTarget=0;driveCar.userData.doorCloseAt=0;}
       vehicleEscapers.forEach((npc,index)=>{npc.life-=dt;npc.mesh.position.addScaledVector(npc.velocity,dt);npc.mesh.rotation.y=Math.atan2(npc.velocity.x,npc.velocity.z);npc.mesh.position.y=Math.abs(Math.sin(now*.012+index))*0.06;if(npc.life<=0||Math.hypot(npc.mesh.position.x-player.position.x,npc.mesh.position.z-player.position.z)>95){scene.remove(npc.mesh);vehicleEscapers.splice(index,1);}});
@@ -3956,7 +3957,7 @@ function Game() {
         const threatDx=p.mesh.position.x-threatX,threatDz=p.mesh.position.z-threatZ;
         const threatGap=Math.hypot(threatDx,threatDz);
         // Civilians react to nearby gunfire/dispatch: look first, then flee while keeping separation.
-        const roadThreat=traffic.find(t=>{if(t.hijacked||Math.abs(t.currentSpeed??t.speed)<.65)return false;const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';const lateral=Math.abs(p.mesh.position[crossAxis]-t.mesh.position[crossAxis]);const ahead=(p.mesh.position[key]-t.mesh.position[key])*t.direction;return lateral<2.65&&ahead>-2.5&&ahead<7.5;});
+        const roadThreat=traffic.find(t=>isPedestrianInVehiclePath(t,p));
         if(threatActive&&threatGap<34){
           panicking=true;walking=true;p.routeWait=0;
           const inv=Math.max(threatGap,.001),escapeX=threatDx/inv,escapeZ=threatDz/inv;
