@@ -173,8 +173,11 @@ const playableMovementProfile = {
 };
 
 const retargetActionFiles = {
+  idle: 'Idle_relaxed', walk: 'Walk_forwards', run: 'Run_sprint', jog: 'Run_jog_forwards',
   jump: 'Jump_in_the_air', land: 'Jump_landing', hit: 'Hit_knockback',
-  melee: 'Punch_jab_left_2', crouch: 'Idle_crouching', sit: 'Idle_sitting',
+  hitChest: 'Hit_to_the_chest', hitHead: 'Hit_to_the_head',
+  melee: 'Punch_jab_left_2', punchLeft: 'Punch_jab_left_2', punchRight: 'Punch_cross_right_2',
+  punchHookRight: 'Punch_hook_right_2', crouch: 'Idle_crouching', sit: 'Idle_sitting',
   carry: 'Walk_carrying', walkCrouched: 'Walk_crouched_forwards',
   dodge: 'Dodge_roll', getup: 'Move_get_up_from_the_ground',
   climb: 'Move_climb_up_1_m', pickup: 'Action_pick_up_from_a_table',
@@ -239,6 +242,44 @@ if (runtimeUalActionCoverageCount !== Object.keys(requiredUalClips).length) {
   errors.push(`Missing runtime UAL action routing: ${missing.join(', ')}`);
 }
 
+// UAL2 supplies object throwing and distinct melee/tool moves. Validate both its
+// required clip inventory and the real runtime loader before treating them as ready.
+const ual2Path = path.resolve(path.dirname(file), '../../animations/ual/UAL2_Standard.glb');
+const requiredUal2Clips = {
+  batAttack: 'TreeChopping_Loop',
+  knifeAttack: 'Sword_Regular_A',
+  punchHookRight: 'Melee_Hook',
+  throw: 'OverhandThrow',
+  grenadeThrow: 'OverhandThrow'
+};
+let ual2ClipNames = new Set();
+let runtimeUal2RoutingReady = false;
+try {
+  const ual2Data = fs.readFileSync(ual2Path);
+  if (ual2Data.toString('utf8', 0, 4) !== 'glTF' || ual2Data.readUInt32LE(4) !== 2 || ual2Data.readUInt32LE(8) !== ual2Data.length) {
+    throw new Error('Invalid UAL2 GLB header or declared length');
+  }
+  const ual2JsonLength = ual2Data.readUInt32LE(12);
+  if (ual2Data.readUInt32LE(16) !== 0x4e4f534a) throw new Error('Missing UAL2 JSON chunk');
+  const ual2Gltf = JSON.parse(ual2Data.toString('utf8', 20, 20 + ual2JsonLength).trim());
+  ual2ClipNames = new Set((ual2Gltf.animations || []).map(clip => clip.name).filter(Boolean));
+  const runtimeSource = fs.readFileSync(runtimeMainPath, 'utf8');
+  runtimeUal2RoutingReady =
+    runtimeSource.includes("heroUal2ClipNames={batAttack:'TreeChopping_Loop',knifeAttack:'Sword_Regular_A',punchHookRight:'Melee_Hook',throw:'OverhandThrow',grenadeThrow:'OverhandThrow'}") &&
+    runtimeSource.includes("heroUal2SourcePromise=loadHeroGltf(modelAsset('assets/animations/ual/UAL2_Standard.glb'))") &&
+    runtimeSource.includes('else if(!result.ok&&heroUal2ClipNames[action])');
+} catch (error) {
+  errors.push(`Unable to validate Quaternius UAL2 runtime routing: ${error.message}`);
+}
+const runtimeUal2ActionCoverage = Object.fromEntries(
+  Object.entries(requiredUal2Clips).map(([action, clip]) => [action, ual2ClipNames.has(clip) && runtimeUal2RoutingReady])
+);
+const runtimeUal2ActionCoverageCount = Object.values(runtimeUal2ActionCoverage).filter(Boolean).length;
+if (runtimeUal2ActionCoverageCount !== Object.keys(requiredUal2Clips).length) {
+  const missing = Object.entries(runtimeUal2ActionCoverage).filter(([, present]) => !present).map(([action]) => action);
+  errors.push(`Missing runtime UAL2 action routing: ${missing.join(', ')}`);
+}
+
 const report = {
   file, bytes: data.length, meshCount: meshes.length, nodeCount: nodes.length,
   primitiveCount: primitives.length, materialCount: materials.length, textureCount: textures.length,
@@ -264,6 +305,8 @@ const report = {
   retargetLibraryCoverageCount,
   runtimeUalActionCoverage,
   runtimeUalActionCoverageCount,
+  runtimeUal2ActionCoverage,
+  runtimeUal2ActionCoverageCount,
   structuralErrors: errors,
   warnings
 };
