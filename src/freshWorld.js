@@ -2918,9 +2918,9 @@ export function createFreshWorld(host) {
     const heroFile='characters/ArtyBentley_V4_Rigged.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady){
-      fallbackAvatarGroup.visible=true;
-      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile}}));
-      console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; using proportion-safe local fallback.');
+      fallbackAvatarGroup.visible=false;
+      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile,noSubstitute:true}}));
+      console.error('[ArtyWorld] Uploaded Arty hero GLB failed to load; no substitute character will be displayed.');
     }
     if (!modelLoadActive) {resolveHeroBootReady(false);return;}
     setWorldBootProgress(12,'ตัวละครพร้อมแล้ว กำลังสตรีมเมืองต่อเบื้องหลัง');
@@ -3721,7 +3721,7 @@ export function createFreshWorld(host) {
 
   // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=true;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
   const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
   const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
   const avatarHairMat=new THREE.MeshStandardMaterial({color:0x75e6d0,roughness:.36,metalness:.04});
@@ -4296,14 +4296,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     if(file==='procedural-arty-hero'){
       if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
-      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=true;equipWeaponVisual(activeWeaponId);
+      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=false;equipWeaponVisual(activeWeaponId);
       console.info('[ArtyWorld] Active custom procedural hero: mint hair / black bomber / white tee / olive cargo / white sneakers');
       return true;
     }
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
-    const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.warn('[ArtyWorld] Hero GLB exceeded 18s startup budget; switching to playable fallback while streaming continues.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
+    const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
-    if(!source){fallbackAvatarGroup.visible=true;return false;}
+    if(!source){fallbackAvatarGroup.visible=false;return false;}
     const avatar=fitModel(source,2.0);
     // Preserve the source humanoid proportions; do not widen the torso/legs at import.
     avatar.scale.x*=0.98;avatar.scale.z*=0.98;avatar.updateMatrixWorld(true);
@@ -4328,7 +4328,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           node.geometry?.dispose?.();
         }
       });
-      if(!activePlayerAvatar)fallbackAvatarGroup.visible=true;
+      if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
     styleImportedModel(avatar,file);
@@ -4372,7 +4372,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
   player.position.set(-9,-0.1,18);scene.add(player);
-  // Start streaming only after the real player group, fallback group and wardrobe state exist.
+  // Start streaming after the real player group and wardrobe state exist; no substitute body is enabled.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics().then(()=>setWorldBootProgress(58,'ระบบฟิสิกส์และการชนพร้อมแล้ว'));
   hdriReadyPromise.then(()=>setWorldBootProgress(76,'ระบบแสงและสภาพแวดล้อมพร้อมแล้ว'));
@@ -4389,7 +4389,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     setWorldBootProgress(100,'เมือง ตัวละคร และระบบฟิสิกส์พร้อมแล้ว');
     window.dispatchEvent(new Event('game-world-boot-ready'));
     window.setTimeout(()=>worldBootOverlay.remove(),420);
-    if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] Optional boot subsystem failed; playable fallback remains enabled.',results);
+    if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] A boot subsystem failed; the uploaded hero remains required and no substitute body is shown.',results);
     console.info('[ArtyWorld] Gameplay unlocked after hero, lighting fallback and physics initialization; city assets continue streaming in background.');
   });
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
