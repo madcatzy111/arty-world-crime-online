@@ -4,14 +4,14 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/ArtyBentley_Hero_Complete_Animations.glb",
+      "path": "/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb",
       "runtimeId": "arty-bentley-custom-hero-complete-animations",
       "format": "glTF 2.0 binary",
-      "status": "Authored Arty Bentley hero GLB selected for the playable character; verified weighted SkinnedMesh with 24 joints and 7 native clips",
+      "status": "Active Arty Bentley hero GLB with weighted 24-joint humanoid rig and seven native animation clips; runtime uses this exact bundled file",
       "targetHeightMeters": 1.84,
       "appearance": "Mint swept hair, black jacket, white shirt, pants, shoes, skin, eyes and gold accessory material groups are authored in the GLB; runtime PBR enhancement preserves the model materials",
-      "source": "Bundled ArtyBentley_Hero_Complete_Animations.glb",
-      "required": "SkinnedMesh with 24-joint humanoid skeleton, skinIndex/skinWeight and native locomotion clips; runtime validates weighted skeleton",
+      "source": "Bundled public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb",
+      "required": "SkinnedMesh with 24-joint ArtyBentley_HumanoidRig, skinIndex/skinWeight and seven native clips; runtime validates weighted skeleton",
       "animations": [
         "Arty_Idle",
         "Arty_Walk",
@@ -21,7 +21,7 @@
         "Arty_Aim",
         "Arty_Ride"
       ],
-      "validation": "Verified GLB metadata: one mesh, one 24-joint skin, 7 authored animation clips, 10 named material groups; runtime rejects files without weighted SkinnedMesh"
+      "validation": "Verified bundled GLB: one ArtyBentley_HumanoidRig skin with 24 joints, weighted skinned mesh, UV/PBR maps and seven native clips"
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
