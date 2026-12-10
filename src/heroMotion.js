@@ -73,3 +73,16 @@ export function getThrowableReleaseState(elapsed, releaseAt = 0.18) {
   const release = Math.max(0, Number(releaseAt) || 0);
   return { released: time >= release, progress: release > 0 ? Math.max(0, Math.min(1, time / release)) : 1 };
 }
+
+/** Small additive shoulder/elbow offsets for a stable two-hand firearm aim. */
+export function getTwoHandAimPose(aiming) {
+  const weight = aiming ? 1 : 0;
+  return {
+    active: weight > 0,
+    weight,
+    rightUpper: { x: -0.10 * weight, y: 0.015 * weight, z: -0.075 * weight },
+    rightFore: { x: -0.08 * weight, y: 0, z: 0.025 * weight },
+    leftUpper: { x: -0.18 * weight, y: -0.025 * weight, z: 0.12 * weight },
+    leftFore: { x: -0.10 * weight, y: 0, z: -0.035 * weight }
+  };
+}
