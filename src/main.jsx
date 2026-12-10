@@ -661,6 +661,20 @@ function Game() {
     let savedGraphicsMode = 'auto';
     try { savedGraphicsMode = localStorage.getItem('arty-world-graphics') || 'auto'; } catch {}
     applyGraphicsMode(savedGraphicsMode);
+    // Read-only graphics diagnostics for preview verification across PC and mobile tiers.
+    window.__artyGraphicsDiagnostics={
+      sample:()=>({
+        tier:activeGraphicsTier,
+        mobile:mobileQuality,
+        pixelRatio:Number(renderer.getPixelRatio().toFixed(2)),
+        shadows:renderer.shadowMap.enabled,
+        shadowMapSize:sun.shadow.mapSize.x,
+        shadowTarget:{x:Number(sun.target.position.x.toFixed(2)),y:Number(sun.target.position.y.toFixed(2)),z:Number(sun.target.position.z.toFixed(2))},
+        toneMapping:renderer.toneMapping,
+        textureResolution:{asphalt:asphaltMap.image?.width||0,concrete:concreteMap.image?.width||0,terrain:terrainMap.image?.width||0,facade:facadeMap.image?.width||0},
+        fogDensity:Number(scene.fog.density.toFixed(6))
+      })
+    };
     let adaptiveWindowStart = performance.now(), adaptiveFrameCount = 0, adaptiveSampleAt = adaptiveWindowStart;
     let adaptivePixelRatio = renderer.getPixelRatio();
     let adaptiveShadowsReduced = false;
