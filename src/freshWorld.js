@@ -5341,7 +5341,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // This is a small damped root correction, not a fake foot animation: each foot
     // still follows its retargeted skeleton pose, but the soles cannot sink deeply
     // through the ground when a clip has a different bind-pose ankle angle.
-    if(activePlayerAvatar&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+    if(activePlayerAvatar&&!activePlayerAvatar.userData.staticSourceAvatar&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       const soles=activePlayerAvatar.userData.artySoleMeshes||[];
       const currentSoleOffset=Number(activePlayerAvatar.userData.artySoleOffset)||0;
       let nextSoleOffset=0;
@@ -5403,12 +5403,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // it cannot accumulate into a floating/sinking offset over successive frames.
     if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
       activePlayerAvatar.updateMatrixWorld(true);
-      const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
+      // Exclude the transparent contact-shadow plane: it is a ground decal,
+      // not part of the character's feet, and must never drive root alignment.
+      const avatarWorldBounds=new THREE.Box3();
+      activePlayerAvatar.traverse(node=>{
+        if(node.isMesh&&node.visible&&!node.userData?.contactShadow&&node.geometry?.attributes?.position){
+          node.geometry.computeBoundingBox?.();
+          if(node.geometry.boundingBox)avatarWorldBounds.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+        }
+      });
       if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
-        const targetSoleHeight=player.position.y+0.008;
-        // Measure the actual lowest rendered vertex in world space and correct
-        // the current frame's error. Unlike an assumed GLB origin, this remains
-        // valid for imported scene roots, fitted pivots and terrain height changes.
+        const targetSoleHeight=player.position.y+0.006;
+        // Measure only the actual rendered character mesh, then apply the world-
+        // space error to the fitted root. This avoids the shadow card masking the
+        // shoe line and keeps the exact original GLB grounded on terrain heights.
         const soleError=targetSoleHeight-avatarWorldBounds.min.y;
         if(Number.isFinite(soleError)){
           if(!activePlayerAvatar.userData.artyGroundInitialized){
