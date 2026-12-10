@@ -135,11 +135,22 @@ remapTextureInfo(material.pbrMetallicRoughness?.baseColorTexture);remapTextureIn
 material.name='Arty V4 original base-color material';
 g.materials.push(material);
 const mesh={name:'ArtyBentley_V4_OriginalMesh',primitives:[{attributes:{POSITION:posAccessor,TEXCOORD_0:uvAccessor,NORMAL:normalAccessor,JOINTS_0:jointAccessor,WEIGHTS_0:weightAccessor},indices:indexAccessor,material:materialOffset,mode:prim.mode??4}]};
+// Strip all visible geometry from the old polygon mannequin while preserving its
+// skeleton nodes, transforms, inverse bind matrices and animation targets.
+const removedLegacyMeshNodes=[];
+g.nodes.forEach((node,index)=>{
+  if(node.mesh!==undefined){
+    removedLegacyMeshNodes.push(index);
+    delete node.mesh;
+    delete node.skin;
+  }
+});
+g.meshes=[];
 g.meshes.push(mesh);
 const meshNodeIndex=g.nodes.length;
 g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
 const scene=g.scenes?.[g.scene||0];if(!scene)throw new Error('Rig GLB has no active scene');
-scene.nodes=(scene.nodes||[]).filter(i=>i!==24);scene.nodes.push(meshNodeIndex);
+scene.nodes=(scene.nodes||[]).filter(i=>i!==meshNodeIndex);scene.nodes.push(meshNodeIndex);
 g.buffers[0].byteLength=bin.length;
 g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,animationClips:g.animations.map(a=>a.name)}};
 writeGlb(outPath,g,bin);
