@@ -2820,7 +2820,22 @@ function Game() {
       console.info('[ArtyWorld] Arty Bentley rig/material diagnostics',window.__artyHeroDiagnostics);
       console.info('[ArtyWorld] hero geometry audit',geometryAuditSummary);
       model.name='ArtyBentleyRiggedHero';
-      model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
+      const heroTextureAnisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?4:16);
+      model.traverse(node=>{
+        if(!node.isMesh)return;
+        node.castShadow=!mobileQuality;
+        node.receiveShadow=true;
+        const materials=Array.isArray(node.material)?node.material:[node.material];
+        materials.filter(Boolean).forEach(material=>{
+          ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap'].forEach(slot=>{
+            const texture=material[slot];
+            if(texture?.isTexture&&texture.anisotropy<heroTextureAnisotropy){
+              texture.anisotropy=heroTextureAnisotropy;
+              texture.needsUpdate=true;
+            }
+          });
+        });
+      });
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
       player.children.forEach(child=>{child.visible=false;});heroModel=model;heroBaseRotation={x:model.rotation.x,z:model.rotation.z};player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
