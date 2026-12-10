@@ -2096,6 +2096,7 @@ function Game() {
       return result;
     };
     const assetLodMeshes=[];
+    const distanceLoadQueue=[];
     const builderModelTemplates=Object.create(null);
     const optimizedTextures=new WeakSet();
     const mobileTextureLimit=lowEndDevice?768:mobileQuality?1024:2048;
@@ -3255,7 +3256,11 @@ function Game() {
     // Small props use the same texture budget, frustum culling and distance LOD policy as vehicles.
     const loadPolyHavenProp=(slug,{height=1.2,placements=[]}={})=>{
       const url=modelAsset('assets/models/polyhaven/'+slug+'/model.gltf');
-      loadTrackedModel(url,gltf=>{
+      const queueItem={url,placements,radius:mobileQuality?190:480,requested:false,requestLoad:null};
+      queueItem.requestLoad=()=>{
+        if(queueItem.requested)return;
+        queueItem.requested=true;
+        loadTrackedModel(url,gltf=>{
         const template=prepareModel(gltf.scene,{height});
         let instances=0;
         placements.forEach(({x,z,rotation=0,scale=1})=>{
@@ -3268,10 +3273,12 @@ function Game() {
         });
         window.__artyPolyHavenPropsStatus ||= {};
         window.__artyPolyHavenPropsStatus[slug]={loaded:true,instances,license:'CC0-1.0'};
-      },error=>{
-        window.__artyPolyHavenPropsStatus ||= {};
-        window.__artyPolyHavenPropsStatus[slug]={loaded:false,error:String(error?.message||error)};
-      });
+        },error=>{
+          window.__artyPolyHavenPropsStatus ||= {};
+          window.__artyPolyHavenPropsStatus[slug]={loaded:false,error:String(error?.message||error)};
+        });
+      };
+      distanceLoadQueue.push(queueItem);
     };
     // Weathered street bins and planters dress sidewalks without narrowing vehicle lanes.
     loadPolyHavenProp('metal_trash_can',{height:1.05,placements:[
@@ -3787,6 +3794,15 @@ function Game() {
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
+      // Stream small CC0 city props only when their district is approaching the player.
+      if(frame%30===0&&distanceLoadQueue.length){
+        const px=player.position.x,pz=player.position.z;
+        distanceLoadQueue.forEach(item=>{
+          if(item.requested)return;
+          const rangeSq=item.radius*item.radius;
+          if(item.placements.some(point=>{const dx=point.x-px,dz=point.z-pz;return dx*dx+dz*dz<=rangeSq;}))item.requestLoad();
+        });
+      }
       for(let i=thrownObjects.length-1;i>=0;i--){
         const item=thrownObjects[i];item.life-=dt;item.velocity.y-=18*dt;
         item.object.position.addScaledVector(item.velocity,dt);
@@ -4128,7 +4144,7 @@ function Game() {
         p.legs.forEach((leg,i)=>{const gait=walking?Math.sin(p.phase*(panicking?5.8:p.activity==='shop'?2.2:3)+i*Math.PI)*(panicking?.62:p.activity==='shop'?.22:.32):0;leg.rotation.x=p.activity==='sit'?(i===0?-.82:-.68):gait;});
         p.arms.forEach((arm,i)=>{
           const swing=walking?-Math.sin(p.phase*(panicking?5.8:p.activity==='shop'?2.2:3)+i*Math.PI)*(panicking?.56:p.activity==='shop'?.14:.24):Math.sin(now*.0012+i)*.015;
-          arm.rotation.x=p.activity==='phone'?(i===0?-.18:-1.12):p.activity==='sit'?(i===0?-.12:-.08):p.activity==='shop'?(i===0?-.38:-.08):swing;
+          arm.rotation.x=p.activity==='phone'?(i===1?-1.12:-.18):p.activity==='sit'?(i===0?-.12:-.08):p.activity==='shop'?(i===0?-.38:-.08):swing;
           arm.rotation.z=panicking?(i===0?-.28:.28):p.activity==='phone'?(i===0?-.16:.12):p.activity==='shop'?(i===0?-.22:.04):0;
         });
         if(p.torso){p.torso.rotation.x=THREE.MathUtils.damp(p.torso.rotation.x,p.activity==='sit'?.18:p.activity==='phone'?.08:walking?Math.sin(p.phase*3)*.035:0,5,dt);}
