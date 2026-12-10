@@ -236,6 +236,20 @@ export function createFreshWorld(host) {
     asphaltCtx.strokeStyle='rgba(13,18,20,0.12)';asphaltCtx.lineWidth=2+Math.random()*2;
     asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(x+(Math.random()-.5)*150,y+8+Math.random()*8);asphaltCtx.stroke();
   }
+  // Fine branching cracks and repaired seams add close-up road wear without a heavy external texture download.
+  for(let i=0;i<(mobile?7:24);i++){
+    let x=Math.random()*1024,y=Math.random()*1024,angle=(Math.random()-.5)*Math.PI*.9;
+    asphaltCtx.strokeStyle='rgba(10,14,16,0.48)';asphaltCtx.lineWidth=.7+Math.random()*1.2;asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);
+    const segments=4+Math.floor(Math.random()*8);
+    for(let s=0;s<segments;s++){angle+=(Math.random()-.5)*.72;x+=Math.cos(angle)*(9+Math.random()*20);y+=Math.sin(angle)*(7+Math.random()*16);asphaltCtx.lineTo(x,y);}
+    asphaltCtx.stroke();
+    if(i%2===0){asphaltCtx.strokeStyle='rgba(135,139,137,0.16)';asphaltCtx.lineWidth=.65;asphaltCtx.beginPath();asphaltCtx.moveTo(x-5,y-4);asphaltCtx.lineTo(x+3,y+2);asphaltCtx.stroke();}
+  }
+  for(let i=0;i<(mobile?4:13);i++){
+    const x=Math.random()*1024,y=Math.random()*1024,w=12+Math.random()*34,h=5+Math.random()*13;
+    asphaltCtx.fillStyle='rgba(22,27,29,0.22)';asphaltCtx.beginPath();asphaltCtx.ellipse(x,y,w,h,Math.random()*.3,0,Math.PI*2);asphaltCtx.fill();
+    asphaltCtx.strokeStyle='rgba(125,130,128,0.16)';asphaltCtx.lineWidth=1;asphaltCtx.stroke();
+  }
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
@@ -261,6 +275,13 @@ export function createFreshWorld(host) {
   concreteCtx.strokeStyle='rgba(53,57,56,0.24)';concreteCtx.lineWidth=2;
   for(let x=0;x<=512;x+=128){concreteCtx.beginPath();concreteCtx.moveTo(x,0);concreteCtx.lineTo(x,512);concreteCtx.stroke();}
   for(let y=0;y<=512;y+=128){concreteCtx.beginPath();concreteCtx.moveTo(0,y);concreteCtx.lineTo(512,y);concreteCtx.stroke();}
+  // Hairline fractures between sidewalk slabs; sparse on mobile to keep canvas generation inexpensive.
+  for(let i=0;i<(mobile?5:18);i++){
+    let x=Math.random()*512,y=Math.random()*512,angle=Math.random()*Math.PI*2;
+    concreteCtx.strokeStyle='rgba(48,50,48,0.34)';concreteCtx.lineWidth=.6+Math.random()*.8;concreteCtx.beginPath();concreteCtx.moveTo(x,y);
+    for(let s=0;s<3+Math.floor(Math.random()*5);s++){angle+=(Math.random()-.5)*.85;x+=Math.cos(angle)*(5+Math.random()*12);y+=Math.sin(angle)*(4+Math.random()*10);concreteCtx.lineTo(x,y);}
+    concreteCtx.stroke();
+  }
   const concreteTexture=new THREE.CanvasTexture(concreteCanvas);
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
