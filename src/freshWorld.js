@@ -4569,9 +4569,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const avatar=fitModel(source,1.75);
     // Normalize the supplied Arty GLB to a realistic 1.75 m human height while
     // retaining its original proportions and mesh/material structure.
-    // Keep only a small proportional sole clearance above the measured ground.
-    avatar.position.y+=0.065;
-    avatar.userData.artyGroundClearance=0.065;
+    // Do not add an arbitrary import-time lift. fitModel already places the
+    // measured bottom-centre of the supplied GLB at local Y=0; the live ground
+    // solver below performs the final alignment against the actual terrain.
+    avatar.position.y=0;
+    avatar.userData.artyGroundClearance=0;
     avatar.updateMatrixWorld(true);
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
@@ -5335,10 +5337,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.updateMatrixWorld(true);
       const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
       if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
+        // Assign the absolute local root offset rather than accumulating a
+        // per-frame delta. This prevents drift when the player group changes
+        // height on ramps, sidewalks, stairs, or after physics correction.
         const targetSoleHeight=player.position.y+0.003;
-        const groundCorrection=targetSoleHeight-avatarWorldBounds.min.y;
+        const groundCorrection=targetSoleHeight-(avatarWorldBounds.min.y-player.position.y);
         if(Number.isFinite(groundCorrection)){
-          activePlayerAvatar.position.y+=groundCorrection;
+          activePlayerAvatar.position.y=groundCorrection;
+          activePlayerAvatar.userData.artyGroundCorrection=groundCorrection;
           activePlayerAvatar.updateMatrixWorld(true);
         }
       }
