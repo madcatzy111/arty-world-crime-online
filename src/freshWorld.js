@@ -5330,6 +5330,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
+    // The supplied Arty GLB is static, so add restrained whole-body acting from
+    // the existing movement state (breathing, directional lean and run anticipation).
+    // Apply these transforms before sole alignment so they cannot lift the feet.
+    if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
+      const bodyMotion=THREE.MathUtils.smoothstep(speed,.18,4.8);
+      const breath=1+Math.sin(worldElapsed*2.15)*.0018;
+      const idleSway=Math.sin(worldElapsed*1.15)*.006*(1-bodyMotion);
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,-movementLean*.48+idleSway,7.5,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,bodyMotion?-.032:Math.sin(worldElapsed*1.7)*.004,6.5,dt);
+      if(activePlayerAvatar.userData.artyBaseScaleY)activePlayerAvatar.scale.y=activePlayerAvatar.userData.artyBaseScaleY*breath;
+    }
     // The supplied Arty GLB is a static mesh without sole/bone metadata. Align its
     // measured world-space lowest point to the active ground plane every frame; this
     // avoids relying on an assumed GLB origin or a missing skeleton/sole list.
@@ -5340,7 +5351,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         // Assign the absolute local root offset rather than accumulating a
         // per-frame delta. This prevents drift when the player group changes
         // height on ramps, sidewalks, stairs, or after physics correction.
-        const targetSoleHeight=player.position.y+0.003;
+        const targetSoleHeight=playerGroundY+Math.max(0,jumpHeight)+0.003;
         const groundCorrection=targetSoleHeight-(avatarWorldBounds.min.y-activePlayerAvatar.position.y);
         if(Number.isFinite(groundCorrection)){
           activePlayerAvatar.position.y=groundCorrection;
