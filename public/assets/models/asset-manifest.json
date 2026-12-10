@@ -139,7 +139,7 @@
     "embeddedTextures": true,
     "preferPbr": true,
     "noCommercialGameRips": true,
-    "heroCharacter": "Use the bundled rigged Arty Bentley GLB at characters/ArtyBentley_Hero_Complete_Animations.glb as the playable hero. The similarly named root-level GLB is a static mesh without a skin or animation and must not be used as the runtime player."
+    "heroCharacter": "Use the generated Arty V4 skinned GLB at characters/ArtyBentley_V4_Rigged.glb as the playable hero. It combines the uploaded original mesh with the 24-joint Arty rig and seven preserved native clips. The source mesh and source rig files remain unchanged."
   },
   "realisticCitySet": {
     "runtimeFolder": "/assets/models/mint/",
