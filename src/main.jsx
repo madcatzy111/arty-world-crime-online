@@ -2202,7 +2202,7 @@ function Game() {
       return task;
     };
     const requestHeroLocomotionAction=action=>{
-      if(!heroModel||playerAnimation.actions[action]||!heroRetargetClipNames[action]||heroLocomotionRequested.has(action))return;
+      if(!heroModel||playerAnimation.actions[action]||!(heroRetargetClipNames[action]||heroUalClipNames[action])||heroLocomotionRequested.has(action))return;
       heroLocomotionRequested.add(action);
       ensureRetargetedHeroAction(action).catch(error=>{
         window.__artyHeroRetargetErrors??={};
@@ -2373,12 +2373,17 @@ function Game() {
     let punchComboIndex=0;
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
-      if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
+      if(d.down===false){
+        if(action==='aim')window.__artyHeroAiming=false;
+        if(action==='crouch')window.__artyHeroCrouching=false;
+        return;
+      }
       if(action==='aim')window.__artyHeroAiming=true;
+      if(action==='crouch')window.__artyHeroCrouching=true;
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
+      const map={fire:'fire',reload:'reload',clearjam:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',throw:'throw',grenadethrow:'grenadeThrow',knifeattack:'knifeAttack',batattack:'batAttack',robbery:'interact',carjack:'interact',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',dive:'dive',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       const requested=punchAction||map[action];
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
       if(['punch','punchleft','punchright','punchhookright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
@@ -3498,7 +3503,8 @@ function Game() {
       object.scale.setScalar(weapon==='folding_chair'||weapon==='chair'?.72:1);
       object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;object.rotation.y=player.rotation.y;scene.add(object);
       thrownObjects.push({object,weapon,velocity:forward.multiplyScalar(weapon==='folding_chair'||weapon==='chair'?12:15).add(new THREE.Vector3(0,weapon==='folding_chair'||weapon==='chair'?7:8,0)),life:3.2});
-      playHeroAction?.('interact',true);
+      // Throwing a world prop uses a throw action, not the generic interaction pose.
+      playHeroAction?.('throw',true);
     };
     window.addEventListener('game-player-throw',onThrowObject);
     const clock=new THREE.Clock();
@@ -3633,14 +3639,15 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
       const side=drivingRef.current?((keys.right?1:0)-(keys.left?1:0)):((keys.right?1:0)-(keys.left?1:0)+touch.current.x);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
+      const crouched=!drivingRef.current&&!!window.__artyHeroCrouching;
+      const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(crouched?(moving?'walkCrouched':'crouch'):(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk'))));
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
       // Ground movement or entering a vehicle can interrupt ordinary one-shot
       // actions, but never cut off a jump/landing pose while airborne or landing.
       const interruptAction=playerAnimation.oneShot&&(moving||drivingRef.current)&&!/(jump|land|draw|aim|fire|reload|holster|melee|punch|kick|hit|hurt)/i.test(activeClipName);
-      if(!playerAnimation.actions[locomotionAction]&&heroRetargetClipNames[locomotionAction])requestHeroLocomotionAction(locomotionAction);
+      if(!playerAnimation.actions[locomotionAction]&&(heroRetargetClipNames[locomotionAction]||heroUalClipNames[locomotionAction]))requestHeroLocomotionAction(locomotionAction);
       switchPlayerAnimation(locomotionAction,{force:interruptAction});
-      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
+      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(crouched?2.35:(keys.sprint||speedRef.current?8:4.2))*dt*survivalFactor*staminaFactor;
       let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed;
       // The avatar turns into the movement direction with a short GTA-style body turn,
