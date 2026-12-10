@@ -2501,18 +2501,21 @@ export function createFreshWorld(host) {
     targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     // Never apply a merely name-similar animation skeleton to the hero. Different
     // pelvis/hip and leg-parent layouts are the common cause of twisted knees/feet.
-    const comparableCount=Math.min(sourceBones.size,targetBones.size);
+    const comparableCount=Math.max(sourceBones.size,targetBones.size);
+    const chainOf=node=>{
+      const chain=[];let parent=node?.parent;
+      while(parent?.isBone){chain.push(normalizeBoneName(parent.name));parent=parent.parent;}
+      return chain.reverse().join('/');
+    };
     let matchedBones=0,parentMatches=0;
     for(const [key,sourceBone] of sourceBones){
       const targetBone=targetBones.get(key);if(!targetBone)continue;
       matchedBones++;
-      const sourceParent=sourceBone.parent?.isBone?normalizeBoneName(sourceBone.parent.name):'';
-      const targetParent=targetBone.parent?.isBone?normalizeBoneName(targetBone.parent.name):'';
-      if(sourceParent===targetParent)parentMatches++;
+      if(chainOf(sourceBone)===chainOf(targetBone))parentMatches++;
     }
     const boneCoverage=comparableCount?matchedBones/comparableCount:0;
     const hierarchyCoverage=matchedBones?parentMatches/matchedBones:0;
-    if(matchedBones<20||boneCoverage<0.72||hierarchyCoverage<0.72){
+    if(matchedBones<24||boneCoverage<0.82||hierarchyCoverage<0.86){
       console.warn('[ArtyWorld] Rejected incompatible animation rig:',actionName,{matchedBones,sourceBones:sourceBones.size,targetBones:targetBones.size,boneCoverage,hierarchyCoverage});
       return null;
     }
@@ -2524,8 +2527,11 @@ export function createFreshWorld(host) {
       const bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
       const boneKey=normalizeBoneName(sourceBone);
+      // Root/armature transforms are owned by the game controller. Applying
+      // animation root rotations here can tilt the entire character or twist its stance.
+      if(/^(root|armature|skeleton|scene)$/.test(boneKey))continue;
       const sourceNode=sourceBones.get(boneKey),targetNode=targetBones.get(boneKey);
-      if(!boneKey||!sourceNode||!targetNode)continue;
+      if(!boneKey||!sourceNode||!targetNode||chainOf(sourceNode)!==chainOf(targetNode))continue;
       // The game controller owns root motion and the target rig owns its own limb lengths.
       // Only rotations are transferred; no source position or scale keys can stretch the legs,
       // displace ankles, or make the pelvis drift away from the target skeleton.
@@ -2749,21 +2755,25 @@ export function createFreshWorld(host) {
       // animation pack is absent. Arty Bentley's GLB ships its own named clips.
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
-      const bindNative=(key,pattern)=>{
-        if(actions[key])return actions[key];
+      const bindNative=(key,pattern,{prefer=false,exclude=/pistol|rifle|weapon|aim|crouch|sit|drive|motorcycle|dance|attack|shoot|reload/i}={})=>{
+        // Same-file clips share the hero's exact bind pose and bone hierarchy.
+        // Prefer them for core locomotion instead of retargeting another skeleton.
         const clip=nativeAction(pattern);
-        if(!clip)return null;
+        if(!clip||(!prefer&&actions[key])||clip.duration<0.22||clip.tracks.length<8)return null;
+        if(exclude.test(clip.name||''))return null;
+        const quaternionTracks=clip.tracks.filter(track=>/\.quaternion$/.test(track.name)).length;
+        if(quaternionTracks<6)return null;
         actions[key]=mixer.clipAction(clip);
-        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration,source:'hero-native'});
         return actions[key];
       };
-      bindNative('idle',/arty[_ -]?idle|idle/i);
-      bindNative('walk',/arty[_ -]?walk|walk/i);
-      bindNative('run',/arty[_ -]?run|run/i);
-      bindNative('jump',/arty[_ -]?jump|jump/i);
-      bindNative('crouch',/arty[_ -]?crouch|crouch/i);
-      bindNative('aim',/arty[_ -]?aim|aim/i);
-      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      bindNative('idle',/idle/i,{prefer:true,exclude:/pistol|rifle|weapon|aim|crouch|sit|drive|motorcycle|dance|attack|shoot|reload/i});
+      bindNative('walk',/walk/i,{prefer:true,exclude:/back|strafe|crouch|armed|weapon|aim|walk.?in.?place.?back/i});
+      bindNative('run',/run|jog/i,{prefer:true,exclude:/weapon|aim|crouch|run.?back/i});
+      bindNative('jump',/jump/i,{prefer:true,exclude:/weapon|aim|crouch|attack/i});
+      bindNative('crouch',/crouch/i,{exclude:/walk|turn|weapon|aim/i});
+      bindNative('aim',/aim/i,{exclude:/walk|run|crouch/i});
+      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i,{exclude:/walk|run|crouch/i});
       // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
       // The movement controller owns translation, so these fallbacks keep animation state
       // coherent when a particular CC0 pack does not contain a dedicated variant.
