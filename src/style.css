@@ -2959,3 +2959,160 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
   .city-map-overview-side{display:grid;grid-template-columns:1fr 1fr}
   .city-map-overview-side .info-card{grid-column:1/-1}
 }
+
+
+/* Arty pause interface: original GTA-inspired layout, without copied GTA artwork or branding. */
+.gta-pause-fullscreen{
+  border:1px solid #8d9691!important;
+  border-radius:3px!important;
+  background:linear-gradient(180deg,#171a19f7,#202522f5 54%,#151918f7)!important;
+  box-shadow:0 28px 100px #000e,0 0 0 1px #0009!important;
+  color:#f3f2e9!important;
+}
+.gta-pause-fullscreen>header{
+  min-height:68px!important;padding:14px 22px!important;
+  background:linear-gradient(90deg,#343b37,#252b28 62%,#1b201e)!important;
+  border-bottom:1px solid #8d969155!important;
+}
+.gta-pause-fullscreen>header small{color:#b9c5ba!important;letter-spacing:2.2px!important}
+.gta-pause-fullscreen>header h2{color:#f5f4e9!important;font-size:clamp(18px,2vw,27px)!important;letter-spacing:1.8px!important}
+.gta-pause-fullscreen>header>button{border-radius:2px!important;background:#111715!important;border:1px solid #89958d!important}
+.gta-pause-fullscreen>.pause-profile-strip{
+  background:#101513!important;border-bottom:1px solid #ffffff20!important;
+  color:#f3f2e9!important;padding:10px 20px!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs{
+  display:flex!important;flex:0 0 auto!important;gap:0!important;
+  overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;
+  scrollbar-width:thin;scrollbar-color:#a7b2a9 #151a17;
+  background:#0d1210!important;border-bottom:2px solid #9ca89d!important;
+  overscroll-behavior-x:contain!important;touch-action:pan-x pan-y!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs button{
+  flex:0 0 auto!important;min-width:112px!important;min-height:48px!important;
+  padding:0 17px!important;border-right:1px solid #ffffff1b!important;
+  color:#c4cbc4!important;font-size:11px!important;letter-spacing:1.5px!important;
+  background:transparent!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs button.active{
+  color:#101612!important;background:#c8d2c8!important;
+  box-shadow:inset 0 -3px #718a70!important;
+}
+.gta-pause-fullscreen>.panel-content,
+.gta-pause-fullscreen>.map-panel-content,
+.gta-pause-fullscreen>.panel-grid{
+  flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;touch-action:pan-y!important;
+  scrollbar-width:thin;scrollbar-color:#849087 #151a17;
+  padding:16px 20px 24px!important;
+}
+.gta-pause-fullscreen .panel-content{color:#edf0e9!important}
+.gta-pause-fullscreen .info-card,
+.gta-pause-fullscreen .active-task{
+  border-radius:2px!important;border:1px solid #77827a55!important;
+  background:#ffffff0a!important;
+}
+.gta-pause-fullscreen .panel-grid>button{
+  border-radius:2px!important;background:#252d29!important;
+  border:1px solid #7f8d83!important;
+}
+.gta-pause-fullscreen button:focus-visible{
+  outline:2px solid #d7e3d7!important;outline-offset:2px!important;
+}
+@media(max-width:760px){
+  .gta-pause-fullscreen{width:98vw!important;height:96dvh!important;max-height:96dvh!important}
+  .gta-pause-fullscreen .pause-menu-tabs button{min-width:100px!important;min-height:46px!important;padding:0 13px!important}
+  .gta-pause-fullscreen>.panel-content,
+  .gta-pause-fullscreen>.map-panel-content,
+  .gta-pause-fullscreen>.panel-grid{padding:12px 12px 22px!important}
+}
+
+
+/* Ensure every pause-menu page has its own scrollable content region, even when
+   a page uses a custom grid or map wrapper rather than the standard panel-content class. */
+.gta-pause-fullscreen{
+  display:flex!important;flex-direction:column!important;min-height:0!important;
+}
+.gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs){
+  flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;touch-action:pan-y!important;
+  scrollbar-width:thin;scrollbar-color:#849087 #151a17;
+}
+.gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs) *{
+  overscroll-behavior:contain;
+}
+
+ 
+/* Readable GTA-inspired gameplay HUD: slightly larger minimap and vital bars. */
+.minimap.minimap-gta{
+  width:clamp(154px,20vw,190px)!important;
+  height:clamp(98px,15vh,126px)!important;
+}
+.gta-player-bars{
+  width:clamp(150px,20vw,188px)!important;
+  gap:6px!important;
+}
+.gta-player-bar{
+  grid-template-columns:14px 46px minmax(72px,1fr)!important;
+  gap:7px!important;
+}
+.gta-player-bar>b{font-size:13px!important}
+.gta-player-bar>span{display:block!important;font-size:8px!important;letter-spacing:.7px!important}
+.gta-player-bar>i{height:7px!important;border-radius:6px!important}
+@media(max-width:900px){
+  .minimap.minimap-gta{
+    width:clamp(148px,27vw,180px)!important;
+    height:clamp(92px,15vh,112px)!important;
+  }
+  .gta-player-bars{
+    width:clamp(138px,26vw,168px)!important;
+    bottom:calc(max(10px,env(safe-area-inset-bottom)) + clamp(96px,14vh,112px))!important;
+  }
+  .gta-player-bar{grid-template-columns:13px 40px minmax(66px,1fr)!important;gap:6px!important}
+  .gta-player-bar>b{font-size:12px!important}
+  .gta-player-bar>span{font-size:7px!important}
+  .gta-player-bar>i{height:6px!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .minimap.minimap-gta{width:138px!important;height:88px!important}
+  .gta-player-bars{bottom:calc(max(6px,env(safe-area-inset-bottom)) + 88px)!important}
+}
+
+
+/* 2026-12 driving touch polish: suppress Android long-press selection/copy UI on controls. */
+.game-shell,.game-view,.game-view canvas,.mobile-controls,.mobile-controls *,
+.direction-pad,.direction-pad *,.action-zone,.action-zone *,.quick-menu,.quick-menu *{
+  -webkit-touch-callout:none!important;
+  -webkit-user-select:none!important;
+  user-select:none!important;
+}
+.game-shell input,.game-shell textarea,[contenteditable="true"]{
+  -webkit-user-select:text!important;user-select:text!important;
+}
+.game-view{-webkit-touch-callout:none!important}
+.mobile-controls button,.direction-pad button,.action-zone button{
+  touch-action:none!important;
+}
+
+/* Keep every pause/admin page anchored to the true viewport centre on phones and desktop. */
+.gta-pause-fullscreen{
+  position:fixed!important;
+  left:50%!important;top:50%!important;
+  right:auto!important;bottom:auto!important;
+  transform:translate(-50%,-50%)!important;
+  width:min(96vw,1180px)!important;
+  height:min(92dvh,900px)!important;
+  max-width:96vw!important;max-height:92dvh!important;
+  margin:0!important;
+}
+.gta-pause-fullscreen>header,
+.gta-pause-fullscreen>.pause-profile-strip,
+.gta-pause-fullscreen>.pause-menu-tabs{flex-shrink:0!important}
+@media(max-width:760px){
+  .gta-pause-fullscreen{
+    width:96vw!important;height:92dvh!important;
+    max-width:96vw!important;max-height:92dvh!important;
+  }
+}

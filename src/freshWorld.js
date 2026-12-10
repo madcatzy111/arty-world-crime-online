@@ -137,6 +137,17 @@ export function createFreshWorld(host) {
   const sunGlowTexture=new THREE.CanvasTexture(sunGlowCanvas);sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0xffe0b2,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
   sunGlow.scale.set(210,210,1);sunGlow.renderOrder=2;scene.add(sunGlow);
+  // Lightweight moon and stars fade in after sunset without costly bloom or volumetric passes.
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(13,24,16),new THREE.MeshBasicMaterial({color:0xdce8ff,transparent:true,opacity:0,fog:false,depthWrite:false}));
+  moon.name='ArtyWorld Moon';moon.userData.dynamic=true;scene.add(moon);
+  const moonGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0x9bb8e8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  moonGlow.scale.set(145,145,1);moonGlow.userData.dynamic=true;scene.add(moonGlow);
+  const starCount=mobile?120:420,starPositions=new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){const angle=Math.random()*Math.PI*2,elevation=.18+Math.random()*.82,radius=980,horizontal=Math.sqrt(1-elevation*elevation);starPositions[i*3]=Math.cos(angle)*horizontal*radius;starPositions[i*3+1]=elevation*radius;starPositions[i*3+2]=Math.sin(angle)*horizontal*radius;}
+  const starGeometry=new THREE.BufferGeometry();starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
+  const starMaterial=new THREE.PointsMaterial({color:0xeaf2ff,size:mobile?1.2:1.55,transparent:true,opacity:0,depthWrite:false,depthTest:false,sizeAttenuation:false});
+  const starField=new THREE.Points(starGeometry,starMaterial);starField.name='ArtyWorld Night Stars';starField.renderOrder=3;starField.frustumCulled=false;starField.userData.dynamic=true;scene.add(starField);
+  const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight,moonLight.target);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
@@ -280,6 +291,29 @@ export function createFreshWorld(host) {
     const x=Math.random()*1024,y=Math.random()*1024;
     asphaltCtx.strokeStyle='rgba(13,18,20,0.12)';asphaltCtx.lineWidth=2+Math.random()*2;
     asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(x+(Math.random()-.5)*150,y+8+Math.random()*8);asphaltCtx.stroke();
+  }
+
+  // Fine branching asphalt fissures and worn aggregate expose a more natural road surface.
+  // These are baked into the tile so they add no extra draw calls at runtime.
+  for(let i=0;i<(mobile?34:110);i++){
+    let x=Math.random()*1024,y=Math.random()*1024;
+    const branches=3+Math.floor(Math.random()*6);
+    for(let j=0;j<branches;j++){
+      const nx=x+(Math.random()-.5)*28,ny=y+5+Math.random()*24;
+      asphaltCtx.strokeStyle='rgba(12,15,16,'+(0.12+Math.random()*.18)+')';
+      asphaltCtx.lineWidth=.45+Math.random()*.8;
+      asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(nx,ny);asphaltCtx.stroke();
+      asphaltCtx.strokeStyle='rgba(151,151,139,0.10)';asphaltCtx.lineWidth=.45;
+      asphaltCtx.beginPath();asphaltCtx.moveTo(x+1,y+1);asphaltCtx.lineTo(nx+1,ny+1);asphaltCtx.stroke();
+      x=nx;y=ny;
+    }
+  }
+  // Subtle aggregate speckle and patched repairs, not uniform bright noise.
+  for(let i=0;i<(mobile?420:1500);i++){
+    const x=Math.random()*1024,y=Math.random()*1024;
+    const radius=.7+Math.random()*2.8;
+    asphaltCtx.fillStyle='rgba('+(105+Math.floor(Math.random()*65))+','+(108+Math.floor(Math.random()*62))+','+(104+Math.floor(Math.random()*58))+','+(0.035+Math.random()*.07)+')';
+    asphaltCtx.beginPath();asphaltCtx.arc(x,y,radius,0,Math.PI*2);asphaltCtx.fill();
   }
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
@@ -1019,6 +1053,7 @@ export function createFreshWorld(host) {
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
       rapierController.setMaxSlopeClimbAngle(Math.PI/4);
+      rapierController.enableAutostep(.24,.16,true);
       rapierController.setMinSlopeSlideAngle(Math.PI/4);
       rapierController.setApplyImpulsesToDynamicBodies(true);
       rapierLastPosition={x:player.position.x,z:player.position.z};
@@ -1071,6 +1106,44 @@ export function createFreshWorld(host) {
       }
       collided=true;
     }
+    // Dynamic vehicle bodies must block the on-foot character too. These bounds are
+    // tested live (rather than cached as fixed Rapier colliders) because traffic and
+    // spawned vehicles can move; this prevents walking through parked cars and bikes.
+    if(object===player){
+      const overlapsVehicle=(vehicle,fallbackRadius=1.55)=>{
+        if(!vehicle||vehicle===activeVehicle||!vehicle.visible)return false;
+        const yaw=vehicle.rotation.y||0,cos=Math.cos(yaw),sin=Math.sin(yaw);
+        const center=vehicle.userData?.collisionCenter||{x:0,z:0};
+        const worldCenterX=vehicle.position.x+center.x*cos+center.z*sin;
+        const worldCenterZ=vehicle.position.z-center.x*sin+center.z*cos;
+        const dx=x-worldCenterX,dz=z-worldCenterZ;
+        // Use a vehicle-oriented rectangle rather than a circular proxy. The small
+        // player radius expands each face, so doors and bumpers remain solid while
+        // the character can approach the side of a long car more naturally.
+        const localX=dx*cos-dz*sin,localZ=dx*sin+dz*cos;
+        const halfX=Number(vehicle.userData?.collisionHalfX)||.95;
+        const halfZ=Number(vehicle.userData?.collisionHalfZ)||fallbackRadius;
+        const limitX=halfX+radius,limitZ=halfZ+radius;
+        if(Math.abs(localX)>=limitX||Math.abs(localZ)>=limitZ)return false;
+        const prevDx=previousX-worldCenterX,prevDz=previousZ-worldCenterZ;
+        const prevX=prevDx*cos-prevDz*sin,prevZ=prevDx*sin+prevDz*cos;
+        const wasOutside=Math.abs(prevX)>=limitX||Math.abs(prevZ)>=limitZ;
+        if(wasOutside){x=previousX;z=previousZ;}
+        else{
+          const pushX=limitX-Math.abs(localX),pushZ=limitZ-Math.abs(localZ);
+          let outX=localX,outZ=localZ;
+          if(pushX<pushZ)outX=(localX<0?-1:1)*limitX;
+          else outZ=(localZ<0?-1:1)*limitZ;
+          x=worldCenterX+outX*cos-outZ*sin;
+          z=worldCenterZ+outX*sin+outZ*cos;
+        }
+        return true;
+      };
+      for(const vehicle of driveableVehicles){if(overlapsVehicle(vehicle)) {collided=true;break;}}
+      if(!collided){
+        for(const entry of ambientTraffic){if(overlapsVehicle(entry?.car,1.62)){collided=true;break;}}
+      }
+    }
     object.position.x=x;object.position.z=z;
     return collided;
   }
@@ -1109,7 +1182,7 @@ export function createFreshWorld(host) {
       const y=1.75+f*floorHeight;
       for(let c=0;c<columns;c++){
         const wx=-width/2+(c+0.5)*width/columns;
-        const litWindow=(f*columns+c+index)%5===0;
+        const litWindow=Math.random()<0.24; // Independent room occupancy: most windows stay dark at night.
         if(litWindow){
           addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
         }
@@ -1398,9 +1471,23 @@ export function createFreshWorld(host) {
       }
     }
   }
-  // Collision rails on the outside edge of each neighbourhood sidewalk.
-  // The walking surface remains traversable; only the drop-off into the grass is blocked.
-  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.48;
+  // Give the sidewalk itself a physical top surface so the character can step up onto it
+  // instead of falling through the rendered pavement. The controller autostep handles the curb rise.
+  const sidewalkTopY=sidewalkY+sidewalkThickness/2; // Keep the rendered walking height; deepen only the hidden collider so Rapier accepts it.
+  for(const segment of verticalWalkSegments){
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-0.18,segment.z-segment.length/2),
+      new THREE.Vector3(segment.x+sidewalkWidth/2,sidewalkTopY,segment.z+segment.length/2)
+    ));
+  }
+  for(const segment of horizontalWalkSegments){
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-segment.length/2,sidewalkY-0.18,segment.z-sidewalkWidth/2),
+      new THREE.Vector3(segment.x+segment.length/2,sidewalkTopY,segment.z+sidewalkWidth/2)
+    ));
+  }
+  // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Above the .24 m autostep limit, but below the jump arc.
   for(const segment of verticalWalkSegments){
     const side=Math.sign(segment.x)||1;
     const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
@@ -1924,17 +2011,30 @@ export function createFreshWorld(host) {
     shrubPositions.push([x,-266],[x,772]);
   }
   for(let z=90;z<=690;z+=60){shrubPositions.push([-795,z],[795,z+24]);}
-  const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
-  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.98});
-  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length);
+  // Build each shrub as a compact cluster of overlapping leaf masses instead of one faceted blob.
+  // Instancing keeps the richer silhouette inexpensive on mobile GPUs.
+  const shrubGeometry=new THREE.IcosahedronGeometry(1,2);
+  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.96});
+  const shrubClusterSize=5;
+  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length*shrubClusterSize);
   const shrubDummy=new THREE.Object3D();
-  const shrubPalette=[0x3f7541,0x518848,0x668e4b,0x376b3c,0x779954];
+  const shrubPalette=[0x356b3d,0x477d43,0x568b49,0x638f4b,0x789b55,0x3b7540];
+  const shrubOffsets=[[0,0,0],[.34,.08,.08],[-.32,.05,.16],[.12,.1,-.34],[-.18,.02,.36]];
   shrubPositions.forEach(([x,z],i)=>{
-    shrubDummy.position.set(x,.55,z);shrubDummy.rotation.y=(i%7)*.74;
-    const scale=.72+(i%4)*.1;shrubDummy.scale.set(1.35*scale,.68*scale,1.08*scale);shrubDummy.updateMatrix();
-    shrubMesh.setMatrixAt(i,shrubDummy.matrix);shrubMesh.setColorAt(i,new THREE.Color(shrubPalette[i%shrubPalette.length]));
+    const base=.72+(i%4)*.1;
+    shrubOffsets.forEach(([ox,oy,oz],j)=>{
+      const k=i*shrubClusterSize+j;
+      const spread=j===0?1:.68+(j%3)*.08;
+      shrubDummy.position.set(x+ox*base,.30+oy*base,z+oz*base);
+      shrubDummy.rotation.set((i%3)*.08,(i*1.71+j*1.13)%(Math.PI*2),(j%2)*.06);
+      shrubDummy.scale.set(1.02*base*spread,.66*base*(j===0?1:.9),.92*base*spread);
+      shrubDummy.updateMatrix();
+      shrubMesh.setMatrixAt(k,shrubDummy.matrix);
+      shrubMesh.setColorAt(k,new THREE.Color(shrubPalette[(i+j*2)%shrubPalette.length]));
+    });
   });
-  shrubMesh.instanceMatrix.needsUpdate=true;if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
+  shrubMesh.instanceMatrix.needsUpdate=true;
+  if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
   shrubMesh.castShadow=!mobile;shrubMesh.receiveShadow=true;scene.add(shrubMesh);
   // Add grounded transit shelters and public street furniture after the road/sidewalk network exists.
   addThaiTransitStops(scene,THREE,mobile);
@@ -2136,15 +2236,15 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.7,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.3,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
-    motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
-    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
-    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
-    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
-    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
+    sedan:{file:'mint/sedan.glb',height:5.4,label:'รถเก๋ง'},
+    pickup:{file:'mint/pickup.glb',height:6.1,label:'รถกระบะ'},
+    police:{file:'mint/police-car.glb',height:5.65,label:'รถตำรวจ'},
+    motorcycle:{file:'mint/motorcycle.glb',height:2.6,label:'มอเตอร์ไซค์'},
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:5.4,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:5.5,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:5.4,label:'รถส่งของ'},
+    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.7,label:'รถเก๋งสำรอง'},
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.7,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
@@ -2393,6 +2493,16 @@ export function createFreshWorld(host) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
+      const modelPath=file.toLowerCase();
+      // Keep imported road vehicles at realistic street scale beside a 1.75 m human.
+      // Cars are trimmed slightly; motorcycles receive a stronger reduction to avoid oversized bikes.
+      const isRoadVehicle=modelPath.includes('/vehicles/')||modelPath.includes('mint/sedan')||modelPath.includes('mint/pickup')||modelPath.includes('mint/motorcycle')||modelPath.includes('mint/police-car')||modelPath.includes('mint/auto-rickshaw');
+      if(isRoadVehicle){
+        const vehicleScale=modelPath.includes('motorcycle')?0.82:0.94;
+        model.scale.multiplyScalar(vehicleScale);
+        model.position.multiplyScalar(vehicleScale);
+        model.updateMatrixWorld(true);
+      }
       styleImportedModel(model,file);
       model.position.x=x;
       model.position.z=z;
@@ -2444,6 +2554,26 @@ export function createFreshWorld(host) {
           vehicleMeshBounds.union(bounds);vehicleMeshCount++;
           if(/wheel|tyre|tire/i.test(meshName)){wheelBounds.union(bounds);wheelCount++;}
         });
+        const footprintSize=vehicleMeshBounds.getSize(new THREE.Vector3());
+        // Build a tight footprint in vehicle-local space so rotated cars and bikes
+        // collide with their actual length/width instead of an oversized circle.
+        const inverseRoot=model.matrixWorld.clone().invert(),localVehicleBounds=new THREE.Box3();
+        model.traverse(node=>{
+          if(!node.isMesh||!node.visible||node.userData?.contactShadow)return;
+          const meshName=String(node.name||'');
+          if(/collision|collider|proxy|shadow|ground.?plane|helper|origin|dummy/i.test(meshName))return;
+          if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+          if(!node.geometry.boundingBox)return;
+          const relative=inverseRoot.clone().multiply(node.matrixWorld);
+          localVehicleBounds.union(node.geometry.boundingBox.clone().applyMatrix4(relative));
+        });
+        const localFootprint=localVehicleBounds.isEmpty()?footprintSize:localVehicleBounds.getSize(new THREE.Vector3());
+        const localCenter=localVehicleBounds.isEmpty()?new THREE.Vector3():localVehicleBounds.getCenter(new THREE.Vector3());
+        const rootScaleX=Math.abs(model.scale.x)||1,rootScaleZ=Math.abs(model.scale.z)||1;
+        model.userData.collisionHalfX=THREE.MathUtils.clamp(localFootprint.x*rootScaleX*.5,.38,2.25);
+        model.userData.collisionHalfZ=THREE.MathUtils.clamp(localFootprint.z*rootScaleZ*.5,.55,4.2);
+        model.userData.collisionCenter={x:localCenter.x*rootScaleX,z:localCenter.z*rootScaleZ};
+        model.userData.collisionRadius=THREE.MathUtils.clamp(Math.max(footprintSize.x,footprintSize.z)*.5,.72,3.2);
         const fittedPivotY=Number(model.position.y)||0;
         // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
         // otherwise shift the whole vehicle several metres above the road.
@@ -3617,6 +3747,54 @@ export function createFreshWorld(host) {
   };
   loadDetailedCityTrees();
 
+  // Replace the richer procedural shrub clusters with bundled Quaternius CC0 GLBs when ready.
+  // The build workflow downloads these exact filenames into public/assets/models/quaternius/.
+  const loadDetailedCityShrubs=async()=>{
+    try{
+      const [bushA,bushB]=await Promise.all([loadModel('quaternius/bush-1.glb'),loadModel('quaternius/bush-2.glb')]);
+      if(!bushA||!bushB||worldDisposed)return;
+      const models=[bushA,bushB].map(root=>{
+        root.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const parts=[];
+        root.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)parts.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
+        return {height:Math.max(.1,size.y),bottom:bounds.min.y,center,parts};
+      });
+      if(models.some(model=>!model.parts.length))return;
+      const batches=new Map();
+      shrubPositions.forEach(([x,z],index)=>{
+        const modelIndex=index%2,model=models[modelIndex];
+        const targetHeight=.82+(index%4)*.09,scale=targetHeight/model.height;
+        const yaw=((index*2.399963229728653)%(Math.PI*2));
+        const placementMatrix=new THREE.Matrix4().makeTranslation(x,.02,z)
+          .multiply(new THREE.Matrix4().makeRotationY(yaw))
+          .multiply(new THREE.Matrix4().makeScale(scale,scale,scale))
+          .multiply(new THREE.Matrix4().makeTranslation(-model.center.x,-model.bottom,-model.center.z));
+        model.parts.forEach((part,partIndex)=>{
+          const key=modelIndex+':'+partIndex;
+          if(!batches.has(key))batches.set(key,{part,matrices:[]});
+          batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(placementMatrix,part.matrix));
+        });
+      });
+      for(const {part,matrices} of batches.values()){
+        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        mesh.name='Quaternius detailed shrub instances';mesh.castShadow=!mobile;mesh.receiveShadow=true;
+        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
+      }
+      if(shrubMesh.parent)shrubMesh.parent.remove(shrubMesh);
+      window.__artyCityShrubAssets={loaded:true,models:['quaternius/bush-1.glb','quaternius/bush-2.glb'],instances:shrubPositions.length,license:'CC0'};
+      console.info('[ArtyWorld] Detailed CC0 city shrub assets loaded',window.__artyCityShrubAssets);
+    }catch(error){
+      window.__artyCityShrubAssets={loaded:false,error:String(error?.message||error),fallback:'instanced shrub clusters'};
+      console.warn('[ArtyWorld] Detailed shrub GLB load failed; keeping instanced fallback.',error);
+    }
+  };
+  loadDetailedCityShrubs();
+
+  // Shrub clusters are bundled procedurally above; no missing runtime GLB paths are requested.
+
+
   // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
   const grassBladePositions=[];
   const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
@@ -3735,7 +3913,7 @@ export function createFreshWorld(host) {
       const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,20),mat(0x171b20));
       wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
     }
-    g.position.set(x,0,z);scene.add(g);return g;
+    g.scale.setScalar(0.94);g.position.set(x,0,z);scene.add(g);return g;
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
 
@@ -4388,12 +4566,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
-    const avatar=fitModel(source,2.34);
-    // fitModel normalizes the source mesh pivot to its measured lowest vertex.
-    // Add a small explicit foot clearance because this GLB's authored shoe soles
-    // visually extend below its geometric bounds in the game camera.
-    avatar.position.y+=0.16;
-    avatar.userData.artyGroundClearance=0.16;
+    const avatar=fitModel(source,1.75);
+    // Normalize the supplied Arty GLB to a realistic 1.75 m human height while
+    // retaining its original proportions and mesh/material structure.
+    // Do not add an arbitrary import-time lift. fitModel already places the
+    // measured bottom-centre of the supplied GLB at local Y=0; the live ground
+    // solver below performs the final alignment against the actual terrain.
+    avatar.position.y=0;
+    avatar.userData.artyGroundClearance=0;
     avatar.updateMatrixWorld(true);
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
@@ -4452,12 +4632,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
-    // Static source phase: keep the supplied model as a pure visual asset until a dedicated rig is approved.
-    // Static source phase: intentionally do not attach donor bones, ragdoll joints,
-    // or animation clips. The original appearance stays untouched until rigging is added.
+    // Never attach animation clips to a static mesh. Enable the existing retargeted
+    // combat/locomotion library only when this exact avatar contains a validated skin rig.
+    let rigBoneCount=0,skinnedMeshCount=0;
+    avatar.traverse(node=>{
+      if(node.isBone)rigBoneCount++;
+      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=24)skinnedMeshCount++;
+    });
+    const hasValidatedHeroRig=rigBoneCount>=24&&skinnedMeshCount>0;
     ragdollBones=[];riderPoseBones=[];
     if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
-    console.info('[ArtyWorld] Active rigged hero ready; animation library streaming in background:',file);
+    if(hasValidatedHeroRig){
+      preparePlayerRagdoll(avatar);
+      void loadPlayerAnimationSet(avatar);
+      console.info('[ArtyWorld] Validated Arty Bentley skin rig detected; native and CC0 animation library loading.',{rigBoneCount,skinnedMeshCount,file});
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-ready',{detail:{file,rigBoneCount,skinnedMeshCount}}));
+    }else{
+      window.__artyAnimationAvailability=Object.fromEntries(['idle','walk','run','sprint','jump','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk','cover','punchJab','punchCross','punchHook','kickFront','kickRoundhouse','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle','reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','throw','batSwing','hitReact','roll'].map(key=>[key,false]));
+      window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'}}));
+      console.warn('[ArtyWorld] The selected root hero GLB is static (no skin rig); combat animations remain safely disabled until the matching rigged Arty Bentley variant is approved.',{rigBoneCount,skinnedMeshCount,file});
+    }
     return true;
   }
   const onAvatarOutfit=e=>{
@@ -4739,8 +4934,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sun.color.set(weatherMode==='storm'?0xb9c9dc:daylight>.25?0xfff0d9:0x9dbbdf);
     sun.target.position.set(player.position.x,player.position.y,player.position.z);
     sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
+    const sunDirection=new THREE.Vector3().subVectors(sun.position,player.position).normalize();
+    const moonDirection=sunDirection.clone().negate();
+    moon.position.copy(player.position).addScaledVector(moonDirection,560);
+    moonGlow.position.copy(moon.position);
+    moonLight.position.copy(player.position).addScaledVector(moonDirection,180);
+    moonLight.target.position.copy(player.position);moonLight.target.updateMatrixWorld(true);
+    moon.material.opacity=night*.94;moonGlow.material.opacity=night*.22;starMaterial.opacity=night*.9;moonLight.intensity=night*.38;
+    starField.position.copy(player.position);
     sun.target.updateMatrixWorld(true);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
+    sunGlow.position.copy(sunDisc.position);sunGlow.material.opacity=.68*daylight;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
@@ -4843,7 +5047,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
-    const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+    const keyboardForward=(keys.KeyW||keys.ArrowUp||keys.gas?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
     const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
@@ -4860,8 +5064,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
-      const brakeHeld=!!(keys.Space||keys.KeyS);
-      const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
+      const brakeHeld=!!(keys.Space||keys.brake);
+      // S / ArrowDown or pulling the mobile steering stick down selects reverse;
+      // the BRAKE pedal is independent and no longer cancels reverse input.
+      const reverseRequested=!!(keys.KeyS||keys.KeyR||keys.ArrowDown||analogMoveY>0.35);
       const handbrake=!!keys.Space;
       const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
       const engineDisabled=Number(activeVehicle.userData?.condition??100)<=0||activeVehicle.userData?.driveable===false;
@@ -4870,17 +5076,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const wantsForward=forward>0.05;
       const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
       const changingToForward=wantsForward&&vehicleSpeed<-.35;
-      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
+      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-3.8):wantsForward?(changingToForward?0:maxForward):0;
       const accel=handbrake?38:brakeHeld?22:reverseRequested?(changingToReverse?17:3.6):wantsForward?(changingToForward?17:4.8):2.4;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
       const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
-      const steering=turn*(isMotorcycle?1.12:0.78)*(0.2+0.8*speedFactor);
+      const steering=turn*(isMotorcycle?1.48:1.28)*(0.42+0.58*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
-      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.035,4.4,dt);
+      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.05,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
@@ -5124,6 +5330,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
+    // The supplied Arty GLB is static, so add restrained whole-body acting from
+    // the existing movement state (breathing, directional lean and run anticipation).
+    // Apply these transforms before sole alignment so they cannot lift the feet.
+    if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
+      const bodyMotion=THREE.MathUtils.smoothstep(speed,.18,4.8);
+      const breath=1+Math.sin(worldElapsed*2.15)*.0018;
+      const idleSway=Math.sin(worldElapsed*1.15)*.006*(1-bodyMotion);
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,-movementLean*.48+idleSway,7.5,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,bodyMotion?-.032:Math.sin(worldElapsed*1.7)*.004,6.5,dt);
+      if(activePlayerAvatar.userData.artyBaseScaleY)activePlayerAvatar.scale.y=activePlayerAvatar.userData.artyBaseScaleY*breath;
+    }
     // The supplied Arty GLB is a static mesh without sole/bone metadata. Align its
     // measured world-space lowest point to the active ground plane every frame; this
     // avoids relying on an assumed GLB origin or a missing skeleton/sole list.
@@ -5131,10 +5348,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.updateMatrixWorld(true);
       const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
       if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
-        const targetSoleHeight=player.position.y+0.025;
-        const groundCorrection=targetSoleHeight-avatarWorldBounds.min.y;
+        // Assign the absolute local root offset rather than accumulating a
+        // per-frame delta. This prevents drift when the player group changes
+        // height on ramps, sidewalks, stairs, or after physics correction.
+        const targetSoleHeight=playerGroundY+Math.max(0,jumpHeight)+0.003;
+        const groundCorrection=targetSoleHeight-(avatarWorldBounds.min.y-activePlayerAvatar.position.y);
         if(Number.isFinite(groundCorrection)){
-          activePlayerAvatar.position.y+=THREE.MathUtils.clamp(groundCorrection,-1.5,1.5);
+          activePlayerAvatar.position.y=groundCorrection;
+          activePlayerAvatar.userData.artyGroundCorrection=groundCorrection;
           activePlayerAvatar.updateMatrixWorld(true);
         }
       }
@@ -5201,17 +5422,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    // Close third-person follow: keep the camera directly behind the current orbit heading.
-    const followDistance=activeVehicle?7.4:(landscapeFollow?2.05:2.25);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?1.78:1.92)+pitch*1.45,-Math.cos(yaw)*followDistance);
+    // Tighter GTA-style third-person framing: bring the on-foot camera modestly
+    // closer while preserving enough headroom to read nearby traffic and threats.
+    const followDistance=activeVehicle?8.6:(landscapeFollow?3.38:3.55);
+    const followHeight=activeVehicle?(landscapeFollow?2.05:2.16):(landscapeFollow?1.25:1.31);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,followHeight+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.28,0));
-    const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
+    lookAt.copy(player.position).add(new THREE.Vector3(0,activeVehicle?1.28:.62,0));
+    const cameraLookAhead=activeVehicle?(window.matchMedia('(orientation: landscape)').matches?1.75:1.1):(landscapeFollow?.68:.54);
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
     worldBuilder.update();

@@ -1496,8 +1496,8 @@ function Game() {
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
-      car.scale.setScalar(1.08); // Match sedan proportions to the playable hero without stretching individual axes.
-      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
+      car.scale.setScalar(1.20); // Enlarge traffic vehicles uniformly to better match the city scale.
+      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:5.3,width:2.55,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
     const policeVehicle=(x,z,rotation=0)=>{
@@ -1568,7 +1568,7 @@ function Game() {
         const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
         const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
       }
-      truck.position.set(x,.06,z);truck.rotation.y=rotation;settleVehicleOnRoad(truck,.025);enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
+      truck.scale.setScalar(1.16);truck.position.set(x,.06,z);truck.rotation.y=rotation;settleVehicleOnRoad(truck,.025);enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:6.25,width:2.6,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
@@ -1802,7 +1802,7 @@ function Game() {
     const tail=bikeAdd(new THREE.BoxGeometry(.24,.12,.1),new THREE.MeshStandardMaterial({color:0xe43b31,emissive:0x79100b,emissiveIntensity:.55}),0,1.12,-1.03);
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
-    motorcycle.scale.setScalar(1.06); // Bring motorcycle seat/handlebar height closer to the hero's proportions.
+    motorcycle.scale.setScalar(1.16); // Enlarge the motorcycle uniformly to match the revised vehicle scale.
     motorcycle.position.set(2,.08,8);scene.add(motorcycle);
     // Align each drivable vehicle from its actual wheel/body bounds, rather than
     // assuming a fixed root height. This prevents different model sizes from
@@ -2485,10 +2485,10 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.84});
-      // Slightly broader, more substantial PC-proportioned hero silhouette.
-      // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(1.12); // Slightly smaller hero while preserving the authored skeleton and clips.
+      const model=prepareModel(gltf.scene,{height:1.75});
+      // Normalize Arty Bentley to a realistic 1.75 m human game-world height.
+      // prepareModel applies one uniform root scale, preserving the complete
+      // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3123,15 +3123,15 @@ function Game() {
         const doors=item.mesh.userData.doors||[],occupants=item.mesh.userData.occupants||[];item.mesh.clear();item.mesh.add(model,...doors,...occupants);
       });
     };
-    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
-    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.35,2.05));
-    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,4.85,1.98));
+    loadOptionalModel(modelAsset('assets/models/sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.78,2.0));
+    loadOptionalModel(modelAsset('assets/models/pickup.glb'),gltf=>replaceTrafficModels('pickup',gltf,5.62,2.15));
+    loadOptionalModel(modelAsset('assets/models/police-car.glb'),gltf=>replaceTrafficModels('police',gltf,5.09,2.08));
     // Distinct CC0 traffic silhouettes: compact sedan, SUV and delivery van variants.
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.55,1.9));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('suv',gltf,4.85,2.02));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-taxi.glb'),gltf=>replaceTrafficModels('taxi',gltf,4.45,1.9));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-delivery.glb'),gltf=>replaceTrafficModels('delivery',gltf,5.2,2.08));
-    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-police.glb'),gltf=>replaceTrafficModels('police',gltf,4.9,1.98));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-sedan.glb'),gltf=>replaceTrafficModels('sedan',gltf,4.78,2.0));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-suv.glb'),gltf=>replaceTrafficModels('suv',gltf,5.09,2.12));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-taxi.glb'),gltf=>replaceTrafficModels('taxi',gltf,4.67,2.0));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-delivery.glb'),gltf=>replaceTrafficModels('delivery',gltf,5.46,2.18));
+    loadOptionalModel(modelAsset('assets/models/kenney/vehicles/k-car-police.glb'),gltf=>replaceTrafficModels('police',gltf,5.15,2.08));
     // Verified CC0 environment models from the legacy Quaternius CC0 packs.
     // These are additive scene props; procedural geometry remains the offline fallback.
     const loadCC0Prop=(relativePath,{height=4,placements=[],shadow=false}={})=>{
@@ -3882,7 +3882,7 @@ function Game() {
       if(now-lastFuelHudAt>900){lastFuelHudAt=now;if(drivingRef.current){emitFuel();emitVehicleCondition();}}
       if(now-lastFuelStationAt>650){lastFuelStationAt=now;const near=Math.hypot(player.position.x-(-202.5),player.position.z-345)<25; if(near!==nearFuelStation){nearFuelStation=near;window.dispatchEvent(new CustomEvent('game-fuel-station-nearby',{detail:{near}}));}}
       cameraTarget.set(player.position.x,drivingRef.current?1.7:1.30,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:3.35, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const distance=builderTopDown?builderCameraHeight:(drivingRef.current?3.95:3.65), horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
       cameraRecoil=THREE.MathUtils.damp(cameraRecoil,0,9,dt);
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+.46+Math.sin(pitch+cameraRecoil)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
@@ -4025,7 +4025,7 @@ try{
   const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
-  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
+  const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space',gas:'KeyW',brake:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
   const updateAnalog=(e,origin=analogOriginRef.current)=>{const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),dx=(e.clientX-r.left-origin.x)/radius,dy=(e.clientY-r.top-origin.y)/radius,len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));};
   const startAnalog=e=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),origin={x:Math.max(radius,Math.min(r.width-radius,e.clientX-r.left)),y:Math.max(radius,Math.min(r.height-radius,e.clientY-r.top))};analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e,origin);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
@@ -4051,7 +4051,7 @@ try{
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
   const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
   const dropWeapon=()=>{if(selectedWeapon==='unarmed'){setHint('เลือกอาวุธที่ต้องการทิ้งก่อน');return;}const item=ownedWeapons.find(x=>x.id===selectedWeapon);if(!item)return;window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:item.id,ammo:item.ammo}}));setWeaponInventory(v=>({...v,items:v.items.filter(x=>x.id!==selectedWeapon)}));setSelectedWeapon('unarmed');window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:'unarmed'}}));setHint('ทิ้ง '+(weaponCatalog.find(w=>w.id===item.id)?.name||'อาวุธ')+' แล้ว');};
-  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space'})[key];if(movementKey)emitFreshInput(movementKey,false);};
+  const releaseMove=(key,e)=>{e.preventDefault();e.stopPropagation();input.current[key]=false;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space',gas:'KeyW',brake:'Space'})[key];if(movementKey)emitFreshInput(movementKey,false);};
   const startAutoWalk=()=>{if(drivingRef.current)return;setAutoWalking(true);window.dispatchEvent(new Event('game-auto-walk'));setHint('กำลังเดินอัตโนมัติ • หมุนกล้องเพื่อเปลี่ยนทิศทาง');};
   const stopAutoWalk=()=>{setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));setHint('หยุดเดินแล้ว');};
   const pressRun=e=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);window.dispatchEvent(new Event('game-stamina-use'));setSpeed(true);window.dispatchEvent(new CustomEvent('game-fresh-run',{detail:{down:true}}));};
@@ -4079,7 +4079,7 @@ try{
   const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Natural orbit direction: swipe/drag left turns the view left; drag right turns it right. Keep movement aligned to the same yaw. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
-  return <main className={"game-shell pc-console-ui "+(panel==="builder"?"city-editor-open":"")} onPointerDownCapture={requestLandscape}>
+  return <main className={"game-shell pc-console-ui "+(panel==="builder"?"city-editor-open":"")} onPointerDownCapture={requestLandscape} onContextMenu={e=>e.preventDefault()}>
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-player-bars" aria-label="สุขภาพและเกราะ"><div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div><div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:armor+'%'}}/></i></div></div>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและเส้นทาง GPS" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(10px, calc(env(safe-area-inset-bottom) + 10px))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute}/><span className="minimap-north">N</span><span className="minimap-distance">{missionRoute?'GPS • '+Math.round(Math.hypot(missionRoute.x-playerMapPosition.x,missionRoute.z-playerMapPosition.z))+' m':'GPS • BANG PHLI'}</span></div>
@@ -4138,7 +4138,9 @@ try{
         <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
         <button className={panel==='builder'?'active':''} onClick={()=>setPanel('builder')}>🏗 CITY BUILDER</button>
         <button className={panel==='animations'?'active':''} onClick={()=>setPanel('animations')}>🎭 ANIMATIONS</button>
+        <button className={panel==='admin-vehicles'?'active':''} onClick={()=>setPanel('admin-vehicles')}>🚗 VEHICLES</button>
         <button className={panel==='admin-weapons'?'active':''} onClick={()=>setPanel('admin-weapons')}>🔫 WEAPON SPAWNER</button>
+        <button className={panel==='weather'?'active':''} onClick={()=>setPanel('weather')}>🌦 TIME / WEATHER</button>
       </nav>
       {panel==='map' && <div className="panel-content city-map-overview-workspace">
         <div className="city-map-overview-canvas"><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute} className="district-map-overview" overview={true}/></div>
@@ -4172,7 +4174,7 @@ try{
       </div>}
       {panel==='animations' && <div className="panel-content city-builder-workspace">
         <div className="info-card"><b>ARTY BENTLEY • HUMANOID MOTION LIBRARY</b><p>ท่าทางจะเล่นจากคลิปแอนิเมชันที่โหลดและรีทาร์เก็ตเข้ากับโครงกระดูกตัวละครจริง ปุ่มที่ไม่มีคลิปตรงกันจะแจ้งว่าไม่พร้อมใช้งาน ไม่สร้างคลิปปลอมขึ้นมาแทน</p><span className="connection-state">● {animationLibrary.length} CLIPS LOADED</span></div>
-        <div className="city-builder-categories">{[['idle','ยืน'],['walk','เดิน'],['run','วิ่ง'],['crouch','นั่งยอง'],['sit','นั่ง'],['sitDown','นั่งลง'],['standUp','ลุกขึ้น'],['punchJab','ต่อยหมัดตรง'],['punchCross','ต่อยครอส'],['punchHook','ต่อยฮุก'],['kickFront','เตะ'],['aimPistol','เล็งปืน'],['weaponReadyRifle','ถือปืนยาว'],['shootPistol','ยิงปืน'],['reloadPistol','รีโหลด'],['clearJam','แก้ปืนขัดลำกล้อง'],['throw','ขว้างสิ่งของ'],['knifeAttack','ใช้มีด'],['openDoor','เปิดประตู'],['closeDoor','ปิดประตู'],['carjack','ขโมยรถ'],['swimForward','ว่ายน้ำ'],['swimIdle','ลอยตัวในน้ำ'],['draw','ชักอาวุธ'],['holster','เก็บอาวุธ']].map(([key,label])=><button key={key} onClick={()=>{const looping=['idle','walk','run','crouch','sit','aimPistol','weaponReadyRifle','swimForward','swimIdle'];window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key,once:!looping.includes(key)}}));setNotice('ส่งคำสั่งท่า '+label+' แล้ว');}}>{label}</button>)}</div>
+        <div className="city-builder-categories">{[['idle','ยืน'],['walk','เดิน'],['run','วิ่ง'],['crouch','นั่งยอง'],['sit','นั่ง'],['sitDown','นั่งลง'],['standUp','ลุกขึ้น'],['wave','โบกมือทักทาย'],['dance','เต้น'],['talk','พูดคุย'],['pickup','เก็บสิ่งของ'],['climb','ปีน'],['roll','กลิ้งหลบ'],['hitReact','แสดงอาการบาดเจ็บ'],['getUp','ลุกจากพื้น'],['cover','ตั้งการ์ดป้องกัน'],['walkBackward','เดินถอยหลัง'],['punchJab','ต่อยหมัดตรง'],['punchCross','ต่อยครอส'],['punchHook','ต่อยฮุก'],['kickFront','เตะ'],['aimPistol','เล็งปืน'],['weaponReadyRifle','ถือปืนยาว'],['shootPistol','ยิงปืน'],['reloadPistol','รีโหลด'],['clearJam','แก้ปืนขัดลำกล้อง'],['throw','ขว้างสิ่งของ'],['knifeAttack','ใช้มีด'],['openDoor','เปิดประตู'],['closeDoor','ปิดประตู'],['carjack','ขโมยรถ'],['swimForward','ว่ายน้ำ'],['swimIdle','ลอยตัวในน้ำ'],['draw','ชักอาวุธ'],['holster','เก็บอาวุธ']].map(([key,label])=><button key={key} onClick={()=>{const looping=['idle','walk','run','crouch','sit','aimPistol','weaponReadyRifle','swimForward','swimIdle','dance','talk','cover'];if(window.__artyAnimationAvailability?.[key]===false){setNotice('คลิปท่า '+label+' ยังไม่มีในชุดแอนิเมชันที่โหลด');return;}window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key,once:!looping.includes(key)}}));setNotice('เล่นท่า '+label+' แล้ว');}}>{label}</button>)}</div>
         <label>ค้นหาแอนิเมชันที่โหลดแล้ว <input value={animationSearch} onChange={e=>setAnimationSearch(e.target.value)} placeholder="ค้นหาชื่อท่า / clip key"/></label>
         <button onClick={playSelectedAnimation} disabled={!selectedAnimation}>เล่นท่าที่เลือกอีกครั้ง</button><div className="city-builder-assets">{animationLibrary.filter(item=>(item.name+' '+item.key).toLowerCase().includes(String(animationSearch||'').toLowerCase())).slice(0,100).map(item=><button key={item.key} className={selectedAnimation===item.key?'active':''} onClick={()=>{setSelectedAnimation(item.key);window.dispatchEvent(new CustomEvent('game-play-animation',{detail:{key:item.key,once:true}}));}}><b>{item.name}</b><small>{item.key} • {Number(item.duration||0).toFixed(1)}s</small></button>)}</div>
       </div>}
@@ -4196,6 +4198,20 @@ try{
         <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
       </div>}
       {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
+      {panel==='admin-vehicles' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>VEHICLE SPAWNER</b><p>เลือกยานพาหนะเพื่อสร้างด้านหน้าตัวละคร • รถที่เสกจะเพิ่มระบบขับขี่และการชนกับตัวละคร</p></div>
+        <div className="panel-grid">{[['sedan','🚘','รถเก๋ง'],['pickup','🛻','รถกระบะ'],['police','🚔','รถตำรวจ'],['motorcycle','🏍️','มอเตอร์ไซค์'],['taxi','🚕','แท็กซี่'],['suv','🚙','SUV'],['delivery','🚐','รถส่งของ'],['kenneySedan','🚗','รถเก๋งสำรอง'],['kenneyPolice','🚓','รถตำรวจสำรอง']].map(([kind,icon,label])=><button key={kind} onClick={()=>spawnAdminVehicle(kind)}><b>{icon}</b><span>{label}</span><small>SPAWN</small></button>)}</div>
+      </div>}
+      {panel==='admin-weapons' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>WEAPON SPAWNER</b><p>เลือกอาวุธเพื่อเพิ่มเข้าคลังและติดตั้งทันที • กระสุนเริ่มต้นกำหนดตามประเภทอาวุธ</p></div>
+        <div className="city-builder-assets">{weaponCatalog.filter(w=>w.id!=='unarmed').map(w=><button key={w.id} onClick={()=>adminSpawnWeapon(w.id)}><WeaponGlyph type={w.icon} weaponId={w.id}/><b>{w.name}</b><small>{String(w.kind||'weapon').toUpperCase()}</small></button>)}</div>
+      </div>}
+      {panel==='weather' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>WORLD TIME & WEATHER</b><p>เลือกสภาพอากาศของเมือง • วงจรเวลาอัตโนมัติจะสลับกลางวันและกลางคืนเอง</p></div>
+        <div className="city-builder-categories">{[['clear','☀️','ท้องฟ้าโปร่ง'],['cloudy','☁️','มีเมฆ'],['fog','🌫️','หมอก'],['rain','🌧️','ฝนตก'],['storm','⛈️','พายุฝน']].map(([weather,icon,label])=><button key={weather} onClick={()=>{window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{weather}}));setNotice('เปลี่ยนสภาพอากาศ: '+label);}}>{icon} {label}</button>)}</div>
+        <div className="info-card"><b>ควบคุมกลางวัน / กลางคืน</b><p>{isGameAdmin?'ผู้ดูแลสามารถกำหนดเวลาโลกได้':'วงจรเวลาโลกเดินอัตโนมัติ'}</p><div className="city-builder-categories">{[['06:00',6],['12:00',12],['18:00',18],['00:00',0]].map(([label,hours])=><button key={label} disabled={!isGameAdmin} onClick={()=>{setAdminClock({enabled:true,hours});setNotice('ตั้งเวลาโลกเป็น '+label+' แล้ว');}}>{label}</button>)}<button disabled={!isGameAdmin} onClick={()=>{setAdminClock({enabled:false,hours:12});setNotice('เปิดวงจรเวลาอัตโนมัติแล้ว');}}>AUTO</button></div></div>
+      </div>}
+
       {interactionNearby&&!interactionMenu&&<div className="world-interaction-prompt" role="status"><span>● INTERACTION</span><b>กด E</b><small>{interactionNearby.label}</small></div>}
       {interactionMenu&&<div className="world-interaction-backdrop" onClick={()=>setInteractionMenu('')}><section className="world-interaction-panel" onClick={e=>e.stopPropagation()}>
         <header><div><small>ARTY WORLD • INTERACTION</small><h2>{interactionMenu==='gas'?'สถานีบริการน้ำมัน':interactionMenu==='atm'?'ตู้ ATM':interactionMenu==='repair'?'ศูนย์ซ่อมรถ':interactionMenu==='hospital'?'โรงพยาบาล':interactionMenu==='shop'?'ร้านค้า / จุดบริการ':'บริการ'}</h2></div><button onClick={()=>setInteractionMenu('')}>✕</button></header>
