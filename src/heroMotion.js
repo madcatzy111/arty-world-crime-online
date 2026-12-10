@@ -86,3 +86,11 @@ export function getTwoHandAimPose(aiming) {
     leftFore: { x: -0.10 * weight, y: 0, z: -0.035 * weight }
   };
 }
+
+/** Keep aiming as an upper-body layer while locomotion remains independently driven. */
+export function getFirearmLocomotionAction({ driving = false, covering = false, aiming = false, moving = false, movingAction = 'walk', idleAction = 'idle', coverIdleAction = 'cover' } = {}) {
+  if (driving) return 'ride';
+  if (covering) return moving ? 'walkCrouched' : coverIdleAction;
+  if (aiming) return moving ? movingAction : idleAction;
+  return null;
+}
