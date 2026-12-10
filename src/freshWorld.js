@@ -190,6 +190,11 @@ export function createFreshWorld(host) {
   grassTexture.repeat.set(90,110);
   grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   grass.map=grassTexture;
+  const grassReliefTexture=grassTexture.clone();
+  grassReliefTexture.colorSpace=THREE.NoColorSpace;
+  grassReliefTexture.needsUpdate=true;
+  grass.bumpMap=grassReliefTexture;
+  grass.bumpScale=0.042;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
   const yellow = mat(0xf3c84e, 0.65);
@@ -239,7 +244,7 @@ export function createFreshWorld(host) {
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
   asphaltReliefTexture.needsUpdate=true;
   asphalt.bumpMap=asphaltReliefTexture;
-  asphalt.bumpScale=0.022;
+  asphalt.bumpScale=0.028;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
   concreteCanvas.width=concreteCanvas.height=1024;
@@ -261,7 +266,7 @@ export function createFreshWorld(host) {
   concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   concrete.map=concreteTexture;
   const concreteReliefTexture=concreteTexture.clone();concreteReliefTexture.colorSpace=THREE.NoColorSpace;concreteReliefTexture.needsUpdate=true;
-  concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
+  concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.045;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
   function getFacadeTexture(variant=0){
@@ -2203,6 +2208,14 @@ export function createFreshWorld(host) {
       model.traverse(node=>{if(node.isMesh&&/door|porte|tuer|puerta/i.test(node.name||'')){const side=/left|_l\b|\.l\b/i.test(node.name||'')?-1:1;doorParts.push({node,base:node.rotation.y,side});}});
       model.userData.doorParts=doorParts;
       const path=file.toLowerCase();
+      // Keep city vehicles proportionate to the slightly shorter hero. Motorcycles stay unchanged.
+      const isVehicleAsset=path.includes('/vehicles/')||/mint\/(sedan|pickup|motorcycle|police-car|auto-rickshaw)|kenney\/vehicles/.test(path);
+      if(isVehicleAsset&&!/motorcycle/.test(path)){
+        const vehicleScale=/pickup/.test(path)?1.06:1.08;
+        model.scale.multiplyScalar(vehicleScale);
+        model.userData.cityVehicleScale=vehicleScale;
+        model.updateMatrixWorld(true);
+      }
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
       const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
@@ -3359,7 +3372,7 @@ export function createFreshWorld(host) {
 
   // Parked vehicles establish scale and a recognisable street scene.
   function makeCar(x,z,color) {
-    const g=new THREE.Group();g.userData.dynamic=true;
+    const g=new THREE.Group();g.userData.dynamic=true;g.scale.setScalar(1.08);
     addBox(2.5,0.85,4.8,mat(color,0.48,{metalness:0.25}),0,0.9,0,g);
     addBox(2.0,0.8,2.4,glass,0,1.65,-0.15,g);
     const headlamp=mat(0xfff1c5,0.28,{emissive:0xffe5a0,emissiveIntensity:0.35});
@@ -3445,6 +3458,9 @@ export function createFreshWorld(host) {
 
   // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
   const player = new THREE.Group();player.userData.dynamic=true;
+  // A soft fill light follows Arty so face, hair and clothing remain readable in shade.
+  const heroFillLight=new THREE.PointLight(0xffe8d6,0.62,6.5,2);
+  heroFillLight.position.set(-1.15,2.15,1.8);player.add(heroFillLight);
   const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
   const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
   const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
@@ -4306,7 +4322,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
-    const avatar=fitModel(source,2.02);
+    const avatar=fitModel(source,1.94);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -4577,8 +4593,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.2+daylight*.34;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.3+daylight*1.42;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.24+daylight*.38;
     utilityLampMat.emissiveIntensity=.12+night*2.25;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
