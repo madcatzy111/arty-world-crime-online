@@ -43,3 +43,11 @@ The following model listings identify the downloads as CC0 1.0 Universal. Mint's
 - Pinned asset: https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb
 - Licence: CC0 1.0 Universal (public domain dedication, as stated by the source repository).
 - Runtime integration: player sedan and ambient sedan traffic; the model includes a detailed cockpit, separate wheel parts and door/steering animation clips. The game binds the imported wheel nodes to speed-based rotation and imported door clips to the existing enter/exit interaction.
+
+## Vinish.dev sport motorcycle
+
+- Model: Sport Motorcycle GLB (`sport-motorcycle.glb`).
+- Source: https://vinish.dev/free-3d-models/motorcycles
+- Direct asset: https://models.vinish.dev/motorcycles/sport-motorcycle.glb
+- Licence: Creative Commons Attribution 4.0 (CC BY 4.0). Credit: “Sport Motorcycle” by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
+- Runtime integration: player motorcycle. The separate `Fork`, `Wheel_Front` and `Wheel_Rear` nodes are bound to the existing steering and wheel-rotation controls. If the external asset is unavailable, the procedural motorcycle remains as fallback.
