@@ -2384,6 +2384,9 @@ function Game() {
       // Ground the current animated pose, not only the GLB bind-pose bounds.
       // Throttle the precise skinned-vertex query to limit per-frame CPU cost.
       if(heroModel&&!drivingRef.current&&isGrounded&&frame%4===0){
+        // Refresh the player root first so the skinned mesh bounds include this
+        // frame's jump/ground correction before measuring the animated feet.
+        player.updateMatrixWorld(true);
         heroModel.updateMatrixWorld(true);
         heroGroundProbeBounds.setFromObject(heroModel,true);
         const footClearance=heroGroundProbeBounds.min.y-playerGroundY;
