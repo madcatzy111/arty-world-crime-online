@@ -4622,8 +4622,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!gameplayUnlocked){
       // Keep one static preview frame visible under the loading veil. No player, weapon,
       // vehicle or NPC simulation starts before the full boot barrier is released.
-      camera.position.set(player.position.x,player.position.y+6.2,player.position.z-9.5);
-      camera.lookAt(player.position.x,player.position.y+1.15,player.position.z);
+      camera.position.set(player.position.x,player.position.y+3.9,player.position.z-5.8);
+      camera.lookAt(player.position.x,player.position.y+1.05,player.position.z);
       renderer.render(scene,camera);
       lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
       return;
@@ -5032,6 +5032,21 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
+    // The supplied Arty GLB is a static mesh without sole/bone metadata. Align its
+    // measured world-space lowest point to the active ground plane every frame; this
+    // avoids relying on an assumed GLB origin or a missing skeleton/sole list.
+    if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
+      activePlayerAvatar.updateMatrixWorld(true);
+      const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
+      if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
+        const targetSoleHeight=player.position.y+0.025;
+        const groundCorrection=targetSoleHeight-avatarWorldBounds.min.y;
+        if(Number.isFinite(groundCorrection)){
+          activePlayerAvatar.position.y+=THREE.MathUtils.clamp(groundCorrection,-1.5,1.5);
+          activePlayerAvatar.updateMatrixWorld(true);
+        }
+      }
+    }
     // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
     // until a custom weighted version of this exact hero is exported with a skeleton.
     if(activePlayerAvatar&&activePlayerAvatarFile==='mint/pedestrian.glb'&&!activeVehicle){
@@ -5094,15 +5109,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    const followDistance=activeVehicle?7.4:(landscapeFollow?3.95:4.15);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.55:2.72)+pitch*2.0,-Math.cos(yaw)*followDistance);
+    // Close third-person follow: keep the camera directly behind the current orbit heading.
+    const followDistance=activeVehicle?7.4:(landscapeFollow?2.85:3.05);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.05:2.18)+pitch*1.65,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.36,0));
+    lookAt.copy(player.position).add(new THREE.Vector3(0,1.12,0));
     const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
