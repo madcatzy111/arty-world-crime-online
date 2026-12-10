@@ -176,17 +176,18 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=null,className='district-minimap-svg'}){
+function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=null,className='district-minimap-svg',overview=false}){
   const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
   const viewSize=540;
-  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
-  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewX=overview?0:Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
+  const viewY=overview?0:Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewWidth=overview?1000:viewSize,viewHeight=overview?1200:viewSize;
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewWidth+' '+viewHeight} preserveAspectRatio={overview?'xMidYMid meet':'xMidYMid slice'} aria-hidden="true">
     <rect x="0" y="0" width="1000" height="1200" fill="#252b30"/>
     <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#394147" stroke="#6c767d" strokeWidth="2"/>
     {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
@@ -4021,6 +4022,14 @@ try{
         <button className={panel==='animations'?'active':''} onClick={()=>setPanel('animations')}>🎭 ANIMATIONS</button>
         <button className={panel==='admin-weapons'?'active':''} onClick={()=>setPanel('admin-weapons')}>🔫 WEAPON SPAWNER</button>
       </nav>
+      {panel==='map' && <div className="panel-content city-map-overview-workspace">
+        <div className="city-map-overview-canvas"><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute} className="district-map-overview" overview={true}/></div>
+        <aside className="city-map-overview-side">
+          <div className="info-card"><b>ตำแหน่งปัจจุบัน</b><strong>KHĀHA BANGPHLI CITY</strong><span>พิกัด X: {Math.round(playerMapPosition.x)} • Z: {Math.round(playerMapPosition.z)}</span><small>ตำแหน่งผู้เล่นแสดงด้วยลูกศรสีฟ้าบนแผนที่</small></div>
+          <div className="map-legend"><b>สัญลักษณ์แผนที่</b><span><i className="map-legend-road"/> ถนนหลัก / ถนนชุมชน</span><span><i className="map-legend-water"/> คลองและทางน้ำ</span><span><i className="map-legend-player"/> ตำแหน่งผู้เล่น</span><span><i className="map-legend-route"/> เส้นทาง GPS</span></div>
+          <button className="map-center-player" onClick={()=>window.dispatchEvent(new CustomEvent('game-map-center-player',{detail:{x:playerMapPosition.x,z:playerMapPosition.z}}))}>ตำแหน่งของฉัน</button>
+        </aside>
+      </div>}
       {panel==='builder' && <div className="panel-content city-builder-workspace">
         <div className="info-card"><b>ARTY ENGINE • CITY SOURCE EDITOR</b><p>โหมดมุมมองด้านบน • เลือกสินทรัพย์แล้วคลิกตำแหน่งในฉากเพื่อวาง ลากวัตถุเพื่อย้าย และใช้เครื่องมือด้านล่างเพื่อหมุน/ปรับขนาด/บันทึกผังเมือง</p><span className="connection-state">● EDIT MODE • {builderSelection?.label||'ยังไม่ได้เลือกวัตถุ'}</span></div>
         <div className="city-builder-toolbar">
