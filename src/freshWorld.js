@@ -4961,6 +4961,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // Keep footstep/limb cycles synchronized with actual eased movement speed.
       npc.phase+=dt*npc.currentSpeed*5.2;
       if(npc.mixer){npc.mixer.update(dt);if(npc.activeAction)npc.activeAction.timeScale=npc.aimed?1:npc.panicTimer>0?1.22:1;}
+      // Apply a lightweight upper-arm surrender pose after the clip mixer so it also works when no hands-up clip exists.
+      if(npc.aimed&&npc.mixer){for(const item of npc.bones){const name=(item.bone.name||'').toLowerCase();if(/upper.?arm|shoulder/i.test(name)){const side=/left|\.l\b|_l\b/.test(name)?-1:1;item.bone.rotation.z=item.base.z+side*1.28;item.bone.rotation.x=item.base.x-.28;}}}
       if(!npc.mixer&&npc.bones.length){
         for(const item of npc.bones){
           const name=(item.bone.name||'').toLowerCase();
@@ -4994,7 +4996,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
         npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
         npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
-        if(npc.mixer){const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=animationRate;}
+        if(npc.mixer){const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;if(npc.activeAction)npc.activeAction.timeScale=animationRate;}
         else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58)*THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
     }
