@@ -5024,8 +5024,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const hasRoute=bestScore>-50;
         const desiredSteer=hasRoute?bestOffset:0;
         npc.escapeSteer=THREE.MathUtils.damp(priorSteer,desiredSteer,hasRoute?2.8:1.4,dt);
-        const desiredHeading=car.rotation.y+npc.escapeSteer;
-        const angleDelta=Math.atan2(Math.sin(desiredHeading-car.rotation.y),Math.cos(desiredHeading-car.rotation.y));
+        npc.escapeHeading??=car.rotation.y;
+        npc.escapeHeading+=npc.escapeSteer*1.25*dt;
+        const angleDelta=Math.atan2(Math.sin(npc.escapeHeading-car.rotation.y),Math.cos(npc.escapeHeading-car.rotation.y));
         car.rotation.y+=angleDelta*(1-Math.exp(-2.4*dt));
         npc.escapeBlockedTime=hasRoute?0:(npc.escapeBlockedTime||0)+dt;
         // Brake when boxed in; reverse briefly if no forward corridor opens.
@@ -5043,7 +5044,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           npc.escapeSpeed=0;
           npc.escapeBlockedTime=(npc.escapeBlockedTime||0)+dt;
         }
-        npc.escapeDistance+=escapeSpeed*dt;
+        npc.escapeDistance+=Math.abs(escapeSpeed)*dt;
         if(npc.escapeDistance>145){
           car.visible=false;car.userData.hiddenAfterNpcEscape=true;car.userData.npcReservedBy=null;
           npc.model.visible=false;npc.model.removeFromParent();npc.inVehicle=false;
