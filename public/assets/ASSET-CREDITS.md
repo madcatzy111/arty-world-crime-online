@@ -51,3 +51,21 @@ The following model listings identify the downloads as CC0 1.0 Universal. Mint's
 - Direct asset: https://models.vinish.dev/motorcycles/sport-motorcycle.glb
 - Licence: Creative Commons Attribution 4.0 (CC BY 4.0). Credit: “Sport Motorcycle” by vinish.dev (https://vinish.dev/free-3d-models/), CC BY 4.0.
 - Runtime integration: player motorcycle. The separate `Fork`, `Wheel_Front` and `Wheel_Rear` nodes are bound to the existing steering and wheel-rotation controls. If the external asset is unavailable, the procedural motorcycle remains as fallback.
+
+
+## Player motorcycle (Vinish.dev)
+- Model: Sport Motorcycle GLB, loaded from https://models.vinish.dev/motorcycles/sport-motorcycle.glb
+- Source: https://vinish.dev/free-3d-models/motorcycles
+- Licence: CC BY 4.0; retain creator attribution and licence notice when distributing.
+- The model exposes `Wheel_Front`, `Wheel_Rear` and `Fork` nodes; the game keeps the existing wheel rotation and front-fork steering bindings.
+
+## Detailed city trees
+- Broadleaf: `models/quaternius/tree-1.glb` from https://github.com/trebeljahr/quaternius-showcase/tree/main/public/glb/simple_nature_pack
+- Tropical palms: `models/mint/palm-tree.glb` from https://mint.gg/free-3d-models/palm-tree
+- Licence: Quaternius CC0 (see the source repository's `LICENSES.md`) and Mint CC0 1.0 Universal.
+- The build bundles both GLBs locally; the city instantiates the detailed meshes and retains the procedural canopy only as a load-failure fallback.
+
+## Pickup and police traffic
+- `models/mint/pickup.glb`: https://mint.gg/free-3d-models/blue-pickup-truck (CC0 1.0 Universal).
+- `models/mint/police-car.glb`: https://mint.gg/free-3d-models/black-and-white-police-car (CC0 1.0 Universal).
+- Both models are bundled locally by the GitHub Actions build and replace the corresponding traffic vehicle visuals when loaded.
