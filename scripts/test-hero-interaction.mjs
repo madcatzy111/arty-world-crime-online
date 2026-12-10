@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from '../src/heroInteraction.js';
+import { getThrowableReleaseState } from '../src/heroMotion.js';
 for (const id of ['chair','folding_chair','wood_chair','folding-chair','seat']) assert.equal(resolveThrowableKind(id),'chair',id);
 assert.equal(resolveThrowableKind('rock'),'rock');
 assert.equal(resolveThrowableKind('stone'),'rock');
@@ -12,3 +13,8 @@ assert.equal(getEquippedWeaponIdleAction('ak47'),'pistolIdle');
 assert.equal(getEquippedWeaponIdleAction('unarmed'),null);
 assert.equal(getEquippedWeaponIdleAction('folding_chair'),null);
 console.log('Hero interaction classification tests passed.');
+
+assert.equal(getThrowableReleaseState(0.05).released,false,'prop stays in hand during wind-up');
+assert.equal(getThrowableReleaseState(0.18).released,true,'prop releases at the throw beat');
+assert.equal(getThrowableReleaseState(0.3).progress,1);
+console.log('Hand-attached throw release timing tests passed.');
