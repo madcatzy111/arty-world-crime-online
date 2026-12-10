@@ -1496,8 +1496,8 @@ function Game() {
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
-      car.scale.setScalar(1.08); // Match sedan proportions to the playable hero without stretching individual axes.
-      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
+      car.scale.setScalar(1.20); // Enlarge traffic vehicles uniformly to better match the city scale.
+      car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:5.3,width:2.55,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
     const policeVehicle=(x,z,rotation=0)=>{
@@ -1568,7 +1568,7 @@ function Game() {
         const rim=add(new THREE.CylinderGeometry(.22,.22,.27,18),chrome,sx*1.02,.4,wz);rim.rotation.z=Math.PI/2;
         const hub=add(new THREE.CylinderGeometry(.09,.09,.29,12),dark,sx*1.02,.4,wz);hub.rotation.z=Math.PI/2;
       }
-      truck.position.set(x,.06,z);truck.rotation.y=rotation;settleVehicleOnRoad(truck,.025);enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:5.4,width:2.25,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
+      truck.scale.setScalar(1.16);truck.position.set(x,.06,z);truck.rotation.y=rotation;settleVehicleOnRoad(truck,.025);enhanceVehicleMaterials(truck,{mobile:mobileQuality});addVehicleContactShadow(truck,{length:6.25,width:2.6,opacity:mobileQuality?.3:.5});scene.add(truck);return truck;
     };
     for(let i=0;i<(mobileQuality?5:15);i++){
       const z=-125+i*18;
@@ -1802,7 +1802,7 @@ function Game() {
     const tail=bikeAdd(new THREE.BoxGeometry(.24,.12,.1),new THREE.MeshStandardMaterial({color:0xe43b31,emissive:0x79100b,emissiveIntensity:.55}),0,1.12,-1.03);
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
-    motorcycle.scale.setScalar(1.06); // Bring motorcycle seat/handlebar height closer to the hero's proportions.
+    motorcycle.scale.setScalar(1.16); // Enlarge the motorcycle uniformly to match the revised vehicle scale.
     motorcycle.position.set(2,.08,8);scene.add(motorcycle);
     // Align each drivable vehicle from its actual wheel/body bounds, rather than
     // assuming a fixed root height. This prevents different model sizes from
@@ -2485,8 +2485,8 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.75});
-      // Normalize Arty Bentley to a realistic adult human height of 1.75 m.
+      const model=prepareModel(gltf.scene,{height:0.95});
+      // Normalize Arty Bentley to the requested 0.95 m game-world height.
       // prepareModel applies one uniform root scale, preserving the complete
       // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
       model.updateMatrixWorld(true);
