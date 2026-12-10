@@ -2709,7 +2709,7 @@ export function createFreshWorld(host) {
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Load the staged rigged Sam human hero as the default playable avatar.
-    const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
+    const heroFile='ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -4306,7 +4306,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
-    const avatar=fitModel(source,2.02);
+    const avatar=fitModel(source,1.75);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
     let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
@@ -4369,7 +4369,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb');
+    const file='ArtyBentley_Hero_Complete_Animations.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);

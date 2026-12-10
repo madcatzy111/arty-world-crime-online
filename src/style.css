@@ -1716,3 +1716,40 @@ transform:rotate(-9deg);opacity:.96}
 .weapon-wheel-quick .weapon-wheel-center b{font-size:clamp(10px,2vw,15px)!important;letter-spacing:.08em}
 .gta-action-weapon-select{border-color:#e0c989!important;background:linear-gradient(145deg,#6d5930,#171d20)!important}
 .gta-action-weapon-select:active,.gta-action-bag:active{transform:translateY(1px) scale(.96)}
+
+
+/* Restored compact reference HUD for Arty World Crime */
+.gta-player-bars{
+  position:fixed;z-index:82;left:max(16px,env(safe-area-inset-left));top:max(14px,env(safe-area-inset-top));
+  display:grid;gap:5px;width:clamp(146px,19vw,238px);pointer-events:none;text-shadow:0 2px 4px #000;
+}
+.gta-player-bar{
+  display:grid;grid-template-columns:14px 42px 1fr;align-items:center;gap:5px;padding:4px 7px;
+  border:1px solid #ffffff2c;border-radius:5px;background:#071018b8;box-shadow:0 3px 12px #0007;
+  backdrop-filter:blur(5px);
+}
+.gta-player-bar>b{color:#f27b92;font-size:13px}
+.gta-player-bar.armor>b{color:#9fc9e8}
+.gta-player-bar>span{font-size:7px;letter-spacing:.8px;color:#eaf0f0;font-weight:900}
+.gta-player-bar>i{height:7px;overflow:hidden;border:1px solid #ffffff55;background:#20272a}
+.gta-player-bar>i>em{display:block;height:100%;background:linear-gradient(90deg,#e34f65,#ff9a9a)}
+.gta-player-bar.armor>i>em{background:linear-gradient(90deg,#397ca8,#9bd8ff)}
+.gta-status-icons{display:flex;align-items:center;justify-content:flex-end;gap:clamp(8px,1.25vw,14px);height:24px;color:#f4eee8;text-shadow:0 2px 5px #000;font-size:clamp(15px,1.9vw,20px);line-height:1}
+.gta-status-icons span{display:grid;place-items:center;min-width:16px;height:20px;opacity:.9}
+.weapon-current-label{display:flex;align-items:center;gap:9px;padding:6px 9px;border-left:2px solid #d8c17d;background:linear-gradient(100deg,#10171cbd,#10171c55);color:#fff;text-shadow:0 2px 4px #000}
+.weapon-current-label .weapon-current-copy{display:flex;flex-direction:column;gap:2px}
+.weapon-current-label b{font-size:10px}
+.weapon-current-label small{font-size:9px;color:#c9e7ee}
+.weapon-current-label .weapon-glyph{width:42px;height:24px;object-fit:contain}
+.gta-top-right{gap:clamp(6px,1vw,10px)}
+.minimap-gta{
+  width:clamp(112px,14vw,148px)!important;height:clamp(72px,11vh,92px)!important;
+  border:2px solid #d9d9d4!important;border-radius:3px!important;
+}
+@media(max-width:760px){
+  .gta-player-bars{left:max(10px,env(safe-area-inset-left));top:max(10px,env(safe-area-inset-top));width:clamp(128px,35vw,170px)}
+  .gta-top-right{right:max(10px,env(safe-area-inset-right));gap:5px}
+  .gta-status-icons{gap:6px;font-size:14px}
+  .weapon-current-label{padding:4px 6px;gap:5px}
+  .minimap-gta{width:clamp(112px,30vw,148px)!important;height:clamp(72px,18vw,92px)!important}
+}
