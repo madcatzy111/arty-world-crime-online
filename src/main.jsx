@@ -1846,7 +1846,7 @@ function Game() {
     loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('characters/ArtyBentley_Hero_Complete_Animations.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] hero GLB is not rigged; keeping procedural player.');return;}
-      const model=prepareModel(gltf.scene,{height:1.84});
+      const model=prepareModel(gltf.scene,{height:1.75}); // Target realistic 175 cm character height.
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
