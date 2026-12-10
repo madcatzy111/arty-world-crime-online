@@ -15,3 +15,20 @@ export function getHeroBodyLean(side, forward, driving = false) {
     pitch: Math.max(-0.045, Math.min(0.045, longitudinal * 0.028))
   };
 }
+
+/** Deterministic upper-body folding-chair throw envelope, in seconds. */
+export function getChairThrowPose(elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.82) return { active: false, release: 0, upperX: 0, upperZ: 0, foreX: 0 };
+  const wind = t < 0.18 ? Math.max(0, Math.min(1, t / 0.18)) : 0;
+  const release = t >= 0.18 && t < 0.40 ? Math.max(0, Math.min(1, (t - 0.18) / 0.22)) : 0;
+  const follow = t >= 0.40 && t < 0.62 ? Math.max(0, Math.min(1, (t - 0.40) / 0.22)) : 0;
+  const recover = t >= 0.62 ? Math.max(0, Math.min(1, (t - 0.62) / 0.20)) : 0;
+  return {
+    active: true,
+    release,
+    upperX: -0.18 * wind + 0.48 * release + 0.22 * follow,
+    upperZ: -0.82 * wind + 0.92 * release + 0.28 * follow - 0.28 * recover,
+    foreX: 1.05 * wind - 0.62 * release - 0.25 * follow
+  };
+}
