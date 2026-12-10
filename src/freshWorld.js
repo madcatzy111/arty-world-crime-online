@@ -2499,7 +2499,7 @@ export function createFreshWorld(host) {
       // Motorcycles receive a gentler increase to preserve their bike-like proportions.
       const isRoadVehicle=modelPath.includes('/vehicles/')||modelPath.includes('mint/sedan')||modelPath.includes('mint/pickup')||modelPath.includes('mint/motorcycle')||modelPath.includes('mint/police-car')||modelPath.includes('mint/auto-rickshaw');
       if(isRoadVehicle){
-        const vehicleScale=modelPath.includes('motorcycle')?1.04:1.06;
+        const vehicleScale=modelPath.includes('motorcycle')?0.82:0.94;
         model.scale.multiplyScalar(vehicleScale);
         model.position.multiplyScalar(vehicleScale);
         model.updateMatrixWorld(true);
@@ -3914,7 +3914,7 @@ export function createFreshWorld(host) {
       const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,20),mat(0x171b20));
       wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
     }
-    g.scale.setScalar(1.08);g.position.set(x,0,z);scene.add(g);return g;
+    g.scale.setScalar(0.94);g.position.set(x,0,z);scene.add(g);return g;
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
 
@@ -4567,8 +4567,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
-    const avatar=fitModel(source,0.95);
-    // Normalize the supplied Arty GLB to the requested 0.95 m height while
+    const avatar=fitModel(source,1.75);
+    // Normalize the supplied Arty GLB to a realistic 1.75 m human height while
     // retaining its original proportions and mesh/material structure.
     // Keep only a small proportional sole clearance above the measured ground.
     avatar.position.y+=0.065;
