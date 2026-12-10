@@ -5320,10 +5320,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.updateMatrixWorld(true);
       const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
       if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
-        const targetSoleHeight=player.position.y+0.025;
+        const targetSoleHeight=player.position.y+0.003;
         const groundCorrection=targetSoleHeight-avatarWorldBounds.min.y;
         if(Number.isFinite(groundCorrection)){
-          activePlayerAvatar.position.y+=THREE.MathUtils.clamp(groundCorrection,-1.5,1.5);
+          activePlayerAvatar.position.y+=groundCorrection;
           activePlayerAvatar.updateMatrixWorld(true);
         }
       }
@@ -5390,10 +5390,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    // Wider third-person follow: pull the camera farther back for a clearer
-    // view of the smaller 0.95 m hero and the enlarged vehicles/city surroundings.
-    const followDistance=activeVehicle?8.6:(landscapeFollow?3.65:3.85);
-    const followHeight=activeVehicle?(landscapeFollow?2.05:2.16):(landscapeFollow?1.28:1.36);
+    // Tighter GTA-style third-person framing: bring the on-foot camera modestly
+    // closer while preserving enough headroom to read nearby traffic and threats.
+    const followDistance=activeVehicle?8.6:(landscapeFollow?3.38:3.55);
+    const followHeight=activeVehicle?(landscapeFollow?2.05:2.16):(landscapeFollow?1.25:1.31);
     cameraOffset.set(-Math.sin(yaw)*followDistance,followHeight+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
@@ -5402,7 +5402,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,activeVehicle?1.28:.62,0));
-    const cameraLookAhead=activeVehicle?(window.matchMedia('(orientation: landscape)').matches?1.75:1.1):(landscapeFollow?.8:.65);
+    const cameraLookAhead=activeVehicle?(window.matchMedia('(orientation: landscape)').matches?1.75:1.1):(landscapeFollow?.68:.54);
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
     worldBuilder.update();
