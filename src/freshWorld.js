@@ -2388,22 +2388,31 @@ export function createFreshWorld(host) {
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';
-        // Align the root to actual wheel meshes when present; preserve tyre contact margin.
-        const wheelBounds=new THREE.Box3();let wheelCount=0;model.updateMatrixWorld(true);
-        model.traverse(node=>{if(!node.isMesh||!/(wheel|tyre|tire)/i.test(node.name||''))return;const bounds=new THREE.Box3().setFromObject(node);if(!bounds.isEmpty()){wheelBounds.union(bounds);wheelCount++;}});
-        // Some GLBs have anonymous wheel meshes. Use their wheel bounds when available,
-        // otherwise align the complete model's lowest point to the road contact plane.
-        const modelContactBounds=new THREE.Box3().setFromObject(model);
-        const contactBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:modelContactBounds.min.y;
-        const wheelLift=.025-(Number.isFinite(contactBottom)?contactBottom:0);
-        // Preserve the bottom-centre pivot created by fitModel. Replacing position.y
-        // with wheelLift alone discards the model's original bounds offset, which
-        // makes the body sink even though the wheel contact calculation is correct.
+        // Find the lowest real vehicle mesh in world space, excluding the helper
+        // contact-shadow plane. Some supplied GLBs have wheel meshes whose pivots or
+        // names do not describe the tyre bottom, so the complete visible mesh bounds
+        // are the reliable ground-contact source.
+        const wheelBounds=new THREE.Box3(),vehicleMeshBounds=new THREE.Box3();
+        let wheelCount=0,vehicleMeshCount=0;
+        model.updateMatrixWorld(true);
+        model.traverse(node=>{
+          if(!node.isMesh||node.userData?.contactShadow)return;
+          const bounds=new THREE.Box3().setFromObject(node);
+          if(bounds.isEmpty())return;
+          vehicleMeshBounds.union(bounds);vehicleMeshCount++;
+          if(/wheel|tyre|tire/i.test(node.name||'')){wheelBounds.union(bounds);wheelCount++;}
+        });
         const fittedPivotY=Number(model.position.y)||0;
+        const contactBottom=vehicleMeshCount&&!vehicleMeshBounds.isEmpty()?vehicleMeshBounds.min.y:0;
+        const wheelBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:null;
+        const wheelLift=.025-(Number.isFinite(contactBottom)?contactBottom:0);
+        // contactBottom already includes the fitted root transform. Apply only the
+        // measured correction to the existing pivot, rather than using a wheel-centre
+        // estimate that can leave the whole car visibly hovering above the road.
         const driveGroundOffset=fittedPivotY+wheelLift;
         model.userData.fitPivotY=fittedPivotY;
         model.userData.driveGroundOffset=driveGroundOffset;
-        model.userData.wheelContact={wheelCount,contactBottom:+(Number.isFinite(contactBottom)?contactBottom:0).toFixed(4),correction:+wheelLift.toFixed(4),groundY:.025};
+        model.userData.wheelContact={wheelCount,vehicleMeshCount,contactBottom:+(Number.isFinite(contactBottom)?contactBottom:0).toFixed(4),wheelBottom:Number.isFinite(wheelBottom)?+wheelBottom.toFixed(4):null,correction:+wheelLift.toFixed(4),groundY:.025};
         model.position.y=driveGroundOffset;
         // fitModel recentres GLBs whose original origin is not at tyre level.
         // Keep the contact-shadow plane at the world road surface after that pivot correction.
@@ -2726,8 +2735,13 @@ export function createFreshWorld(host) {
         const clip=findNamedAction(clipName);
         if(clip)actions[action]=clip;
       });
-      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook.*right/i,/melee.*hook/i]);
+      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook/i,/melee.*hook/i]);
       actions.punchUppercut=findAction([/uppercut/i,/punch.*upper/i]);
+      // Use the validated general punch clip as a safe minimum fallback when a
+      // particular CC0 library omits a named jab/cross variant. Distinct clips
+      // remain preferred and are still selected independently by the combat loop.
+      if(!actions.punchJab)actions.punchJab=actions.punch||null;
+      if(!actions.punchCross)actions.punchCross=actions.punch||actions.punchJab||null;
       actions.kickFront=findAction([/front.*kick/i,/kick.*front/i]);
       actions.kickRoundhouse=findAction([/roundhouse/i,/side.*kick/i]);
       actions.aimRifle=findAction([/aim.*rifle/i,/rifle.*aim/i,/aim.*long.?gun/i]);
@@ -2796,7 +2810,8 @@ export function createFreshWorld(host) {
       // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
       // The movement controller owns translation, so these fallbacks keep animation state
       // coherent when a particular CC0 pack does not contain a dedicated variant.
-      if(!actions.crouchWalk)actions.crouchWalk=actions.walk||null;
+      if(!actions.crouchWalk)actions.crouchWalk=findAction([/crouch.*walk/i,/walk.*crouch/i])||null;
+      if(!actions.crouch)actions.crouch=findAction([/crouch.*idle/i,/idle.*crouch/i,/crouch/i])||null;
       if(!actions.walkBackward)actions.walkBackward=actions.walk||null;
       if(!actions.strafeLeft)actions.strafeLeft=actions.walk||null;
       if(!actions.strafeRight)actions.strafeRight=actions.walk||null;
