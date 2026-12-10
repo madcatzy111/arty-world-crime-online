@@ -4630,12 +4630,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
-    // Static source phase: keep the supplied model as a pure visual asset until a dedicated rig is approved.
-    // Static source phase: intentionally do not attach donor bones, ragdoll joints,
-    // or animation clips. The original appearance stays untouched until rigging is added.
+    // Never attach animation clips to a static mesh. Enable the existing retargeted
+    // combat/locomotion library only when this exact avatar contains a validated skin rig.
+    let rigBoneCount=0,skinnedMeshCount=0;
+    avatar.traverse(node=>{
+      if(node.isBone)rigBoneCount++;
+      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=24)skinnedMeshCount++;
+    });
+    const hasValidatedHeroRig=rigBoneCount>=24&&skinnedMeshCount>0;
     ragdollBones=[];riderPoseBones=[];
     if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
-    console.info('[ArtyWorld] Active rigged hero ready; animation library streaming in background:',file);
+    if(hasValidatedHeroRig){
+      preparePlayerRagdoll(avatar);
+      void loadPlayerAnimationSet(avatar);
+      console.info('[ArtyWorld] Validated Arty Bentley skin rig detected; native and CC0 animation library loading.',{rigBoneCount,skinnedMeshCount,file});
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-ready',{detail:{file,rigBoneCount,skinnedMeshCount}}));
+    }else{
+      window.__artyAnimationAvailability=Object.fromEntries(['idle','walk','run','sprint','jump','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk','cover','punchJab','punchCross','punchHook','kickFront','kickRoundhouse','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle','reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','throw','batSwing','hitReact','roll'].map(key=>[key,false]));
+      window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'}}));
+      console.warn('[ArtyWorld] The selected root hero GLB is static (no skin rig); combat animations remain safely disabled until the matching rigged Arty Bentley variant is approved.',{rigBoneCount,skinnedMeshCount,file});
+    }
     return true;
   }
   const onAvatarOutfit=e=>{
