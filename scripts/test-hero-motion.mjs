@@ -32,6 +32,8 @@ console.log('Chair throw pose tests passed.');
 import { getHeroActionForInput, getWeaponJamPose } from '../src/heroMotion.js';
 assert.equal(getHeroActionForInput('fire','glock17',true),'drivebyFire');
 assert.equal(getHeroActionForInput('aim','ak47',true),'drivebyAim');
+assert.equal(getHeroActionForInput('drivebyfire','ak47',true),'drivebyFire');
+assert.equal(getHeroActionForInput('drivebyaim','ak47',true),'drivebyAim');
 assert.equal(getHeroActionForInput('cover'),'cover');
 assert.equal(getHeroActionForInput('uncover'),'idleRelaxed');
 assert.equal(getHeroActionForInput('clearjam'),'jamClear');
