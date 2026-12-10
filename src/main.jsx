@@ -4001,9 +4001,11 @@ function Game() {
             item.object.updateWorldMatrix(true,false);
             const worldPosition=item.object.getWorldPosition(new THREE.Vector3());
             const worldQuaternion=item.object.getWorldQuaternion(new THREE.Quaternion());
+            const worldScale=item.object.getWorldScale(new THREE.Vector3());
             scene.add(item.object);
             item.object.position.copy(worldPosition);
             item.object.quaternion.copy(worldQuaternion);
+            item.object.scale.copy(worldScale);
             item.launched=true;
           }
         }
