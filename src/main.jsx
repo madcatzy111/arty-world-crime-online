@@ -1587,7 +1587,7 @@ function Game() {
         policeUnits.push({mesh:patrol,speed:7.5+index*1.2,phase:index*.8,life:42,backup:policeBackupWave});
         window.dispatchEvent(new CustomEvent('game-police-unit-dispatched',{detail:{unit:index+1,wave:policeBackupWave}}));
       });
-      window.__artyPoliceDispatch={active:true,wave:policeBackupWave,until:now+42000};
+      window.__artyPoliceDispatch={active:true,wave:policeBackupWave,until:now+42000,backupAt:now+12000};
     };
     // Detailed Thai single-cab pickup truck: separate cabin, cargo bed, wheel arches and lamps.
     const pickupVehicle=(x,z,color=0xd8d8d2,rotation=0)=>{
@@ -3969,7 +3969,7 @@ function Game() {
         legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
         arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
-      traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';
+      traffic.forEach((t,index)=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';
         // Yield at pedestrian crossings: only actors directly ahead in this lane affect traffic.
         const pedestrianAhead=pedestrians.some(p=>isPedestrianAhead(t,p));
         let target=pedestrianAhead?0:(t.fleeUntil>now?Math.max(t.speed,10.5):t.speed);
@@ -4034,6 +4034,7 @@ function Game() {
         const threatGap=Math.hypot(threatDx,threatDz);
         // Civilians react to nearby gunfire/dispatch: look first, then flee while keeping separation.
         const roadThreat=traffic.find(t=>isPedestrianInVehiclePath(t,p));
+        if(threatActive&&p.commutePhase==='drive'&&!p.mesh.visible){p.mesh.visible=true;p.commutePhase='';p.commuteBusy=false;p.activity='walk';}
         if(!threatActive&&now>(p.activityUntil||0)){
           const choices=p.commuteCar&&!p.commuteBusy?['walk','shop','phone','sit','commute']:['walk','shop','phone','sit'];
           p.activity=choices[(index+Math.floor(now/9000))%choices.length];
