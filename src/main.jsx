@@ -1457,6 +1457,26 @@ function Game() {
     const neonPools=[];
     for(const [x,z,color] of [[-18,35,0xff39c8],[18,35,0x20dfff],[105,121,0xff35b8],[96,150,0xffb44d],[-285,190,0x38cfff],[145,-340,0xff3b9c]]){const light=new THREE.PointLight(color,mobileQuality?4:7,30,2);light.position.set(x,5.4,z);scene.add(light);neonPools.push(light);}
     const trafficSignals=[]; // Main-road signal heads are the road-aligned GLB models in freshWorld.js.
+    const trafficLampGeometry=new THREE.SphereGeometry(.085,10,8);
+    const trafficLampMaterials={
+      red:new THREE.MeshStandardMaterial({color:0xff3939,emissive:0xff1616,emissiveIntensity:1.35}),
+      amber:new THREE.MeshStandardMaterial({color:0xffc04b,emissive:0xffa21a,emissiveIntensity:.035}),
+      green:new THREE.MeshStandardMaterial({color:0x49e77c,emissive:0x12d957,emissiveIntensity:.035})
+    };
+    const registerTrafficSignalModels=()=>{
+      scene.traverse(root=>{
+        if(root.userData?.editorKind!=='trafficlight'||root.userData.artySignalIndicators)return;
+        const indicatorGroup=new THREE.Group();indicatorGroup.name='Arty directional signal LEDs';indicatorGroup.position.set(0,3.45,.2);
+        const indicators={};
+        [['red',.18],['amber',0],['green',-.18]].forEach(([key,y])=>{
+          const material=trafficLampMaterials[key].clone();
+          const lamp=new THREE.Mesh(trafficLampGeometry,material);lamp.position.y=y;indicatorGroup.add(lamp);indicators[key]=material;
+        });
+        root.add(indicatorGroup);
+        root.userData.artySignalIndicators=true;
+        trafficSignals.push({axis:Math.abs(Math.sin(root.rotation.y))>.5?'x':'z',...indicators});
+      });
+    };
     const policeUnits=[];
     let policeDispatchCooldown=0;
     let policeBackupWave=0;
@@ -3841,7 +3861,13 @@ function Game() {
       neonPools.forEach((light,i)=>{light.intensity=(1-daylight*.78)*(mobileQuality?5:8)*(i%2===0?.92:1);});
       // Four-stage intersection cycle: north/south green+amber, then east/west green+amber.
       const signalPhase=Math.floor(clock.elapsedTime/8)%4;
-      trafficSignals.forEach(lamps=>lamps.forEach((material,i)=>{material.emissiveIntensity=i===signalPhase?1.35:.035;}));
+      if(frame%60===0)registerTrafficSignalModels();
+      trafficSignals.forEach(signal=>{
+        const state=getTrafficSignalState(signal.axis,signalPhase);
+        signal.red.emissiveIntensity=state==='red'?1.8:.035;
+        signal.amber.emissiveIntensity=state==='amber'?1.65:.035;
+        signal.green.emissiveIntensity=state==='green'?1.8:.035;
+      });
       const timeNode=document.getElementById('world-clock');
       if(timeNode&&frame%12===0){const hh=Math.floor(gameHours),mm=Math.floor((gameHours-hh)*60);timeNode.textContent=String(hh).padStart(2,'0')+':'+String(mm).padStart(2,'0');}
       if(weatherEnabled){rain.position.set(player.position.x,0,player.position.z);const rainData=rainGeometry.attributes.position;for(let i=0;i<rainCount;i++){let y=rainData.getY(i)-dt*24;if(y<0){y=18+Math.random()*7;rainData.setX(i,(Math.random()-.5)*34);rainData.setZ(i,(Math.random()-.5)*34);}rainData.setY(i,y);}rainData.needsUpdate=true;}
