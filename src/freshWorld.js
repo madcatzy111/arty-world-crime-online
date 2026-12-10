@@ -15,64 +15,115 @@ import { addThaiTransitStops } from './thaiTransit.js';
 export function createFreshWorld(host) {
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bc8e6);
-  scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
+  // Keep distant city geometry crisp; haze starts only near the horizon.
+  scene.fog = new THREE.Fog(0xa8c9d8, 1150, 6200);
 
-  const camera = new THREE.PerspectiveCamera(62, 1, 0.1, 3200);
-  // Conservative WebGL defaults on phones prevent GPU resets after the first frames.
-  const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
+  const camera = new THREE.PerspectiveCamera(56, 1, 0.1, 6200);
+  // Treat narrow preview windows as constrained render targets too: the CI/browser
+  // preview commonly reports a desktop user agent at 1152 px, despite using a
+  // software renderer with far less headroom than a physical desktop GPU.
+  let mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1280px)').matches || (host.clientWidth||window.innerWidth||0)<=1280;
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
-  const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
+  let mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
     antialias: !mobile || !mobilePerformanceTier,
     alpha: false,
-    powerPreference: mobile ? 'high-performance' : 'high-performance',
+    powerPreference: mobile ? 'low-power' : 'high-performance',
     precision: 'highp',
     stencil: false,
     depth: true,
     preserveDrawingBuffer: false
   });
-  // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
+  // Detect SwiftShader/llvmpipe before building the dense city. Software GL can
+  // lose its context even at desktop sizes; move it onto the compact, low-cost path.
+  let gpuRendererName='unknown',softwareRenderer=false;
+  try{
+    const gl=renderer.getContext();
+    const debugInfo=gl.getExtension('WEBGL_debug_renderer_info');
+    gpuRendererName=debugInfo?String(gl.getParameter(debugInfo.UNMASKED_RENDERER_WEBGL)||'unknown'):String(gl.getParameter(gl.RENDERER)||'unknown');
+    softwareRenderer=/swiftshader|llvmpipe|softpipe|software rasterizer|software renderer/i.test(gpuRendererName);
+  }catch{}
+  if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
+  // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
+  // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
+  const reducedGpuMode=softwareRenderer||mobile;
+  window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.25),
-    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.65,
-    low:mobile?0.72:1.0,
-    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.8
+    high:mobile?(mobilePerformanceTier?0.96:1.15):Math.min(window.devicePixelRatio||1,1.5),
+    balanced:mobile?(mobilePerformanceTier?0.94:1.08):1.2,
+    low:mobile?(mobilePerformanceTier?0.82:0.96):0.95,
+    auto:mobile?(mobilePerformanceTier?0.94:1.08):1.2
   };
-  let activeGraphicsMode=window.__artyGraphicsMode||'high';
-  const getGraphicsPixelRatio=()=>Math.min(graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high,mobile?1.45:2.5);
+  // Keep the compact mobile scene, but never force hardware-rendered phones to 0.44–0.48x.
+  // Only software GL keeps the very small safety cap; normal phones render close to native resolution.
+  let activeGraphicsMode=softwareRenderer?'low':mobile?'balanced':(window.__artyGraphicsMode||'balanced');
+  const getGraphicsPixelRatio=()=>Math.min(
+    graphicsProfiles[activeGraphicsMode]||graphicsProfiles.balanced,
+    softwareRenderer?0.42:(mobilePerformanceTier?0.96:(mobile?1.15:1.5))
+  );
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.07; // Slightly richer mid-tones while ACES protects sky and metal highlights.
-  renderer.info.autoReset = true;
-  renderer.sortObjects = true;
-  // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
-  const pmremGenerator=new THREE.PMREMGenerator(renderer);
-  pmremGenerator.compileEquirectangularShader();
+  renderer.toneMappingExposure = 1.04;
   let hdriEnvironmentTarget=null;
+  let pmremGenerator=null;
+  let resolveHdriReady;
+  const hdriReadyPromise=new Promise(resolve=>{resolveHdriReady=resolve;});
   let worldDisposed=false;
-  const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
-  scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
-  new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
-    if(worldDisposed){texture.dispose();return;}
-    try{
-      texture.mapping=THREE.EquirectangularReflectionMapping;
-      hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
-      scene.environment=hdriEnvironmentTarget.texture;
-      scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
-      scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
-      console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
-    }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
-    texture.dispose();
-  },undefined,error=>console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error));
+  const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
+  // SwiftShader's PMREM shader compilation can exhaust software WebGL contexts.
+  // Preserve the procedural sky and PBR fallback there; hardware GPUs keep full HDRI.
+  scene.environmentIntensity=softwareRenderer?0.28:(reducedGpuMode?0.42:(mobile?0.68:1.0));
+  if(!reducedGpuMode){
+    pmremGenerator=new THREE.PMREMGenerator(renderer);
+    pmremGenerator.compileEquirectangularShader();
+    new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
+      if(worldDisposed){texture.dispose();resolveHdriReady();return;}
+      try{
+        texture.mapping=THREE.EquirectangularReflectionMapping;
+        hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
+        scene.environment=hdriEnvironmentTarget.texture;
+        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.68):1.0;
+        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
+        console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
+      }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
+      texture.dispose();
+      resolveHdriReady();
+    },undefined,error=>{
+      console.warn('[ArtyWorld] HDRI unavailable; using procedural sky and PBR fallback.',error);
+      resolveHdriReady();
+    });
+  }else{
+    console.warn('[ArtyWorld] Reduced GPU mode detected; using compact low-resolution city mode without PMREM/HDRI.',gpuRendererName);
+    resolveHdriReady();
+  }
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  renderer.shadowMap.enabled = !mobile || (!mobilePerformanceTier && activeGraphicsMode==='high');
-  renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const realtimeShadowsAllowed=!reducedGpuMode&&(!mobile||!mobilePerformanceTier);
+  renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
+  renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
   if(getComputedStyle(host).position==='static')host.style.position='relative';
+  const worldBootOverlay=document.createElement('div');
+  worldBootOverlay.className='arty-world-boot-overlay';
+  worldBootOverlay.style.cssText='position:absolute;inset:0;z-index:10000;overflow:hidden;color:#fff;font:500 14px/1.5 system-ui,sans-serif;pointer-events:auto;background:#080b10;';
+  worldBootOverlay.innerHTML='<style>.aw-load{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 72% 34%,rgba(203,112,66,.32),transparent 38%),linear-gradient(115deg,#101923 0%,#26323a 42%,#111820 72%,#080b10 100%)}.aw-load:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,8,13,.88),rgba(4,8,13,.25) 62%,rgba(4,8,13,.7)),repeating-linear-gradient(125deg,transparent 0 70px,rgba(255,255,255,.025) 71px 73px);}.aw-skyline{position:absolute;right:-4%;bottom:16%;width:78%;height:48%;opacity:.8;background:linear-gradient(0deg,#070b10 0 18%,transparent 18%),linear-gradient(90deg,transparent 0 4%,#101820 4% 9%,transparent 9% 12%,#151f27 12% 20%,transparent 20% 23%,#0c151d 23% 31%,transparent 31% 34%,#1c252b 34% 44%,transparent 44% 47%,#111a22 47% 55%,transparent 55% 59%,#18232b 59% 68%,transparent 68% 72%,#0d161e 72% 82%,transparent 82%);filter:drop-shadow(0 0 28px rgba(255,151,90,.12));transform:skewY(-3deg)}.aw-skyline:after{content:"";position:absolute;inset:15% 0 0;background:repeating-linear-gradient(90deg,transparent 0 34px,rgba(255,190,112,.28) 35px 38px,transparent 39px 56px);mask-image:linear-gradient(0deg,#000,transparent)}.aw-light{position:absolute;width:42vw;height:42vw;right:10%;top:4%;border-radius:50%;background:radial-gradient(circle,rgba(246,147,91,.24),transparent 68%);animation:aw-pulse 5s ease-in-out infinite}.aw-content{position:absolute;left:clamp(24px,8vw,112px);right:24px;top:22%;max-width:700px;text-shadow:0 3px 24px #000}.aw-kicker{font-size:11px;letter-spacing:.42em;color:#f0b58e;font-weight:800}.aw-title{font-size:clamp(34px,7vw,76px);font-weight:1000;letter-spacing:-.055em;line-height:.94;margin:16px 0 12px}.aw-title span{display:block;color:#eaa078}.aw-sub{font-size:clamp(12px,2vw,16px);color:#d0d6d9;letter-spacing:.16em}.aw-footer{position:absolute;left:clamp(24px,8vw,112px);right:clamp(24px,8vw,112px);bottom:7%;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.aw-status{font-size:11px;letter-spacing:.12em;color:#d6dce0}.aw-track{height:4px;background:rgba(255,255,255,.17);overflow:hidden;margin-top:11px;max-width:620px}.aw-bar{height:100%;width:2%;background:linear-gradient(90deg,#e38c62,#f7c49b);box-shadow:0 0 16px #ed9b70;transition:width .25s ease}.aw-percent{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}.aw-tip{font-size:10px;color:#aab5bd;letter-spacing:.1em;margin-top:9px}.aw-sweep{position:absolute;inset:0 auto 0 -35%;width:28%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);transform:skewX(-18deg);animation:aw-sweep 3.8s ease-in-out infinite}@keyframes aw-sweep{to{left:130%}}@keyframes aw-pulse{50%{opacity:.55;transform:scale(1.12)}}@media(max-width:600px){.aw-content{top:27%}.aw-skyline{width:110%;right:-25%;height:38%;bottom:20%}.aw-footer{bottom:6%}.aw-title{font-size:40px}}</style><div class="aw-load"><div class="aw-light"></div><div class="aw-skyline"></div><div class="aw-sweep"></div><div class="aw-content"><div class="aw-kicker">MADCATZY PRESENTS</div><div class="aw-title">ARTYWORLD <span>CRIME</span></div><div class="aw-sub">KHАHA BANGPHLI CITY · OPEN WORLD</div></div><div class="aw-footer"><div><div class="aw-status" data-boot-label>กำลังโหลดตัวละครหลักและระบบเมือง</div><div class="aw-track"><div class="aw-bar" data-boot-bar></div></div><div class="aw-tip">เมืองมีชีวิต · สำรวจ · ขับขี่ · ใช้ชีวิตในบางพลี</div></div><div class="aw-percent" data-boot-percent>2%</div></div></div>';
+  host.appendChild(worldBootOverlay);
+  let worldBootProgressValue=2;
+  const setWorldBootProgress=(value,label)=>{
+    const progress=worldBootProgressValue=Math.max(worldBootProgressValue,THREE.MathUtils.clamp(Number(value)||0,0,100));
+    const bar=worldBootOverlay.querySelector('[data-boot-bar]');
+    const caption=worldBootOverlay.querySelector('[data-boot-label]');
+    const percent=worldBootOverlay.querySelector('[data-boot-percent]');
+    if(bar)bar.style.width=progress+'%';
+    if(caption&&label)caption.textContent=label;
+    if(percent)percent.textContent=Math.round(progress)+'%';
+    window.__artyWorldBootProgress=progress;
+    window.dispatchEvent(new CustomEvent('game-world-boot-progress',{detail:{progress,label:label||''}}));
+  };
+  setWorldBootProgress(2,'กำลังเตรียมฉาก 3D และพื้นผิวเมือง');
 
   // Tropical daylight sky dome, sun disc and layered volumetric-style cloud meshes.
   const skyDome=new THREE.Mesh(new THREE.SphereGeometry(1100,48,32),new THREE.MeshBasicMaterial({color:0x9bc9e8,side:THREE.BackSide,fog:false}));
@@ -86,7 +137,18 @@ export function createFreshWorld(host) {
   const sunGlowTexture=new THREE.CanvasTexture(sunGlowCanvas);sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0xffe0b2,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
   sunGlow.scale.set(210,210,1);sunGlow.renderOrder=2;scene.add(sunGlow);
-  const cloudMat=new THREE.MeshPhysicalMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
+  // Lightweight moon and stars fade in after sunset without costly bloom or volumetric passes.
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(13,24,16),new THREE.MeshBasicMaterial({color:0xdce8ff,transparent:true,opacity:0,fog:false,depthWrite:false}));
+  moon.name='ArtyWorld Moon';moon.userData.dynamic=true;scene.add(moon);
+  const moonGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0x9bb8e8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  moonGlow.scale.set(145,145,1);moonGlow.userData.dynamic=true;scene.add(moonGlow);
+  const starCount=mobile?120:420,starPositions=new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){const angle=Math.random()*Math.PI*2,elevation=.18+Math.random()*.82,radius=980,horizontal=Math.sqrt(1-elevation*elevation);starPositions[i*3]=Math.cos(angle)*horizontal*radius;starPositions[i*3+1]=elevation*radius;starPositions[i*3+2]=Math.sin(angle)*horizontal*radius;}
+  const starGeometry=new THREE.BufferGeometry();starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
+  const starMaterial=new THREE.PointsMaterial({color:0xeaf2ff,size:mobile?1.2:1.55,transparent:true,opacity:0,depthWrite:false,depthTest:false,sizeAttenuation:false});
+  const starField=new THREE.Points(starGeometry,starMaterial);starField.name='ArtyWorld Night Stars';starField.renderOrder=3;starField.frustumCulled=false;starField.userData.dynamic=true;scene.add(starField);
+  const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight,moonLight.target);
+  const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
   const cloudGeo=new THREE.SphereGeometry(9,mobile?16:28,mobile?12:18);
@@ -116,14 +178,22 @@ export function createFreshWorld(host) {
   const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
-  sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : activeGraphicsMode==='high'?4096:2048, mobile ? (mobilePerformanceTier?512:1536) : activeGraphicsMode==='high'?4096:2048);
-  sun.shadow.bias = -0.00018;
-  sun.shadow.normalBias = 0.035;
-  sun.shadow.camera.left = -140;
-  sun.shadow.camera.right = 140;
-  sun.shadow.camera.top = 180;
-  sun.shadow.camera.bottom = -180;
-  scene.add(sun);
+  const getSunShadowResolution=()=>mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?4096:activeGraphicsMode==='low'?1024:2048);
+  const initialShadowResolution=getSunShadowResolution();
+  sun.shadow.mapSize.set(initialShadowResolution,initialShadowResolution);
+  sun.shadow.bias = -0.00012;
+  sun.shadow.normalBias = 0.025;
+  sun.shadow.radius = mobile?2:3;
+  // Keep the cascade tightly around the active play space so PC shadow texels
+  // resolve road cracks, kerbs, pedestrians and vehicle contact more clearly.
+  sun.shadow.camera.left = -108;
+  sun.shadow.camera.right = 108;
+  sun.shadow.camera.top = 132;
+  sun.shadow.camera.bottom = -132;
+  sun.shadow.camera.near = 1;
+  sun.shadow.camera.far = 760;
+  sun.shadow.camera.updateProjectionMatrix();
+  scene.add(sun);scene.add(sun.target);
   const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
   const skyDomeMaterial=skyDome.material;
@@ -148,7 +218,7 @@ export function createFreshWorld(host) {
     const [x,z]=neonLightPositions[i],light=new THREE.PointLight(0xff39b9,0,48,2);
     light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
   }
-  let worldElapsed=0,rainActive=false,lightningFlash=0;
+  let worldElapsed=0,rainActive=false,lightningFlash=0,weatherMode='clear';
 
   const materialCache=new Map();
   const materialKeyValue=value=>{
@@ -170,6 +240,7 @@ export function createFreshWorld(host) {
   // These base materials receive unique canvas maps and must not be shared with cached variants.
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
+  const paving = mat(0xffffff, 0.94, {}, false);
   const grass = mat(0xffffff, 1, {}, false);
   const grassCanvas=document.createElement('canvas');grassCanvas.width=grassCanvas.height=1024;
   const grassCtx=grassCanvas.getContext('2d');grassCtx.scale(2,2);grassCtx.fillStyle='#557d3e';grassCtx.fillRect(0,0,512,512);
@@ -229,6 +300,29 @@ export function createFreshWorld(host) {
     asphaltCtx.strokeStyle='rgba(13,18,20,0.12)';asphaltCtx.lineWidth=2+Math.random()*2;
     asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(x+(Math.random()-.5)*150,y+8+Math.random()*8);asphaltCtx.stroke();
   }
+
+  // Fine branching asphalt fissures and worn aggregate expose a more natural road surface.
+  // These are baked into the tile so they add no extra draw calls at runtime.
+  for(let i=0;i<(mobile?34:110);i++){
+    let x=Math.random()*1024,y=Math.random()*1024;
+    const branches=3+Math.floor(Math.random()*6);
+    for(let j=0;j<branches;j++){
+      const nx=x+(Math.random()-.5)*28,ny=y+5+Math.random()*24;
+      asphaltCtx.strokeStyle='rgba(12,15,16,'+(0.12+Math.random()*.18)+')';
+      asphaltCtx.lineWidth=.45+Math.random()*.8;
+      asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(nx,ny);asphaltCtx.stroke();
+      asphaltCtx.strokeStyle='rgba(151,151,139,0.10)';asphaltCtx.lineWidth=.45;
+      asphaltCtx.beginPath();asphaltCtx.moveTo(x+1,y+1);asphaltCtx.lineTo(nx+1,ny+1);asphaltCtx.stroke();
+      x=nx;y=ny;
+    }
+  }
+  // Subtle aggregate speckle and patched repairs, not uniform bright noise.
+  for(let i=0;i<(mobile?420:1500);i++){
+    const x=Math.random()*1024,y=Math.random()*1024;
+    const radius=.7+Math.random()*2.8;
+    asphaltCtx.fillStyle='rgba('+(105+Math.floor(Math.random()*65))+','+(108+Math.floor(Math.random()*62))+','+(104+Math.floor(Math.random()*58))+','+(0.035+Math.random()*.07)+')';
+    asphaltCtx.beginPath();asphaltCtx.arc(x,y,radius,0,Math.PI*2);asphaltCtx.fill();
+  }
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
@@ -254,6 +348,27 @@ export function createFreshWorld(host) {
   concreteCtx.strokeStyle='rgba(53,57,56,0.24)';concreteCtx.lineWidth=2;
   for(let x=0;x<=512;x+=128){concreteCtx.beginPath();concreteCtx.moveTo(x,0);concreteCtx.lineTo(x,512);concreteCtx.stroke();}
   for(let y=0;y<=512;y+=128){concreteCtx.beginPath();concreteCtx.moveTo(0,y);concreteCtx.lineTo(512,y);concreteCtx.stroke();}
+  // Fine hairline fractures, chipped joints and traffic grime give sidewalks
+  // their own aged concrete response instead of repeating a clean tile.
+  for(let i=0;i<(mobile?22:96);i++){
+    let x=Math.random()*512,y=Math.random()*512;
+    const branches=2+Math.floor(Math.random()*4);
+    for(let j=0;j<branches;j++){
+      const nx=x+(Math.random()-.5)*18,ny=y+(Math.random()-.5)*24;
+      concreteCtx.strokeStyle='rgba(48,49,46,'+(0.10+Math.random()*.16)+')';
+      concreteCtx.lineWidth=.35+Math.random()*.65;
+      concreteCtx.beginPath();concreteCtx.moveTo(x,y);concreteCtx.lineTo(nx,ny);concreteCtx.stroke();
+      concreteCtx.strokeStyle='rgba(232,229,216,0.14)';concreteCtx.lineWidth=.45;
+      concreteCtx.beginPath();concreteCtx.moveTo(x+1,y+1);concreteCtx.lineTo(nx+1,ny+1);concreteCtx.stroke();
+      x=nx;y=ny;
+    }
+  }
+  for(let i=0;i<(mobile?90:360);i++){
+    const x=Math.random()*512,y=Math.random()*512,r=1+Math.random()*8;
+    const grime=concreteCtx.createRadialGradient(x,y,0,x,y,r);
+    grime.addColorStop(0,'rgba(65,66,60,0.10)');grime.addColorStop(1,'rgba(65,66,60,0)');
+    concreteCtx.fillStyle=grime;concreteCtx.beginPath();concreteCtx.ellipse(x,y,r*1.8,r*.55,Math.random(),0,Math.PI*2);concreteCtx.fill();
+  }
   const concreteTexture=new THREE.CanvasTexture(concreteCanvas);
   concreteTexture.colorSpace=THREE.SRGBColorSpace;
   concreteTexture.wrapS=concreteTexture.wrapT=THREE.RepeatWrapping;
@@ -332,6 +447,23 @@ export function createFreshWorld(host) {
     const group=new THREE.Group();group.name=name;group.position.set(x,0,z);group.rotation.y=rotation;
     group.userData={editorSelectable:true,editorKind:'road',editorLabel:name,editorKey:'map:'+key,editorNoOverlap:true,worldSolid:false};
     scene.add(group);return group;
+  };
+  const addTrimmedVerticalRoadSurface=(group,width,startZ,endZ,crossingRows,crossingWidth=width,thickness=.2,centerY=-.13)=>{
+    const centerZ=group.position.z;
+    let cursor=startZ;
+    for(const crossingZ of [...crossingRows].sort((a,b)=>a-b)){
+      const cutStart=Math.max(startZ,crossingZ-crossingWidth/2);
+      const cutEnd=Math.min(endZ,crossingZ+crossingWidth/2);
+      if(cutStart-cursor>.05){
+        const length=cutStart-cursor;
+        addBox(width,thickness,length,asphalt,0,centerY,(cursor+cutStart)/2-centerZ,group,false);
+      }
+      cursor=Math.max(cursor,cutEnd);
+    }
+    if(endZ-cursor>.05){
+      const length=endZ-cursor;
+      addBox(width,thickness,length,asphalt,0,centerY,(cursor+endZ)/2-centerZ,group,false);
+    }
   };
   // Partition static geometry into local world cells so the camera can frustum-cull distant districts.
   // A single city-wide merged mesh defeats culling and submits the whole map every frame.
@@ -492,10 +624,9 @@ export function createFreshWorld(host) {
     terrainUvs.setXY(i,(terrainPositions.getX(i)+1100)/2200,(terrainPositions.getY(i)+1550)/2600);
   }
   terrainUvs.needsUpdate=true;
-  const terrain = new THREE.Mesh(
-    terrainGeometry,
-    new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
-  );
+  const terrainMaterial=new THREE.MeshStandardMaterial({color:0x6f984d,roughness:1,metalness:0});
+  terrainMaterial.userData.artySurface='grass';
+  const terrain = new THREE.Mesh(terrainGeometry,terrainMaterial);
   terrain.rotation.x = -Math.PI / 2;
   terrain.position.set(0, -0.04, 0);
   terrain.receiveShadow = true;
@@ -505,8 +636,55 @@ export function createFreshWorld(host) {
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
-  // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
-  const grassWindMaterials=[];
+  // Local, bundled CC0 photogrammetry maps from ambientCG upgrade the procedural fallbacks.
+  // The game never depends on a third-party runtime host: missing maps simply keep the fallback.
+  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
+  const surfaceTextureLoader=new THREE.TextureLoader();
+  const surfaceMapFiles=['color','normal','roughness'];
+  const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
+  const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
+    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+    texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
+    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
+    texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+    texture.repeat.set(repeatX,repeatY);texture.needsUpdate=true;
+    return texture;
+  };
+  const applyPbrSurface=(material,surface)=>{
+    if(!material)return;
+    const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
+    if(!maps)return;
+    if(surface!=='facade'&&maps.color)material.map=maps.color;
+    if(maps.normal){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
+    if(maps.roughness)material.roughnessMap=maps.roughness;
+    material.needsUpdate=true;
+  };
+  const loadPbrSurfaceMap=(asset,slot)=>{
+    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
+    surfaceTextureLoader.load(url,texture=>{
+      if(worldDisposed){texture.dispose();return;}
+      const surface=surfaceForAsset[asset];
+      if(!surface){texture.dispose();return;}
+      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
+      pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
+      const targets=surface==='concrete'?['concrete','facade']:[surface];
+      scene.traverse(object=>{
+        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
+        for(const material of materials){
+          const kind=material?.userData?.artySurface;
+          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+        }
+      });
+      console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
+    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+  };
+  for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
+  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
+  asphalt.roughness=.94;concrete.roughness=.92;paving.roughness=.94;grass.roughness=1;
+  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(paving,'paving');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
+
+  // Dense 3D grass blades use the standard Three.js material path.
+  // Avoid custom shader uniforms that can desynchronize renderer uniform refresh on mobile WebGL.
   function addGrassPatch(centerX,centerZ,width,depth,count){
     const vertices=[],indices=[];
     const bladeHeight=.34,bladeWidth=.048;
@@ -517,19 +695,6 @@ export function createFreshWorld(host) {
     geometry.setIndex(indices);geometry.computeVertexNormals();
     if(count<=0){geometry.dispose();return;}
     const bladeMat=new THREE.MeshStandardMaterial({color:0x7da34f,roughness:.96,side:THREE.DoubleSide});
-    bladeMat.onBeforeCompile=shader=>{
-      shader.uniforms.uGrassTime={value:0};
-      shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nuniform float uGrassTime;');
-      shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
-        float bladeWeight=clamp(position.y/.34,0.0,1.0);
-        float windPhase=uGrassTime*1.55+instanceMatrix[3].x*.047+instanceMatrix[3].z*.039;
-        float gust=sin(uGrassTime*.42+instanceMatrix[3].x*.009+instanceMatrix[3].z*.012)*.38+.72;
-        transformed.x+=sin(windPhase)*bladeWeight*.17*gust;
-        transformed.z+=cos(windPhase*.73)*bladeWeight*.095*gust;`);
-      bladeMat.userData.windUniforms=shader.uniforms;
-    };
-    bladeMat.customProgramCacheKey=()=> 'arty-grass-wind-v2';
-    grassWindMaterials.push(bladeMat);
     const mesh=new THREE.InstancedMesh(geometry,bladeMat,count);
     const dummy=new THREE.Object3D();
     const colors=[0x638c43,0x7da34f,0x91a957,0x547d3c,0xa0ad5a,0x73954a];
@@ -620,13 +785,13 @@ export function createFreshWorld(host) {
   }
   for(const x of [-150,-75,0,75,150]){
     const road=makeEditableMapGroup('ถนนบริการโรงงาน','factory-access-'+x,x,-160);
-    addBox(10,0.2,135,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,10,-227.5,-92.5,[-205,-145],10,.2,-.13);
   }
   // The residential street grid follows the long north-south blocks in the satellite images.
   const soiXs=[-120,-60,0,60,120],soiZs=[-5,95,195,295,395,495,595,695];
   for(const x of soiXs){
     const road=makeEditableMapGroup('ถนนซอยแนวตั้ง','soi-vertical-'+x,x,345);
-    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,9,-35,725,soiZs,9,.2,-.13);
   }
   for(const z of soiZs){
     const road=makeEditableMapGroup('ถนนซอยแนวนอน','soi-horizontal-'+z,0,z);
@@ -764,10 +929,28 @@ export function createFreshWorld(host) {
   waterTexture.wrapS=waterTexture.wrapT=THREE.RepeatWrapping;
   waterTexture.repeat.set(42,1);
   waterTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?2:4) : 8);
-  const canalMat=new THREE.MeshPhysicalMaterial({color:0xffffff,roughness:.16,metalness:.16,clearcoat:.92,clearcoatRoughness:.08,reflectivity:.62});
+  // OpenGL tangent-space ripple normal map: low-cost moving highlights add depth without a heavy water shader.
+  const waterNormalCanvas=document.createElement('canvas');waterNormalCanvas.width=512;waterNormalCanvas.height=256;
+  const waterNormalCtx=waterNormalCanvas.getContext('2d');
+  waterNormalCtx.fillStyle='rgb(128,128,252)';waterNormalCtx.fillRect(0,0,512,256);
+  for(let i=0;i<420;i++){
+    const x=Math.random()*512,y=Math.random()*256,w=8+Math.random()*58;
+    waterNormalCtx.strokeStyle=i%2?'rgba(146,112,250,.42)':'rgba(110,144,250,.36)';
+    waterNormalCtx.lineWidth=.8+Math.random()*1.4;
+    waterNormalCtx.beginPath();waterNormalCtx.moveTo(x,y);waterNormalCtx.quadraticCurveTo(x+w*.5,y-2-Math.random()*3,x+w,y+(Math.random()-.5)*3);waterNormalCtx.stroke();
+  }
+  const waterNormalTexture=new THREE.CanvasTexture(waterNormalCanvas);
+  waterNormalTexture.colorSpace=THREE.NoColorSpace;
+  waterNormalTexture.wrapS=waterNormalTexture.wrapT=THREE.RepeatWrapping;
+  waterNormalTexture.repeat.set(42,1);
+  waterNormalTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?2:8);
+  const canalMat=new THREE.MeshStandardMaterial({color:0xffffff,roughness:.13,metalness:.12,clearcoat:.96,clearcoatRoughness:.055,envMapIntensity:mobile?.85:1.3,reflectivity:.72});
   canalMat.map=waterTexture;
+  canalMat.normalMap=waterNormalTexture;
+  canalMat.normalScale.set(.26,.14);
   for(const z of [-245,735]){
-    addBox(1500,0.55,30,canalMat,0,-0.48,z,scene,false);
+    addBox(1500,3.8,30,canalMat,0,-2.2,z,scene,false);
+    addBox(1500,0.36,30,concrete,0,-4.18,z,scene,false);
     for(const side of [-1,1]){
       addBox(1500,0.48,2.4,concrete,0,-0.22,z+side*16,scene,false);
       addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
@@ -862,7 +1045,7 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
-  const worldSolidObjects=new Set(),worldCollisionBoxes=[];
+  const worldSolidObjects=new Set(),worldCollisionBoxes=[],worldStaticCollisionBounds=[];
   let collisionRefreshTimer=0;
   // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
   let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierStaticColliderSignature=null,rapierReady=false,rapierLastPosition=null;
@@ -892,13 +1075,14 @@ export function createFreshWorld(host) {
       if(worldDisposed)return;
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
-      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
+      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.54,0));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
-      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.83+getDriveSurfaceHeight(player.position.x,player.position.z),player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
       rapierController.setMaxSlopeClimbAngle(Math.PI/4);
+      rapierController.enableAutostep(.24,.16,true);
       rapierController.setMinSlopeSlideAngle(Math.PI/4);
       rapierController.setApplyImpulsesToDynamicBodies(true);
       rapierLastPosition={x:player.position.x,z:player.position.z};
@@ -926,11 +1110,15 @@ export function createFreshWorld(host) {
       if(root.userData.walkIn)root.traverse(node=>{if(node.isMesh&&node.userData.worldCollisionWall)addCollider(node);});
       else addCollider(root);
     }
+    // Explicit low barriers along the outer edge of walkable footpaths keep the player
+    // on the sidewalk without turning the whole pavement into an impassable wall.
+    for(const bounds of worldStaticCollisionBounds)worldCollisionBoxes.push({object:null,bounds});
     collisionRefreshTimer=1.0;
     syncRapierStaticColliders();
   }
   function resolveWorldCollision(object,previousX,previousZ,radius=0.58){
     let x=object.position.x,z=object.position.z,collided=false;
+    // Low curb transitions are traversable; the suspension samples sidewalk elevation below.
     for(const collider of worldCollisionBoxes){
       const b=collider.bounds;
       if(b.max.y<object.position.y+0.25||b.min.y>object.position.y+2.15)continue;
@@ -947,11 +1135,51 @@ export function createFreshWorld(host) {
       }
       collided=true;
     }
+    // Dynamic vehicle bodies must block the on-foot character too. These bounds are
+    // tested live (rather than cached as fixed Rapier colliders) because traffic and
+    // spawned vehicles can move; this prevents walking through parked cars and bikes.
+    if(object===player){
+      const overlapsVehicle=(vehicle,fallbackRadius=1.55)=>{
+        if(!vehicle||vehicle===activeVehicle||!vehicle.visible)return false;
+        const yaw=vehicle.rotation.y||0,cos=Math.cos(yaw),sin=Math.sin(yaw);
+        const center=vehicle.userData?.collisionCenter||{x:0,z:0};
+        const worldCenterX=vehicle.position.x+center.x*cos+center.z*sin;
+        const worldCenterZ=vehicle.position.z-center.x*sin+center.z*cos;
+        const dx=x-worldCenterX,dz=z-worldCenterZ;
+        // Use a vehicle-oriented rectangle rather than a circular proxy. The small
+        // player radius expands each face, so doors and bumpers remain solid while
+        // the character can approach the side of a long car more naturally.
+        const localX=dx*cos-dz*sin,localZ=dx*sin+dz*cos;
+        const halfX=Number(vehicle.userData?.collisionHalfX)||.95;
+        const halfZ=Number(vehicle.userData?.collisionHalfZ)||fallbackRadius;
+        const limitX=halfX+radius,limitZ=halfZ+radius;
+        if(Math.abs(localX)>=limitX||Math.abs(localZ)>=limitZ)return false;
+        const prevDx=previousX-worldCenterX,prevDz=previousZ-worldCenterZ;
+        const prevX=prevDx*cos-prevDz*sin,prevZ=prevDx*sin+prevDz*cos;
+        const wasOutside=Math.abs(prevX)>=limitX||Math.abs(prevZ)>=limitZ;
+        if(wasOutside){x=previousX;z=previousZ;}
+        else{
+          const pushX=limitX-Math.abs(localX),pushZ=limitZ-Math.abs(localZ);
+          let outX=localX,outZ=localZ;
+          if(pushX<pushZ)outX=(localX<0?-1:1)*limitX;
+          else outZ=(localZ<0?-1:1)*limitZ;
+          x=worldCenterX+outX*cos-outZ*sin;
+          z=worldCenterZ+outX*sin+outZ*cos;
+        }
+        return true;
+      };
+      for(const vehicle of driveableVehicles){if(overlapsVehicle(vehicle)) {collided=true;break;}}
+      if(!collided){
+        for(const entry of ambientTraffic){if(overlapsVehicle(entry?.car,1.62)){collided=true;break;}}
+      }
+    }
     object.position.x=x;object.position.z=z;
     return collided;
   }
-  const buildingDetailDistance=mobile?150:240;
-  const buildingProxyDistance=mobile?520:760;
+  // Aggressive near-field LOD: detailed buildings stay close to the player while
+  // far parcels use a single facade proxy, reducing first-frame draw calls sharply.
+  const buildingDetailDistance=reducedGpuMode?34:(mobile?150:240);
+  const buildingProxyDistance=reducedGpuMode?220:(mobile?520:760);
   // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
   const initialSpawnX=-9,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
@@ -966,7 +1194,8 @@ export function createFreshWorld(host) {
     const depth=kind==='tower'?23:kind==='apartment'?19:18;
     const floorHeight=3.15;
     const height=floors*floorHeight;
-    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
+    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.92,metalness:0.025});
+    facade.userData.artySurface='facade';applyPbrSurface(facade,'facade');
     const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
@@ -976,37 +1205,40 @@ export function createFreshWorld(host) {
     addBox(0.14,height-0.7,0.09,neonPinkMat,width/2-0.18,height/2,depth/2+0.12,group,false);
     addBox(width-0.36,0.09,0.09,neonPinkMat,0,height-0.28,depth/2+0.12,group,false);
     // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
-    const columns=kind==='tower'?5:4;
-    for(let f=0;f<floors;f++){
+    const columns=reducedGpuMode?2:(kind==='tower'?5:4);
+    const detailFloors=reducedGpuMode?Math.min(floors,2):floors;
+    for(let f=0;f<detailFloors;f++){
       const y=1.75+f*floorHeight;
       for(let c=0;c<columns;c++){
         const wx=-width/2+(c+0.5)*width/columns;
-        const litWindow=(f*columns+c+index)%5===0;
+        const litWindow=Math.random()<0.24; // Independent room occupancy: most windows stay dark at night.
         if(litWindow){
           addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
         }
-        if(kind!=='shop'&&f>0&&c%2===0){
+        if(!reducedGpuMode&&kind!=='shop'&&f>0&&c%2===0){
           addBox(width/columns*0.72,0.12,0.72,darkGlass,wx,y-0.93,depth/2+0.28,group,false);
           addBox(width/columns*0.72,0.72,0.08,mat(0x87969a,0.52,{metalness:0.38}),wx,y-0.53,depth/2+0.58,group,false);
         }
-        if((f+c+index)%3===0){
+        if(!reducedGpuMode&&(f+c+index)%3===0){
           addBox(0.72,0.48,0.52,mat(0xd5d6cf,0.72),wx+width/columns*0.25,y-0.72,depth/2+0.35,group,false);
           addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
         }
       }
     }
     // Rooftop water tank and service structures make the skyline less repetitive.
-    const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
-    tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
-    addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    if(!reducedGpuMode){
+      const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
+      tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
+      addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    }
     if(isShop){
-      const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=180;
+      const signCanvas=document.createElement('canvas');signCanvas.width=mobile?384:768;signCanvas.height=mobile?90:180;
       const ctx=signCanvas.getContext('2d');
       const signColors=['#12647b','#a94335','#285b43','#8d5a28'];
       ctx.fillStyle=signColors[index%signColors.length];ctx.fillRect(0,0,768,180);
       ctx.fillStyle='#fff7e8';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',384,88);
-      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
+      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',signCanvas.width/2,signCanvas.height/2);
+      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;signTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?1:12);
       const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
       sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
       addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
@@ -1015,7 +1247,7 @@ export function createFreshWorld(host) {
       addBox(width*0.58,1.82,0.045,neonWindowWarm,0,1.2,depth/2+0.27,group,false);
       addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
     }else{
-      for(let f=0;f<Math.min(floors,5);f++){
+      for(let f=0;f<Math.min(floors,reducedGpuMode?2:5);f++){
         const y=1.5+f*floorHeight;
         addBox(0.14,1.9,0.18,mat(0xe1ded5),-width/2+0.3,y,depth/2+0.18,group,false);
         addBox(0.14,1.9,0.18,mat(0xe1ded5),width/2-0.3,y,depth/2+0.18,group,false);
@@ -1094,10 +1326,10 @@ export function createFreshWorld(host) {
   const southRoadXs=[-540,-360,-180,0,180,360,540];
   const southRoadZs=[850,980,1110,1240,1370];
   const southRoadLength=520;
-  const southSidewalkMat=concrete;
+  const southSidewalkMat=paving;
   for(const x of southRoadXs){
     const road=makeEditableMapGroup('ถนนชุมชนฝั่งใต้คลอง','south-grid-vertical-'+x,x,1110);
-    addBox(9,0.22,southRoadLength,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,9,850,1370,southRoadZs,9,.22,-.13);
     for(const side of [-1,1]){
       const walk=makeEditableMapGroup('ฟุตบาทชุมชนฝั่งใต้คลอง','south-walk-v-'+x+'-'+side,x+side*7.35,1110);
       addBox(2.35,0.14,southRoadLength-4,southSidewalkMat,0,0.02,0,walk,false);
@@ -1167,6 +1399,9 @@ export function createFreshWorld(host) {
   const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?14:22,mobile?10:16);
   const treeTopGeometry=new THREE.SphereGeometry(1,mobile?16:24,mobile?12:18);
   const treeInstances={shadow:[],trunk:[],branch:[],leaf:[],top:[]};
+  const treeWindBatches=[];
+  const treeProceduralBatches=[];
+  const treePlacements=[];
   const treeDummy=new THREE.Object3D();
   function recordTreeInstance(bucket,x,y,z,rx,ry,rz,sx,sy,sz,color=null){
     treeDummy.position.set(x,y,z);treeDummy.rotation.set(rx,ry,rz);treeDummy.scale.set(sx,sy,sz);treeDummy.updateMatrix();
@@ -1174,6 +1409,7 @@ export function createFreshWorld(host) {
   }
   function makeTree(x,z,scale=1){
     const s=scale;
+    treePlacements.push({x,z,scale:s});
     recordTreeInstance('shadow',x,-0.018,z,-Math.PI/2,0,0,4.6*s,3.9*s,1);
     recordTreeInstance('trunk',x,2.55*s,z,0,0,0,s,s,s);
     for(let i=0;i<(mobile?2:4);i++){
@@ -1199,7 +1435,8 @@ export function createFreshWorld(host) {
       }
       batch.instanceMatrix.needsUpdate=true;
       if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
-      batch.computeBoundingSphere();scene.add(batch);
+      batch.computeBoundingSphere();scene.add(batch);treeProceduralBatches.push(batch);
+      if(name==='City tree foliage'||name==='City tree crowns')treeWindBatches.push({batch,baseMatrices:items.map(item=>item.matrix.clone())});
     };
     addBatch('City tree contact shadows',foliageShadowGeometry,foliageShadowMaterial,treeInstances.shadow);
     addBatch('City tree trunks',treeTrunkGeometry,treeBarkMat,treeInstances.trunk);
@@ -1213,13 +1450,14 @@ export function createFreshWorld(host) {
   // Build the expanded residential roads as separate editable street objects, not anonymous static slabs.
   for(const x of expansionSoiX){
     const road=makeEditableMapGroup('ถนนซอยชุมชนรอบนอก','outer-soi-'+x,x,345);
-    addBox(9,0.2,760,asphalt,0,-0.13,0,road,false);
+    addTrimmedVerticalRoadSurface(road,9,-35,725,soiZs,9,.2,-.13);
   }
   // Sidewalks are built as separate block-length segments. Each segment ends before
   // the cross-street pavement, so no footpath slab covers an intersection or road lane.
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
-  const sidewalkMat=concrete;
+  const sidewalkMat=paving;
   const arterialSidewalkMat=mat(0xc4c5bf,.93);
+  arterialSidewalkMat.userData.artySurface='paving';applyPbrSurface(arterialSidewalkMat,'paving');
   // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
@@ -1262,6 +1500,39 @@ export function createFreshWorld(host) {
       }
     }
   }
+  // Give the sidewalk itself a physical top surface so the character can step up onto it
+  // instead of falling through the rendered pavement. The controller autostep handles the curb rise.
+  const sidewalkTopY=sidewalkY+sidewalkThickness/2; // Keep the rendered walking height; deepen only the hidden collider so Rapier accepts it.
+  for(const segment of verticalWalkSegments){
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-0.18,segment.z-segment.length/2),
+      new THREE.Vector3(segment.x+sidewalkWidth/2,sidewalkTopY,segment.z+segment.length/2)
+    ));
+  }
+  for(const segment of horizontalWalkSegments){
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-segment.length/2,sidewalkY-0.18,segment.z-sidewalkWidth/2),
+      new THREE.Vector3(segment.x+segment.length/2,sidewalkTopY,segment.z+sidewalkWidth/2)
+    ));
+  }
+  // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Above the .24 m autostep limit, but below the jump arc.
+  for(const segment of verticalWalkSegments){
+    const side=Math.sign(segment.x)||1;
+    const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(edgeX-sidewalkBarrierHalf,0,segment.z-segment.length/2),
+      new THREE.Vector3(edgeX+sidewalkBarrierHalf,sidewalkBarrierHeight,segment.z+segment.length/2)
+    ));
+  }
+  for(const segment of horizontalWalkSegments){
+    const side=Math.sign(segment.z)||1;
+    const edgeZ=segment.z+side*(sidewalkWidth/2-sidewalkBarrierHalf);
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-segment.length/2,0,edgeZ-sidewalkBarrierHalf),
+      new THREE.Vector3(segment.x+segment.length/2,sidewalkBarrierHeight,edgeZ+sidewalkBarrierHalf)
+    ));
+  }
   // Painted curb stones along neighbourhood footpaths: six common city palettes.
   const curbPalettes=[[0xc94b43,0xf0eee6],[0xe0bd42,0xf0eee6],[0xc94b43,0x242a2c],[0xe0bd42,0x242a2c],[0xf0eee6,0x242a2c],[0xf0eee6,0x929896]];
   const curbInstances=curbPalettes.map(()=>[[],[]]);
@@ -1282,7 +1553,15 @@ export function createFreshWorld(host) {
   horizontalWalkSegments.forEach(segment=>collectCurb('horizontal',segment));
   // Tapered curb ramps at selected pedestrian crossings; the wheelbase can roll up smoothly.
   const curbRampMat=mat(0xaeb0aa,.94);
-  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(new THREE.BoxGeometry(axis==='x'?2.8:.95,.12,axis==='x'?.95:2.8),curbRampMat);ramp.position.set(x,.055,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;scene.add(ramp);};
+  const makeCurbRampGeometry=(axis)=>{
+    const width=axis==='x'?2.8:.95,depth=axis==='x'?.95:2.8;
+    const x0=-width/2,x1=width/2,z0=-depth/2,z1=depth/2;
+    const positions=axis==='x'
+      ?[x0,0,z0,x1,0,z0,x1,.12,z1,x0,.12,z1,x0,0,z1,x1,0,z1,x1,.12,z0,x0,.12,z0]
+      :[x0,0,z0,x1,0,z0,x1,.12,z1,x0,.12,z1,x0,.12,z0,x1,.12,z0,x1,0,z1,x0,0,z1];
+    const geometry=new THREE.BufferGeometry();geometry.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));geometry.setIndex([0,1,2,0,2,3,4,5,6,4,6,7]);geometry.computeVertexNormals();return geometry;
+  };
+  const addCurbRamp=(x,z,axis)=>{const ramp=new THREE.Mesh(makeCurbRampGeometry(axis),curbRampMat);ramp.position.set(x,0,z);ramp.rotation.y=axis==='x'?0:Math.PI/2;ramp.receiveShadow=true;ramp.userData={curbRamp:true,vehiclePassable:true};scene.add(ramp);};
   for(const x of districtRoadXs)for(const z of [95,295,495,695]){addCurbRamp(x-6.2,z,'x');addCurbRamp(x+6.2,z,'x');}
   for(const z of soiZs)for(const x of districtRoadXs){addCurbRamp(x,z-6.2,'z');addCurbRamp(x,z+6.2,'z');}
   curbPalettes.forEach((palette,style)=>palette.forEach((color,band)=>{
@@ -1379,7 +1658,7 @@ export function createFreshWorld(host) {
   const manholeGeo=new THREE.CylinderGeometry(.58,.58,.055,20);
   const manholeCount=mobile?18:44,manholes=new THREE.InstancedMesh(manholeGeo,manholeMat,manholeCount);manholes.name='Sewer inspection covers';
   for(let i=0;i<manholeCount;i++){const x=-680+(i*173)%1360,z=65+(i*97)%620;drainDummy.position.set(x,.012,z);drainDummy.rotation.set(0,0,0);drainDummy.scale.set(1,1,1);drainDummy.updateMatrix();manholes.setMatrixAt(i,drainDummy.matrix);}manholes.instanceMatrix.needsUpdate=true;scene.add(manholes);
-  const roadWetMaterial=new THREE.MeshPhysicalMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
+  const roadWetMaterial=new THREE.MeshStandardMaterial({color:0x82949a,roughness:.075,metalness:.24,clearcoat:1,clearcoatRoughness:.035,envMapIntensity:1.35,transparent:true,opacity:.46,depthWrite:false,side:THREE.DoubleSide});
   const makeWetPatchGeometry=(seed)=>{
     const points=[],segments=18;
     for(let i=0;i<segments;i++){
@@ -1447,8 +1726,8 @@ export function createFreshWorld(host) {
   // Procedural Thai neighbourhood surface atlas: subtle weathering, plaster grain and
   // repeating fired-clay roof courses. Canvas textures are shared by all instanced homes.
   const makeHouseSurface=(kind)=>{
-    const canvas=document.createElement('canvas');const atlasScale=!mobile&&activeGraphicsMode==='high'?2:1;canvas.width=canvas.height=512*atlasScale;
-    const ctx=canvas.getContext('2d');if(atlasScale>1)ctx.scale(atlasScale,atlasScale);
+    const canvas=document.createElement('canvas');canvas.width=canvas.height=512;
+    const ctx=canvas.getContext('2d');
     if(kind==='wall'){
       ctx.fillStyle='#d5d0c4';ctx.fillRect(0,0,512,512);
       for(let i=0;i<2200;i++){
@@ -1632,17 +1911,25 @@ export function createFreshWorld(host) {
 
   // North industrial expansion: connected service streets extend the playable city beyond the original estate.
   for(const z of [-650,-780,-910]){
-    addBox(1500,0.22,12,asphalt,0,-0.13,z,scene,false);
-    for(let x=-735;x<=735;x+=18)addBox(2.8,0.025,0.14,roadMark,x,0.012,z,scene,false);
+    const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรมตอนเหนือ','north-industrial-horizontal-'+z,0,z);
+    addBox(1500,0.22,12,asphalt,0,-0.13,0,road,false);
+    for(let x=-735;x<=735;x+=18)addBox(2.8,0.025,0.14,roadMark,x,0.012,0,road,false);
   }
   for(const x of [-600,-300,0,300,600]){
-    addBox(10,0.22,270,asphalt,x,-0.13,-780,scene,false);
-    for(let z=-900;z<=-660;z+=20)addBox(0.14,0.025,3.2,roadMark,x,0.012,z,scene,false);
+    const road=makeEditableMapGroup('ถนนเขตอุตสาหกรรมตอนเหนือ','north-industrial-vertical-'+x,x,-780);
+    addTrimmedVerticalRoadSurface(road,10,-915,-645,[-910,-780,-650],12,.22,-.13);
+    for(let z=-900;z<=-660;z+=20)addBox(0.14,0.025,3.2,roadMark,0,0.012,z+780,road,false);
   }
   const northIndustrialLots=[[-450,-715],[-150,-715],[150,-715],[-450,-845],[-150,-845],[150,-845]];
   //  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
-  for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
-  for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
+  for(const z of [-275,-300,-420,-490,-590]){
+    const road=makeEditableMapGroup('ถนนบริการคลังสินค้าแนวนอน','warehouse-horizontal-'+z,0,z);
+    addBox(1500,0.2,9,asphalt,0,-0.13,0,road,false);
+  }
+  for(let x=-700;x<=700;x+=230){
+    const road=makeEditableMapGroup('ถนนบริการคลังสินค้าแนวตั้ง','warehouse-vertical-'+x,x,-370);
+    addTrimmedVerticalRoadSurface(road,9,-640,-100,[-590,-490,-420,-300,-275],9,.2,-.13);
+  }
   const warehousePlots=[];
   const warehouseRoadXs=[-700,-470,-240,-10,220,450,680];
   for(const z of [-175,-370,-535])for(let x=-690;x<=690;x+=115){
@@ -1753,17 +2040,30 @@ export function createFreshWorld(host) {
     shrubPositions.push([x,-266],[x,772]);
   }
   for(let z=90;z<=690;z+=60){shrubPositions.push([-795,z],[795,z+24]);}
-  const shrubGeometry=new THREE.IcosahedronGeometry(1,1);
-  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.98});
-  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length);
+  // Build each shrub as a compact cluster of overlapping leaf masses instead of one faceted blob.
+  // Instancing keeps the richer silhouette inexpensive on mobile GPUs.
+  const shrubGeometry=new THREE.IcosahedronGeometry(1,2);
+  const shrubMaterial=new THREE.MeshStandardMaterial({color:0x4d8047,roughness:.96});
+  const shrubClusterSize=5;
+  const shrubMesh=new THREE.InstancedMesh(shrubGeometry,shrubMaterial,shrubPositions.length*shrubClusterSize);
   const shrubDummy=new THREE.Object3D();
-  const shrubPalette=[0x3f7541,0x518848,0x668e4b,0x376b3c,0x779954];
+  const shrubPalette=[0x356b3d,0x477d43,0x568b49,0x638f4b,0x789b55,0x3b7540];
+  const shrubOffsets=[[0,0,0],[.34,.08,.08],[-.32,.05,.16],[.12,.1,-.34],[-.18,.02,.36]];
   shrubPositions.forEach(([x,z],i)=>{
-    shrubDummy.position.set(x,.55,z);shrubDummy.rotation.y=(i%7)*.74;
-    const scale=.72+(i%4)*.1;shrubDummy.scale.set(1.35*scale,.68*scale,1.08*scale);shrubDummy.updateMatrix();
-    shrubMesh.setMatrixAt(i,shrubDummy.matrix);shrubMesh.setColorAt(i,new THREE.Color(shrubPalette[i%shrubPalette.length]));
+    const base=.72+(i%4)*.1;
+    shrubOffsets.forEach(([ox,oy,oz],j)=>{
+      const k=i*shrubClusterSize+j;
+      const spread=j===0?1:.68+(j%3)*.08;
+      shrubDummy.position.set(x+ox*base,.30+oy*base,z+oz*base);
+      shrubDummy.rotation.set((i%3)*.08,(i*1.71+j*1.13)%(Math.PI*2),(j%2)*.06);
+      shrubDummy.scale.set(1.02*base*spread,.66*base*(j===0?1:.9),.92*base*spread);
+      shrubDummy.updateMatrix();
+      shrubMesh.setMatrixAt(k,shrubDummy.matrix);
+      shrubMesh.setColorAt(k,new THREE.Color(shrubPalette[(i+j*2)%shrubPalette.length]));
+    });
   });
-  shrubMesh.instanceMatrix.needsUpdate=true;if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
+  shrubMesh.instanceMatrix.needsUpdate=true;
+  if(shrubMesh.instanceColor)shrubMesh.instanceColor.needsUpdate=true;
   shrubMesh.castShadow=!mobile;shrubMesh.receiveShadow=true;scene.add(shrubMesh);
   // Add grounded transit shelters and public street furniture after the road/sidewalk network exists.
   addThaiTransitStops(scene,THREE,mobile);
@@ -1774,6 +2074,9 @@ export function createFreshWorld(host) {
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
   let modelLoadActive = true;
+  // Gameplay stays locked until the real hero rig, animation clips, streamed city assets,
+  // HDRI/fallback lighting, physics controller and scene shader programs are ready.
+  let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
@@ -1781,16 +2084,49 @@ export function createFreshWorld(host) {
   let playerAnimationManifestPromise=null;
   const playerAnimationGltfCache=new Map();
   let playerAnimationLoadToken=0;
+  // Limit concurrent GLB parsing/upload on phones. The city contains many repeated
+  // placements, but only a small number of unique models; loading them all at once
+  // creates a burst of decoded geometry/materials that can reset mobile WebGL contexts.
+  const modelLoadQueue=[];
+  let activeModelLoadCount=0;
+  const maxConcurrentModelLoads=mobile?2:4;
+  const pumpModelLoadQueue=()=>{
+    while(activeModelLoadCount<maxConcurrentModelLoads&&modelLoadQueue.length){
+      const task=modelLoadQueue.shift();activeModelLoadCount++;
+      task();
+    }
+  };
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
-    const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
-      modelAnimations.set(file,gltf.animations||[]);
-      return gltf.scene;
-    }).catch(error => {
-      console.warn('Optional local GLB model failed:', file, error);
-      return null;
+    const promise=new Promise(resolve=>{
+      modelLoadQueue.push(()=>{
+        if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
+        const primaryUrl=modelRoot+file;
+        const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
+          // Vite's relative BASE_URL can resolve under a nested game route on some mobile
+          // clients. Retry the selected hero from the Pages origin before declaring it missing.
+          if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
+            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
+            console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
+            return modelLoader.loadAsync(absoluteUrl);
+          }
+          throw primaryError;
+        });
+        loadPrimary.then(gltf=>{
+          if(gltf?.scene)gltf.scene.visible=true;
+          modelAnimations.set(file,gltf.animations||[]);
+          resolve(gltf.scene);
+        }).catch(error=>{
+          console.error('[ArtyWorld] Local GLB model failed after URL retry:',file,error);
+          resolve(null);
+        }).finally(()=>{
+          activeModelLoadCount=Math.max(0,activeModelLoadCount-1);
+          pumpModelLoadQueue();
+        });
+      });
+      pumpModelLoadQueue();
     });
-    modelCache.set(file, promise);
+    modelCache.set(file,promise);
     return promise;
   }
   // Shared soft contact shadow anchors imported GLB assets to the terrain.
@@ -1826,7 +2162,7 @@ export function createFreshWorld(host) {
     const shadowDepth=THREE.MathUtils.clamp(size.z*0.92,1.4,18);
     const contactShadow=new THREE.Mesh(new THREE.PlaneGeometry(shadowWidth,shadowDepth),contactShadowMaterial);
     contactShadow.rotation.x=-Math.PI/2;
-    contactShadow.position.y=0.012;
+    contactShadow.position.y=-object.position.y+0.012;
     contactShadow.renderOrder=1;
     contactShadow.userData.contactShadow=true;
     object.add(contactShadow);
@@ -1835,23 +2171,78 @@ export function createFreshWorld(host) {
   const distanceManagedModels=[];
   const npcControllers=[];
   const driveableVehicles=[];
-  let activeVehicle=null;
-  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
+  let activeVehicle=null,vehiclePromptElapsed=0,lastNearbyVehicleId=null;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0,lastVehicleDamageAt=0;
+  let playerGroundY=0,playerGroundVelocity=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
     if(!parts.length)return;
     vehicleDoorMotion={vehicle,opening,closeAfterOpen,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
   };
+  // Deform the front/rear body panel on significant impacts. Each source geometry is
+  // cloned once, so shared GLB meshes on other vehicles remain undamaged.
+  const deformVehicleBody=(vehicle,impact,reverse=false)=>{
+    if(!vehicle||vehicle.userData?.vehicleType==='motorcycle')return false;
+    const selected=[];
+    vehicle.traverse(node=>{
+      if(!node.isMesh||node.isSkinnedMesh||!node.geometry||node.userData?.artyDamageBaseGeometry)return;
+      const label=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material?.name||'')).toLowerCase();
+      if(/body|paint|bonnet|hood|bumper|fender|panel|chassis/i.test(label)&&!/wheel|tire|tyre|glass|window|seat|interior/i.test(label))selected.push(node);
+    });
+    if(!selected.length){
+      let largest=null,largestArea=0;
+      vehicle.traverse(node=>{if(!node.isMesh||node.isSkinnedMesh||!node.geometry||node.userData?.artyDamageBaseGeometry)return;const label=(node.name||'').toLowerCase();if(/wheel|tire|tyre|glass|window|seat|interior|light/i.test(label))return;const box=node.geometry.boundingBox||new THREE.Box3().setFromBufferAttribute(node.geometry.attributes.position);const size=box.getSize(new THREE.Vector3());const area=size.x*size.y*size.z;if(area>largestArea){largest=node;largestArea=area;}});
+      if(largest)selected.push(largest);
+    }
+    let changed=false;
+    for(const node of selected){
+      const source=node.geometry;
+      source.computeBoundingBox();
+      const base=source.clone(),damaged=source.clone();
+      node.userData.artyDamageBaseGeometry=base;node.geometry=damaged;
+      const attribute=damaged.attributes.position,original=base.attributes.position;
+      const bounds=base.boundingBox,size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+      const edge=reverse?bounds.min.z:bounds.max.z,sign=reverse?-1:1;
+      const dentDepth=Math.min(.055,.012+Math.max(0,impact-4.5)*.0032);
+      for(let index=0;index<attribute.count;index++){
+        const x=original.getX(index),y=original.getY(index),z=original.getZ(index);
+        const edgeDistance=Math.abs(edge-z),sideDistance=Math.abs(x-center.x);
+        if(edgeDistance>.34||sideDistance>Math.max(.18,size.x*.34)||y<bounds.min.y+size.y*.22||y>bounds.min.y+size.y*.82)continue;
+        const weight=(1-edgeDistance/.34)*(1-sideDistance/Math.max(.18,size.x*.34));
+        attribute.setXYZ(index,x,y-dentDepth*.28*weight,z-sign*dentDepth*weight);
+      }
+      attribute.needsUpdate=true;damaged.computeVertexNormals();damaged.computeBoundingBox();damaged.computeBoundingSphere();node.userData.artyDamageDent=true;changed=true;
+    }
+    vehicle.userData.damageVisualStage=(vehicle.userData.damageVisualStage||0)+1;
+    return changed;
+  };
+  const resetVehicleDamageVisuals=vehicle=>{
+    vehicle?.traverse?.(node=>{
+      const base=node.userData?.artyDamageBaseGeometry;
+      if(!base)return;
+      node.geometry?.dispose?.();node.geometry=base.clone();base.dispose();
+      delete node.userData.artyDamageBaseGeometry;delete node.userData.artyDamageDent;
+    });
+    if(vehicle?.userData)vehicle.userData.damageVisualStage=0;
+  };
+  const onRepairVehicle=()=>{
+    if(!activeVehicle)return;
+    activeVehicle.userData.condition=100;activeVehicle.userData.driveable=true;resetVehicleDamageVisuals(activeVehicle);
+    window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition:100,kind:activeVehicle.userData?.vehicleType||'car',repaired:true}}));
+  };
+  window.addEventListener('game-vehicle-repair-apply',onRepairVehicle);
   const onToggleVehicle=()=>{
+    if(!gameplayUnlocked)return;
     autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
-      animateVehicleDoors(exited,true,false);
+      animateVehicleDoors(exited,true,true);
+      setPlayerAction(playerActions.openDoor?'openDoor':'interact',true,.08);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
-      player.position.y=-0.1;
+      player.position.y=getDriveSurfaceHeight(player.position.x,player.position.z);
       const wasMotorcycle=/motorcycle/i.test(exited.userData?.vehicleType||exited.userData?.vehicleLabel||'');
       if(wasMotorcycle)resetMotorcycleRiderPose();
       activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
@@ -1863,26 +2254,26 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=14;
+    let nearest=null,nearestDistance=6.5;
     for(const vehicle of driveableVehicles){
       if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    if(nearest){if(!nearest.userData?.adminSpawned&&!nearest.userData?.stolen){nearest.userData.stolen=true;raiseWanted('vehicle-theft');setPlayerAction(playerActions.carjack?'carjack':'interact',true,.08);window.dispatchEvent(new CustomEvent('game-vehicle-stolen',{detail:{vehicle:nearest.userData?.vehicleLabel||'รถยนต์',position:{x:nearest.position.x,z:nearest.position.z}}}));}activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);if(!playerActions.carjack)setPlayerAction(playerActions.openDoor?'openDoor':'interact',true,.08);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.7,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.3,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
-    motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
-    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
-    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
-    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
-    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
+    sedan:{file:'mint/sedan.glb',height:5.4,label:'รถเก๋ง'},
+    pickup:{file:'mint/pickup.glb',height:6.1,label:'รถกระบะ'},
+    police:{file:'mint/police-car.glb',height:5.65,label:'รถตำรวจ'},
+    motorcycle:{file:'mint/motorcycle.glb',height:2.6,label:'มอเตอร์ไซค์'},
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:5.4,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:5.5,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:5.4,label:'รถส่งของ'},
+    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.7,label:'รถเก๋งสำรอง'},
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.7,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
@@ -1966,81 +2357,46 @@ export function createFreshWorld(host) {
     });
   }
 
-  const artyHeroPbrTextureCache=new Map();
-  const createArtyHeroPbrTextures=(profile)=>{
-    if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
-    const size=mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?2048:1024);
-    const palette={skin:'#bd866a',fabric:'#171b20',hair:'#56d9d0',gold:'#c99b3c',eye:'#293b49',light:'#d8d7cf'};
-    const base=document.createElement('canvas');base.width=base.height=size;
-    const ctx=base.getContext('2d',{willReadFrequently:true});
-    ctx.fillStyle=palette[profile]||palette.fabric;ctx.fillRect(0,0,size,size);
-    const image=ctx.getImageData(0,0,size,size),pixels=image.data;
-    let seed=profile.split('').reduce((n,c)=>n+c.charCodeAt(0),97);
-    const random=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296;};
-    for(let i=0;i<pixels.length;i+=4){const noise=(random()-.5)*(profile==='skin'?15:profile==='fabric'?20:profile==='hair'?24:12);pixels[i]=THREE.MathUtils.clamp(pixels[i]+noise,0,255);pixels[i+1]=THREE.MathUtils.clamp(pixels[i+1]+noise,0,255);pixels[i+2]=THREE.MathUtils.clamp(pixels[i+2]+noise,0,255);}
-    ctx.putImageData(image,0,0);
-    if(profile==='fabric'||profile==='hair'){
-      ctx.globalAlpha=profile==='hair'?.30:.19;ctx.strokeStyle=profile==='hair'?'#c5fff6':'#89939a';ctx.lineWidth=profile==='hair'?Math.max(1,size/420):Math.max(1,size/700);
-      for(let i=-size;i<size*2;i+=profile==='hair'?Math.max(5,size/105):Math.max(4,size/170)){ctx.beginPath();ctx.moveTo(i,0);ctx.lineTo(i+size*.32,size);ctx.stroke();}
-      if(profile==='fabric'){
-        ctx.globalAlpha=.14;ctx.strokeStyle='#d7dce0';ctx.lineWidth=Math.max(1,size/1050);
-        for(let y=0;y<size;y+=Math.max(3,size/260)){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(size,y+size*.018);ctx.stroke();}
-        ctx.globalAlpha=.075;ctx.strokeStyle='#05080b';ctx.lineWidth=Math.max(1,size/850);
-        for(let x=0;x<size;x+=Math.max(4,size/190)){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x-size*.025,size);ctx.stroke();}
-      }
-      ctx.globalAlpha=1;
-    }else if(profile==='skin'){
-      ctx.fillStyle='rgba(88,47,35,.13)';for(let i=0;i<size*size/280;i++){const x=random()*size,y=random()*size,r=.35+random()*1.05;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();}
-      ctx.fillStyle='rgba(255,224,198,.14)';for(let i=0;i<size*size/1450;i++){const x=random()*size,y=random()*size;ctx.fillRect(x,y,Math.max(1,size/900),Math.max(1,size/900));}
-      ctx.globalAlpha=.12;ctx.strokeStyle='#805442';ctx.lineWidth=Math.max(1,size/900);for(let y=size*.12;y<size;y+=size*.19){ctx.beginPath();ctx.moveTo(0,y);ctx.bezierCurveTo(size*.3,y-size*.025,size*.7,y+size*.025,size,y);ctx.stroke();}ctx.globalAlpha=1;
-    }else if(profile==='gold'){
-      const gradient=ctx.createLinearGradient(0,0,size,size);gradient.addColorStop(0,'rgba(255,236,160,.42)');gradient.addColorStop(.48,'rgba(255,255,255,.04)');gradient.addColorStop(1,'rgba(78,47,10,.28)');ctx.fillStyle=gradient;ctx.fillRect(0,0,size,size);
+  // Shared subtle plaster/concrete micro-surface maps for imported building assets.
+  // These are lightweight procedural detail maps; original GLB albedo/UVs remain untouched.
+  let facadeMicroMaps=null;
+  function getFacadeMicroMaps(){
+    if(facadeMicroMaps)return facadeMicroMaps;
+    const size=256,normalCanvas=document.createElement('canvas'),roughCanvas=document.createElement('canvas');
+    normalCanvas.width=normalCanvas.height=roughCanvas.width=roughCanvas.height=size;
+    const normalCtx=normalCanvas.getContext('2d'),roughCtx=roughCanvas.getContext('2d');
+    const normalImage=normalCtx.createImageData(size,size),roughImage=roughCtx.createImageData(size,size);
+    const heightAt=(x,y)=>{
+      const wave=Math.sin(x*.19+Math.sin(y*.07)*1.7)*.22+Math.cos(y*.23-x*.035)*.18;
+      const hash=Math.sin(x*127.1+y*311.7)*43758.5453;
+      return wave+((hash-Math.floor(hash))-.5)*.34;
+    };
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const i=(y*size+x)*4,h=heightAt(x,y),dx=(heightAt((x+1)%size,y)-heightAt((x+size-1)%size,y))*1.6,dy=(heightAt(x,(y+1)%size)-heightAt(x,(y+size-1)%size))*1.6;
+      let nx=-dx,ny=-dy,nz=1.0,len=Math.hypot(nx,ny,nz);nx/=len;ny/=len;nz/=len;
+      normalImage.data[i]=Math.round((nx*.5+.5)*255);normalImage.data[i+1]=Math.round((ny*.5+.5)*255);normalImage.data[i+2]=Math.round((nz*.5+.5)*255);normalImage.data[i+3]=255;
+      const grain=Math.sin(x*.47+y*.31)*5+Math.cos(y*.18-x*.12)*4;
+      const rough=THREE.MathUtils.clamp(218+grain+h*18,190,245);
+      roughImage.data[i]=roughImage.data[i+1]=roughImage.data[i+2]=rough;roughImage.data[i+3]=255;
     }
-    const normal=document.createElement('canvas');normal.width=normal.height=size;
-    const nctx=normal.getContext('2d');nctx.fillStyle='rgb(128,128,255)';nctx.fillRect(0,0,size,size);
-    nctx.globalAlpha=profile==='fabric'?.24:profile==='hair'?.18:profile==='skin'?.14:.11;nctx.strokeStyle='rgb(155,105,255)';nctx.lineWidth=1;
-    const normalStep=profile==='fabric'?Math.max(3,size/420):profile==='hair'?Math.max(4,size/300):Math.max(8,size/180);
-    for(let i=0;i<size;i+=normalStep){nctx.beginPath();nctx.moveTo(i,0);nctx.lineTo(i+size*(profile==='hair'?.035:.12),size);nctx.stroke();}
-    if(profile==='fabric'){nctx.globalAlpha=.12;nctx.strokeStyle='rgb(105,155,255)';for(let y=0;y<size;y+=normalStep){nctx.beginPath();nctx.moveTo(0,y);nctx.lineTo(size,y);nctx.stroke();}}
-    nctx.globalAlpha=1;
-    const rough=document.createElement('canvas');rough.width=rough.height=size;
-    const rctx=rough.getContext('2d');rctx.fillStyle=profile==='gold'?'rgb(58,58,58)':profile==='skin'?'rgb(174,174,174)':profile==='hair'?'rgb(112,112,112)':'rgb(205,205,205)';rctx.fillRect(0,0,size,size);
-    const roughData=rctx.getImageData(0,0,size,size),rp=roughData.data;
-    for(let i=0;i<rp.length;i+=4){const v=(random()-.5)*(profile==='fabric'?28:16);rp[i]=rp[i+1]=rp[i+2]=THREE.MathUtils.clamp(rp[i]+v,0,255);}
-    rctx.putImageData(roughData,0,0);
-    const makeTexture=(canvas,colorSpace=false)=>{const texture=new THREE.CanvasTexture(canvas);texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(2,2);texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;if(colorSpace)texture.colorSpace=THREE.SRGBColorSpace;return texture;};
-    const result={map:makeTexture(base,true),normalMap:makeTexture(normal),roughnessMap:makeTexture(rough)};
-    if(profile==='gold'){const metal=document.createElement('canvas');metal.width=metal.height=size;const mctx=metal.getContext('2d');mctx.fillStyle='rgb(235,235,235)';mctx.fillRect(0,0,size,size);result.metalnessMap=makeTexture(metal);}
-    artyHeroPbrTextureCache.set(profile,result);return result;
-  };
-  const ensureArtyHeroUv=mesh=>{
-    if(!mesh?.geometry)return false;
-    if(mesh.geometry.getAttribute('uv'))return false;
-    const geometry=mesh.geometry.clone();geometry.computeBoundingBox();
-    const box=geometry.boundingBox,pos=geometry.getAttribute('position');
-    if(!pos||!box){geometry.dispose();return false;}
-    const normal=geometry.getAttribute('normal');if(!normal)geometry.computeVertexNormals();
-    const normals=geometry.getAttribute('normal'),size=new THREE.Vector3();box.getSize(size);
-    const uv=new Float32Array(pos.count*2);
-    for(let i=0;i<pos.count;i++){
-      const x=pos.getX(i),y=pos.getY(i),z=pos.getZ(i),nx=Math.abs(normals?.getX(i)||0),ny=Math.abs(normals?.getY(i)||0),nz=Math.abs(normals?.getZ(i)||0);
-      let u,v,du,dv;
-      if(ny>=nx&&ny>=nz){u=x;v=z;du=size.x;dv=size.z;}
-      else if(nx>=ny&&nx>=nz){u=z;v=y;du=size.z;dv=size.y;}
-      else{u=x;v=y;du=size.x;dv=size.y;}
-      uv[i*2]=(u-(ny>=nx&&ny>=nz?box.min.x:nx>=ny&&nx>=nz?box.min.z:box.min.x))/Math.max(.001,du);
-      uv[i*2+1]=(v-(ny>=nx&&ny>=nz?box.min.z:nx>=ny&&nx>=nz?box.min.y:box.min.y))/Math.max(.001,dv);
+    normalCtx.putImageData(normalImage,0,0);roughCtx.putImageData(roughImage,0,0);
+    const normalMap=new THREE.CanvasTexture(normalCanvas),roughnessMap=new THREE.CanvasTexture(roughCanvas);
+    for(const texture of [normalMap,roughnessMap]){
+      texture.wrapS=texture.wrapT=THREE.RepeatWrapping;texture.repeat.set(3,3);
+      texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
+      texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:8);
     }
-    geometry.setAttribute('uv',new THREE.BufferAttribute(uv,2));geometry.computeBoundingSphere();
-    mesh.geometry=geometry;return true;
-  };
+    normalMap.colorSpace=THREE.NoColorSpace;roughnessMap.colorSpace=THREE.NoColorSpace;
+    facadeMicroMaps={normalMap,roughnessMap};
+    return facadeMicroMaps;
+  }
+
   function styleImportedModel(object,file) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const isSamHero=path==='ArtyBentley_Hero_Complete_Animations.glb';
-    const isArtyHero=path.includes('artybentley_hero_complete_animations');
-    const preservePbr=isMintAsset||isTevyAsset||isSamHero||isArtyHero;
+    const isOwnerArtyHero=path.includes('artybentley_v4_rigged.glb');
+    const preservePbr=isMintAsset||isTevyAsset||isOwnerArtyHero;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -2063,67 +2419,8 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        if(isArtyHero||isSamHero){
-          // Generate runtime UVs and PBR maps only where the source GLB lacks them.
-          // This keeps the original weighted skeleton and existing authored textures intact.
-          const generatedUv=ensureArtyHeroUv(node);
-          const profile=/skin|face|hand|arm/.test(label)?'skin':/gold|chain|watch|ring/.test(label)?'gold':/hair|mint/.test(label)?'hair':/eye/.test(label)?'eye':/shirt|jacket|cloth|fabric|pants|shoe|boot/.test(label)?'fabric':'fabric';
-          if(generatedUv||!material.map){
-            const maps=createArtyHeroPbrTextures(profile);
-            if(!material.map)material.map=maps.map;
-            if(!material.normalMap)material.normalMap=maps.normalMap;
-            if(!material.roughnessMap)material.roughnessMap=maps.roughnessMap;
-            if(profile==='gold'&&!material.metalnessMap)material.metalnessMap=maps.metalnessMap;
-            material.normalScale.set(profile==='fabric'?.46:profile==='hair'?.28:profile==='skin'?.16:.22,profile==='fabric'?.46:profile==='hair'?.28:profile==='skin'?.16:.22);
-          }
-          if(isArtyHero){
-          // Character surfaces are solid opaque layers. The torso coverage mask below removes the
-          // source skin shell under the jacket instead of letting overlapping anatomy show through.
-          material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.side=THREE.FrontSide;
-          // Hero GLB currently has a weighted rig; retain subtle world-space micro-roughness response.
-          // Add a restrained world-space micro-roughness response without inventing texture maps.
-          let surfaceProfile='fabric',grain=0.12,frequency=132;
-          if(/skin|face|hand/.test(label)){
-            surfaceProfile='skin';grain=0.075;frequency=92;
-            material.color?.setRGB?.(.78,.55,.43);
-            if('metalness' in material)material.metalness=0;
-            if('roughness' in material)material.roughness=.68;
-            if('envMapIntensity' in material)material.envMapIntensity=mobile?.62:.88;
-          }else if(/gold/.test(label)){
-            surfaceProfile='gold';grain=.045;frequency=145;
-            if('metalness' in material)material.metalness=.86;
-            if('roughness' in material)material.roughness=.23;
-            if('envMapIntensity' in material)material.envMapIntensity=mobile?.8:1.18;
-          }else if(/hair|mint/.test(label)){
-            surfaceProfile='hair';grain=.065;frequency=165;
-            if('metalness' in material)material.metalness=0;
-            if('roughness' in material)material.roughness=.43;
-          }else if(/eye/.test(label)){
-            surfaceProfile='eye';grain=.025;frequency=180;
-            if('metalness' in material)material.metalness=0;
-            if('roughness' in material)material.roughness=.24;
-          }else{
-            if('metalness' in material)material.metalness=0;
-            if('roughness' in material)material.roughness=/pants|shoe|boot/.test(label)?.78:/black|jacket/.test(label)?.68:.74;
-          }
-          if(!material.userData.artyMicroSurface){
-            const profile=surfaceProfile,amplitude=grain,scale=frequency;
-            material.onBeforeCompile=shader=>{
-              shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\n'+(profile==='skin'?'varying vec3 vArtyLocalPosition;':''));
-              shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(profile==='skin'?'vArtyLocalPosition=transformed;':''));
-              shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvArtyWorldPosition = (modelMatrix * vec4(transformed,1.0)).xyz;');
-              shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\n'+(profile==='skin'?'varying vec3 vArtyLocalPosition;':'')+'\nfloat artySurfaceNoise(vec3 p){vec3 cell=floor(p);return fract(sin(dot(cell,vec3(127.1,311.7,74.7)))*43758.5453);}');
-              if(profile==='skin')shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n// The source skin shell runs underneath the jacket. Hide only the covered central torso so it cannot show through the outfit.\nif(abs(vArtyLocalPosition.x)<0.19 && vArtyLocalPosition.y>0.83 && vArtyLocalPosition.y<1.59) discard;');
-              shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nfloat artyGrain=artySurfaceNoise(vArtyWorldPosition*'+scale.toFixed(1)+');\nroughnessFactor=clamp(roughnessFactor+(artyGrain-0.5)*'+amplitude.toFixed(3)+',0.08,1.0);');
-            };
-            material.customProgramCacheKey=()=> 'arty-hero-micro-surface-v1-'+profile+'-'+amplitude+'-'+scale;
-            material.userData.artyMicroSurface=true;
-            material.userData.artySurfaceProfile=profile;
-          }
-          }
-        }
 
-        // Preserve original PBR base colors and all embedded maps on Mint, Sam and Tevy CC0 models.
+        // Preserve original PBR base colors and all embedded maps on Mint/Tevy models and the owner's Arty hero.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
         if(!preservePbr) {
@@ -2142,14 +2439,12 @@ export function createFreshWorld(host) {
           if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
         } else {
           // Keep supplied PBR maps, but avoid mirror-like plastic on outdoor assets.
-          if(!isArtyHero){
-            if('roughness' in material) {
-              if(/glass|window|windshield/.test(label)) material.roughness=Math.min(material.roughness??0.34,0.34);
-              else if(/metal|chrome|rim/.test(label)) material.roughness=Math.max(material.roughness??0.48,0.28);
-              else material.roughness=Math.max(material.roughness??0.72,0.52);
-            }
-            if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
+          if('roughness' in material) {
+            if(/glass|window|windshield/.test(label)) material.roughness=Math.min(material.roughness??0.34,0.34);
+            else if(/metal|chrome|rim/.test(label)) material.roughness=Math.max(material.roughness??0.48,0.28);
+            else material.roughness=Math.max(material.roughness??0.72,0.52);
           }
+          if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
         }
         // Keep every imported asset sharp at oblique viewing angles and preserve
         // the correct color-space treatment for embedded GLB texture maps.
@@ -2164,6 +2459,38 @@ export function createFreshWorld(host) {
           texture.magFilter=THREE.LinearFilter;
           if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
           texture.needsUpdate=true;
+        }
+        const isBuildingAsset=/\/buildings\/|house-|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path);
+        if(isBuildingAsset){
+          // Fine plaster grain and realistic matte response prevent large facades
+          // from reading as smooth, untextured plastic while retaining source albedo.
+          const detail=getFacadeMicroMaps();
+          // Only PBR-capable shaders expose these uniforms. Imported GLBs may
+          // contain MeshBasicMaterial; assigning normalMap/roughnessMap to those
+          // materials leaves refreshMaterialUniforms with missing uniform slots.
+          if((material.isMeshStandardMaterial||material.isMeshPhongMaterial)&&!material.normalMap){
+            material.normalMap=detail.normalMap;
+            material.normalScale?.set?.(.12,.12);
+          }
+          if(material.isMeshStandardMaterial&&!material.roughnessMap){
+            material.roughnessMap=detail.roughnessMap;
+          }
+          if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.82,.72,.96);
+          if('metalness' in material)material.metalness=0;
+          if('envMapIntensity' in material)material.envMapIntensity=mobile?.58:.82;
+        }
+        const isNatureAsset=path.includes('/nature/')||path.includes('tree-')||path.includes('bush-')||path.includes('palm-tree');
+        if(isNatureAsset){
+          // Preserve authored leaf/bark textures while giving foliage a soft, non-plastic outdoor response.
+          if(/leaf|leaves|foliage|crown|branch/i.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.9,.82,1);
+            if('metalness' in material)material.metalness=0;
+            material.side=THREE.DoubleSide;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.42:.62;
+          }else if(/trunk|bark|wood|stem/i.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.88,.78,1);
+            if('metalness' in material)material.metalness=0;
+          }
         }
         const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
         if(isVehicleAsset){
@@ -2195,6 +2522,16 @@ export function createFreshWorld(host) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
+      const modelPath=file.toLowerCase();
+      // Keep imported road vehicles at realistic street scale beside a 1.75 m human.
+      // Cars are trimmed slightly; motorcycles receive a stronger reduction to avoid oversized bikes.
+      const isRoadVehicle=modelPath.includes('/vehicles/')||modelPath.includes('mint/sedan')||modelPath.includes('mint/pickup')||modelPath.includes('mint/motorcycle')||modelPath.includes('mint/police-car')||modelPath.includes('mint/auto-rickshaw');
+      if(isRoadVehicle){
+        const vehicleScale=modelPath.includes('motorcycle')?0.82:0.94;
+        model.scale.multiplyScalar(vehicleScale);
+        model.position.multiplyScalar(vehicleScale);
+        model.updateMatrixWorld(true);
+      }
       styleImportedModel(model,file);
       model.position.x=x;
       model.position.z=z;
@@ -2220,16 +2557,72 @@ export function createFreshWorld(host) {
         model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
       }
       model.userData.lodManaged=true;
-      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
-        path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
-        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (reducedGpuMode?85:(mobile?130:190)) :
+        path.includes('palm') || path.includes('/nature/') ? (reducedGpuMode?105:(mobile?175:230)) :
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (reducedGpuMode?320:(mobile?700:1100)) : (reducedGpuMode?125:(mobile ? 210 : 300));
       const maxViewDistance=model.userData.maxViewDistance;
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';
+        // Find the lowest real vehicle mesh in world space, excluding the helper
+        // contact-shadow plane. Some supplied GLBs have wheel meshes whose pivots or
+        // names do not describe the tyre bottom, so the complete visible mesh bounds
+        // are the reliable ground-contact source.
+        const wheelBounds=new THREE.Box3(),vehicleMeshBounds=new THREE.Box3();
+        let wheelCount=0,vehicleMeshCount=0;
+        model.updateMatrixWorld(true);
+        model.traverse(node=>{
+          if(!node.isMesh||!node.visible||node.userData?.contactShadow)return;
+          const meshName=String(node.name||'');
+          if(/collision|collider|proxy|shadow|ground.?plane|helper|origin|dummy/i.test(meshName))return;
+          const bounds=new THREE.Box3().setFromObject(node);
+          if(bounds.isEmpty())return;
+          vehicleMeshBounds.union(bounds);vehicleMeshCount++;
+          if(/wheel|tyre|tire/i.test(meshName)){wheelBounds.union(bounds);wheelCount++;}
+        });
+        const footprintSize=vehicleMeshBounds.getSize(new THREE.Vector3());
+        // Build a tight footprint in vehicle-local space so rotated cars and bikes
+        // collide with their actual length/width instead of an oversized circle.
+        const inverseRoot=model.matrixWorld.clone().invert(),localVehicleBounds=new THREE.Box3();
+        model.traverse(node=>{
+          if(!node.isMesh||!node.visible||node.userData?.contactShadow)return;
+          const meshName=String(node.name||'');
+          if(/collision|collider|proxy|shadow|ground.?plane|helper|origin|dummy/i.test(meshName))return;
+          if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+          if(!node.geometry.boundingBox)return;
+          const relative=inverseRoot.clone().multiply(node.matrixWorld);
+          localVehicleBounds.union(node.geometry.boundingBox.clone().applyMatrix4(relative));
+        });
+        const localFootprint=localVehicleBounds.isEmpty()?footprintSize:localVehicleBounds.getSize(new THREE.Vector3());
+        const localCenter=localVehicleBounds.isEmpty()?new THREE.Vector3():localVehicleBounds.getCenter(new THREE.Vector3());
+        const rootScaleX=Math.abs(model.scale.x)||1,rootScaleZ=Math.abs(model.scale.z)||1;
+        model.userData.collisionHalfX=THREE.MathUtils.clamp(localFootprint.x*rootScaleX*.5,.38,2.25);
+        model.userData.collisionHalfZ=THREE.MathUtils.clamp(localFootprint.z*rootScaleZ*.5,.55,4.2);
+        model.userData.collisionCenter={x:localCenter.x*rootScaleX,z:localCenter.z*rootScaleZ};
+        model.userData.collisionRadius=THREE.MathUtils.clamp(Math.max(footprintSize.x,footprintSize.z)*.5,.72,3.2);
+        const fittedPivotY=Number(model.position.y)||0;
+        // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
+        // otherwise shift the whole vehicle several metres above the road.
+        const measuredBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:vehicleMeshBounds.min.y;
+        const contactBottom=vehicleMeshCount&&!vehicleMeshBounds.isEmpty()&&Number.isFinite(measuredBottom)?measuredBottom:fittedPivotY;
+        const wheelBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:null;
+        const rawWheelLift=.025-contactBottom;
+        const wheelLift=THREE.MathUtils.clamp(Number.isFinite(rawWheelLift)?rawWheelLift:0,-1.5,1.5);
+        // contactBottom already includes the fitted root transform. Apply only the
+        // measured correction to the existing pivot, rather than using a wheel-centre
+        // estimate that can leave the whole car visibly hovering above the road.
+        const driveGroundOffset=fittedPivotY+wheelLift;
+        model.userData.fitPivotY=fittedPivotY;
+        model.userData.driveGroundOffset=driveGroundOffset;
+        model.userData.wheelContact={wheelCount,vehicleMeshCount,contactBottom:+(Number.isFinite(contactBottom)?contactBottom:0).toFixed(4),wheelBottom:Number.isFinite(wheelBottom)?+wheelBottom.toFixed(4):null,correction:+wheelLift.toFixed(4),groundY:.025};
+        model.position.y=driveGroundOffset;
+        // fitModel recentres GLBs whose original origin is not at tyre level.
+        // Keep the contact-shadow plane at the world road surface after that pivot correction.
+        model.traverse(node=>{if(node.userData?.contactShadow)node.position.y=-model.position.y+0.012;});
+        model.userData.condition=THREE.MathUtils.clamp(Number(model.userData.condition??100),0,100);driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -2240,18 +2633,20 @@ export function createFreshWorld(host) {
 
   let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
   let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0,fireCooldown=0,reloadCooldown=0;
+  let swimDepth=0,wasSwimming=false;
+  let meleeVariantCursor=0,kickVariantCursor=0;
   // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
   // joint with limits, impact impulses and a controlled recovery to the animation pose.
-  let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0,ragdollFallDirection=1;
+  let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0;
   // Procedural motorcycle pose for the actual player avatar skeleton.
-  let riderPoseBones=[],weaponPoseBones=[],riderPoseActive=false;
+  let riderPoseBones=[],riderPoseActive=false;
   const riderPoseEuler=new THREE.Euler(),riderPoseQuat=new THREE.Quaternion();
   const resetMotorcycleRiderPose=()=>{for(const item of riderPoseBones)item.node.quaternion.copy(item.base);riderPoseActive=false;};
   const applyMotorcycleRiderPose=()=>{if(!riderPoseActive)return;for(const item of riderPoseBones)item.node.quaternion.copy(item.base).multiply(riderPoseQuat.setFromEuler(riderPoseEuler.set(item.pose.x,item.pose.y,item.pose.z,'XYZ')));if(fallbackAvatarGroup.visible){avatarArms.forEach((arm,i)=>{arm.rotation.x=-.88;arm.rotation.z=i===0?-.08:.08;});avatarLegs.forEach((leg,i)=>{leg.rotation.x=-.82;leg.rotation.z=i===0?-.2:.2;});}};
   const ragdollRootVelocity=new THREE.Vector2(),ragdollRootRotation=new THREE.Vector2();
   const ragdollEuler=new THREE.Euler(),ragdollQuat=new THREE.Quaternion();
   function preparePlayerRagdoll(avatar){
-    ragdollBones=[];riderPoseBones=[];weaponPoseBones=[];
+    ragdollBones=[];riderPoseBones=[];
     avatar.traverse(node=>{
       if(node.isBone){
         const name=(node.name||'').toLowerCase(),side=/left|\.l\b|_l\b/.test(name)?-1:1;let pose=null;
@@ -2263,9 +2658,6 @@ export function createFreshWorld(host) {
         else if(/lower.?leg|calf|shin|leg.?lower/.test(name))pose={x:1.28,y:0,z:side*.06};
         else if(/foot|ankle/.test(name))pose={x:-.18,y:0,z:0};
         if(pose)riderPoseBones.push({node,base:node.quaternion.clone(),pose});
-      const isLeft=/left|\.l\b|_l\b/.test(name);
-      const armSegment=/upper.?arm|armupper|shoulder|leftarm|rightarm/.test(name)&&!/forearm|lower/.test(name)?'upper':/forearm|lower.?arm|arm.?lower/.test(name)?'forearm':/hand|wrist/.test(name)?'hand':null;
-      if(armSegment)weaponPoseBones.push({node,base:node.quaternion.clone(),side:isLeft?'left':'right',segment:armSegment});
       }
       if(!node.isBone)return;
       const name=(node.name||'').toLowerCase();
@@ -2274,56 +2666,23 @@ export function createFreshWorld(host) {
       ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:isRoot?13:18,limit:isRoot?.62:1.05});
     });
   }
-  const updateRiggedWeaponPose=dt=>{
-    if(!activePlayerAvatar||!weaponPoseBones.length||ragdollActive||ragdollRecover>0)return;
-    const active=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload','draw'].includes(activePlayerActionName));
-    const dual=activeFireStyle==='dual';
-    const blend=active?(keys.ActionAim||activePlayerActionName==='aim'?1:.82):0;
-    const q=new THREE.Quaternion(),e=new THREE.Euler();
-    for(const item of weaponPoseBones){
-      let x=0,y=0,z=0;
-      if(active){
-        if(item.segment==='upper'){x=item.side==='right'?-0.88:-0.78;z=item.side==='right'?.22:-.2;}
-        else if(item.segment==='forearm'){x=item.side==='right'?-.76:-.66;z=item.side==='right'?.14:-.1;}
-        else{x=-.16;z=item.side==='right'?.04:-.04;}
-        if(dual&&item.side==='left'){x+=.08;z-=.04;}
-        if(!dual&&item.side==='left'&&item.segment==='upper'){x+=.28;z-=.18;}
-      }
-      q.setFromEuler(e.set(x*blend,y*blend,z*blend,'XYZ'));
-      const target=item.base.clone().multiply(q);
-      item.node.quaternion.slerp(target,1-Math.exp(-Math.max(0,dt)*13));
-    }
-  };
-  function startPlayerRagdoll(impulseX=0,impulseZ=0,cause='damage'){
+  function startPlayerRagdoll(impulseX=0,impulseZ=0){
     if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
     autoWalkActive=false;
-    const impact=new THREE.Vector2(Number(impulseX)||0,Number(impulseZ)||0);
-    const impactStrength=THREE.MathUtils.clamp(impact.length()/12,0,1);
-    const facingX=Math.sin(playerYaw),facingZ=Math.cos(playerYaw);
-    const forwardImpact=impact.x*facingX+impact.y*facingZ;
-    const sideImpact=impact.x*facingZ-impact.y*facingX;
-    const crash=/crash|collision|eject/i.test(String(cause));
-    // A push from behind tips the hero forward; a frontal impact tips them backward.
-    const fallSign=Math.abs(forwardImpact)>.15?Math.sign(forwardImpact):((Math.random()>.5)?1:-1);
-    ragdollFallDirection=fallSign;
-    ragdollActive=true;ragdollTimer=crash?1.85:1.45;ragdollRecover=0;
+    ragdollActive=true;ragdollTimer=1.05;ragdollRecover=0;
     playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
-    ragdollRootVelocity.set(impact.y*.075,-impact.x*.075);
-    ragdollRootRotation.set(fallSign*(.42+impactStrength*.48),(sideImpact*.018)+((Math.random()-.5)*.16));
+    ragdollRootVelocity.set(impulseZ*.055,-impulseX*.055);
+    ragdollRootRotation.set((Math.random()-.5)*.42,(Math.random()-.5)*.62);
     for(const bone of ragdollBones){
       const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
-      const name=bone.name||'';
-      const arm=/arm|hand|shoulder/i.test(name),leg=/leg|thigh|calf|shin|foot/i.test(name);
-      const brace=arm?(1.8+impactStrength*1.4):leg?(1.0+impactStrength*.9):(.8+impactStrength*.7);
-      bone.velocity.set((Math.random()-.5)*2.6+impact.x*.018,side*brace,(Math.random()-.5)*2.6+impact.y*.018);
-      if(/spine|chest|hips|pelvis/i.test(name))bone.velocity.x+=fallSign*(.55+impactStrength*.8);
+      bone.velocity.set((Math.random()-.5)*5,side*(1.2+Math.random()*2.2),(Math.random()-.5)*5);
     }
-    isGrounded=true;jumpVelocity=0;jumpHeight=0;playerVelocity.set(impact.x*.12,0,impact.y*.12);
-    window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:true,cause:String(cause),direction:fallSign>0?'forward':'backward',impact:impactStrength}}));
+    isGrounded=true;jumpVelocity=0;jumpHeight=0;playerVelocity.set(0,0,0);
+    window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:true}}));
   }
   function updatePlayerRagdoll(dt){
     if(!ragdollActive&&ragdollRecover<=0)return false;
-    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;const recoveryAction=ragdollFallDirection>0&&playerActions.getUpFront?'getUpFront':ragdollFallDirection<0&&playerActions.getUpBack?'getUpBack':'getUp';if(playerActions[recoveryAction])setPlayerAction(recoveryAction,true,.12);}}
+    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;if(playerActions.getUp)setPlayerAction('getUp',true,.12);}}
     const recovering=!ragdollActive;
     for(const bone of ragdollBones){
       const stiffness=recovering?27:bone.stiffness;
@@ -2351,90 +2710,62 @@ export function createFreshWorld(host) {
     }
     return true;
   }
-  // Player injury presentation: lightweight, event-driven wound marks and blood droplets.
-  // Gameplay systems can dispatch game-player-damage with {bodyPart, severity, impulseX, impulseZ, cause}.
-  const playerWoundMaterials={
-    blood:new THREE.MeshStandardMaterial({color:0x3b080d,roughness:.94,metalness:0}),
-    fabric:new THREE.MeshStandardMaterial({color:0x211719,roughness:.98,metalness:0})
-  };
-  const playerBloodDrops=[];
-  const playerWoundBonePattern={
-    head:/head|neck/i, chest:/chest|spine|torso/i, leftArm:/left.*(arm|hand)|arm.*left|hand_l/i,
-    rightArm:/right.*(arm|hand)|arm.*right|hand_r/i, leftLeg:/left.*(leg|thigh|calf)|leg.*left/i,
-    rightLeg:/right.*(leg|thigh|calf)|leg.*right/i
-  };
-  function clearPlayerWounds(){
-    if(!activePlayerAvatar)return;
-    const wounds=activePlayerAvatar.userData.artyWounds||[];
-    for(const item of wounds){item.parent?.remove(item);item.geometry?.dispose?.();}
-    activePlayerAvatar.userData.artyWounds=[];
-    for(const drop of playerBloodDrops){scene.remove(drop.mesh);drop.mesh.geometry?.dispose?.();}
-    playerBloodDrops.length=0;
-    window.dispatchEvent(new CustomEvent('game-player-wounds-cleared'));
-  }
-  function addPlayerWound(bodyPart='chest',severity=.5){
-    if(!activePlayerAvatar)return;
-    const pattern=playerWoundBonePattern[bodyPart]||playerWoundBonePattern.chest;
-    let target=null;activePlayerAvatar.traverse(node=>{if(!target&&node.isBone&&pattern.test(node.name||''))target=node;});
-    if(!target){target=activePlayerAvatar;}
-    const radius=THREE.MathUtils.clamp(.018+severity*.022,.018,.042);
-    const mark=new THREE.Mesh(new THREE.SphereGeometry(radius,10,8),playerWoundMaterials.blood);
-    mark.name='ArtyPlayerWoundMark';mark.position.set((Math.random()-.5)*.08,.035+(Math.random()-.5)*.08,.045);
-    mark.scale.set(1,.72,.28);mark.renderOrder=5;target.add(mark);
-    const wounds=activePlayerAvatar.userData.artyWounds||(activePlayerAvatar.userData.artyWounds=[]);
-    wounds.push(mark);
-    while(wounds.length>12){const old=wounds.shift();old.parent?.remove(old);old.geometry?.dispose?.();}
-    // Short-lived droplets are stylized game VFX, not persistent terrain blood decals.
-    for(let i=0;i<Math.min(5,Math.ceil(severity*6));i++){
-      const drop=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.012,7,6),playerWoundMaterials.blood);
-      drop.position.copy(player.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3((Math.random()-.5)*.32,.65+Math.random()*.8,(Math.random()-.5)*.32));
-      scene.add(drop);playerBloodDrops.push({mesh:drop,life:1.2+Math.random()*.8,velocity:new THREE.Vector3((Math.random()-.5)*1.4,.7+Math.random()*1.2,(Math.random()-.5)*1.4)});
-    }
-  }
-  window.addEventListener('game-player-damage',event=>{
-    const detail=event.detail||{},severity=THREE.MathUtils.clamp(Number(detail.severity)||.35,0,1);
-    const bodyPart=String(detail.bodyPart||'chest');
-    const current=window.__artyPlayerVitals||{health:100,maxHealth:100};
-    const maxHealth=Math.max(1,Number(current.maxHealth)||100);
-    const currentHealth=Number.isFinite(Number(current.health))?Number(current.health):maxHealth;
-    const health=THREE.MathUtils.clamp(currentHealth-Math.max(1,severity*28),0,maxHealth);
-    window.__artyPlayerVitals={...current,health,maxHealth,lastHitBodyPart:bodyPart,lastDamageCause:String(detail.cause||'unknown')};
-    addPlayerWound(bodyPart,severity);
-    if(health<=0||severity>=.82){
-      startPlayerRagdoll(Number(detail.impulseX)||0,Number(detail.impulseZ)||0,String(detail.cause||'damage'));
-      window.dispatchEvent(new CustomEvent('game-player-knocked-down',{detail:{bodyPart,cause:detail.cause||'damage',health}}));
-    }else if(!activeVehicle){
-      const hitAction=bodyPart==='head'&&playerActions.hitReactHead?'hitReactHead':/Arm/.test(bodyPart)&&playerActions.hitReactArm?'hitReactArm':/Leg/.test(bodyPart)&&playerActions.hitReactLeg?'hitReactLeg':'hitReact';
-      if(playerActions[hitAction])setPlayerAction(hitAction,true,.06);
-      window.dispatchEvent(new CustomEvent('game-player-hit-react',{detail:{bodyPart,severity,health}}));
-    }
-    window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
-  });
-  window.addEventListener('game-player-heal',event=>{
-    const detail=event.detail||{},current=window.__artyPlayerVitals||{health:100,maxHealth:100};
-    const maxHealth=Math.max(1,Number(current.maxHealth)||100);
-    window.__artyPlayerVitals={...current,health:maxHealth,maxHealth,lastTreatment:String(detail.treatment||'first-aid')};
-    clearPlayerWounds();
-    window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
-  });
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    const targetBones=new Map();
-    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
+    const sourceBones=new Map(),targetBones=new Map();
+    sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
+    targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
+    // Never apply a merely name-similar animation skeleton to the hero. Different
+    // pelvis/hip and leg-parent layouts are the common cause of twisted knees/feet.
+    const comparableCount=Math.max(sourceBones.size,targetBones.size);
+    const chainOf=node=>{
+      const chain=[];let parent=node?.parent;
+      while(parent?.isBone){chain.push(normalizeBoneName(parent.name));parent=parent.parent;}
+      return chain.reverse().join('/');
+    };
+    let matchedBones=0,parentMatches=0;
+    for(const [key,sourceBone] of sourceBones){
+      const targetBone=targetBones.get(key);if(!targetBone)continue;
+      matchedBones++;
+      if(chainOf(sourceBone)===chainOf(targetBone))parentMatches++;
+    }
+    const boneCoverage=comparableCount?matchedBones/comparableCount:0;
+    const hierarchyCoverage=matchedBones?parentMatches/matchedBones:0;
+    if(matchedBones<24||boneCoverage<0.82||hierarchyCoverage<0.86){
+      console.warn('[ArtyWorld] Rejected incompatible animation rig:',actionName,{matchedBones,sourceBones:sourceBones.size,targetBones:targetBones.size,boneCoverage,hierarchyCoverage});
+      return null;
+    }
     const tracks=[];
     for(const track of sourceClip.tracks){
-      const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
+      const match=track.name.match(/^(.*)\.(quaternion)$/);
       if(!match)continue;
-      const path=match[1],property=match[2];
+      const path=match[1],property='quaternion';
       const bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const targetName=targetBones.get(normalizeBoneName(sourceBone));
-      if(!targetName)continue;
-      // Retarget local rotations only. Source translations can overwrite the target rig's
-      // different bone offsets, and source scales can squash the target mesh. The game
-      // controller owns world motion, while Tevy keeps its own bind-pose bone positions.
-      if(property!=='quaternion')continue;
-      const cloned=track.clone();cloned.name=targetName+'.quaternion';tracks.push(cloned);
+      const boneKey=normalizeBoneName(sourceBone);
+      // Root/armature transforms are owned by the game controller. Applying
+      // animation root rotations here can tilt the entire character or twist its stance.
+      if(/^(root|armature|skeleton|scene)$/.test(boneKey))continue;
+      const sourceNode=sourceBones.get(boneKey),targetNode=targetBones.get(boneKey);
+      if(!boneKey||!sourceNode||!targetNode||chainOf(sourceNode)!==chainOf(targetNode))continue;
+      // The game controller owns root motion and the target rig owns its own limb lengths.
+      // Only rotations are transferred; no source position or scale keys can stretch the legs,
+      // displace ankles, or make the pelvis drift away from the target skeleton.
+      const cloned=track.clone();cloned.name=targetNode.name+'.'+property;
+      // Retarget local rotations relative to each rig's bind pose. Copying absolute
+      // source quaternions directly onto a differently proportioned human rig makes
+      // wrists, ankles and shoes twist even when the joint names happen to match.
+      if(property==='quaternion'&&sourceNode){
+        const correction=targetNode.quaternion.clone().multiply(sourceNode.quaternion.clone().invert());
+        const values=cloned.values;
+        const sample=new THREE.Quaternion(),adjusted=new THREE.Quaternion();
+        for(let i=0;i+3<values.length;i+=4){
+          sample.set(values[i],values[i+1],values[i+2],values[i+3]).normalize();
+          adjusted.copy(correction).multiply(sample).normalize();
+          values[i]=adjusted.x;values[i+1]=adjusted.y;values[i+2]=adjusted.z;values[i+3]=adjusted.w;
+        }
+      }
+      tracks.push(cloned);
     }
     if(tracks.length<6){
       console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
@@ -2443,58 +2774,49 @@ export function createFreshWorld(host) {
     return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
-    if(!playerMixer)return;
-    const action=playerActions[name]||playerActions.idle||playerActions.walk;
-    if(!action)return;
+    if(!playerMixer)return false;
+    const action=playerActions[name];
+    if(!action)return false;
     if(activePlayerAction===action){
+      activePlayerActionName=name;
       if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
       return;
     }
     const previous=activePlayerAction;
-    action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.reset();action.enabled=true;action.timeScale=1;action.clampWhenFinished=oneShot;
     action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
     action.fadeIn(fade).play();
     if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
     activePlayerAction=action;activePlayerActionName=name;
+    return true;
   }
   const onGamePlayAnimation=e=>{
-    const key=String(e.detail?.key||'');
-    if(!key||!playerActions[key])return;
-    setPlayerAction(key,e.detail?.once!==false,0.18);
+    const requested=String(e.detail?.key||'').trim();
+    if(!requested)return;
+    const aliases={
+      stand:'idle',standing:'idle',move:'walk',walking:'walk',jog:'run',running:'run',
+      fast_run:'sprint',backward:'walkBackward',back:'walkBackward',
+      crouch_idle:'crouch',sneak:'crouchWalk',left:'strafeLeft',right:'strafeRight',
+      motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
+      fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',weapon_ready:'weaponReadyPistol',
+      weapon_holster:'holster',firearm_aim:'aim',aim_rifle:'aimRifle',shoot_rifle:'shootRifle',reload_rifle:'reloadRifle',
+      throw_object:'throw',grenade_throw:'throw',knife_attack:'knifeAttack',clear_jam:'clearJam',tap_rack:'clearJam',open_door:'openDoor',close_door:'closeDoor',carjack:'carjack',
+      draw_rifle:'drawRifle',pistol_idle:'weaponReadyPistol',sword_idle:'weaponReadyMelee',
+      punch_left:'punchJab',punch_right:'punchCross',punch_hook:'punchHook',sword_attack:'swordAttack',
+      damage:'hitReact',hurt:'hitReact',pickup:'interact'
+    };
+    const normalized=requested.toLowerCase().replace(/[\\s-]+/g,'_');
+    const directKey=Object.keys(playerActions).find(key=>key.toLowerCase()===requested.toLowerCase());
+    const key=directKey||aliases[normalized]||requested;
+    if(!playerActions[key]){
+      window.dispatchEvent(new CustomEvent('game-animation-unavailable',{detail:{requested,key,available:window.__artyAnimationAvailability||{}}}));
+      return;
+    }
+    setPlayerAction(key,e.detail?.once!==false,Math.max(.06,Math.min(.35,Number(e.detail?.fade)||.18)));
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
-  // Inventory/interaction systems can toggle a carried-object locomotion pose.
-  let playerCarryActive=false;
-  const onPlayerCarryState=e=>{playerCarryActive=Boolean(e.detail?.active);};
-  window.addEventListener('game-player-carry',onPlayerCarryState);
   async function loadPlayerAnimationSet(avatar){
     const token=++playerAnimationLoadToken;
-    // Start the authored hero's own animation clips immediately. The optional CC0
-    // library can take several seconds to download/retarget; never leave the player
-    // frozen in the GLB bind pose (arms-out/T-pose) while that work is happening.
-    const nativeClipsAtStart=modelAnimations.get(activePlayerAvatarFile)||[];
-    const bootstrapMixer=new THREE.AnimationMixer(avatar);
-    const bootstrapActions=Object.create(null);
-    const bindBootstrap=(key,pattern)=>{
-      const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
-      if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
-    };
-    bindBootstrap('idle',/^arty[_ -]?idle$/i);
-    bindBootstrap('walk',/^arty[_ -]?walk$/i);
-    bindBootstrap('run',/^arty[_ -]?run$/i);
-    bindBootstrap('jump',/^arty[_ -]?jump$/i);
-    bindBootstrap('crouch',/^arty[_ -]?crouch$/i);
-    bindBootstrap('aim',/^arty[_ -]?aim$/i);
-    bindBootstrap('drive',/^arty[_ -]?ride$/i);
-    if(bootstrapActions.idle&&bootstrapActions.walk){
-      playerMixer?.stopAllAction();
-      playerMixer=bootstrapMixer;playerMixerRoot=avatar;playerActions=bootstrapActions;
-      activePlayerAction=null;activePlayerActionName='idle';
-      setPlayerAction('idle',false,0);
-      console.info('[ArtyWorld] Native Arty Bentley locomotion started immediately:',Object.keys(bootstrapActions).join(', '));
-    }else{
-      console.warn('[ArtyWorld] Authored hero clips missing or empty; native bind-pose safeguard required.',nativeClipsAtStart.map(clip=>({name:clip.name,duration:clip.duration,tracks:clip.tracks?.length})));
-    }
     try{
       if(!playerAnimationManifestPromise){
         playerAnimationManifestPromise=(async()=>{
@@ -2538,149 +2860,220 @@ export function createFreshWorld(host) {
               const clip=retargetPlayerClip(sourceClip,gltf.root,avatar,key);
               if(!clip)continue;
               actions[key]=mixer.clipAction(clip);
-              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length});
+              libraryEntries.push({name:label,key,duration:sourceClip.duration});
             }
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
         }
       });
       await Promise.all(workers);
       if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
-      const findAction=(patterns,exclude=[])=>{
-        // Respect pattern priority first, then manifest order. Exclusions stop a broad
-        // "walk" match from accidentally binding a backward, crouched or strafing clip.
-        for(const pattern of patterns){
-          const entry=libraryEntries.find(item=>pattern.test(item.name)&&!exclude.some(block=>block.test(item.name)));
-          if(entry)return actions[entry.key];
+      // Load Quaternius Universal Animation Library Standard (CC0) for the live
+      // Arty Bentley renderer too. The alternate legacy renderer is not the default.
+      // Keep only its bone hierarchy; all 3D weapon meshes remain in the game asset set.
+      try{
+        const ualCacheKey='__quaternius_ual1_standard__';
+        if(!playerAnimationGltfCache.has(ualCacheKey)){
+          playerAnimationGltfCache.set(ualCacheKey,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/ual/UAL1_Standard.glb').then(gltf=>{
+            const root=new THREE.Group();root.name='QuaterniusUAL1SourceRig';
+            gltf.scene.traverse(node=>{
+              if(node.isBone&&(!node.parent||!node.parent.isBone))root.add(node.clone(true));
+              if(node.isMesh){
+                node.geometry?.dispose();
+                for(const material of Array.isArray(node.material)?node.material:[node.material]){
+                  for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap'])material?.[key]?.dispose?.();
+                  material?.dispose?.();
+                }
+              }
+            });
+            return {root,animations:gltf.animations||[]};
+          }));
         }
-        return null;
-      };
-      actions.idle=findAction([/idle.*relax/i,/idle/i],[/look.?around|sit|sleep/i]);
-      actions.walk=findAction([/walk.*relaxed/i,/walk.*forward/i,/forward.*walk/i,/walk/i],[/backward|backpedal|crouch|strafe|side.?step|run|sprint|brisk|carry/i]);
-      // Preserve distinct locomotion variants instead of collapsing every pace into walk/run.
-      actions.walkBrisk=findAction([/walk.*brisk/i,/brisk.*walk/i],[/backward|strafe|crouch/i]);
-      actions.jog=findAction([/^jog$/i,/jog.*forward/i,/forward.*jog/i],[/backward|strafe/i]);
-      actions.walkCarry=findAction([/walk.*carry/i,/carry.*walk/i],[/backward|strafe/i]);
-      actions.sitStand=findAction([/sit.*stand/i,/stand.*sit/i,/sit.?to.?stand/i]);
-      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*forward/i,/sprint/i,/^run$/i,/run/i],[/run.*back|backward|strafe/i]);
-      actions.sprint=findAction([/run.*sprint/i,/sprint/i],[/backward|strafe/i]);
+        const ual=await playerAnimationGltfCache.get(ualCacheKey);
+        for(const sourceClip of ual.animations){
+          const label=sourceClip.name||'motion';
+          const key='ual1_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+          const clip=retargetPlayerClip(sourceClip,ual.root,avatar,key);
+          if(!clip)continue;
+          actions[key]=mixer.clipAction(clip);
+          libraryEntries.push({name:label,key,duration:sourceClip.duration,source:'Quaternius UAL1 CC0'});
+        }
+      }catch(ualError){
+        console.warn('[ArtyWorld] Optional Quaternius UAL1 animations unavailable; retaining validated CC0 library:',ualError);
+      }
+      if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
+      const findAction=patterns=>{const entry=libraryEntries.find(item=>patterns.some(pattern=>pattern.test(item.name)));return entry?actions[entry.key]:null;};
+      const findNamedAction=name=>{const entry=libraryEntries.find(item=>item.name.toLowerCase()===String(name).toLowerCase());return entry?actions[entry.key]:null;};
+      actions.idle=findAction([/idle.*relax/i,/idle/i]);
+      actions.walk=findAction([/walk.*forward/i,/walk/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*(fwd|forward)/i,/jog/i,/run/i]);
+      actions.sprint=findAction([/run.*sprint/i,/sprint/i]);
       actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
       actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
       actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
       actions.jump=findAction([/jump/i]);
       actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
-      actions.batSwing=findAction([/baseball.*swing/i,/bat.*swing/i,/swing.*bat/i,/club.*swing/i]);
-      actions.cover=findAction([/cover.*idle/i,/idle.*cover/i,/block/i,/guard/i,/defend/i]);
-      actions.coverWalk=findAction([/cover.*walk/i,/walk.*cover/i,/cover.*move/i,/move.*cover/i]);
-      actions.coverAim=findAction([/cover.*aim/i,/aim.*cover/i,/crouch.*aim/i]);
+      actions.throw=findAction([/throw.*(object|grenade|bottle)/i,/toss/i,/throw/i]);
+      actions.clearJam=findAction([/clear.*jam/i,/weapon.*malfunction/i,/rack.*slide/i,/tap.*rack/i]);
+      actions.knifeAttack=findAction([/knife.*(slash|stab|attack)/i,/(slash|stab).*knife/i,/sword.*attack/i]);
+      actions.openDoor=findAction([/open.*door/i,/door.*open/i]);
+      actions.closeDoor=findAction([/close.*door/i,/door.*close/i]);
+      actions.sitDown=findAction([/sit.*down/i,/action.*sit/i]);
+      actions.standUp=findAction([/stand.*up/i,/rise.*from.*sit/i]);
+      actions.carjack=findAction([/carjack/i,/steal.*car/i,/vehicle.*hijack/i]);
+      actions.cover=findAction([/cover.*idle/i,/block/i,/guard/i,/defend/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i,/crouch.*right/i]);
       actions.walkBackward=findAction([/walk.*backward/i,/backpedal/i,/walk.*back/i]);
+      // Prefer the matching Quaternius in-place locomotion/firearm clips after rig retarget.
+      // UAL1 is authored on the UE5 mannequin skeleton and build-validated against this hero.
+      const preferredUalActions={
+        idle:'Idle_Loop',walk:'Walk_Loop',run:'Jog_Fwd_Loop',sprint:'Sprint_Loop',
+        jumpTakeoff:'Jump_Start',jumpAir:'Jump_Loop',jumpLand:'Jump_Land',
+        crouch:'Crouch_Idle_Loop',crouchWalk:'Crouch_Fwd_Loop',
+        aimPistol:'Pistol_Aim_Neutral',shootPistol:'Pistol_Shoot',reloadPistol:'Pistol_Reload',
+        weaponReadyPistol:'Pistol_Idle_Loop',weaponReadyMelee:'Sword_Idle',drive:'Driving_Loop',
+        punchJab:'Punch_Jab',punchCross:'Punch_Cross',swordAttack:'Sword_Attack',walkFormal:'Walk_Formal_Loop'
+      };
+      Object.entries(preferredUalActions).forEach(([action,clipName])=>{
+        const clip=findNamedAction(clipName);
+        if(clip)actions[action]=clip;
+      });
+      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook/i,/melee.*hook/i]);
+      actions.punchUppercut=findAction([/uppercut/i,/punch.*upper/i]);
+      // Use the validated general punch clip as a safe minimum fallback when a
+      // particular CC0 library omits a named jab/cross variant. Distinct clips
+      // remain preferred and are still selected independently by the combat loop.
+      if(!actions.punchJab)actions.punchJab=actions.punch||null;
+      if(!actions.punchCross)actions.punchCross=actions.punch||actions.punchJab||null;
+      actions.kickFront=findAction([/front.*kick/i,/kick.*front/i]);
+      actions.kickRoundhouse=findAction([/roundhouse/i,/side.*kick/i]);
+      actions.aimRifle=findAction([/aim.*rifle/i,/rifle.*aim/i,/aim.*long.?gun/i]);
+      actions.shootRifle=findAction([/shoot.*rifle/i,/rifle.*shoot/i,/fire.*rifle/i,/rifle.*fire/i]);
+      actions.reloadRifle=findAction([/reload.*rifle/i,/rifle.*reload/i]);
+      actions.drawRifle=findAction([/draw.*rifle/i,/rifle.*draw/i,/equip.*rifle/i]);
+      actions.aim=actions.aim||actions.aimPistol;
+      actions.weaponReadyRifle=actions.aimRifle||findAction([/idle.*rifle/i,/hold.*rifle/i,/rifle.*ready/i])||actions.aim;
+      actions.walkArmed=findAction([/walk.*weapon/i,/walk.*rifle/i,/walk.*pistol/i,/walk.*carry/i]);
+      actions.shoot=actions.shoot||actions.shootPistol;
+      actions.reload=actions.reload||actions.reloadPistol;
+      if(actions.punchJab)actions.punch=actions.punchJab;
       actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
       actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
       actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
       actions.turnRight=findAction([/turn.*right/i,/rotate.*right/i]);
       actions.hitReact=findAction([/hit.*react/i,/take.*damage/i,/flinch/i]);
-      actions.hitReactHead=findAction([/head.*hit|hit.*head/i,/head.*flinch/i]);
-      actions.hitReactArm=findAction([/arm.*hit|hit.*arm/i,/arm.*flinch/i]);
-      actions.hitReactLeg=findAction([/leg.*hit|hit.*leg/i,/leg.*flinch/i]);
-      actions.getUpFront=findAction([/get.*up.*front/i,/front.*get.*up/i,/prone.*front.*stand/i]);
-      actions.getUpBack=findAction([/get.*up.*back/i,/back.*get.*up/i,/prone.*back.*stand/i]);
       actions.getUp=findAction([/get.*up/i,/stand.*up/i,/recover.*stand/i]);
       actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
       actions.sit=findAction([/sit.*idle/i,/sitting/i]);
       actions.drive=findAction([/drive.*idle/i,/driving/i,/motorcycle.*idle/i]);
-      actions.aim=findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i]);
-      actions.shoot=findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i]);
+      actions.aim=actions.aimPistol||actions.aimRifle||findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i])||actions.aim;
+      actions.shoot=actions.shootPistol||actions.shootRifle||findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i])||actions.shoot;
       actions.shootMilitary=findAction([/military.*shoot/i,/rifle.*combat.*fire/i,/combat.*shoot/i]);
       actions.shootDual=findAction([/dual.*wield.*shoot/i,/dual.*pistol/i,/akimbo.*shoot/i]);
       actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
       actions.kick=findAction([/kick/i,/front.*kick/i]);
       actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
-      actions.punchLeft=findAction([/left.*jab/i,/jab.*left/i,/left.*punch/i,/punch.*left/i])||actions.punchBoxing||actions.punch;
-      actions.punchRight=findAction([/right.*cross/i,/cross.*right/i,/right.*punch/i,/punch.*right/i])||actions.punchBoxing||actions.punch;
-      actions.uppercut=findAction([/upper.?cut/i,/uppercut/i])||actions.punchBoxing||actions.punch;
-      actions.elbow=findAction([/elbow/i,/elbow.*strike/i])||actions.punch;
-      actions.meleeCombo=findAction([/melee.*combo/i,/combo.*attack/i,/combat.*combo/i,/boxing.*combo/i])||actions.punchBoxing||actions.punch;
-      actions.kickFront=findAction([/front.*kick/i,/kick.*front/i])||actions.kick;
-      actions.kickRoundhouse=findAction([/round.?house/i,/roundhouse.*kick/i,/turning.*kick/i])||actions.taekwondoKick||actions.kick;
-      actions.kickSide=findAction([/side.*kick/i,/kick.*side/i])||actions.kick;
-      actions.block=findAction([/block/i,/guard/i,/defend/i])||actions.cover;
-      actions.dodgeLeft=findAction([/dodge.*left/i,/evade.*left/i,/roll.*left/i]);
-      actions.dodgeRight=findAction([/dodge.*right/i,/evade.*right/i,/roll.*right/i]);
-      actions.weaponJam=findAction([/weapon.*jam/i,/clear.*jam/i,/malfunction/i])||actions.reload;
-      actions.weaponJamClear=findAction([/clear.*malfunction/i,/clear.*jam/i,/tap.*rack/i,/reload.*pistol/i])||actions.reload;
-      actions.reloadFast=findAction([/fast.*reload/i,/quick.*reload/i,/reload.*speed/i])||actions.reload;
-      actions.drawFast=findAction([/quick.*draw/i,/fast.*draw/i,/draw.*weapon/i])||actions.draw;
-      actions.meleeWeaponSwing=findAction([/sword.*slash/i,/melee.*swing/i,/knife.*slash/i,/weapon.*swing/i])||actions.batSwing||actions.punch;
-      // Keep combat input responsive when a specific clip is absent from the downloaded library.
-      actions.punch=actions.punch||actions.punchBoxing||actions.punchLeft||actions.punchRight||actions.meleeCombo;
-      actions.kick=actions.kick||actions.kickFront||actions.kickRoundhouse||actions.kickSide;
-      actions.shoot=actions.shoot||actions.shootMilitary||actions.shootDual||actions.aim;
-      actions.reload=actions.reload||actions.reloadFast||actions.draw;
-      actions.draw=actions.draw||actions.aim;
-      actions.holster=actions.holster||actions.idle;
-      actions.throwObject=findAction([/throw.*object/i,/throw.*grenade/i,/overhand.*throw/i,/throw/i]);
-      actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
+      actions.reload=actions.reloadPistol||actions.reloadRifle||findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i])||actions.reload;
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
       actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
       actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i]);
       actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i]);
-      // Prefer animations embedded in the active hero GLB for its core locomotion.
-      // These clips share the exact skeleton and avoid retarget drift; external CC0
-      // clips remain available to fill combat and traversal actions not shipped natively.
+      // Prefer clips embedded in the imported player GLB when the external CC0
+      // animation pack is absent. Arty Bentley's GLB ships its own named clips.
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
-      const bindNative=(key,pattern)=>{
+      const nativeBoneNames=new Set();
+      avatar.traverse(node=>{if(node.isBone)nativeBoneNames.add(node.name);});
+      const bindNative=(key,pattern,{prefer=false,exclude=/pistol|rifle|weapon|aim|crouch|sit|drive|motorcycle|dance|attack|shoot|reload/i}={})=>{
+        // Same-file clips share the exact hero rig. Keep only bone rotations:
+        // root translation/scale tracks must never stretch, drift or tilt the player.
         const clip=nativeAction(pattern);
-        if(!clip)return actions[key]||null;
-        actions[key]=mixer.clipAction(clip);
-        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        if(!clip||(!prefer&&actions[key])||clip.duration<0.22||clip.tracks.length<8)return null;
+        if(exclude.test(clip.name||''))return null;
+        const tracks=clip.tracks.filter(track=>{
+          const match=track.name.match(/^(.*)\.(quaternion)$/);
+          if(!match)return false;
+          const boneName=match[1].split(/[|/]/).pop().replace(/^.*:/,'');
+          return nativeBoneNames.has(boneName)&&! /^(root|armature|skeleton|scene)$/i.test(boneName);
+        }).map(track=>track.clone());
+        if(tracks.length<6)return null;
+        const safeClip=new THREE.AnimationClip('hero_'+key,clip.duration,tracks);
+        actions[key]=mixer.clipAction(safeClip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration,source:'hero-native-filtered'});
         return actions[key];
       };
-      bindNative('idle',/arty[_ -]?idle|idle/i);
-      bindNative('walk',/arty[_ -]?walk|walk/i);
-      // Keep the staged Sam's additional authored locomotion clips independently
-      // addressable so gameplay can select a natural pace/carry transition.
-      bindNative('walkBrisk',/walk[_ -]?brisk|brisk[_ -]?walk/i);
-      bindNative('jog',/^jog$|jog[_ -]?forward|forward[_ -]?jog/i);
-      bindNative('walkCarry',/walk[_ -]?carry|carry[_ -]?walk/i);
-      bindNative('sitStand',/sit[_ -]?stand|stand[_ -]?sit|sit[_ -]?to[_ -]?stand/i);
-      bindNative('run',/arty[_ -]?run|^run$|run[_ -]?forward/i);
-      bindNative('jump',/arty[_ -]?jump|jump/i);
-      bindNative('crouch',/arty[_ -]?crouch|crouch/i);
-      bindNative('aim',/arty[_ -]?aim|aim/i);
-      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      bindNative('idle',/idle/i,{prefer:true,exclude:/pistol|rifle|weapon|aim|crouch|sit|drive|motorcycle|dance|attack|shoot|reload/i});
+      bindNative('walk',/walk/i,{prefer:true,exclude:/back|strafe|crouch|armed|weapon|aim|walk.?in.?place.?back/i});
+      bindNative('run',/run|jog/i,{prefer:true,exclude:/weapon|aim|crouch|run.?back/i});
+      bindNative('jump',/jump/i,{prefer:true,exclude:/weapon|aim|crouch|attack/i});
+      bindNative('crouch',/crouch/i,{exclude:/walk|turn|weapon|aim/i});
+      bindNative('aim',/aim/i,{exclude:/walk|run|crouch/i});
+      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i,{exclude:/walk|run|crouch/i});
+      // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
+      // The movement controller owns translation, so these fallbacks keep animation state
+      // coherent when a particular CC0 pack does not contain a dedicated variant.
+      if(!actions.crouchWalk)actions.crouchWalk=findAction([/crouch.*walk/i,/walk.*crouch/i])||null;
+      if(!actions.crouch)actions.crouch=findAction([/crouch.*idle/i,/idle.*crouch/i,/crouch/i])||null;
+      if(!actions.walkBackward)actions.walkBackward=actions.walk||null;
+      if(!actions.strafeLeft)actions.strafeLeft=actions.walk||null;
+      if(!actions.strafeRight)actions.strafeRight=actions.walk||null;
+      if(!actions.jumpTakeoff&&actions.jump)actions.jumpTakeoff=actions.jump;
+      if(!actions.jumpAir&&actions.jump)actions.jumpAir=actions.jump;
+      if(!actions.jumpLand&&actions.jump)actions.jumpLand=actions.jump;
+      if(!actions.drive&&actions.motorcycle)actions.drive=actions.motorcycle;
+      if(!actions.ride&&actions.drive)actions.ride=actions.drive;
+      const aliasFrom=(target,pattern)=>{if(actions[target])return;const match=Object.entries(actions).find(([key])=>pattern.test(key));if(match)actions[target]=match[1];};
+      aliasFrom('swimForward',/(swim|swimming).*(forward|loop)|(forward|loop).*(swim|swimming)/i);
+      aliasFrom('swimIdle',/(swim|swimming).*(idle|stand)|(idle|stand).*(swim|swimming)/i);
+      aliasFrom('climb',/climb.*(ladder|up|loop)/i);
+      aliasFrom('sit',/sit.*(idle|loop)|sitting/i);
+      aliasFrom('pickup',/pick.?up|pickup/i);
+      aliasFrom('talk',/talk|conversation/i);
+      aliasFrom('dance',/dance/i);
+      aliasFrom('wave',/wave.*(hand|hello)|greet/i);
+      aliasFrom('roll',/dodge.*roll|roll.*forward/i);
+      aliasFrom('throw',/throw|toss/i);
+      aliasFrom('clearJam',/clear.*jam|malfunction|rack.*slide|tap.*rack/i);
+      aliasFrom('knifeAttack',/knife.*slash|knife.*stab|sword.*attack/i);
+      aliasFrom('openDoor',/open.*door|door.*open/i);
+      aliasFrom('closeDoor',/close.*door|door.*close/i);
+      aliasFrom('carjack',/carjack|steal.*car|vehicle.*hijack/i);
+      aliasFrom('sitDown',/sit.*down|action.*sit/i);
+      aliasFrom('standUp',/stand.*up|rise.*from.*sit/i);
+      aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
+      aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
-      if(!actions.run)actions.run=actions.walk;
+      if(!actions.run)actions.run=actions.sprint||actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
       if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
+      mixer.addEventListener('finished',event=>{
+        if(event.action===activePlayerAction&&activePlayerActionName!=='idle'&&activePlayerActionName!=='motorcycle'){
+          setPlayerAction('idle',false,0.14);
+        }
+      });
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
-      const combatKeys=['punch','punchBoxing','punchLeft','punchRight','uppercut','elbow','meleeCombo','kick','kickFront','kickRoundhouse','kickSide','taekwondoKick','block','cover','dodgeLeft','dodgeRight','batSwing','meleeWeaponSwing','aim','shoot','shootMilitary','shootDual','reload','reloadFast','draw','drawFast','holster','drop','throwObject','weaponJam','weaponJamClear'];
-      window.__artyCombatAnimationCatalog=combatKeys.map(key=>({key,available:Boolean(actions[key]),clip:actions[key]?.getClip?.().name||null,duration:actions[key]?.getClip?.().duration||0}));
-      window.dispatchEvent(new CustomEvent('game-combat-animation-catalog-ready',{detail:{avatarFile:activePlayerAvatarFile,available:window.__artyCombatAnimationCatalog.filter(item=>item.available),missing:window.__artyCombatAnimationCatalog.filter(item=>!item.available)}}));
       window.__artyAnimationLibrary=libraryEntries;
-      window.__artyAnimationDiagnostics={
-        avatarFile:activePlayerAvatarFile,
-        retargetMode:'native-active-hero-clips-plus-local-quaternion-retargeting',
-        importedClipCount:libraryEntries.length,
-        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
-        availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
-        nativeLocomotionActions:['idle','walk','walkBrisk','jog','walkCarry','run','sitStand'].filter(key=>Boolean(actions[key])&&libraryEntries.some(entry=>entry.key==='native_'+key)),
-        missingCoreActions:['idle','walk','run','jump','crouch','aim','drive'].filter(key=>!actions[key])
-      };
-      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
+      window.__artyAnimationAvailability=Object.fromEntries([
+        'idle','walk','walkFormal','walkArmed','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
+        'walkBackward','strafeLeft','strafeRight','cover','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle',
+        'reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','holster',
+        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse','throw','clearJam','knifeAttack','openDoor','closeDoor','carjack','sitDown','standUp',
+        'swordAttack','hitReact','getUp','interact','sit','drive','swimForward','swimIdle','climb','pickup','talk','dance','wave','roll'
+      ].map(key=>[key,!!actions[key]]));
+      window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
+      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
-      console.info('[ArtyWorld] Rigged Sam hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
       if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
-      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Sam hero clips:',error);
+      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Tevy avatar clips:',error);
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const mixer=new THREE.AnimationMixer(avatar);
       const bindFallback=(key,pattern)=>{
@@ -2702,19 +3095,37 @@ export function createFreshWorld(host) {
       playerMixer=mixer;playerMixerRoot=avatar;
       if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
       else setPlayerAction('idle',false,.12);
-      console.info('[ArtyWorld] Native Sam hero animation clips active:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Native Arty Bentley animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
+  async function loadWorldAssetStage(items,startProgress,endProgress,label){
+    if(!Array.isArray(items)||!items.length){setWorldBootProgress(endProgress,label);return;}
+    let settled=0;
+    const total=items.length;
+    await Promise.all(items.map(async args=>{
+      await addImportedModel(...args);
+      settled++;
+      setWorldBootProgress(startProgress+(endProgress-startProgress)*(settled/total),label);
+    }));
+  }
+  let resolveHeroBootReady;
+  const heroBootReadyPromise=new Promise(resolve=>{resolveHeroBootReady=resolve;});
   async function populateImportedModels() {
-    // Honor a saved custom character asset on first boot. Place custom GLBs under
-    // public/assets/models/ and store their relative path in profile.characterAsset.
-    // Load the staged rigged Sam human hero as the default playable avatar.
-    const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
+    setWorldBootProgress(4,'กำลังโหลดตัวละคร Arty ต้นฉบับ');
+    // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
+    // values are intentionally ignored because they can point to the retired blocky avatar.
+    const heroFile='ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
-    if(!heroReady)fallbackAvatarGroup.visible=true;
-    if (!modelLoadActive) return;
+    if(!heroReady){
+      fallbackAvatarGroup.visible=false;
+      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile,noSubstitute:true}}));
+      console.error('[ArtyWorld] Uploaded Arty hero GLB failed to load; no substitute character will be displayed.');
+    }
+    if (!modelLoadActive) {resolveHeroBootReady(false);return;}
+    setWorldBootProgress(12,'ตัวละครพร้อมแล้ว กำลังสตรีมเมืองต่อเบื้องหลัง');
+    resolveHeroBootReady(true);
 
-    // City props stream in after the player is visible.
+    // City props stream in only after the player rig and animation library are initialized.
     const buildings = [
       ['mint/storefront-row.glb',-155,-105,8.8,0],
       ['mint/storefront-row.glb',-75,-105,8.8,0],
@@ -2769,11 +3180,11 @@ export function createFreshWorld(host) {
       ['mint/apartment.glb',599.2,135,8.2,0],
       ['mint/apartment.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
-      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
+      ...southPbrLots.map(([x,z],i)=>[i%6===0?'mint/thai-stilt-house.glb':i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%6===0?8.8:i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
-    await Promise.all(buildings.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(buildings,12,42,'กำลังโหลดอาคาร ร้านค้า และพื้นผิวเมือง');
     if (!modelLoadActive) return;
 
     const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
@@ -2798,8 +3209,25 @@ export function createFreshWorld(host) {
     for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
       trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
     }
+    // Additional authored broadleaf GLB trees diversify the real 3D canopy
+    // around the outer sois and greenbelt while staying clear of road lanes.
+    for(const [i,[x,z]] of [[-760,70],[-760,250],[-760,430],[-760,610],[760,90],[760,270],[760,450],[760,630],[-610,790],[-430,790],[-250,790],[250,790],[430,790],[610,790],[-610,1330],[-430,1330],[430,1330],[610,1330]].entries()){
+      trees.push([i%3===0?'quaternius/tree-3.glb':'quaternius/tree-1.glb',x,z,8.2+(i%3)*.55,(i%2)*Math.PI]);
+    }
     for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
-    await Promise.all(trees.map(args=>addImportedModel(...args)));
+    // Add a second layer of bundled PBR palms along canal greenbelts and southern roadside verges.
+    // Positions stay outside carriageways, bridge decks, and building footprints.
+    for(const x of [-660,-420,-300,-60,60,300,420,660]){
+      trees.push(['mint/palm-tree.glb',x,690,8.5,0]);
+      trees.push(['mint/palm-tree.glb',x,780,8.5,Math.PI]);
+    }
+    for(const x of [-540,-180,180,540]){
+      for(const z of [900,1140,1300]){
+        trees.push(['mint/palm-tree.glb',x-11.5,z,7.8,Math.PI/2]);
+        trees.push(['mint/palm-tree.glb',x+11.5,z+35,7.8,-Math.PI/2]);
+      }
+    }
+    await loadWorldAssetStage(trees,42,58,'กำลังโหลดต้นไม้ ใบไม้ และพุ่มไม้');
     if (!modelLoadActive) return;
 
     const streetFurniture=[
@@ -2823,7 +3251,7 @@ export function createFreshWorld(host) {
       ['quaternius/streetlight-single.glb',810,230,6.4,Math.PI],
       ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI]
     ];
-    await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(streetFurniture,58,68,'กำลังโหลดป้าย ไฟ และอุปกรณ์ริมถนน');
     if (!modelLoadActive) return;
 
     const people = [
@@ -2861,7 +3289,7 @@ export function createFreshWorld(host) {
       ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
     ];
     const activePeople=people.slice(0,mobile?26:people.length);
-    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(activePeople,68,80,'กำลังโหลดผู้คนและตัวละคร NPC');
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -2893,7 +3321,8 @@ export function createFreshWorld(host) {
       ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
     ];
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(vehicles,80,97,'กำลังโหลดรถและยานพาหนะ');
+    setWorldBootProgress(98,'กำลังตรวจสอบความพร้อมของฉาก');
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
@@ -2910,6 +3339,39 @@ export function createFreshWorld(host) {
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
   }
+  // Thai urban street furniture: physical, selectable props placed on existing pedestrian aprons.
+  const cityPropMetal=mat(0x59666b,.58,{metalness:.52}),cityPropDark=mat(0x20292d,.78),cityPropWhite=mat(0xe4e2d8,.84),cityPropGlass=mat(0x9bc8d0,.2,{transparent:true,opacity:.58});
+  const cityPropRoots=[];
+  function makeCityProp(type,x,z,rotation=0){
+    const g=new THREE.Group();g.name='ArtyCityProp_'+type;g.userData={editorSelectable:true,editorKind:'street-prop',editorLabel:({payphone:'ตู้โทรศัพท์',atm:'ตู้ ATM',mailbox:'ตู้ไปรษณีย์',extinguisher:'ตู้ถังดับเพลิง',bus:'ที่รอรถเมล์',billboard:'ป้ายโฆษณา',lcd:'จอ LCD',direction:'ป้ายบอกทาง',traffic:'ไฟจราจร',market:'ซุ้มตลาดสด',toll:'ด่านเก็บเงินทางด่วน',lamp:'ไฟถนน',soi:'ป้ายบอกซอย'})[type]||type,editorKey:'city-prop:'+type+':'+x+':'+z,worldSolid:['atm','payphone','mailbox','extinguisher'].includes(type)};
+    const b=(w,h,d,c,px,py,pz)=>addBox(w,h,d,c,px,py,pz,g,!mobile);
+    const pole=(px,py,pz,h)=>{const m=new THREE.Mesh(new THREE.CylinderGeometry(.055,.075,h,8),cityPropMetal);m.position.set(px,py,pz);g.add(m);};
+    if(type==='payphone'){b(.92,2.12,.42,mat(0x126b62,.52),0,1.06,0);b(.76,.82,.08,cityPropGlass,0,1.47,.24);b(.72,.16,.1,mat(0xf0d54b,.5),0,2.12,.24);b(1.08,.13,.64,mat(0x0d514b,.55),0,2.22,.03);}
+    else if(type==='atm'){b(1.15,2.05,.68,mat(0x344b59,.48),0,1.02,0);b(.78,.58,.06,cityPropDark,0,1.55,.36);b(.54,.32,.05,cityPropGlass,0,1.54,.405);b(.68,.09,.08,cityPropMetal,0,1.05,.39);}
+    else if(type==='mailbox'){pole(0,.9,0,1.5);b(.86,.78,.62,mat(0x1d6591,.48),0,1.7,0);b(.52,.07,.04,cityPropDark,0,1.86,.33);}
+    else if(type==='extinguisher'){b(.72,1.32,.34,mat(0xd52e28,.48),0,.68,0);b(.32,.18,.2,cityPropMetal,0,1.42,0);b(.34,.06,.28,cityPropDark,.12,1.5,.02);}
+    else if(type==='bus'){for(const px of [-2,2])pole(px,1.65,0,3.3);b(4.35,.18,1.55,mat(0x316b80,.48),0,3.35,0);b(3.8,.12,.72,mat(0x6d7d7d,.62),0,1.25,-.12);b(3.5,1.35,.06,cityPropGlass,0,2.3,-.48);makeCitySign(0,3.95,.82,3.4,.55,'รถเมล์ • BUS STOP','#164c68','#fff','BANG PHLI');}
+    else if(type==='billboard'||type==='lcd'){pole(-2.1,3,0,6);pole(2.1,3,0,6);b(5.1,2.7,.3,cityPropDark,0,5.1,0);b(4.82,2.42,.04,mat(0x1a3851,.2,{emissive:0x123b64,emissiveIntensity:.8}),0,5.1,.18);makeCitySign(0,5.1,.22,4.65,2.25,type==='lcd'?'ARTY MALL • LCD':'โฆษณา • BANG PHLI','#164c68','#fff','LOCAL BUSINESS');}
+    else if(type==='direction'||type==='soi'||type==='traffic'){pole(0,2.1,0,4.2);b(type==='traffic'?1.15:3.5,type==='traffic'?2.45:1.05,.2,type==='traffic'?cityPropDark:mat(type==='soi'?0x1c6a49:0x16527a,.5),0,3.25,0);if(type==='traffic'){for(let i=0;i<3;i++){const c=[0xd8322e,0xe6b938,0x35a85b][i],lamp=new THREE.Mesh(new THREE.CircleGeometry(.19,16),mat(c,.35,{emissive:c,emissiveIntensity:.8}));lamp.position.set(0,4.05-i*.66,.13);g.add(lamp);}}else makeCitySign(0,3.25,.13,3.28,.82,type==='soi'?'ซอยบางพลี':'ทางหลวง • HIGHWAY',type==='soi'?'#1c6a49':'#16527a','#fff','SOI / ROUTE');}
+    else if(type==='market'){for(const px of [-2,2])for(const pz of [-1.2,1.2])pole(px,1.55,pz,3.1);b(4.6,.14,3,mat(0xe0b34e,.72),0,3.15,0);b(4.1,.1,2.6,mat(0x8d3c37,.74),0,1.45,0);makeCitySign(0,2.55,1.48,3.8,.62,'ตลาดสด • FRESH MARKET','#a13e32','#fff','OPEN DAILY');}
+    else if(type==='toll'){b(5,.32,3.4,mat(0x7d8583,.8),0,.16,0);b(2.5,2.6,2.2,cityPropWhite,-1.45,1.3,0);b(2.1,1.15,.08,cityPropGlass,-1.45,1.7,1.14);pole(1.5,2.1,-.2,4.2);b(5,.12,.16,mat(0xf2e9d6,.62),4,3.9,-.2);b(3.6,.16,.18,mat(0xe4c04c,.58),3.9,3.9,-.2);}
+    else if(type==='lamp'){pole(0,4.5,0,9);b(1.55,.12,.14,cityPropMetal,.68,8.7,0);const bulb=new THREE.Mesh(new THREE.BoxGeometry(.58,.18,.32),new THREE.MeshStandardMaterial({color:0xffc36b,emissive:0xff9c35,emissiveIntensity:1.2}));bulb.position.set(1.25,8.58,0);g.add(bulb);}
+    else if(type==='tuktuk'||type==='jpickup'){
+      const body=type==='tuktuk'?mat(0x248b72,.48):mat(0xd9d7cc,.52),glass=cityPropGlass;
+      b(type==='tuktuk'?1.55:1.85,.72,type==='tuktuk'?2.55:3.7,body,0,.88,0);
+      b(type==='tuktuk'?1.42:.1,.68,.1,glass,0,1.45,-.65);
+      if(type==='tuktuk'){b(1.65,.12,2.7,mat(0x27383b,.7),0,1.78,0);b(1.42,.55,.1,glass,0,1.38,.95);}
+      else{b(1.7,.72,1.35,body,0,1.62,-.9);b(1.68,.62,1.05,mat(0x7c8582,.78),0,1.55,1.3);}
+      for(const px of [-.72,.72])for(const pz of (type==='tuktuk'?[-.8,.8]:[-1.35,1.35])){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.34,.12,8,16),mat(0x1b1d1f,.98));wheel.rotation.y=Math.PI/2;wheel.position.set(px,.36,pz);g.add(wheel);}
+    }else if(type==='bicycle'){
+      const rubber=mat(0x191d20,.98),frame=mat(0x286e8d,.48,{metalness:.3});
+      for(const pz of [-.92,.92]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.48,pz);g.add(wheel);}
+      b(.08,.08,1.65,frame,0,.86,0);b(.08,.72,.08,frame,0,.82,-.42);b(.08,.08,.62,frame,0,1.16,.18);b(.08,.08,.42,cityPropMetal,0,1.36,-.3);b(.62,.08,.08,cityPropDark,0,1.43,-.3);b(.55,.09,.12,cityPropDark,0,1.03,.1);
+    }
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);cityPropRoots.push(g);if(g.userData.worldSolid)registerWorldSolid(g);return g;
+  }
+  const cityPropPlacements=[['payphone',-176,278,Math.PI/2],['payphone',426,278,-Math.PI/2],['extinguisher',-170,278,0],['extinguisher',430,278,0],['mailbox',-82,178,Math.PI/2],['mailbox',82,478,-Math.PI/2],['atm',225,278,Math.PI/2],['atm',-405,578,-Math.PI/2],['bus',-465,278,Math.PI/2],['bus',465,478,-Math.PI/2],['billboard',-440,-95,0],['lcd',390,345,0],['direction',-770,-92,Math.PI/2],['direction',740,735,-Math.PI/2],['traffic',-255,-100,Math.PI/2],['traffic',255,-56,-Math.PI/2],['market',-465,578,Math.PI/2],['market',465,578,-Math.PI/2],['toll',-820,-320,Math.PI/2],['soi',-65,92,0],['soi',65,392,Math.PI],['lamp',-185,192,0],['lamp',185,392,Math.PI],['lamp',-465,392,0],['lamp',465,192,Math.PI],['tuktuk',642.5,366,Math.PI/2],['jpickup',-480,278,Math.PI/2],['bicycle',-70,278,Math.PI/2],['bicycle',70,478,-Math.PI/2]];
+  for(const args of cityPropPlacements)makeCityProp(...args);
   // Give the small corner shops in residential rows real street-facing shopfronts.
   for(const p of housePlots){
     if(!p.shop)continue;
@@ -3267,6 +3729,101 @@ export function createFreshWorld(host) {
 
   // Upload all city tree geometry as instanced batches after the final tree placement.
   flushTreeInstances();
+  // Replace the temporary procedural canopy with bundled CC0 Quaternius tree GLBs.
+  // Geometry is instanced per mesh/material to retain detail without creating one draw call per tree.
+  const loadDetailedCityTrees=async()=>{
+    try{
+      const [treeA,treeB]=await Promise.all([loadModel('quaternius/tree-1.glb'),loadModel('mint/palm-tree.glb')]);
+      if(!treeA||!treeB||worldDisposed)return;
+      const models=[treeA,treeB].map(root=>{
+        root.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const parts=[];
+        root.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)parts.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
+        return {height:Math.max(.1,size.y),bottom:bounds.min.y,center,parts};
+      });
+      if(models.some(model=>!model.parts.length))return;
+      const batches=new Map();
+      treePlacements.forEach((placement,index)=>{
+        const modelIndex=index%6===0?1:0,model=models[modelIndex];
+        const targetHeight=(mobile?6.8:7.5)*placement.scale,scale=targetHeight/model.height;
+        const yaw=((index*2.399963229728653)%(Math.PI*2));
+        const placementMatrix=new THREE.Matrix4().makeTranslation(placement.x,0,placement.z)
+          .multiply(new THREE.Matrix4().makeRotationY(yaw))
+          .multiply(new THREE.Matrix4().makeScale(scale,scale,scale))
+          .multiply(new THREE.Matrix4().makeTranslation(-model.center.x,-model.bottom,-model.center.z));
+        model.parts.forEach((part,partIndex)=>{
+          const key=modelIndex+':'+partIndex;
+          if(!batches.has(key))batches.set(key,{part,matrices:[]});
+          batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(placementMatrix,part.matrix));
+        });
+      });
+      for(const {part,matrices} of batches.values()){
+        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        mesh.name='CC0 detailed city tree instances';mesh.castShadow=!mobile;mesh.receiveShadow=true;mesh.frustumCulled=true;
+        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
+      }
+      // Remove only the temporary stylized tree batches after both real GLBs are ready.
+      treeProceduralBatches.forEach(mesh=>{if(mesh.parent)mesh.parent.remove(mesh);});
+      treeWindBatches.length=0;
+      window.__artyCityTreeAssets={loaded:true,models:['quaternius/tree-1.glb','mint/palm-tree.glb'],instances:treePlacements.length,license:'CC0'};
+      console.info('[ArtyWorld] Detailed CC0 city tree assets loaded',window.__artyCityTreeAssets);
+    }catch(error){
+      window.__artyCityTreeAssets={loaded:false,error:String(error?.message||error),fallback:'procedural trees'};
+      console.warn('[ArtyWorld] Detailed tree GLB load failed; keeping procedural tree fallback.',error);
+    }
+  };
+  loadDetailedCityTrees();
+
+  // Replace the richer procedural shrub clusters with bundled Quaternius CC0 GLBs when ready.
+  // The build workflow downloads these exact filenames into public/assets/models/quaternius/.
+  const loadDetailedCityShrubs=async()=>{
+    try{
+      const [bushA,bushB]=await Promise.all([loadModel('quaternius/bush-1.glb'),loadModel('quaternius/bush-2.glb')]);
+      if(!bushA||!bushB||worldDisposed)return;
+      const models=[bushA,bushB].map(root=>{
+        root.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const parts=[];
+        root.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)parts.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
+        return {height:Math.max(.1,size.y),bottom:bounds.min.y,center,parts};
+      });
+      if(models.some(model=>!model.parts.length))return;
+      const batches=new Map();
+      shrubPositions.forEach(([x,z],index)=>{
+        const modelIndex=index%2,model=models[modelIndex];
+        const targetHeight=.82+(index%4)*.09,scale=targetHeight/model.height;
+        const yaw=((index*2.399963229728653)%(Math.PI*2));
+        const placementMatrix=new THREE.Matrix4().makeTranslation(x,.02,z)
+          .multiply(new THREE.Matrix4().makeRotationY(yaw))
+          .multiply(new THREE.Matrix4().makeScale(scale,scale,scale))
+          .multiply(new THREE.Matrix4().makeTranslation(-model.center.x,-model.bottom,-model.center.z));
+        model.parts.forEach((part,partIndex)=>{
+          const key=modelIndex+':'+partIndex;
+          if(!batches.has(key))batches.set(key,{part,matrices:[]});
+          batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(placementMatrix,part.matrix));
+        });
+      });
+      for(const {part,matrices} of batches.values()){
+        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        mesh.name='Quaternius detailed shrub instances';mesh.castShadow=!mobile;mesh.receiveShadow=true;
+        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
+      }
+      if(shrubMesh.parent)shrubMesh.parent.remove(shrubMesh);
+      window.__artyCityShrubAssets={loaded:true,models:['quaternius/bush-1.glb','quaternius/bush-2.glb'],instances:shrubPositions.length,license:'CC0'};
+      console.info('[ArtyWorld] Detailed CC0 city shrub assets loaded',window.__artyCityShrubAssets);
+    }catch(error){
+      window.__artyCityShrubAssets={loaded:false,error:String(error?.message||error),fallback:'instanced shrub clusters'};
+      console.warn('[ArtyWorld] Detailed shrub GLB load failed; keeping instanced fallback.',error);
+    }
+  };
+  loadDetailedCityShrubs();
+
+  // Shrub clusters are bundled procedurally above; no missing runtime GLB paths are requested.
+
+
   // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
   const grassBladePositions=[];
   const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
@@ -3301,6 +3858,19 @@ export function createFreshWorld(host) {
   grassBladeMesh.count=grassBladeIndex;grassBladeMesh.instanceMatrix.needsUpdate=true;
   if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
   grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
+  // Lightweight wind animation: update instanced grass blades in small batches, not individual meshes.
+  let grassWindElapsed=0,treeWindElapsed=0;const grassWindDummy=new THREE.Object3D(),treeWindDummy=new THREE.Object3D(),treeWindPosition=new THREE.Vector3(),treeWindQuaternion=new THREE.Quaternion(),treeWindScale=new THREE.Vector3(),treeWindAxis=new THREE.Vector3(0,0,1),treeWindTilt=new THREE.Quaternion();
+  const leafCount=mobile?(mobilePerformanceTier?12:20):64,leafGeometry=new THREE.PlaneGeometry(.18,.085);
+  const leafMaterial=new THREE.MeshStandardMaterial({color:0x9a9d45,roughness:.88,side:THREE.DoubleSide,transparent:true,opacity:.94,depthWrite:false});
+  const fallingLeaves=new THREE.InstancedMesh(leafGeometry,leafMaterial,leafCount);fallingLeaves.name='Wind-borne falling city leaves';fallingLeaves.frustumCulled=false;
+  const leafTreeBases=treeInstances.trunk.map(item=>{const position=new THREE.Vector3(),rotation=new THREE.Quaternion(),scale=new THREE.Vector3();item.matrix.decompose(position,rotation,scale);return {x:position.x,y:position.y+3.5*scale.y,z:position.z,scale:scale.y};});
+  const leafStates=[];const leafDummy=new THREE.Object3D();
+  for(let i=0;i<leafCount;i++){
+    const base=leafTreeBases[i%Math.max(1,leafTreeBases.length)]||{x:(Math.random()-.5)*500,y:7,z:(Math.random()-.5)*500,scale:1};
+    const state={base,phase:Math.random()*Math.PI*2,x:base.x+(Math.random()-.5)*3,y:base.y+Math.random()*2,z:base.z+(Math.random()-.5)*3,fall:.45+Math.random()*.65,drift:(Math.random()-.5)*.55};leafStates.push(state);
+    leafDummy.position.set(state.x,state.y,state.z);leafDummy.rotation.set(Math.random(),Math.random()*Math.PI,Math.random());leafDummy.scale.setScalar(.65+Math.random()*.65);leafDummy.updateMatrix();fallingLeaves.setMatrixAt(i,leafDummy.matrix);fallingLeaves.setColorAt(i,new THREE.Color([0x8c9c42,0xb19a4b,0x9c6b3d,0x6d8c3d][i%4]));
+  }
+  fallingLeaves.instanceMatrix.needsUpdate=true;if(fallingLeaves.instanceColor)fallingLeaves.instanceColor.needsUpdate=true;scene.add(fallingLeaves);
 
   // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
   function makeStreetBench(x,z,rotation=0){
@@ -3372,7 +3942,7 @@ export function createFreshWorld(host) {
       const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,20),mat(0x171b20));
       wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
     }
-    g.position.set(x,0,z);scene.add(g);return g;
+    g.scale.setScalar(0.94);g.position.set(x,0,z);scene.add(g);return g;
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
 
@@ -3678,55 +4248,6 @@ export function createFreshWorld(host) {
     if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
   };
 let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0,weaponVisualToken=0;
-  const artyWeaponSaved=(()=>{try{return JSON.parse(localStorage.getItem('arty-world-weapon-progress-v1')||'{}')||{};}catch{return {};}})();
-  const artyWeaponMastery=window.__artyWeaponMastery||(window.__artyWeaponMastery={reload:0,handling:0,accuracy:0,oneHand:0,twoHand:0,stability:0,weaponXP:{},...(artyWeaponSaved.mastery||{})});
-  const artyWeaponBuilds=window.__artyWeaponBuilds||(window.__artyWeaponBuilds=artyWeaponSaved.builds||{});
-  const saveArtyWeaponProgress=()=>{try{localStorage.setItem('arty-world-weapon-progress-v1',JSON.stringify({mastery:artyWeaponMastery,builds:artyWeaponBuilds}));}catch(error){console.warn('[ArtyWorld] Weapon progress could not be saved:',error);}};
-  const artyWeaponStats=id=>{
-    const build=artyWeaponBuilds[id]||{},mastery=Number(artyWeaponMastery.weaponXP?.[id]||0);
-    const skill=(key)=>THREE.MathUtils.clamp(Number(artyWeaponMastery[key]||0)/100,0,1);
-    const baseCapacity=({colt:7,deagle:7,eagle:7,glock17:17,revolver38:6,uzi:25,mini_uzi:20,mp5:30,ak47:30,m4a1:30,m16:30,shotgun:8,combat_shotgun:8,sniper:5})[id]||12;
-    return {capacity:Math.max(1,Math.round((baseCapacity+Number(build.extraCapacity||0))*(1+skill('handling')*.12))),
-      damage:Math.max(.5,1+Number(build.damageLevel||0)*.08+mastery/2500),
-      reloadMultiplier:1-skill('reload')*.35,
-      drawMultiplier:1-skill('handling')*.3,
-      accuracy:THREE.MathUtils.clamp(.12-skill('accuracy')*.085-skill('stability')*.025-(build.scope? .018:0),.008,.12),
-      recoil:Math.max(.22,1-skill('stability')*.58-skill('twoHand')*.18-(activeFireStyle==='dual'?skill('oneHand')*.12:0)),
-      scope:!!build.scope,build};
-  };
-  const awardWeaponPractice=(id,kind)=>{
-    if(!id||id==='unarmed')return;
-    artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};
-    artyWeaponMastery.weaponXP[id]=Math.min(10000,Number(artyWeaponMastery.weaponXP[id]||0)+1);
-    const gain=kind==='reload'?'reload':kind==='draw'?'handling':kind==='fire'?'accuracy':null;
-    if(gain)artyWeaponMastery[gain]=THREE.MathUtils.clamp(Number(artyWeaponMastery[gain]||0)+(gain==='reload'?.28:gain==='handling'?.22:.2),0,100);
-    if(kind==='fire'&&activeFireStyle==='dual')artyWeaponMastery.oneHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.oneHand||0)+.16,0,100);
-    if(kind==='fire'&&activeFireStyle!=='dual')artyWeaponMastery.twoHand=THREE.MathUtils.clamp(Number(artyWeaponMastery.twoHand||0)+.16,0,100);
-    if(kind==='fire')artyWeaponMastery.stability=THREE.MathUtils.clamp(Number(artyWeaponMastery.stability||0)+.12,0,100);
-    saveArtyWeaponProgress();
-  };
-  const publishWeaponProgress=(id,kind)=>{
-    const state=artyWeaponStats(id);
-    window.__artyWeaponRuntime={weapon:id,kind,...state,mastery:{...artyWeaponMastery},timestamp:Date.now()};
-    window.dispatchEvent(new CustomEvent('game-weapon-runtime-stats',{detail:window.__artyWeaponRuntime}));
-  };
-  const onWeaponCustomization=e=>{
-    const d=e.detail||{},id=String(d.weapon||activeWeaponId||'unarmed');
-    if(id==='unarmed')return;
-    const prior=artyWeaponBuilds[id]||{};
-    artyWeaponBuilds[id]={...prior,...d.upgrades,scope:d.upgrades?.scope??prior.scope,optic:d.upgrades?.optic??prior.optic,grip:d.upgrades?.grip??prior.grip,barrel:d.upgrades?.barrel??prior.barrel,stock:d.upgrades?.stock??prior.stock,magazine:d.upgrades?.magazine??prior.magazine};
-    if(id===activeWeaponId)equipWeaponVisual(id);
-    saveArtyWeaponProgress();publishWeaponProgress(id,'customization');
-  };
-  const onWeaponMastery=e=>{
-    const d=e.detail||{},key=String(d.skill||''),allowed=['reload','handling','accuracy','oneHand','twoHand','stability'];
-    if(!allowed.includes(key))return;
-    artyWeaponMastery[key]=THREE.MathUtils.clamp(Number(d.value??(artyWeaponMastery[key]||0)),0,100);
-    if(d.weapon){artyWeaponMastery.weaponXP=artyWeaponMastery.weaponXP||{};artyWeaponMastery.weaponXP[d.weapon]=Math.max(0,Number(d.xp??(artyWeaponMastery.weaponXP[d.weapon]||0)));}
-    saveArtyWeaponProgress();publishWeaponProgress(activeWeaponId,'mastery');
-  };
-  window.addEventListener('game-weapon-customize',onWeaponCustomization);
-  window.addEventListener('game-weapon-mastery',onWeaponMastery);
   const equipWeaponVisual=id=>{
     if(!activePlayerAvatar)return;
     const weaponToken=++weaponVisualToken;
@@ -3754,29 +4275,24 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       for(const x of [-.17,.17])for(const z of [-.16,.16]){const leg=part(new THREE.CylinderGeometry(.012,.016,.52,8),frame,x,-.24,z);leg.rotation.z=x*.55;}
       box(.04,.48,.035,frame,-.18,.02,-.17);box(.04,.48,.035,frame,.18,.02,-.17);
     }else if(id==='bottle'){
-      const glass=new THREE.MeshPhysicalMaterial({color:0x477b61,roughness:.16,metalness:.05,transmission:.35,transparent:true,opacity:.88});
+      const glass=new THREE.MeshStandardMaterial({color:0x477b61,roughness:.16,metalness:.05,transmission:.35,transparent:true,opacity:.88});
       part(new THREE.CylinderGeometry(.075,.095,.27,16),glass,0,0,0);
       part(new THREE.CylinderGeometry(.032,.042,.1,12),glass,0,.18,0);
       part(new THREE.CylinderGeometry(.035,.035,.035,12),grip,0,.245,0);
     }else if(id==='rock'){
       const stone=new THREE.MeshStandardMaterial({color:0x777b77,roughness:.95});
       const rock=part(new THREE.DodecahedronGeometry(.16,1),stone,0,0,0);rock.scale.set(1.15,.78,.92);
-    }else if(id==='knife'||id==='katana'||id==='samurai_sword'){
-      const isSamuraiSword=id==='katana'||id==='samurai_sword';
-      const len=isSamuraiSword?1.02:.48,wid=isSamuraiSword?.095:.13;
+    }else if(id==='knife'||id==='katana'){
+      const len=id==='katana'?1.02:.48,wid=id==='katana'?.095:.13;
       const b=blade(len,wid,steel);b.rotation.x=-Math.PI/2;b.position.z=.02;
-      const h=cyl(.035,.035,isSamuraiSword?.24:.17,grip,0,0,-len*.53);h.position.z=-len*.53;
-      box(isSamuraiSword?.18:.16,.025,.035,steel,0,0,-len*.42);
-      if(isSamuraiSword){
-        // Distinct wrapped handle and circular guard for the samurai-style game prop.
-        part(new THREE.TorusGeometry(.085,.012,8,20),steel,0,0,-len*.42);
-        for(let n=0;n<7;n++)box(.07,.012,.014,n%2?grip:wood,0,-.045+n*.014,-len*.55);
-      }
+      const h=cyl(.035,.035,id==='katana'?.24:.17,grip,0,0,-len*.53);h.position.z=-len*.53;
+      box(id==='katana'?.18:.16,.025,.035,steel,0,0,-len*.42);
+      if(id==='katana')for(let n=0;n<5;n++)box(.075,.012,.012,wood,0,-.04+n*.018,-len*.52);
     }else if(id==='knuckles'){
       for(let n=0;n<4;n++)part(new THREE.TorusGeometry(.045,.018,8,18),steel,-.12+n*.08,.025,0);
       box(.38,.08,.045,steel,0,-.055,0);
-    }else if(id==='grenade'||id==='flashbang'||id==='molotov'||id==='bottle_bomb'){
-      if(id==='molotov'||id==='bottle_bomb'){
+    }else if(id==='grenade'||id==='flashbang'||id==='molotov'){
+      if(id==='molotov'){
         part(new THREE.CylinderGeometry(.09,.13,.36,18),new THREE.MeshStandardMaterial({color:0x5b8750,roughness:.45}),0,0,0);
         part(new THREE.CylinderGeometry(.035,.045,.13,12),grip,0,.22,0);
         part(new THREE.CylinderGeometry(.045,.045,.045,12),wood,0,.3,0);
@@ -3788,18 +4304,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         box(.075,.09,.07,steel,0,.14,0);box(.055,.13,.055,grip,0,.23,0);
       }
     }else{
-      const pistol=['colt','glock17','revolver38','eagle','deagle'].includes(id);
+      const pistol=['colt','glock17','revolver38','eagle'].includes(id);
       const smg=['uzi','mp5','mini_uzi'].includes(id);
       const shotgun=['shotgun','combat_shotgun'].includes(id);
       const sniper=id==='sniper',launcher=id==='rpg',heavy=id==='minigun';
       const rifle=['ak47','m4a1','m16'].includes(id);
-      const length=launcher?1.12:heavy?1.02:sniper?1.08:shotgun?.88:rifle?.92:smg?(id==='mini_uzi'?.46:.58):(id==='deagle'?.49:.43);
+      const length=launcher?1.12:heavy?1.02:sniper?1.08:shotgun?.88:rifle?.92:smg?.56:.43;
       const bodyMat=id==='ak47'?wood:dark;
       box(length,.13,.14,bodyMat,0,0,0);
       if(pistol){
-        box(id==='deagle'?.39:.34,.105,.105,id==='deagle'?steel:dark,.035,.035,0);
+        box(.34,.105,.105,dark,.035,.035,0);
         box(.14,.22,.105,id==='colt'?steel:dark,-.04,-.13,0).rotation.z=-.16;
-        if(id==='deagle'){box(.27,.13,.12,steel,.02,.085,0);box(.045,.035,.13,dark,.18,.11,0);box(.07,.025,.045,steel,.12,.14,0);}
         box(.035,.17,.04,grip,.035,-.145,.015);
         cyl(.018,.018,id==='revolver38'?.18:.24,steel,.22,.045,0,12);
         if(id==='revolver38'){
@@ -3834,100 +4349,30 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       box(.055,.04,.05,steel,-.04,.1,.02);
     }
-    group.scale.setScalar(['bat','plank','folding_chair'].includes(id)?.82:.72);
-    // Resolve hand bones across Mixamo, MakeHuman and common GLTF naming styles.
-    // Exact-name lookups are fastest; normalized traversal is the safe fallback.
-    const resolveHandBone=side=>{
-      const exact=side==='right'
-        ?['mixamorig:RightHand','RightHand','hand_r','Hand_R','rightHand','Hand.R']
-        :['mixamorig:LeftHand','LeftHand','hand_l','Hand_L','leftHand','Hand.L'];
-      for(const name of exact){const found=activePlayerAvatar.getObjectByName(name);if(found?.isBone)return found;}
-      let match=null;
-      activePlayerAvatar.traverse(node=>{
-        if(match||!node.isBone)return;
-        const name=String(node.name||'').toLowerCase().replace(/[^a-z0-9]/g,'');
-        const isHand=/hand/.test(name)&&!/(thumb|index|middle|ring|pinky|finger)/.test(name);
-        const isSide=side==='right'?/(right|r$|mixamorig.*righthand)/.test(name):/(left|l$|mixamorig.*lefthand)/.test(name);
-        if(isHand&&isSide)match=node;
-      });
-      return match;
-    };
-    const hand=resolveHandBone('right');
+    const longGunVisual=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','uzi','mp5','mini_uzi'].includes(id);
+    const handPropVisual=['bat','plank','folding_chair','knife','katana','bottle','rock','grenade','flashbang','molotov'].includes(id);
+    group.scale.setScalar(handPropVisual?.72:longGunVisual?.68:.58);
+    const rightHandNames=new Set(['righthand','handright','handr','rhand']);
+    let hand=null;
+    activePlayerAvatar.traverse(node=>{
+      if(hand||!node.isBone)return;
+      if(rightHandNames.has(normalizeBoneName(node.name)))hand=node;
+    });
     const target=hand||activePlayerAvatar;
     target.add(group);
     group.position.set(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16);
     group.rotation.set(0,Math.PI,Math.PI/2);
     equippedWeaponVisual=group;
-    group.userData.handAttachment=hand?'right-hand-bone':'avatar-root-fallback';
-    const twoHandWeaponIds=['uzi','mini_uzi','mp5','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'];
-    const dualPistolIds=['colt','glock17','revolver38','eagle','deagle'];
-    const publishAttachmentState=(visual,offhand)=>{
-      const needsSupportHand=twoHandWeaponIds.includes(id);
-      const leftHand=(activeFireStyle==='dual'||needsSupportHand)?resolveHandBone('left'):null;
-      const offhandIsAttached=!!(offhand?.parent&&leftHand&&offhand.parent===leftHand);
-      const state={
-        weapon:id,
-        weaponClass:needsSupportHand?'two-hand-support':(dualPistolIds.includes(id)?'one-hand-pistol':'other'),
-        style:activeFireStyle,
-        mainHand:hand?.isBone?'right-hand-bone':'avatar-root-fallback',
-        mainHandBone:hand?.name||null,
-        supportHand:needsSupportHand?(leftHand?'left-hand-bone-available':'left-hand-bone-unavailable'):'not-required',
-        supportHandBone:needsSupportHand?(leftHand?.name||null):null,
-        supportHandAttached:false,
-        supportHandStatus:needsSupportHand?(leftHand?'awaiting-authored-grip-transform':'missing-left-hand-bone'):'not-required',
-        offhand:offhandIsAttached?'left-hand-bone':(activeFireStyle==='dual'?'left-hand-unavailable':'not-required'),
-        offhandBone:leftHand?.name||null,
-        offhandAttached:offhandIsAttached,
-        model:visual?.name||group.name,
-        timestamp:Date.now()
-      };
-      window.__artyWeaponAttachmentDiagnostics=state;
-      window.dispatchEvent(new CustomEvent('game-weapon-attachment-ready',{detail:state}));
-    };
     const attachDualVisual=visual=>{
-      // Remove the previous offhand before replacing the placeholder with the final GLB.
-      if(equippedOffhandVisual){
-        equippedOffhandVisual.parent?.remove(equippedOffhandVisual);
-        equippedOffhandVisual=null;
-      }
-      if(activeFireStyle!=='dual'||!dualPistolIds.includes(id)){
-        publishAttachmentState(visual,null);
-        return;
-      }
-      const left=resolveHandBone('left');
-      if(left){
-        equippedOffhandVisual=visual.clone(true);
-        equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;
-        left.add(equippedOffhandVisual);
-        equippedOffhandVisual.position.set(0,0,0);
-        equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);
-      }
-      publishAttachmentState(visual,equippedOffhandVisual);
-    };
-    const applyWeaponAttachmentMeshes=(root,weaponId)=>{
-      const build=artyWeaponBuilds[weaponId]||{};
-      if(build.scope||build.optic){
-        const optic=new THREE.Group();optic.name='ArtyWeaponOptic_'+weaponId;
-        const body=new THREE.Mesh(new THREE.CylinderGeometry(.035,.035,.19,12),dark);body.rotation.x=Math.PI/2;optic.add(body);
-        const lens=new THREE.Mesh(new THREE.CircleGeometry(.031,16),new THREE.MeshBasicMaterial({color:0x65b9d9,transparent:true,opacity:.72,metalness:.2}));
-        lens.position.z=-.096;optic.add(lens);
-        const mount=new THREE.Mesh(new THREE.BoxGeometry(.11,.035,.055),steel);mount.position.y=-.045;optic.add(mount);
-        optic.position.set(0,.105,-.035);root.add(optic);
-      }
-      if(build.grip){
-        const gripAddon=new THREE.Mesh(new THREE.BoxGeometry(.07,.12,.075),grip);gripAddon.name='ArtyWeaponGrip_'+weaponId;gripAddon.position.set(0,-.08,.08);root.add(gripAddon);
-      }
-      if(build.barrel){
-        const barrelAddon=new THREE.Mesh(new THREE.CylinderGeometry(.022,.022,.14,10),steel);barrelAddon.name='ArtyWeaponBarrel_'+weaponId;barrelAddon.rotation.x=Math.PI/2;barrelAddon.position.z=-.25;root.add(barrelAddon);
-      }
-      root.userData.artyWeaponBuild={...build};
+      if(activeFireStyle!=='dual'||!['colt','glock17','revolver38','eagle'].includes(id))return;
+      const left=activePlayerAvatar.getObjectByName('mixamorig:LeftHand')||activePlayerAvatar.getObjectByName('LeftHand')||activePlayerAvatar.getObjectByName('hand_l')||activePlayerAvatar.getObjectByName('Hand_L')||activePlayerAvatar.getObjectByName('leftHand');
+      if(left){equippedOffhandVisual=visual.clone(true);equippedOffhandVisual.name='ArtyDualWieldOffhand_'+id;left.add(equippedOffhandVisual);equippedOffhandVisual.position.set(0,0,0);equippedOffhandVisual.rotation.set(0,Math.PI,-Math.PI/2);}
     };
     attachDualVisual(group);
-    applyWeaponAttachmentMeshes(group,id);
     // Prefer real CC0 GLB assets when a matching model exists; the custom mesh above
     // remains a safe immediate fallback for unsupported variants such as Molotov/katana.
     const weaponAssetById={
-      colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',deagle:'pistol.glb',revolver38:'revolver.glb',
+      colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',
       uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',
       ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',
       shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',
@@ -3939,139 +4384,53 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!asset||weaponToken!==weaponVisualToken||activeWeaponId!==id)return;
       const visual=cloneSkinnedModel(asset);visual.name='ArtyCC0Weapon_'+id;
       const bounds=new THREE.Box3().setFromObject(visual),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
-      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun'].includes(id)?.78:.48;
+      const targetLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','uzi','mp5','mini_uzi'].includes(id)?.64:['colt','glock17','eagle','revolver38'].includes(id)?.29:.38;
       const factor=targetLength/Math.max(size.x,size.y,size.z,.001);
       visual.scale.setScalar(factor);visual.position.copy(center).multiplyScalar(-factor);
       visual.rotation.set(0,Math.PI,Math.PI/2);
       target.remove(group);group.traverse(n=>{n.geometry?.dispose?.();if(n.material)(Array.isArray(n.material)?n.material:[n.material]).forEach(m=>m.dispose?.());});
       target.add(visual);visual.position.add(new THREE.Vector3(hand?.isBone?0:-.27,hand?.isBone?0:1.0,hand?.isBone?0:.16));
-      equippedWeaponVisual=visual;attachDualVisual(visual);applyWeaponAttachmentMeshes(visual,id);
+      equippedWeaponVisual=visual;attachDualVisual(visual);
     }).catch(error=>console.warn('[ArtyWorld] Optional CC0 weapon model unavailable:',assetFile,error));
   };
-  // Cosmetic-only weapon presentation: short-lived flash, smoke, casing, magazine and impact particles.
-  // These are game VFX meshes; they do not simulate real firearm internals or ballistic behavior.
-  const artyWeaponFx=[];
-  const addWeaponFx=(mesh,life,velocity=new THREE.Vector3())=>{
-    mesh.userData.artyFxLife=life;mesh.userData.artyFxMax=life;mesh.userData.artyFxVelocity=velocity;
-    scene.add(mesh);artyWeaponFx.push(mesh);return mesh;
-  };
-  const updateArtyWeaponFx=dt=>{
-    for(let i=artyWeaponFx.length-1;i>=0;i--){
-      const mesh=artyWeaponFx[i];mesh.userData.artyFxLife-=dt;
-      mesh.position.addScaledVector(mesh.userData.artyFxVelocity,dt);
-      mesh.userData.artyFxVelocity.y-=.9*dt;
-      mesh.rotation.x+=dt*3.2;mesh.rotation.y+=dt*2.1;
-      const t=THREE.MathUtils.clamp(mesh.userData.artyFxLife/mesh.userData.artyFxMax,0,1);
-      if(mesh.material){mesh.material.transparent=true;mesh.material.opacity=t;}
-      if(mesh.userData.artyFxLife<=0){
-        if(mesh.userData.artyFxExplode){const landing=mesh.userData.artyFxLanding?.clone()||mesh.position.clone();spawnWeaponExplosionFx(landing);}
-        if(mesh.userData.artyFxExpand){const scale=1+(1-t)*2.8;mesh.scale.setScalar(scale);}
-        scene.remove(mesh);mesh.geometry?.dispose?.();mesh.material?.dispose?.();artyWeaponFx.splice(i,1);
-      }
-    }
-  };
-  const spawnWeaponMuzzleFx=weapon=>{
-    const origin=player.position.clone();origin.y+=1.32;
-    const forward=new THREE.Vector3(Math.sin(playerYaw),0,Math.cos(playerYaw));
-    origin.addScaledVector(forward,.72);
-    const flash=new THREE.Mesh(new THREE.SphereGeometry(.095,10,8),new THREE.MeshBasicMaterial({color:0xffc36b,transparent:true,opacity:.95}));
-    flash.position.copy(origin);flash.scale.set(1.7,.65,.65);addWeaponFx(flash,.075,forward.clone().multiplyScalar(.25));
-    const smokeMat=new THREE.MeshBasicMaterial({color:0x777d82,transparent:true,opacity:.24,depthWrite:false});
-    for(let n=0;n<3;n++){
-      const puff=new THREE.Mesh(new THREE.SphereGeometry(.045+n*.012,8,7),smokeMat.clone());
-      puff.position.copy(origin).add(new THREE.Vector3((Math.random()-.5)*.1,.02+n*.025,(Math.random()-.5)*.1));
-      addWeaponFx(puff,.42+n*.1,forward.clone().multiplyScalar(.16).add(new THREE.Vector3((Math.random()-.5)*.18,.18+Math.random()*.1,(Math.random()-.5)*.18)));
-    }
-    const casing=new THREE.Mesh(new THREE.CylinderGeometry(.012,.012,.045,8),new THREE.MeshStandardMaterial({color:0xc99a45,metalness:.82,roughness:.28}));
-    casing.position.copy(origin).add(new THREE.Vector3(.13,.015,0));casing.rotation.z=Math.PI/2;
-    addWeaponFx(casing,.9,new THREE.Vector3(.65+Math.random()*.25,.9+Math.random()*.3,-.18));
-  };
-  const spawnWeaponReloadFx=weapon=>{
-    const handgun=['colt','deagle','eagle','glock17'].includes(weapon);
-    const revolver=weapon==='revolver38';
-    const smg=['uzi','mini_uzi','mp5'].includes(weapon);
-    const rifle=['ak47','m4a1','m16','sniper','minigun'].includes(weapon);
-    const shotgun=['shotgun','combat_shotgun'].includes(weapon);
-    const dimensions=handgun?[.065,.145,.045]:smg?[.085,.205,.055]:rifle?[.095,.245,.065]:shotgun?[.07,.27,.07]:[.075,.19,.055];
-    const magGeometry=revolver?new THREE.CylinderGeometry(.052,.052,.045,12):new THREE.BoxGeometry(...dimensions);
-    const magMaterial=new THREE.MeshStandardMaterial({color:weapon==='ak47'?0x514331:0x252b30,metalness:.48,roughness:.5});
-    const mag=new THREE.Mesh(magGeometry,magMaterial);
-    mag.position.copy(player.position);mag.position.y+=.92;mag.position.x+=Math.cos(playerYaw)*.2;
-    if(weapon==='ak47')mag.rotation.z=-.28;
-    else if(shotgun)mag.rotation.z=.12;
-    else mag.rotation.z=-.18;
-    addWeaponFx(mag,.62,new THREE.Vector3(.08,-.42,.04));
-    const feedPart=new THREE.Mesh(new THREE.BoxGeometry(.045,.018,.035),new THREE.MeshStandardMaterial({color:0xb5b9bb,metalness:.8,roughness:.28}));
-    feedPart.position.copy(player.position);feedPart.y+=1.05;addWeaponFx(feedPart,.22,new THREE.Vector3(0,.06,0));
-    window.dispatchEvent(new CustomEvent('game-weapon-magazine-visual',{detail:{weapon,magazineStyle:revolver?'revolver-cylinder':shotgun?'shotgun-shells':handgun?'pistol-magazine':smg?'smg-magazine':rifle?'rifle-magazine':'weapon-magazine',cosmeticOnly:true}}));
-  };
-  const spawnWeaponImpactFx=(point,normal,kind='concrete')=>{
-    const tint=kind==='glass'?0xa9e7f4:kind==='metal'?0xffc46b:kind==='road'||kind==='concrete'?0xb5a99a:0x9caa91;
-    for(let n=0;n<(kind==='glass'?7:5);n++){
-      const shard=new THREE.Mesh(new THREE.TetrahedronGeometry(kind==='glass'?.025:.018,0),new THREE.MeshBasicMaterial({color:tint,transparent:true,opacity:.9}));
-      shard.position.copy(point);addWeaponFx(shard,.35+Math.random()*.25,normal.clone().multiplyScalar(.5+Math.random()*.7).add(new THREE.Vector3((Math.random()-.5)*.7,.25+Math.random()*.45,(Math.random()-.5)*.7)));
-    }
-    const dust=new THREE.Mesh(new THREE.SphereGeometry(.07,8,7),new THREE.MeshBasicMaterial({color:kind==='glass'?0xc9f4ff:0x888078,transparent:true,opacity:.3,depthWrite:false}));
-    dust.position.copy(point);dust.scale.set(1,.35,1);addWeaponFx(dust,.5,normal.clone().multiplyScalar(.12).add(new THREE.Vector3(0,.1,0)));
-    window.dispatchEvent(new CustomEvent('game-weapon-impact-fx',{detail:{surface:kind,position:point.toArray(),normal:normal.toArray()}}));
-  };
-  const spawnWeaponExplosionFx=position=>{
-    const core=new THREE.Mesh(new THREE.SphereGeometry(.18,12,10),new THREE.MeshBasicMaterial({color:0xffa34d,transparent:true,opacity:.8}));
-    core.position.copy(position);core.userData.artyFxExpand=true;addWeaponFx(core,.32,new THREE.Vector3(0,.18,0));
-    const ring=new THREE.Mesh(new THREE.TorusGeometry(.24,.025,6,18),new THREE.MeshBasicMaterial({color:0xffc36b,transparent:true,opacity:.8}));
-    ring.position.copy(position);ring.rotation.x=Math.PI/2;ring.userData.artyFxExpand=true;addWeaponFx(ring,.42,new THREE.Vector3(0,.08,0));
-    for(let n=0;n<9;n++){
-      const smoke=new THREE.Mesh(new THREE.SphereGeometry(.11+Math.random()*.07,8,7),new THREE.MeshBasicMaterial({color:0x55595c,transparent:true,opacity:.42,depthWrite:false}));
-      smoke.position.copy(position).add(new THREE.Vector3((Math.random()-.5)*.35,.12+Math.random()*.22,(Math.random()-.5)*.35));
-      addWeaponFx(smoke,1.5+Math.random()*.7,new THREE.Vector3((Math.random()-.5)*.3,.42+Math.random()*.3,(Math.random()-.5)*.3));
-    }
-    for(let n=0;n<12;n++){
-      const spark=new THREE.Mesh(new THREE.SphereGeometry(.018,6,5),new THREE.MeshBasicMaterial({color:0xffb15c}));
-      spark.position.copy(position);addWeaponFx(spark,.3+Math.random()*.2,new THREE.Vector3((Math.random()-.5)*2,.3+Math.random()*1.4,(Math.random()-.5)*2));
-    }
-    window.dispatchEvent(new CustomEvent('game-weapon-explosion-fx',{detail:{position:position.toArray(),smoke:true,cosmeticOnly:true}}));
-  };
-  const spawnWeaponThrowFx=weapon=>{
-    const direction=new THREE.Vector3(Math.sin(playerYaw),0,Math.cos(playerYaw));
-    const prop=new THREE.Mesh(new THREE.SphereGeometry(.075,10,8),new THREE.MeshStandardMaterial({color:weapon==='molotov'||weapon==='bottle'?'#477b61':'#59624e',metalness:.25,roughness:.55}));
-    const landing=player.position.clone().addScaledVector(direction,3.2);landing.y+=.12;
-    prop.position.copy(player.position);prop.position.y+=1.1;
-    prop.userData.artyFxLife=.58;prop.userData.artyFxMax=.58;prop.userData.artyFxVelocity=direction.clone().multiplyScalar(4.2).add(new THREE.Vector3(0,2.1,0));prop.userData.artyFxLanding=landing;prop.userData.artyFxExplode=true;
-    scene.add(prop);artyWeaponFx.push(prop);
-  };
-  const traceWeaponImpactFx=(spread=.06)=>{
-    const aimSpread=keys.ActionAim?spread*.38:spread;
-    const yawOffset=(Math.random()-.5)*aimSpread;
-    const pitchOffset=(Math.random()-.5)*aimSpread*.65;
-    const direction=new THREE.Vector3(Math.sin(playerYaw+yawOffset),pitchOffset,Math.cos(playerYaw+yawOffset)).normalize();
-    const origin=player.position.clone();origin.y+=1.35;origin.addScaledVector(direction,.35);
-    const ray=new THREE.Raycaster(origin,direction,0,65);
-    const hits=ray.intersectObjects(scene.children,true);
-    const hit=hits.find(item=>item.object?.isMesh&&!activePlayerAvatar?.getObjectById(item.object.id)&&!player.getObjectById(item.object.id));
-    if(!hit)return;
-    const node=hit.object,name=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material?.name||'')).toLowerCase();
-    const surface=/glass|window/.test(name)?'glass':/metal|steel|iron/.test(name)?'metal':/road|asphalt|street/.test(name)?'road':/concrete|cement|wall|brick|stone/.test(name)?'concrete':'surface';
-    spawnWeaponImpactFx(hit.point,hit.face?.normal?.clone().transformDirection(node.matrixWorld)||new THREE.Vector3(0,1,0),surface);
-  };
+  let artyHeroFabricMap=null;
   const applyImportedAvatarProfile=(avatar,profile={})=>{
-    if(!avatar||!profile)return;
+    if(!avatar||!profile||avatar.userData?.preserveOriginalArtyMaterials)return;
+    avatar.updateMatrixWorld(true);
+    const bodyBounds=new THREE.Box3().setFromObject(avatar),bodyHeight=Math.max(.001,bodyBounds.max.y-bodyBounds.min.y);
+    const soleMeshes=[];
+    if(!artyHeroFabricMap){
+      const canvas=document.createElement('canvas');canvas.width=canvas.height=128;const ctx=canvas.getContext('2d');
+      ctx.fillStyle='#deddd6';ctx.fillRect(0,0,128,128);
+      for(let i=0;i<128;i+=4){ctx.fillStyle='rgba(60,72,76,.07)';ctx.fillRect(i,0,1,128);ctx.fillRect(0,i,128,1);}
+      for(let i=0;i<420;i++){const x=(i*37)%128,y=(i*61)%128;ctx.fillStyle=i%2?'rgba(20,30,35,.05)':'rgba(255,255,255,.12)';ctx.fillRect(x,y,1,1);}
+      artyHeroFabricMap=new THREE.CanvasTexture(canvas);artyHeroFabricMap.colorSpace=THREE.SRGBColorSpace;artyHeroFabricMap.wrapS=artyHeroFabricMap.wrapT=THREE.RepeatWrapping;artyHeroFabricMap.repeat.set(2,2);
+    }
     avatar.traverse(node=>{
-      if(!node.isMesh)return;
-      const materials=Array.isArray(node.material)?node.material:[node.material];
-      for(const material of materials){
-        if(!material?.color)continue;
-        const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
-        if(/skin|face|hand|body_skin|head_skin/.test(label)){
-          if(Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
-        }else if(/hair|brow|mint/.test(label)){
-          if(Number.isFinite(Number(profile.hairColor)))material.color.setHex(Number(profile.hairColor));
-        }else if(!/eye|teeth|mouth|glass|lens|gold|pants|trouser|shoe|sole|black|white/.test(label)&&Number.isFinite(Number(profile.outfitColor))){
-          // Generic material names are common in CC0 exports: tint all non-skin outfit meshes.
-          material.color.setHex(Number(profile.outfitColor));
-        }
+      if(!node.isMesh||!node.material)return;
+      const bounds=new THREE.Box3().setFromObject(node),center=bounds.isEmpty()?bodyBounds.getCenter(new THREE.Vector3()):bounds.getCenter(new THREE.Vector3());
+      const heightRatio=(center.y-bodyBounds.min.y)/bodyHeight;
+      const label=((node.name||'')+' '+(Array.isArray(node.material)?node.material.map(m=>m?.name||'').join(' '):node.material.name||'')).toLowerCase();
+      let role='fabric';
+      if(/skin|face|hand|body_skin|head_skin|ear|neck/.test(label))role='skin';
+      else if(/hair|brow|scalp/.test(label))role='hair';
+      else if(/shoe|boot|sneaker|trainer|footwear/.test(label)||heightRatio<.105)role='shoes';
+      else if(/pant|trouser|jean|cargo|legging/.test(label)||heightRatio<.56)role='pants';
+      else if(/shirt|tee|undershirt|vest/.test(label))role='shirt';
+      else if(/jacket|coat|outerwear|hoodie|top/.test(label)||heightRatio<.84)role='jacket';
+      if(role==='shoes')soleMeshes.push(node);
+      const colors={skin:Number.isFinite(Number(profile.skinColor))?Number(profile.skinColor):0xc98f6d,hair:Number.isFinite(Number(profile.hairColor))?Number(profile.hairColor):0x5dc7bb,shoes:0xecebe6,pants:0x56674c,shirt:0xe7e5dd,jacket:0x263746,fabric:0x87939a};
+      for(const material of (Array.isArray(node.material)?node.material:[node.material])){
+        if(!material?.color||/eye|teeth|mouth|glass|lens|metal|zip|button|jewel/.test(label))continue;
+        material.color.setHex(colors[role]);
+        if(role==='skin'&&'roughness' in material)material.roughness=Math.max(.62,material.roughness||.7);
+        else if(['fabric','pants','shirt','jacket'].includes(role)&&'roughness' in material){material.roughness=Math.max(.72,material.roughness||.75);if(!material.map&&material.isMeshStandardMaterial){material.map=artyHeroFabricMap;material.needsUpdate=true;}}
         material.needsUpdate=true;
       }
     });
+    avatar.userData.artyFabricTexture=artyHeroFabricMap;
+    avatar.userData.artySoleMeshes=soleMeshes;
+    avatar.userData.artySoleOffset=Number(avatar.userData.artySoleOffset)||0;
   };
   // Fine wearable details follow the actual skeleton, so tattoos and jewelry stay attached
   // during locomotion, aiming and motorcycle riding rather than floating beside the rig.
@@ -4085,7 +4444,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const gold=new THREE.MeshStandardMaterial({color:0xd6b15d,metalness:.94,roughness:.2});
     const ink=new THREE.MeshStandardMaterial({color:0x233b40,roughness:.9,transparent:true,opacity:.8,depthWrite:false});
     const vein=new THREE.MeshStandardMaterial({color:0x98645f,roughness:.88,transparent:true,opacity:.48,depthWrite:false});
-    const hairMat=new THREE.MeshPhysicalMaterial({color:0x58c6bd,roughness:.34,metalness:.02,clearcoat:.28,clearcoatRoughness:.3});
+    const hairMat=new THREE.MeshStandardMaterial({color:0x58c6bd,roughness:.34,metalness:.02,clearcoat:.28,clearcoatRoughness:.3});
     const hairLight=new THREE.MeshStandardMaterial({color:0x83ddd1,roughness:.4});
     const jacketMat=new THREE.MeshStandardMaterial({color:0x111518,roughness:.76});
     const trimMat=new THREE.MeshStandardMaterial({color:0x323a3d,roughness:.62,metalness:.12});
@@ -4096,37 +4455,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       for(const material of mats){
         if(!material?.color)continue;
         const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
-        if(/hair|hairstyle|headhair|fine scalp roots/.test(label)){material.color.setHex(0x58c6bd);if('roughness' in material)material.roughness=.38;}
-        else if(/jacket|coat|outerwear|hoodie|original top/.test(label)){material.color.setHex(0x111518);if('roughness' in material)material.roughness=.78;}
+        if(/hair|hairstyle|headhair/.test(label)){material.color.setHex(0x58c6bd);if('roughness' in material)material.roughness=.38;}
+        else if(/jacket|coat|outerwear|hoodie/.test(label)){material.color.setHex(0x111518);if('roughness' in material)material.roughness=.78;}
         else if(/undershirt|t.?shirt|tee/.test(label)){material.color.setHex(0xe8e8e2);}
-        else if(/trouser|pants|cargo|original bottom/.test(label)){material.color.setHex(0x24282c);}
-        else if(/sneaker|shoe|trainer|shoes01/.test(label)){material.color.setHex(0xe9e9e4);}
-        else if(/accessory body/.test(label)){material.color.setHex(0x171b1d);}
-        else if(/skin|face|hand|body_skin|head_skin/.test(label)){
-          if('roughness' in material)material.roughness=.68;
-          if('metalness' in material)material.metalness=0;
-          if('envMapIntensity' in material)material.envMapIntensity=mobile?.55:.78;
-          if(material.normalMap&&material.normalScale)material.normalScale.set(.72,.72);
-        }else if(/eye|iris|cornea/.test(label)){
-          if('roughness' in material)material.roughness=.2;
-          if('metalness' in material)material.metalness=0;
-        }else if(/hair|hairstyle|headhair/.test(label)){
-          if('roughness' in material)material.roughness=.34;
-          if('metalness' in material)material.metalness=0;
-          if('envMapIntensity' in material)material.envMapIntensity=mobile?.48:.72;
-        }else if(/jacket|coat|outerwear|hoodie|trouser|pants|cargo/.test(label)){
-          if('roughness' in material)material.roughness=Math.max(material.roughness??.76,.76);
-          if('metalness' in material)material.metalness=0;
-          if(material.normalMap&&material.normalScale)material.normalScale.set(1,1);
-        }
-        if(material.aoMap&&'aoMapIntensity' in material)material.aoMapIntensity=1.12;
+        else if(/trouser|pants|cargo/.test(label)){material.color.setHex(0x35402b);}
+        else if(/sneaker|shoe|trainer/.test(label)){material.color.setHex(0xe9e9e4);}
+        else if(/skin|face|hand|body_skin|head_skin/.test(label)){if('roughness' in material)material.roughness=.72;}
       }
     });
-    // Keep the authored Arty Bentley hairstyle when the GLB already contains hair meshes;
-    // only add the procedural fallback hairstyle to rigs that genuinely have no hair asset.
-    let hasAuthoredHair=false;
-    avatar.traverse(node=>{if(node.isMesh){const mats=Array.isArray(node.material)?node.material:[node.material];const label=((node.name||'')+' '+mats.map(material=>material?.name||'').join(' ')).toLowerCase();if(/hair|mint/.test(label))hasAuthoredHair=true;}});
-    if(head&&!hasAuthoredHair){
+    // Swept mint hair is attached to the head joint and follows every animation.
+    if(head){
+      // Fitted face details follow the skeleton so the hero reads as a human, not a blank mask.
+      const faceSkin=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.72});
+      const eyeWhite=new THREE.MeshStandardMaterial({color:0xf6f4ec,roughness:.42});
+      const eyeDark=new THREE.MeshStandardMaterial({color:0x20252b,roughness:.35});
+      const faceDetail=new THREE.Group();faceDetail.name='ArtyFaceDetails';faceDetail.position.set(0,-.006,.076);head.add(faceDetail);
+      for(const side of [-1,1]){const eye=new THREE.Mesh(new THREE.SphereGeometry(.009,12,10),eyeWhite);eye.position.set(side*.031,.016,.012);faceDetail.add(eye);const pupil=new THREE.Mesh(new THREE.SphereGeometry(.0048,10,8),eyeDark);pupil.position.set(side*.031,.016,.020);faceDetail.add(pupil);const brow=new THREE.Mesh(new THREE.BoxGeometry(.026,.004,.005),trimMat);brow.position.set(side*.031,.032,.01);brow.rotation.z=side*.08;faceDetail.add(brow);}
+      const nose=new THREE.Mesh(new THREE.SphereGeometry(.008,12,10),faceSkin);nose.position.set(0,.002,.022);faceDetail.add(nose);
+      const mouth=new THREE.Mesh(new THREE.BoxGeometry(.022,.003,.003),eyeDark);mouth.position.set(0,-.018,.018);faceDetail.add(mouth);
+      faceDetail.traverse(node=>{if(node.isMesh)node.castShadow=true;});
       const cap=new THREE.Mesh(new THREE.SphereGeometry(.108,24,16,0,Math.PI*2,0,Math.PI*.68),hairMat);
       cap.name='ArtyMintHairCap';cap.position.set(0,.035,0);cap.scale.set(1.12,.9,1.02);cap.castShadow=true;head.add(cap);
       const locks=[
@@ -4231,111 +4578,76 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const ring=new THREE.Mesh(new THREE.TorusGeometry(.014,.003,6,18),gold);
       ring.position.set(.018,-.025,.04);ring.rotation.x=Math.PI/2;ringBone.add(ring);
     }
-    // Extra close-up tailoring: shoulder panels, zipper teeth, belt hardware and cargo pockets.
-    // All pieces are parented to the same animated joints, never positioned as world-space props.
-    const stitchMat=new THREE.MeshStandardMaterial({color:0x788184,roughness:.92});
-    const darkLeather=new THREE.MeshStandardMaterial({color:0x171b1d,roughness:.72});
-    const silver=new THREE.MeshStandardMaterial({color:0xb7c0c2,metalness:.82,roughness:.28});
-    const hips=findBone(/hips|pelvis/);
-    if(chest){
-      for(const side of [-1,1]){
-        const shoulder=new THREE.Mesh(new THREE.BoxGeometry(.075,.018,.055),trimMat);
-        shoulder.position.set(side*.105,.065,.012);shoulder.rotation.z=side*-.16;chest.add(shoulder);
-        for(let k=0;k<4;k++){
-          const tooth=new THREE.Mesh(new THREE.BoxGeometry(.004,.006,.004),silver);
-          tooth.position.set(0,.068-k*.013,.093);chest.add(tooth);
-        }
-        const seam=new THREE.Mesh(new THREE.BoxGeometry(.002,.095,.002),stitchMat);
-        seam.position.set(side*.09,-.015,.073);seam.rotation.z=side*.12;chest.add(seam);
-      }
-      for(const side of [-1,1]){
-        const snap=new THREE.Mesh(new THREE.SphereGeometry(.006,8,6),silver);
-        snap.position.set(side*.045,-.045,.091);chest.add(snap);
-      }
-    }
-    if(hips){
-      const belt=new THREE.Mesh(new THREE.TorusGeometry(.105,.009,7,36),darkLeather);
-      belt.rotation.x=Math.PI/2;belt.position.set(0,-.025,0);hips.add(belt);
-      const buckle=new THREE.Mesh(new THREE.BoxGeometry(.035,.027,.009),gold);
-      buckle.position.set(0,-.025,.105);hips.add(buckle);
-      const buckleInset=new THREE.Mesh(new THREE.BoxGeometry(.019,.014,.003),darkLeather);
-      buckleInset.position.set(0,-.025,.111);hips.add(buckleInset);
-      for(const side of [-1,1]){
-        const pocket=new THREE.Group();pocket.name='ArtyCargoPocket';
-        const body=new THREE.Mesh(new THREE.BoxGeometry(.075,.082,.018),jacketMat);
-        const flap=new THREE.Mesh(new THREE.BoxGeometry(.079,.022,.022),trimMat);
-        flap.position.y=.052;pocket.add(body,flap);
-        const button=new THREE.Mesh(new THREE.SphereGeometry(.006,8,6),silver);
-        button.position.set(0,.052,.013);pocket.add(button);
-        pocket.position.set(side*.105,-.11,.055);pocket.rotation.z=side*-.08;hips.add(pocket);
-      }
-    }
-    // More swept fringe layers give the mint hairstyle a fuller silhouette in close camera shots.
-    if(head){
-      const fringe=[
-        [[-.105,.035,.055],[-.075,.085,.085],[-.015,.105,.09],[.045,.085,.075]],
-        [[-.075,.015,.072],[-.035,.065,.105],[.035,.078,.105],[.09,.045,.07]],
-        [[-.025,.075,-.055],[.025,.105,-.065],[.085,.075,-.055],[.12,.025,-.035]],
-        [[-.11,.005,-.025],[-.085,.055,-.06],[-.035,.08,-.075],[.025,.06,-.07]]
-      ];
-      fringe.forEach((points,index)=>{
-        const curve=new THREE.CatmullRomCurve3(points.map(p=>new THREE.Vector3(...p)));
-        const strand=new THREE.Mesh(new THREE.TubeGeometry(curve,24,.009,7,false),index%2?hairLight:hairMat);
-        strand.name='ArtyMintLayeredFringe';strand.castShadow=true;head.add(strand);
-      });
-    }
-    // Fine rolled-sleeve bands and cuff stitching emphasize the exposed forearms.
-    forearms.forEach(bone=>{
-      const band=new THREE.Mesh(new THREE.TorusGeometry(.047,.006,7,28),jacketMat);
-      band.rotation.x=Math.PI/2;band.position.y=.085;bone.add(band);
-      const piping=new THREE.Mesh(new THREE.TorusGeometry(.047,.0018,5,28),stitchMat);
-      piping.rotation.x=Math.PI/2;piping.position.y=.078;bone.add(piping);
-    });
     avatar.userData.artyDetailLayer=layer;
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
-    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
-    // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
-    // This prevents the unrelated green Mint pedestrian from silently replacing the player.
-    // Never use the block-built Roblox-like placeholder as the playable hero.
-    // Every wardrobe preset keeps the same weighted, textured Sam human rig.
-    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
-    if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
-    const source=await loadModel(file);
+    // Use the exact static GLB supplied by the user. Rigging and animation will be
+    // connected in a later pass; do not substitute the similarly named rigged asset.
+    file='ArtyBentley_Hero_Complete_Animations.glb';
+    if(file==='procedural-arty-hero'){
+      if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
+      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=false;equipWeaponVisual(activeWeaponId);
+      console.info('[ArtyWorld] Active custom procedural hero: mint hair / black bomber / white tee / olive cargo / white sneakers');
+      return true;
+    }
+    if(file===activePlayerAvatarFile&&activePlayerAvatar)return true;
+    const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
-    if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
-    const avatar=fitModel(source,2.02);
-    // A real player character must contain a weighted SkinnedMesh and a usable
-    // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
-    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
-    avatar.traverse(node=>{
-      if(!node.isSkinnedMesh||!node.skeleton)return;
-      const bones=node.skeleton.bones?.length||0;
-      if(bones>largestSkeleton)largestSkeleton=bones;
-      const attrs=node.geometry?.attributes||{};
-      if(bones>=20&&attrs.skinIndex&&attrs.skinWeight){
-        riggedMeshCount++;
-        hasSkinWeights=true;
-      }
-    });
-    if(!riggedMeshCount||!hasSkinWeights){
-      console.warn('[ArtyWorld] Rejected player GLB: expected weighted SkinnedMesh with at least 20 bones.',file,{riggedMeshCount,largestSkeleton});
-      avatar.traverse(node=>{
-        if(node.isMesh){
-          for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();
-          node.geometry?.dispose?.();
-        }
-      });
+    if(!source){fallbackAvatarGroup.visible=false;return false;}
+    const avatar=fitModel(source,1.75);
+    // fitModel has already normalized the supplied Arty GLB to 1.75 m and
+    // translated its measured bottom-centre to local Y=0. Preserve that fitted
+    // pivot: resetting avatar.position.y here moves half the body below the floor.
+    // The live ground solver below then aligns this bottom-centre with the sampled
+    // road/sidewalk height, including jump height and vehicle transitions.
+    avatar.userData.artyGroundClearance=0;
+    avatar.userData.artyGroundInitialized=false;
+    avatar.updateMatrixWorld(true);
+    // Use the original, fully authored Arty Bentley GLB from PR #147. It already
+    // contains the complete skinned character, all ten material groups and native
+    // animation clips. Do not filter its meshes or mix in the old low-poly donor.
+    // Preserve the source humanoid proportions; do not widen the torso/legs at import.
+    avatar.scale.x*=0.98;avatar.scale.z*=0.98;avatar.updateMatrixWorld(true);
+    // The user-selected source is intentionally a static GLB for this phase.
+    // Validate that it contains renderable geometry, not a donor skeleton.
+    let sourceMeshCount=0;
+    avatar.traverse(node=>{if(node.isMesh&&node.geometry?.attributes?.position?.count)sourceMeshCount++;});
+    if(!sourceMeshCount){
+      console.error('[ArtyWorld] Rejected supplied Arty GLB: no renderable mesh found.',file);
       if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    styleImportedModel(avatar,file);
-    applyImportedAvatarProfile(avatar,profile);
-    applyRiggedAvatarDetails(avatar);
-    // Save natural leg alignment to suppress extreme split-leg jump poses.
-    avatar.traverse(node=>{if(node.isBone&&/(left|right).*(upperleg|thigh|lowerleg|calf)/i.test(node.name||''))node.userData.artyJumpNeutralQuaternion=node.quaternion.clone();});
+    const isOriginalArtyBentley=file==='ArtyBentley_Hero_Complete_Animations.glb';
+    if(!isOriginalArtyBentley)styleImportedModel(avatar,file);
+    if(isOriginalArtyBentley){
+      // Exact root-level GLB supplied by the user. Keep all original mesh groups,
+      // materials, hair, clothing and proportions. No rig donor or generated overlays.
+      avatar.userData.preserveOriginalArtyMaterials=true;
+      avatar.userData.staticSourceAvatar=true;
+      // Restore neutral albedo on the supplied GLB while preserving all embedded PBR maps.
+      // This prevents the authored material from rendering as a near-black silhouette outdoors.
+      avatar.traverse(node=>{
+        if(!node.isMesh)return;
+        node.castShadow=renderer.shadowMap.enabled;
+        node.receiveShadow=true;
+        const materials=Array.isArray(node.material)?node.material:[node.material];
+        for(const material of materials){
+          if(!material)continue;
+          if(material.color)material.color.set(0xffffff);
+          if(material.map?.isTexture){material.map.colorSpace=THREE.SRGBColorSpace;material.map.needsUpdate=true;}
+          if('roughness' in material)material.roughness=Math.max(Number(material.roughness)||0.55,0.62);
+          if('metalness' in material)material.metalness=Math.min(Number(material.metalness)||0,0.35);
+          if(material.emissive)material.emissive.set(0x000000);
+          if('emissiveIntensity' in material)material.emissiveIntensity=0;
+          material.needsUpdate=true;
+        }
+      });
+      console.info('[ArtyWorld] Exact supplied static Arty GLB active; original appearance preserved; legacy polygon avatar and overlays disabled.');
+    }else{
+      applyImportedAvatarProfile(avatar,profile);
+      applyRiggedAvatarDetails(avatar);
+    }
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
@@ -4343,18 +4655,35 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
     }
     avatar.userData.artyBaseY=avatar.position.y;
+    avatar.userData.artyBaseScaleX=avatar.scale.x;
     avatar.userData.artyBaseScaleY=avatar.scale.y;
-    avatar.updateMatrixWorld(true);
-    const avatarBounds=new THREE.Box3().setFromObject(avatar),avatarSize=avatarBounds.getSize(new THREE.Vector3());
-    avatar.userData.artyHumanDimensions={height:avatarSize.y,width:avatarSize.x,depth:avatarSize.z};
-    console.info('[ArtyWorld] Player avatar dimensions (meters after fit):',avatar.userData.artyHumanDimensions);
-    if(avatarSize.y<1.65||avatarSize.y>2.08||avatarSize.x<.34||avatarSize.x>.92)console.warn('[ArtyWorld] Avatar proportions need visual review against city scale:',avatar.userData.artyHumanDimensions);
+    avatar.userData.artyBaseScaleZ=avatar.scale.z;
+    avatar.visible=true;
+    player.visible=true;
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
-    preparePlayerRagdoll(avatar);
-    void loadPlayerAnimationSet(avatar);
-    console.info('[ArtyWorld] Active rigged CC0 Sam hero runtime avatar:',file,{riggedMeshCount,largestSkeleton});
+    // Never attach animation clips to a static mesh. Enable the existing retargeted
+    // combat/locomotion library only when this exact avatar contains a validated skin rig.
+    let rigBoneCount=0,skinnedMeshCount=0;
+    avatar.traverse(node=>{
+      if(node.isBone)rigBoneCount++;
+      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=24)skinnedMeshCount++;
+    });
+    const hasValidatedHeroRig=rigBoneCount>=24&&skinnedMeshCount>0;
+    ragdollBones=[];riderPoseBones=[];
+    if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
+    if(hasValidatedHeroRig){
+      preparePlayerRagdoll(avatar);
+      void loadPlayerAnimationSet(avatar);
+      console.info('[ArtyWorld] Validated Arty Bentley skin rig detected; native and CC0 animation library loading.',{rigBoneCount,skinnedMeshCount,file});
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-ready',{detail:{file,rigBoneCount,skinnedMeshCount}}));
+    }else{
+      window.__artyAnimationAvailability=Object.fromEntries(['idle','walk','run','sprint','jump','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk','cover','punchJab','punchCross','punchHook','kickFront','kickRoundhouse','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle','reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','throw','batSwing','hitReact','roll'].map(key=>[key,false]));
+      window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'}}));
+      console.warn('[ArtyWorld] The selected root hero GLB is static (no skin rig); combat animations remain safely disabled until the matching rigged Arty Bentley variant is approved.',{rigBoneCount,skinnedMeshCount,file});
+    }
     return true;
   }
   const onAvatarOutfit=e=>{
@@ -4364,22 +4693,39 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onAvatarCharacter=e=>{
     const profile={...(window.__artyProfile||{}),...(e.detail||{})};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+    applyAvatarProfile(profile);
   };
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb');
-    if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
+    applyAvatarProfile(profile);
+    // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
+    const file='ArtyBentley_Hero_Complete_Animations.glb';
+    if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
-  // Start streaming only after the real player group, fallback group and wardrobe state exist.
-  populateImportedModels();
-
-  void initializeRapierPhysics();
-  let yaw=0, playerYaw=0, pitch=0.035, speed=0, frame=0;
+  player.position.set(-9,0,18);playerGroundY=0;playerGroundVelocity=0;scene.add(player);
+  // Start streaming after the real player group and wardrobe state exist; no substitute body is enabled.
+  const worldModelsPromise=populateImportedModels();
+  const physicsBootPromise=initializeRapierPhysics().then(()=>setWorldBootProgress(58,'ระบบฟิสิกส์และการชนพร้อมแล้ว'));
+  hdriReadyPromise.then(()=>setWorldBootProgress(76,'ระบบแสงและสภาพแวดล้อมพร้อมแล้ว'));
+  Promise.allSettled([heroBootReadyPromise,physicsBootPromise,hdriReadyPromise]).then(async results=>{
+    if(worldDisposed||!modelLoadActive)return;
+    setWorldBootProgress(98,'กำลังเตรียม Shader และตรวจสอบวัสดุ 3D');
+    // Warm the scene's material programs before unlocking input to reduce first-use hitches.
+    try{
+      if(typeof renderer.compileAsync==='function')await renderer.compileAsync(scene,camera);
+      else renderer.compile(scene,camera);
+    }catch(error){console.warn('[ArtyWorld] Shader warm-up skipped; safe runtime compilation remains enabled.',error);}
+    if(worldDisposed||!modelLoadActive)return;
+    gameplayUnlocked=true;
+    setWorldBootProgress(100,'เมือง ตัวละคร และระบบฟิสิกส์พร้อมแล้ว');
+    window.dispatchEvent(new Event('game-world-boot-ready'));
+    window.setTimeout(()=>worldBootOverlay.remove(),420);
+    if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] A boot subsystem failed; the uploaded hero remains required and no substitute body is shown.',results);
+    console.info('[ArtyWorld] Gameplay unlocked after hero, lighting fallback and physics initialization; city assets continue streaming in background.');
+  });
+  let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
   const weaponPickups=[],thrownProps=[];
   const spawnWeaponPickup=(weapon,ammo=0,spawnPosition=null)=>{
@@ -4399,7 +4745,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       for(const x of [-.19,.19]){const support=new THREE.Mesh(new THREE.CylinderGeometry(.009,.009,.52,8),metal);support.position.set(x,.12,-.12);support.rotation.z=x*.6;root.add(support);}
     }else if(id==='bottle'){
       body.visible=false;grip.visible=false;
-      const glass=new THREE.MeshPhysicalMaterial({color:0x477b61,roughness:.18,transparent:true,opacity:.86});
+      const glass=new THREE.MeshStandardMaterial({color:0x477b61,roughness:.18,transparent:true,opacity:.86});
       const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.065,.085,.25,14),glass);bottle.rotation.z=Math.PI/2;bottle.castShadow=true;root.add(bottle);
       const neck=new THREE.Mesh(new THREE.CylinderGeometry(.027,.035,.1,12),glass);neck.rotation.z=Math.PI/2;neck.position.x=.16;root.add(neck);
     }else if(id==='rock'){
@@ -4412,24 +4758,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     root.position.copy(spawnPosition||new THREE.Vector3(player.position.x+.8,player.position.y+.14,player.position.z+.5));root.rotation.y=player.rotation.y;scene.add(root);
     const record={id,ammo:Number(ammo)||0,mesh:root,created:performance.now()};weaponPickups.push(record);
     const assetMap={colt:'pistol.glb',glock17:'pistol.glb',eagle:'pistol.glb',revolver38:'revolver.glb',uzi:'uzi.glb',mini_uzi:'uzi-long.glb',mp5:'submachinegun.glb',ak47:'assault-rifle-a.glb',m4a1:'assault-rifle-b.glb',m16:'assault-rifle-a.glb',shotgun:'shotgun.glb',combat_shotgun:'combat-shotgun.glb',sniper:'sniper-rifle.glb',rpg:'rocket-launcher.glb',grenade:'grenade.glb',flashbang:'flashbang.glb',knife:'knife.glb',minigun:'machinegun.glb'};
-    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());visual.scale.setScalar(.55/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
+    const asset=assetMap[id];if(asset)loadModel('weapons/'+asset).then(model=>{if(!root.parent)return;const visual=cloneSkinnedModel(model);const box=new THREE.Box3().setFromObject(visual),size=box.getSize(new THREE.Vector3()),center=box.getCenter(new THREE.Vector3());const pickupLength=['ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun','uzi','mp5','mini_uzi'].includes(id)?.58:['colt','glock17','eagle','revolver38'].includes(id)?.27:.34;visual.scale.setScalar(pickupLength/Math.max(size.x,size.y,size.z,.001));visual.position.copy(center).multiplyScalar(-visual.scale.x);root.add(visual);body.visible=false;grip.visible=false;}).catch(()=>{});
     return record;
   };
   const removeWeaponPickup=record=>{scene.remove(record.mesh);record.mesh.traverse(n=>{if(n.geometry)n.geometry.dispose();if(n.material)n.material.dispose?.();});const i=weaponPickups.indexOf(record);if(i>=0)weaponPickups.splice(i,1);};
   const onDropWeapon=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
   const onEnemyWeaponDrop=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
-  const onAdminSpawnWeapon=e=>{
-    const d=e.detail||{},profile=window.__artyProfile||{};
-    if(!(profile.role==='admin'||profile.isAdmin===true)){window.dispatchEvent(new CustomEvent('game-admin-weapon-spawned',{detail:{ok:false,message:'ต้องใช้สิทธิ์แอดมินเพื่อสร้างอาวุธ'}}));return;}
-    const id=String(d.weapon||''),allowed=new Set(['knife','bat','folding_chair','plank','bottle','rock','katana','knuckles','colt','glock17','revolver38','uzi','mp5','mini_uzi','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','grenade','flashbang','molotov','eagle','minigun']);
-    if(!allowed.has(id)){window.dispatchEvent(new CustomEvent('game-admin-weapon-spawned',{detail:{ok:false,message:'ไม่พบอาวุธในคลังโมเดล'}}));return;}
-    const forward=new THREE.Vector3(Math.sin(playerYaw),0,Math.cos(playerYaw));
-    const point=player.position.clone().add(forward.multiplyScalar(2.15));point.y=.14;
-    const ammo=Number.isFinite(Number(d.ammo))?Math.max(0,Number(d.ammo)):(['knife','bat','folding_chair','plank','katana','knuckles'].includes(id)?0:30);
-    spawnWeaponPickup(id,ammo,point);
-    window.dispatchEvent(new CustomEvent('game-admin-weapon-spawned',{detail:{ok:true,weapon:id,ammo}}));
-  };
   const onPlayerThrow=e=>{
+    if(!activeVehicle){const throwPose=playerActions.throw?'throw':playerActions.interact?'interact':null;if(throwPose)setPlayerAction(throwPose,true,.07);}
     const id=String(e.detail?.weapon||'bottle'),material=new THREE.MeshStandardMaterial({color:id==='rock'?0x777b77:id==='molotov'||id==='bottle'?0x477b61:0x65734c,roughness:.68,metalness:.12});
     const geometry=id==='rock'?new THREE.DodecahedronGeometry(.14,1):id==='bottle'||id==='molotov'?new THREE.CylinderGeometry(.065,.085,.25,12):new THREE.SphereGeometry(.13,14,12);
     const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.position.set(player.position.x,player.position.y+1.35,player.position.z);scene.add(mesh);
@@ -4437,8 +4773,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-drop-weapon',onDropWeapon);
   window.addEventListener('game-enemy-weapon-drop',onEnemyWeaponDrop);
-  window.addEventListener('game-admin-spawn-weapon',onAdminSpawnWeapon);
   window.addEventListener('game-player-throw',onPlayerThrow);
+  const onWeaponJammed=()=>{if(activeVehicle||activeWeaponId==='unarmed')return;setPlayerAction(playerActions.clearJam?'clearJam':playerActions.reload?'reload':'interact',true,.08);};
+  window.addEventListener('game-weapon-jammed',onWeaponJammed);
   // Nearby everyday objects can be picked up as improvised weapons with E.
   spawnWeaponPickup('folding_chair',0,new THREE.Vector3(player.position.x+2,.14,player.position.z+1));
   spawnWeaponPickup('bottle',1,new THREE.Vector3(player.position.x+2.8,.14,player.position.z+1.1));
@@ -4453,24 +4790,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const item=pickup.item;removeWeaponPickup(item);window.dispatchEvent(new CustomEvent('game-weapon-pickup',{detail:{weapon:item.id,ammo:item.ammo}}));return true;
   };
   window.addEventListener('game-pickup-nearest',tryPickupWeapon);
-  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
+  const onKeyDown=e=>{if(!gameplayUnlocked){e.preventDefault();return;}if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
     if(tryPickupWeapon()){e.preventDefault();e.stopImmediatePropagation?.();return;}
     onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
+    if(!gameplayUnlocked)return;
     const {action,down=true}=e.detail||{};
     if(action==='jump'){keys.Space=!!down;return;}
     if(action==='fire'){keys.ActionFire=!!down;return;}
     if(action==='punch'){keys.ActionPunch=!!down;return;}
     if(action==='kick'){keys.ActionKick=!!down;return;}
     if(action==='cover'){keys.ActionCover=!!down;return;}
-    if(action==='crouch'){keys.ActionCrouch=!!down;}
+    if(action==='crouch'){keys.ActionCrouch=!!down;return;}
+    if(action==='aim'){keys.ActionAim=!!down;return;}
+    if(action==='clearJam'&&down&&!activeVehicle){setPlayerAction(playerActions.clearJam?'clearJam':'reload',true,.08);return;}
   };
-  const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
+  const onFreshInput=e=>{if(!gameplayUnlocked)return;const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   let autoWalkActive=false,analogMoveX=0,analogMoveY=0;
-  const onAnalogMove=e=>{const d=e.detail||{};analogMoveX=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);analogMoveY=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);if(Math.hypot(analogMoveX,analogMoveY)>.06)autoWalkActive=false;};
-  const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
-  const onAutoWalk=()=>{if(activeVehicle)return;autoWalkActive=true;};
+  const onAnalogMove=e=>{if(!gameplayUnlocked){analogMoveX=0;analogMoveY=0;return;}const d=e.detail||{};analogMoveX=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);analogMoveY=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);if(Math.hypot(analogMoveX,analogMoveY)>.06)autoWalkActive=false;};
+  const onFreshRun=e=>{if(!gameplayUnlocked)return;keys.ShiftLeft=!!e.detail?.down;};
+  const onAutoWalk=()=>{if(!gameplayUnlocked||activeVehicle)return;autoWalkActive=true;};
   const onStopWalk=()=>{autoWalkActive=false;analogMoveX=0;analogMoveY=0;playerVelocity.set(0,0,0);speed=0;if(!activeVehicle&&!ragdollActive)setPlayerAction('idle',false,.12);};
   const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;autoWalkActive=false;analogMoveX=0;analogMoveY=0;playerVelocity.set(0,0,0);speed=0;};
   window.addEventListener('game-analog-move',onAnalogMove);
@@ -4479,7 +4819,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-stop-walk',onStopWalk);
   window.addEventListener('game-fresh-run',onFreshRun);
   window.addEventListener('game-fresh-action',onFreshAction);
-  const onGameWeaponChange=e=>{const savedStyle=window.__artyCombatStyle||{};activeFireStyle=savedStyle.fire||activeFireStyle;activeMeleeStyle=savedStyle.melee||activeMeleeStyle;activeKickStyle=savedStyle.kick||activeKickStyle;activeWeaponId=String(e.detail?.weapon||'unarmed');awardWeaponPractice(activeWeaponId,'draw');publishWeaponProgress(activeWeaponId,'draw');equipWeaponVisual(activeWeaponId);if(activeWeaponId!=='unarmed'&&!activeVehicle)setPlayerAction('draw',true,.1);else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);};
+  const isLongGunWeapon=id=>/^(?:uzi|mp5|mini_uzi|ak47|m4a1|m16|shotgun|combat_shotgun|sniper|rpg|minigun)$/.test(String(id||''));
+  const isSidearmWeapon=id=>/^(?:colt|glock17|eagle|revolver38)$/.test(String(id||''));
+  const isBladeWeapon=id=>/^(?:knife|katana)$/.test(String(id||''));
+  const onGameWeaponChange=e=>{
+    const savedStyle=window.__artyCombatStyle||{};
+    activeFireStyle=savedStyle.fire||activeFireStyle;activeMeleeStyle=savedStyle.melee||activeMeleeStyle;activeKickStyle=savedStyle.kick||activeKickStyle;
+    activeWeaponId=String(e.detail?.weapon||'unarmed');equipWeaponVisual(activeWeaponId);
+    if(activeWeaponId!=='unarmed'&&!activeVehicle){
+      if(isLongGunWeapon(activeWeaponId)&&playerActions.weaponReadyRifle)setPlayerAction('weaponReadyRifle',false,.12);
+      else if(isSidearmWeapon(activeWeaponId)&&playerActions.weaponReadyPistol)setPlayerAction('weaponReadyPistol',false,.12);
+      else if(isBladeWeapon(activeWeaponId)&&playerActions.weaponReadyMelee)setPlayerAction('weaponReadyMelee',false,.12);
+      else setPlayerAction('draw',true,.1);
+    }else if(activeWeaponId==='unarmed')setPlayerAction('holster',true,.1);
+  };
   const onCombatStyle=e=>{const d=e.detail||{};activeFireStyle=d.fire||'normal';activeMeleeStyle=d.melee||'normal';activeKickStyle=d.kick||'normal';if(activePlayerAvatar&&activeWeaponId!=='unarmed')equipWeaponVisual(activeWeaponId);};
   window.addEventListener('game-combat-style',onCombatStyle);
   window.addEventListener('game-weapon-change',onGameWeaponChange);
@@ -4487,7 +4840,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
-  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0028,-0.16,0.42);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
+  const onCameraDrag=e=>{
+    if(!gameplayUnlocked)return;
+    const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
+    if(Math.abs(dx)+Math.abs(dy)<0.01)return;
+    // Orbit camera follows the hand: dragging right moves the view to the right;
+    // dragging left moves the view to the left (inverse yaw because camera sits behind the player).
+    yaw=THREE.MathUtils.euclideanModulo(yaw-dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
+    pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);
+    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));
+  };
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
@@ -4509,7 +4871,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;};
+  const onWeatherChange=e=>{
+    const detail=e.detail||{};
+    const requested=String(detail.weather||detail.type||'').toLowerCase();
+    weatherMode=['clear','cloudy','fog','rain','storm'].includes(requested)?requested:(detail.rain?'rain':'clear');
+    rainActive=weatherMode==='rain'||weatherMode==='storm'||!!detail.rain;
+    rainLines.visible=rainActive;
+    scene.fog.near=weatherMode==='fog'?110:rainActive?560:weatherMode==='cloudy'?820:1150;
+    scene.fog.far=weatherMode==='fog'?1050:rainActive?3600:weatherMode==='cloudy'?4700:6200;
+  };
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
@@ -4518,10 +4888,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onGraphicsChange=e=>{
     activeGraphicsMode=e.detail?.mode||'high';
     renderer.setPixelRatio(getGraphicsPixelRatio());
-    renderer.shadowMap.enabled=activeGraphicsMode!=='low'&&(!mobile||(!mobilePerformanceTier&&activeGraphicsMode==='high'));
+    renderer.shadowMap.enabled=!reducedGpuMode&&(!mobile||!mobilePerformanceTier)&&activeGraphicsMode!=='low';
+    renderer.shadowMap.type=mobile?THREE.PCFShadowMap:THREE.PCFSoftShadowMap;
     sun.castShadow=renderer.shadowMap.enabled;
-    const shadowSize=mobile?(mobilePerformanceTier?512:1536):activeGraphicsMode==='high'?4096:activeGraphicsMode==='balanced'?2048:1024;
-    sun.shadow.mapSize.set(shadowSize,shadowSize);
+    const shadowResolution=getSunShadowResolution();
+    sun.shadow.mapSize.set(shadowResolution,shadowResolution);
+    sun.shadow.camera.left=-108;sun.shadow.camera.right=108;sun.shadow.camera.top=132;sun.shadow.camera.bottom=-132;
+    sun.shadow.camera.near=1;sun.shadow.camera.far=760;sun.shadow.camera.updateProjectionMatrix();
     renderer.shadowMap.needsUpdate=true;
     resize();
   };
@@ -4542,10 +4915,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onContextLost=event=>{
     event.preventDefault();contextLost=true;cancelAnimationFrame(raf);
-    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
+    showRuntimePanel('ระบบกราฟิก 3D ของอุปกรณ์หยุดทำงาน (WebGL context lost)\nกำลังรอให้เบราว์เซอร์กู้คืนกราฟิก กรุณาอย่าปิดหน้าเกม\n\nรายละเอียดสำหรับทีมพัฒนา\nDevice: '+(mobile?'mobile':'desktop')+' | DPR: '+renderer.getPixelRatio()+' | Canvas: '+renderer.domElement.width+'x'+renderer.domElement.height+'\nDraw calls: '+lastRenderStats.calls+' | Triangles: '+lastRenderStats.triangles+'\nGeometries: '+lastRenderStats.geometries+' | Textures: '+lastRenderStats.textures+'\nGPU: '+gpuRendererName+' | Software: '+softwareRenderer+' | GPU max texture: '+gpuLimits.maxTextureSize+' | max buffer: '+gpuLimits.maxRenderbufferSize);
   };
   const onContextRestored=()=>{
-    try{contextLost=false;renderer.resetState();resize();if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;raf=requestAnimationFrame(animate);}
+    try{
+      // A browser GPU reset is recovered in a conservative mode before returning to play.
+      activeGraphicsMode='low';renderer.setPixelRatio(getGraphicsPixelRatio());
+      renderer.shadowMap.enabled=false;sun.castShadow=false;renderer.resetState();resize();
+      if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);runtimePanel=null;
+      contextLost=false;raf=requestAnimationFrame(animate);
+    }
     catch(error){showRuntimePanel('กู้คืนกราฟิกไม่สำเร็จ: '+String(error?.message||error));}
   };
   renderer.domElement.addEventListener('webglcontextlost',onContextLost,false);
@@ -4561,6 +4940,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     try{
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const dt=Math.min(clock.getDelta(),0.04);
+    if(!gameplayUnlocked){
+      // Keep one static preview frame visible under the loading veil. No player, weapon,
+      // vehicle or NPC simulation starts before the full boot barrier is released.
+      camera.position.set(player.position.x,player.position.y+3.9,player.position.z-5.8);
+      camera.lookAt(player.position.x,player.position.y+1.05,player.position.z);
+      renderer.render(scene,camera);
+      lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
+      return;
+    }
     for(let i=thrownProps.length-1;i>=0;i--){const p=thrownProps[i];p.life-=dt;p.velocity.y-=9.8*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.rotation.z+=dt*3;if(p.mesh.position.y<.12){p.mesh.position.y=.12;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.x*=.62;p.velocity.z*=.62;}if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();thrownProps.splice(i,1);}}
     worldElapsed+=dt;
     const adminTime=window.__artyAdminClock;
@@ -4572,9 +4960,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
-    sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
-    sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
+    if(weatherMode==='storm'&&Math.random()<.0018)lightningFlash=.34;
+    lightningFlash=Math.max(0,lightningFlash-dt);
+    const weatherSunFactor=weatherMode==='storm'?.38:weatherMode==='rain'?.62:weatherMode==='cloudy'?.76:weatherMode==='fog'?.68:1;
+    sun.intensity=(.1+daylight*2.05)*weatherSunFactor;
+    if(lightningFlash>0)sun.intensity+=lightningFlash*7;
+    sun.color.set(weatherMode==='storm'?0xb9c9dc:daylight>.25?0xfff0d9:0x9dbbdf);
+    sun.target.position.set(player.position.x,player.position.y,player.position.z);
+    sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
+    const sunDirection=new THREE.Vector3().subVectors(sun.position,player.position).normalize();
+    const moonDirection=sunDirection.clone().negate();
+    moon.position.copy(player.position).addScaledVector(moonDirection,560);
+    moonGlow.position.copy(moon.position);
+    moonLight.position.copy(player.position).addScaledVector(moonDirection,180);
+    moonLight.target.position.copy(player.position);moonLight.target.updateMatrixWorld(true);
+    moon.material.opacity=night*.94;moonGlow.material.opacity=night*.22;starMaterial.opacity=night*.9;moonLight.intensity=night*.38;
+    starField.position.copy(player.position);
+    sun.target.updateMatrixWorld(true);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
+    sunGlow.position.copy(sunDisc.position);sunGlow.material.opacity=.68*daylight;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
@@ -4583,7 +4987,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
-    cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
+    const stormSky=weatherMode==='storm',overcast=weatherMode==='cloudy'||weatherMode==='fog'||rainActive;
+    cloudMat.color.set(stormSky?0x667581:overcast?0x9ba9b2:0xf2f6f4);
+    cloudMat.opacity=stormSky?.97:overcast?.92:.82;
+    if(lightningFlash>0){const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=2.8+lightningFlash*5;}
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
       const attr=rainGeometry.attributes.position;const a=attr.array;
@@ -4593,7 +5000,48 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       attr.needsUpdate=true;
     }
+    grassWindElapsed+=dt;
+    if(grassWindElapsed>=.12){
+      grassWindElapsed=0;
+      for(let i=0;i<grassBladePositions.length;i++){
+        const [x,y,z]=grassBladePositions[i];
+        for(let blade=0;blade<3;blade++){
+          const sway=Math.sin(worldElapsed*1.65+i*.17+blade*1.9)*.16;
+          grassWindDummy.position.set(x+(blade-1)*.1,y,z+(blade%2)*.12);
+          grassWindDummy.rotation.set(sway,(i*1.71+blade*2.1),Math.cos(worldElapsed*1.2+i*.11+blade)*.1);
+          const scale=.65+((i*7+blade*3)%9)*.055;grassWindDummy.scale.set(scale,scale,scale);grassWindDummy.updateMatrix();grassBladeMesh.setMatrixAt(i*3+blade,grassWindDummy.matrix);
+        }
+      }
+      grassBladeMesh.instanceMatrix.needsUpdate=true;
+    }
+    treeWindElapsed+=dt;
+    if(treeWindElapsed>=.16){
+      treeWindElapsed=0;
+      for(const entry of treeWindBatches){
+        for(let i=0;i<entry.baseMatrices.length;i++){
+          entry.baseMatrices[i].decompose(treeWindPosition,treeWindQuaternion,treeWindScale);
+          const phase=treeWindPosition.x*.021+treeWindPosition.z*.017;
+          const sway=Math.sin(worldElapsed*1.05+phase)*.035;
+          treeWindTilt.setFromAxisAngle(treeWindAxis,sway);
+          treeWindDummy.position.copy(treeWindPosition);
+          treeWindDummy.position.x+=Math.sin(worldElapsed*.82+phase)*.075*treeWindScale.y;
+          treeWindDummy.position.z+=Math.cos(worldElapsed*.76+phase)*.06*treeWindScale.y;
+          treeWindDummy.quaternion.copy(treeWindQuaternion).multiply(treeWindTilt);
+          treeWindDummy.scale.copy(treeWindScale);treeWindDummy.updateMatrix();
+          entry.batch.setMatrixAt(i,treeWindDummy.matrix);
+        }
+        entry.batch.instanceMatrix.needsUpdate=true;
+      }
+    }
+    for(let i=0;i<leafStates.length;i++){
+      const leaf=leafStates[i];leaf.y-=leaf.fall*dt;leaf.x+=leaf.drift*dt+Math.sin(worldElapsed*1.8+leaf.phase)*.12*dt;leaf.z+=Math.cos(worldElapsed*1.3+leaf.phase)*.08*dt;
+      if(leaf.y<.08){leaf.x=leaf.base.x+(Math.random()-.5)*3;leaf.y=leaf.base.y+Math.random()*1.8;leaf.z=leaf.base.z+(Math.random()-.5)*3;}
+      leafDummy.position.set(leaf.x,leaf.y,leaf.z);leafDummy.rotation.set(Math.sin(worldElapsed+leaf.phase)*.6,leaf.phase+worldElapsed*.7,Math.cos(worldElapsed*.8+leaf.phase)*.5);leafDummy.scale.setScalar(.72+Math.sin(leaf.phase)*.18);leafDummy.updateMatrix();fallingLeaves.setMatrixAt(i,leafDummy.matrix);
+    }
+    fallingLeaves.instanceMatrix.needsUpdate=true;
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
+    waterNormalTexture.offset.x=(waterNormalTexture.offset.x+dt*0.0038)%1;
+    waterNormalTexture.offset.y=(waterNormalTexture.offset.y+dt*0.00055)%1;
     for(const cloud of cloudGroups){
       const gust=1+Math.sin(worldElapsed*.24+cloud.userData.gustPhase)*.22;
       cloud.position.x+=cloud.userData.drift*gust*dt;
@@ -4603,10 +5051,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     sunGlow.position.copy(sunDisc.position);sunGlow.visible=sunDisc.visible;
     sunGlow.material.opacity=daylight>.12?.24+daylight*.46:0;
-    for(const material of grassWindMaterials){
-      const wind=material.userData.windUniforms?.uGrassTime;
-      if(wind)wind.value=worldElapsed;
-    }
     for(const traffic of ambientTraffic){
       let blocked=false;
       const along=traffic.axis==='z'?'z':'x';
@@ -4628,9 +5072,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
       else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
     }
+    vehiclePromptElapsed+=dt;
+    if(vehiclePromptElapsed>=.2){
+      vehiclePromptElapsed=0;let nearest=null,nearestDistance=6.5;
+      if(!activeVehicle){for(const candidate of driveableVehicles){if(!candidate?.visible||candidate.userData?.driveable===false)continue;const distance=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);if(distance<nearestDistance){nearest=candidate;nearestDistance=distance;}}}
+      const identity=nearest?(nearest.uuid||nearest.userData?.vehicleLabel||'nearby-vehicle'):null;
+      if(identity!==lastNearbyVehicleId){lastNearbyVehicleId=identity;window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:nearest?{nearby:true,label:nearest.userData?.vehicleLabel||'รถยนต์',distance:nearestDistance}:{nearby:false}}));}
+    }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
-    const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+    const keyboardForward=(keys.KeyW||keys.ArrowUp||keys.gas?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
     const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
@@ -4640,84 +5091,106 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
     const survivalMoveMultiplier=THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier)||1,.55,1);
-    const moveSpeed=(isCrouching?1.9:isCovering?1.5:sprinting?8.6:5.4)*survivalMoveMultiplier;
+    const nearCanalWater=Math.abs(player.position.x)<748&&((Math.abs(player.position.z+245)<15)||(Math.abs(player.position.z-735)<15));
+    const moveSpeed=(nearCanalWater?2.35:(isCrouching?1.45:isCovering?1.2:sprinting?7.2:3.3))*survivalMoveMultiplier;
     if(collisionRefreshTimer>0)collisionRefreshTimer-=dt;
     else rebuildWorldCollisionCache();
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
-      const brakeHeld=!!(keys.Space||keys.KeyS);
-      const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
+      const brakeHeld=!!(keys.Space||keys.brake);
+      // S / ArrowDown or pulling the mobile steering stick down selects reverse;
+      // the BRAKE pedal is independent and no longer cancels reverse input.
+      const reverseRequested=!!(keys.KeyS||keys.KeyR||keys.ArrowDown||analogMoveY>0.35);
       const handbrake=!!keys.Space;
       const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
+      const engineDisabled=Number(activeVehicle.userData?.condition??100)<=0||activeVehicle.userData?.driveable===false;
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
       const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
       const changingToForward=wantsForward&&vehicleSpeed<-.35;
-      const targetSpeed=handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
+      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-3.8):wantsForward?(changingToForward?0:maxForward):0;
       const accel=handbrake?38:brakeHeld?22:reverseRequested?(changingToReverse?17:3.6):wantsForward?(changingToForward?17:4.8):2.4;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
       const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
-      const steering=turn*(isMotorcycle?1.12:0.78)*(0.2+0.8*speedFactor);
+      const steering=turn*(isMotorcycle?1.48:1.28)*(0.42+0.58*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
-      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.035,4.4,dt);
+      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.05,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      const driveGroundOffset=Number(activeVehicle.userData?.driveGroundOffset??0.025);
+      // driveGroundOffset includes the fitted GLB root-pivot correction. Clamp the
+      // suspension target, not the absolute root height: a centred-origin vehicle
+      // can legitimately need a root Y well above 0.2m to put its tyres on the road.
+      const targetSurfaceY=THREE.MathUtils.clamp(getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+driveGroundOffset,-2,5);
+      if(!Number.isFinite(vehicleSurfaceY))vehicleSurfaceY=targetSurfaceY;
+      if(!Number.isFinite(vehicleSurfaceVelocity))vehicleSurfaceVelocity=0;
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
-      vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceVelocity=THREE.MathUtils.clamp(vehicleSurfaceVelocity+surfaceAcceleration*dt,-4,4);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY+vehicleSurfaceVelocity*dt,-2,5);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       let trafficImpact=null;
       if(!vehicleHit&&Math.abs(vehicleSpeed)>.55){for(const other of driveableVehicles){if(!other||other===activeVehicle||!other.visible)continue;const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;const gap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);if(Math.hypot(dx,dz)<gap){trafficImpact=other;other.position.x-=dx*.04;other.position.z-=dz*.04;break;}}}
-      if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed),impactDirection=Math.sign(vehicleSpeed)||1;const crashVehicle=activeVehicle;const crashForward=new THREE.Vector3(Math.sin(crashVehicle.rotation.y),0,Math.cos(crashVehicle.rotation.y)).multiplyScalar(impactDirection);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;crashVehicle.position.x=previousVehicleX;crashVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}if(impact>=6.4){const wasMotorcycle=/motorcycle/i.test(crashVehicle.userData?.vehicleType||crashVehicle.userData?.vehicleLabel||'');player.position.copy(crashVehicle.position);player.position.x+=crashForward.x*.72;player.position.z+=crashForward.z*.72;player.position.y=-.1;playerYaw=crashVehicle.rotation.y;if(wasMotorcycle)resetMotorcycleRiderPose();riderPoseActive=false;player.visible=true;activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;speed=0;autoWalkActive=false;window.dispatchEvent(new CustomEvent('game-player-damage',{detail:{bodyPart:'chest',severity:THREE.MathUtils.clamp(impact/12,.82,1),impulseX:crashForward.x*impact,impulseZ:crashForward.z*impact,cause:wasMotorcycle?'motorcycle-crash':'car-crash'}}));window.dispatchEvent(new CustomEvent('game-player-vehicle-ejected',{detail:{vehicleType:wasMotorcycle?'motorcycle':'car',impactSpeed:impact,collision:trafficImpact?'vehicle':'world',direction:{x:crashForward.x,z:crashForward.z}}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false,crashed:true}}));}}
-      if(activeVehicle){
-        const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
-        activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
-        activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028+(vehicleSurfaceVelocity*.035),3.5,dt);
-        if(curbStep>.035&&Math.abs(vehicleSpeed)>1.4)activeVehicle.rotation.z+=THREE.MathUtils.clamp(vehicleSurfaceVelocity*.018,-.035,.035);
-        const ridingMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
-        player.visible=ridingMotorcycle;
-        player.position.copy(activeVehicle.position);player.position.y=vehicleSurfaceY+(ridingMotorcycle?-.02:-0.1);
-        playerYaw=activeVehicle.rotation.y;
-        // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
-        speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
-      }else{
-        // The rider was ejected during this frame; keep the player detached and let ragdoll own the pose.
-        player.visible=true;
-        speed=0;playerVelocity.set(0,0,0);
-      }
+      if(vehicleHit||trafficImpact){
+         const impact=Math.abs(vehicleSpeed),now=performance.now();
+         if(impact>4.5&&now-lastVehicleDamageAt>650){
+           lastVehicleDamageAt=now;
+           const damage=impact>=10?32+(impact-10)*7:(impact-4.5)*5;
+           const condition=Math.max(0,Number(activeVehicle.userData.condition??100)-damage);
+           activeVehicle.userData.condition=condition;
+           deformVehicleBody(activeVehicle,impact,vehicleSpeed<0);
+           if(condition<=0){activeVehicle.userData.driveable=false;vehicleSpeed=0;vehicleLateralSpeed=0;}
+           window.dispatchEvent(new CustomEvent('game-vehicle-damage',{detail:{condition,kind:activeVehicle.userData?.vehicleType||'car',impact,disabled:condition<=0}}));
+         }
+         vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
+         if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&now-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=now;wantedHeat=0;raiseWanted('police-vehicle-collision');}
+       }
+      const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
+      activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
+      activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028+(vehicleSurfaceVelocity*.035),3.5,dt);
+      if(curbStep>.035&&Math.abs(vehicleSpeed)>1.4)activeVehicle.rotation.z+=THREE.MathUtils.clamp(vehicleSurfaceVelocity*.018,-.035,.035);
+      const ridingMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
+      player.visible=ridingMotorcycle;
+      player.position.copy(activeVehicle.position);player.position.y=vehicleSurfaceY+(ridingMotorcycle?-.02:-0.1);
+      playerYaw=activeVehicle.rotation.y;
+      // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
+      speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
     }else{
-      // Camera-relative movement: signed stick X/Y always means left/right/forward/back
-      // from the camera's current view. Avatar faces the travel vector instead of spinning in place.
+      // On-foot stick X is a real turn control: rotate the avatar in place while
+      // the camera tracks behind. Stick Y independently moves forward/back along the
+      // character heading; auto-walk continues to follow the orbit camera heading.
       const stickMagnitude=Math.hypot(analogMoveX,analogMoveY),hasStickInput=stickMagnitude>.055;
-      const keyboardStrafe=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-      const localStrafe=autoWalkActive?0:hasStickInput?analogMoveX:keyboardStrafe;
-      const localForward=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
-      let moveX=Math.sin(yaw)*localForward+Math.cos(yaw)*localStrafe;
-      let moveZ=Math.cos(yaw)*localForward-Math.sin(yaw)*localStrafe;
+      // GTA-style directional movement: the stick gives a camera-relative travel vector,
+      // and the character turns smoothly to face the direction actually being travelled.
+      // The camera orbit remains independent; left/right no longer spins the avatar in place.
+      const moveInputX=autoWalkActive?0:(hasStickInput?analogMoveX:keyboardTurn);
+      const moveInputY=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
+      const cameraForwardX=Math.sin(yaw),cameraForwardZ=Math.cos(yaw);
+      const cameraRightX=Math.cos(yaw),cameraRightZ=-Math.sin(yaw);
+      let moveX=cameraForwardX*moveInputY+cameraRightX*moveInputX;
+      let moveZ=cameraForwardZ*moveInputY+cameraRightZ*moveInputX;
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
-      const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
-      if(inputLength>0.045){
-        const targetHeading=Math.atan2(moveX,moveZ);
-        const headingDelta=THREE.MathUtils.euclideanModulo(targetHeading-playerYaw+Math.PI,Math.PI*2)-Math.PI;
-        playerYaw+=headingDelta*(1-Math.exp(-8.5*dt));
+      if(inputLength>.055){
+        const targetYaw=Math.atan2(moveX,moveZ);
+        const yawDelta=THREE.MathUtils.euclideanModulo(targetYaw-playerYaw+Math.PI,Math.PI*2)-Math.PI;
+        playerYaw+=yawDelta*(1-Math.exp(-14*dt));
       }
+      const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
       direction.set(moveX,0,moveZ);
       const analogMagnitude=THREE.MathUtils.clamp(inputLength,0,1);
       const targetVelocity=direction.multiplyScalar(moveSpeed*analogMagnitude);
-      const response=inputLength>0.001?9.5:7.2;
+      const response=inputLength>0.001?10.5:8.5;
       playerVelocity.lerp(targetVelocity,1-Math.exp(-response*dt));
       if(inputLength<=0.001&&playerVelocity.lengthSq()<0.0025)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
@@ -4728,11 +5201,21 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
-    if(!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
+    const inCanalWater=!activeVehicle&&Math.abs(player.position.x)<748&&((Math.abs(player.position.z+245)<14.6)||(Math.abs(player.position.z-735)<14.6));
+    if(inCanalWater){
+      isGrounded=false;jumpHeight=0;jumpVelocity=0;
+      if(keys.Space)swimDepth=Math.max(-.15,swimDepth-dt*1.05);
+      else if(isCrouching)swimDepth=Math.min(1.15,swimDepth+dt*1.05);
+      else swimDepth=THREE.MathUtils.damp(swimDepth,0,1.8,dt);
+      speed=Math.min(speed,2.35);
+      if(!wasSwimming||activePlayerActionName!=='swimForward')setPlayerAction(playerActions.swimForward?'swimForward':playerActions.swimIdle?'swimIdle':'walk',false,.2);
+    }else if(wasSwimming){swimDepth=0;isGrounded=true;playerVelocity.y=0;setPlayerAction('idle',false,.2);}
+    wasSwimming=inCanalWater;
+    if(!inCanalWater&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0&&keys.Space&&isGrounded&&!isCrouching&&!isCovering){
       keys.Space=false;isGrounded=false;jumpVelocity=7.25;jumpAnimationElapsed=0;
       setPlayerAction(playerActions.jumpTakeoff?'jumpTakeoff':'jump',true,0.08);
     }
-    if(!isGrounded){
+    if(!isGrounded&&!inCanalWater){
       jumpAnimationElapsed+=dt;
       if(jumpAnimationElapsed>0.16&&playerActions.jumpAir&&activePlayerActionName!=='jumpAir')setPlayerAction('jumpAir',false,0.1);
       jumpVelocity-=19.5*dt;jumpHeight=Math.max(0,jumpHeight+jumpVelocity*dt);
@@ -4749,8 +5232,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // Keep the rider attached to the vehicle's suspension height; ground-following
       // must not overwrite the seat position after the vehicle controller updates it.
       player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+    }else if(inCanalWater){
+      // The canal surface is at -0.30 m; keep the hero buoyant with the head above water.
+      playerGroundVelocity=0;playerGroundY=-1.62;player.position.y=playerGroundY+swimDepth;
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,-.22,3.2,dt);
     }else{
-      player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+      // Smooth foot contact over road-to-sidewalk transitions. The raised sidewalk
+      // is a real walkable surface; a damped spring prevents snapping or foot sinking.
+      const targetPlayerGroundY=getDriveSurfaceHeight(player.position.x,player.position.z);
+      const groundAcceleration=(targetPlayerGroundY-playerGroundY)*52-playerGroundVelocity*13;
+      playerGroundVelocity+=groundAcceleration*dt;
+      playerGroundY+=playerGroundVelocity*dt;
+      playerGroundY=THREE.MathUtils.clamp(playerGroundY,0,.15);
+      if(isGrounded&&Math.abs(targetPlayerGroundY-playerGroundY)<.002&&Math.abs(playerGroundVelocity)<.015){playerGroundY=targetPlayerGroundY;playerGroundVelocity=0;}
+      player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0);
     }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
@@ -4758,23 +5253,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
     const ridingMotorcycle=!!activeVehicle&&/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
-    const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
+    const gaitAmount=!activeVehicle&&!inCanalWater?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
     if(ragdollPoseActive){
       player.rotation.x=ragdollRootRotation.x;
       player.rotation.z=ragdollRootRotation.y;
     }else{
       player.rotation.z=THREE.MathUtils.damp(player.rotation.z,ridingMotorcycle?-turn*THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/15,0,1)*.16:-movementLean,8,dt);
-      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,ridingMotorcycle?-.13:0,7,dt);
+      player.rotation.x=THREE.MathUtils.damp(player.rotation.x,inCanalWater?-.22:ridingMotorcycle?-.13:0,7,dt);
     }
     const isWalking=gaitAmount>0.03;
     const isCrouchWalking=isCrouching&&isWalking;
     const isCoverWalking=isCovering&&isWalking;
     walkPhase+=dt*(speed>5.5?10.2:isCrouching?4.8:isCovering?4.2:7.2)*THREE.MathUtils.clamp(speed/3.2,0,1.45);
     updateWanted(dt);
-    fireCooldown=Math.max(0,fireCooldown-dt);reloadCooldown=Math.max(0,reloadCooldown-dt);updateArtyWeaponFx(dt);
+    fireCooldown=Math.max(0,fireCooldown-dt);reloadCooldown=Math.max(0,reloadCooldown-dt);
     if(keys.ActionReload&&reloadCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'){
-      keys.ActionReload=false;setPlayerAction('reload',true,.08);spawnWeaponReloadFx(activeWeaponId);{const stats=artyWeaponStats(activeWeaponId);reloadCooldown=Math.max(.45,(playerActions.reload?.getClip().duration||1.25)*stats.reloadMultiplier);awardWeaponPractice(activeWeaponId,'reload');publishWeaponProgress(activeWeaponId,'reload');}
+      keys.ActionReload=false;
+      const reloadPose=isLongGunWeapon(activeWeaponId)&&playerActions.reloadRifle?'reloadRifle':isSidearmWeapon(activeWeaponId)&&playerActions.reloadPistol?'reloadPistol':'reload';
+      setPlayerAction(reloadPose,true,.08);reloadCooldown=Math.max(.9,playerActions[reloadPose]?.getClip().duration||1.25);
     }
     if(keys.ActionDrop&&!activeVehicle&&activeWeaponId!=='unarmed'){
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
@@ -4785,17 +5282,28 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
       keys.ActionFire=false;
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
-      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
+      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':isLongGunWeapon(activeWeaponId)&&playerActions.shootRifle?'shootRifle':isSidearmWeapon(activeWeaponId)&&playerActions.shootPistol?'shootPistol':'shoot';setPlayerAction(shootPose,true,.045);fireCooldown=.24;window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
     }
-    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
-    if(keys.ActionAim&&artyWeaponStats(activeWeaponId).scope){camera.fov=THREE.MathUtils.damp(camera.fov,42,9,dt);camera.updateProjectionMatrix();}else if(Math.abs(camera.fov-62)>.1){camera.fov=THREE.MathUtils.damp(camera.fov,62,7,dt);camera.updateProjectionMatrix();}
+    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&!/^shoot|^reload/i.test(activePlayerActionName)){
+      const aimPose=isLongGunWeapon(activeWeaponId)&&playerActions.aimRifle?'aimRifle':isSidearmWeapon(activeWeaponId)&&playerActions.aimPistol?'aimPistol':'aim';
+      if(playerActions[aimPose])setPlayerAction(aimPose,false,.12);
+    }
     punchCooldown=Math.max(0,punchCooldown-dt);
     kickCooldown=Math.max(0,kickCooldown-dt);
-    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){keys.ActionKick=false;const kickChoices=activeKickStyle==='taekwondo'?['taekwondoKick','kickRoundhouse','kickSide','kickFront']:['kickFront','kick','kickSide','kickRoundhouse'];const kickPose=kickChoices.find((key,index)=>playerActions[key]&&((Math.floor(performance.now()/1000)+index)%2===0))||kickChoices.find(key=>playerActions[key])||'punch';setPlayerAction(kickPose,true,.07);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',style:kickPose,amount:1}}));kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);}
+    if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+      keys.ActionKick=false;
+      const kickVariants=activeKickStyle==='taekwondo'?['taekwondoKick','kickRoundhouse','kickFront','kick']:['kickFront','kickRoundhouse','kick','taekwondoKick'];
+      const availableKicks=kickVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
+      const kickPose=availableKicks.length?availableKicks[kickVariantCursor++%availableKicks.length]:'punch';
+      setPlayerAction(kickPose,true,.07);
+      window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',amount:1}}));
+      kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);
+    }
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      const punchChoices=activeMeleeStyle==='boxing'?['punchLeft','punchRight','uppercut','elbow','punchBoxing','meleeCombo']:['punch','punchLeft','punchRight','elbow','meleeCombo'];
-      const punchPose=activeWeaponId==='bat'&&playerActions.batSwing?'batSwing':activeWeaponId==='katana'||activeWeaponId==='knife'? 'meleeWeaponSwing':punchChoices.find((key,index)=>playerActions[key]&&((Math.floor(performance.now()/700)+index)%3===0))||punchChoices.find(key=>playerActions[key])||'punch';
+      const punchVariants=isBladeWeapon(activeWeaponId)?['knifeAttack','swordAttack','punch']:activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
+      const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
+      const punchPose=availablePunches.length?availablePunches[meleeVariantCursor++%availablePunches.length]:'punch';
       setPlayerAction(punchPose,true,0.07);
       window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'melee',amount:1}}));
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
@@ -4805,30 +5313,124 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if((punchCooldown>0&&/^(punch|punchBoxing|punchLeft|punchRight|uppercut|elbow|meleeCombo|meleeWeaponSwing|batSwing)$/.test(activePlayerActionName))||(kickCooldown>0&&/^(kick|kickFront|kickRoundhouse|kickSide|taekwondoKick)$/.test(activePlayerActionName))){}
-        else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
-        else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
-        else if(isCovering&&keys.ActionAim&&playerActions.coverAim)setPlayerAction('coverAim',false,.1);
-        else if(isCovering)setPlayerAction(isCoverWalking?(playerActions.coverWalk?'coverWalk':'walk'):'cover');
-        else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
+        else if(punchCooldown>0&&/^(?:punch|melee)/i.test(activePlayerActionName)){}
+        else if(reloadCooldown>0&&/^reload/i.test(activePlayerActionName)){}
+        else if(fireCooldown>0&&/^shoot/i.test(activePlayerActionName)){}
+        else if(keys.ActionAim&&(playerActions.aimRifle||playerActions.aimPistol||playerActions.aim)){
+          const aimPose=isLongGunWeapon(activeWeaponId)&&playerActions.aimRifle?'aimRifle':isSidearmWeapon(activeWeaponId)&&playerActions.aimPistol?'aimPistol':'aim';
+          setPlayerAction(aimPose);
+        }
+        else if(isCovering)setPlayerAction(isCoverWalking?'walk':'cover');
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
-        else if(isWalking){
-        const locomotion=playerCarryActive&&playerActions.walkCarry?'walkCarry':forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':speed>4.2&&playerActions.jog?'jog':speed>3.2&&playerActions.walkBrisk?'walkBrisk':'walk';
-        setPlayerAction(locomotion,false,.14);
-      }
+        else if(isWalking&&activeWeaponId!=='unarmed'&&playerActions.walkArmed)setPlayerAction('walkArmed');
+        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>8.1&&playerActions.sprint?'sprint':speed>5.5?'run':'walk');
+        else if(isLongGunWeapon(activeWeaponId)&&playerActions.weaponReadyRifle)setPlayerAction('weaponReadyRifle');
+        else if(isSidearmWeapon(activeWeaponId)&&playerActions.weaponReadyPistol)setPlayerAction('weaponReadyPistol');
+        else if(isBladeWeapon(activeWeaponId)&&playerActions.weaponReadyMelee)setPlayerAction('weaponReadyMelee');
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
-      updateRiggedWeaponPose(dt);
-      if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
-      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
+      if((activePlayerActionName==='walk'||activePlayerActionName==='walkArmed')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
+      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(activePlayerActionName==='sprint'?8.8:7.1),0.82,1.4);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
-      if(activePlayerActionName==='coverWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.0,0.62,1.0);
+    }
+    // Keep the bottoms of the actual shoe meshes on the current road/sidewalk plane.
+    // This is a small damped root correction, not a fake foot animation: each foot
+    // still follows its retargeted skeleton pose, but the soles cannot sink deeply
+    // through the ground when a clip has a different bind-pose ankle angle.
+    if(activePlayerAvatar&&!activePlayerAvatar.userData.staticSourceAvatar&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
+      const soles=activePlayerAvatar.userData.artySoleMeshes||[];
+      const currentSoleOffset=Number(activePlayerAvatar.userData.artySoleOffset)||0;
+      let nextSoleOffset=0;
+      if(isGrounded&&soles.length){
+        activePlayerAvatar.updateMatrixWorld(true);
+        let lowestSole=Infinity;
+        for(const mesh of soles){
+          if(!mesh.visible)continue;
+          const bounds=new THREE.Box3().setFromObject(mesh);
+          if(!bounds.isEmpty())lowestSole=Math.min(lowestSole,bounds.min.y);
+        }
+        if(Number.isFinite(lowestSole)){
+          const desiredSoleY=player.position.y+0.012;
+          // lowestSole already includes currentSoleOffset, so add the measured
+          // correction to the current local offset to obtain the new absolute target.
+          nextSoleOffset=THREE.MathUtils.clamp(currentSoleOffset+desiredSoleY-lowestSole,-0.045,0.085);
+        }
+      }
+      const soleOffset=THREE.MathUtils.damp(currentSoleOffset,nextSoleOffset,isGrounded?11:8,dt);
+      activePlayerAvatar.position.y=soleOffset;
+      activePlayerAvatar.userData.artySoleOffset=soleOffset;
+    }
+    // The exact supplied Arty Bentley GLB is a static mesh (no weighted skin).
+    // Until its matching skinned source is approved, add restrained, state-driven
+    // full-body acting without replacing the model or introducing a donor character.
+    // These layered poses cover idle variation, walk/run anticipation, crouch,
+    // aiming, jumping and landing; sole alignment runs immediately afterwards.
+    if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
+      const gait=THREE.MathUtils.smoothstep(speed,.18,4.8);
+      const running=THREE.MathUtils.smoothstep(speed,5.2,8.6);
+      const crouchBlend=isCrouching?1:0;
+      const aiming=keys.ActionAim&&activeWeaponId!=='unarmed'?1:0;
+      const airborne=isGrounded?0:1;
+      const landing=landingCooldown>0?THREE.MathUtils.clamp(landingCooldown/.42,0,1):0;
+      const breath=1+Math.sin(worldElapsed*2.05)*.0022;
+      const idleWeight=1-gait;
+      const idleSway=(Math.sin(worldElapsed*.83)*.007+Math.sin(worldElapsed*1.37+.8)*.0035)*idleWeight;
+      const idleLook=Math.sin(worldElapsed*.42)*.012*idleWeight;
+      const stepBob=Math.abs(Math.sin(walkPhase*2))*(.008+running*.009)*gait;
+      const turnLean=-movementLean*(.72+running*.22);
+      const targetRoll=turnLean+idleSway+Math.sin(walkPhase)*.008*gait;
+      const targetPitch=-.018*gait-.035*running-.052*aiming-.075*airborne+.018*landing;
+      const baseY=activePlayerAvatar.userData.artyBaseScaleY||activePlayerAvatar.scale.y;
+      const crouchScale=1-.075*crouchBlend;
+      const landingScale=1-.018*landing;
+      const bobScale=1+stepBob*.45;
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,targetRoll,8.5,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,targetPitch,7.5,dt);
+      activePlayerAvatar.rotation.y=THREE.MathUtils.damp(activePlayerAvatar.rotation.y,idleLook+Math.sin(walkPhase*.5)*.009*gait,5.5,dt);
+      activePlayerAvatar.scale.y=THREE.MathUtils.damp(activePlayerAvatar.scale.y,baseY*breath*crouchScale*landingScale*bobScale,9,dt);
+      activePlayerAvatar.scale.x=THREE.MathUtils.damp(activePlayerAvatar.scale.x,(activePlayerAvatar.userData.artyBaseScaleX||activePlayerAvatar.scale.x)*(1+crouchBlend*.018),8,dt);
+      activePlayerAvatar.scale.z=THREE.MathUtils.damp(activePlayerAvatar.scale.z,(activePlayerAvatar.userData.artyBaseScaleZ||activePlayerAvatar.scale.z)*(1+crouchBlend*.018),8,dt);
+      activePlayerAvatar.userData.artyMotionState=airborne?'airborne':crouchBlend?'crouch':aiming?'aim':running?'sprint':gait?'locomotion':'idle';
+    }
+    // Ground the exact hero from its measured world-space bounds after all pose
+    // transforms. Use the live player root height (including jump arc), not a
+    // hard-coded world zero, so raised sidewalks and ramps remain supported.
+    // The correction is absolute and tightly bounded around the fitted origin;
+    // it cannot accumulate into a floating/sinking offset over successive frames.
+    if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
+      activePlayerAvatar.updateMatrixWorld(true);
+      // Exclude the transparent contact-shadow plane: it is a ground decal,
+      // not part of the character's feet, and must never drive root alignment.
+      const avatarWorldBounds=new THREE.Box3();
+      activePlayerAvatar.traverse(node=>{
+        if(node.isMesh&&node.visible&&!node.userData?.contactShadow&&node.geometry?.attributes?.position){
+          node.geometry.computeBoundingBox?.();
+          if(node.geometry.boundingBox)avatarWorldBounds.union(node.geometry.boundingBox.clone().applyMatrix4(node.matrixWorld));
+        }
+      });
+      if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
+        const targetSoleHeight=player.position.y+0.006;
+        // Measure only the actual rendered character mesh, then apply the world-
+        // space error to the fitted root. This avoids the shadow card masking the
+        // shoe line and keeps the exact original GLB grounded on terrain heights.
+        const soleError=targetSoleHeight-avatarWorldBounds.min.y;
+        if(Number.isFinite(soleError)){
+          if(!activePlayerAvatar.userData.artyGroundInitialized){
+            // Initial spawn may need a larger correction than normal frame drift.
+            activePlayerAvatar.position.y+=THREE.MathUtils.clamp(soleError,-2.0,2.0);
+            activePlayerAvatar.userData.artyGroundInitialized=true;
+          }else if(Math.abs(soleError)>.0005){
+            const correction=THREE.MathUtils.clamp(soleError,-.24,.24);
+            activePlayerAvatar.position.y+=THREE.MathUtils.damp(0,correction,isGrounded?24:14,dt);
+          }
+          activePlayerAvatar.userData.artyGroundCorrection=activePlayerAvatar.position.y;
+          activePlayerAvatar.updateMatrixWorld(true);
+        }
+      }
     }
     // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
     // until a custom weighted version of this exact hero is exported with a skeleton.
@@ -4887,25 +5489,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
-    // Advance short-lived blood droplets with gravity and ground fade.
-    for(let i=playerBloodDrops.length-1;i>=0;i--){
-      const item=playerBloodDrops[i];item.life-=dt;item.velocity.y-=7.8*dt;item.mesh.position.addScaledVector(item.velocity,dt);
-      if(item.mesh.position.y<.035){item.mesh.position.y=.035;item.velocity.set(0,0,0);}
-      item.mesh.material=playerWoundMaterials.blood;
-      item.mesh.scale.setScalar(THREE.MathUtils.clamp(item.life/.35,0,1));
-      if(item.life<=0){scene.remove(item.mesh);item.mesh.geometry?.dispose?.();playerBloodDrops.splice(i,1);}
+    if(!activeVehicle&&player.children.length&&isGrounded&&!inCanalWater){
+      player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
-    cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:5.05),activeVehicle?3.25:2.55+pitch*1.55,-Math.cos(yaw)*(activeVehicle?7.4:5.05));
+    const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
+    // Tighter GTA-style third-person framing: bring the on-foot camera modestly
+    // closer while preserving enough headroom to read nearby traffic and threats.
+    const followDistance=activeVehicle?8.6:(landscapeFollow?3.38:3.55);
+    const followHeight=activeVehicle?(landscapeFollow?2.05:2.16):(landscapeFollow?1.25:1.31);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,followHeight+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
-      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen&&motion.vehicle===activeVehicle){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
+      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.36,0));
-    lookAt.x+=Math.sin(yaw)*2.05;lookAt.z+=Math.cos(yaw)*2.05;
+    lookAt.copy(player.position).add(new THREE.Vector3(0,activeVehicle?1.28:.62,0));
+    const cameraLookAhead=activeVehicle?(window.matchMedia('(orientation: landscape)').matches?1.75:1.1):(landscapeFollow?.68:.54);
+    lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
     worldBuilder.update();
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
@@ -4926,15 +5528,26 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           item.bone.rotation.x=item.base.x+(arm?-swing:swing);
         }
       }
-      const target=npc.points[npc.point];
+      const threat=window.__artyNpcThreat,now=performance.now();
+      if(threat&&Number(threat.until)>now){
+        const tx=Number(threat.x)||0,tz=Number(threat.z)||0,awayX=npc.model.position.x-tx,awayZ=npc.model.position.z-tz,threatDistance=Math.hypot(awayX,awayZ);
+        if(threatDistance<38&&(!npc.panicUntil||npc.panicUntil<now)){
+          const length=Math.max(.001,threatDistance),directionX=awayX/length,directionZ=awayZ/length;
+          npc.fleePoint=new THREE.Vector3(THREE.MathUtils.clamp(npc.model.position.x+directionX*42,-1080,1080),0,THREE.MathUtils.clamp(npc.model.position.z+directionZ*42,-1080,1480));
+          npc.panicUntil=Math.min(Number(threat.until),now+6500);npc.wait=0;
+        }
+      }
+      const panicking=Number(npc.panicUntil)>now&&npc.fleePoint;
+      if(npc.panicUntil&&!panicking){npc.panicUntil=0;npc.fleePoint=null;npc.wait=.25;}
+      const target=panicking?npc.fleePoint:npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
+      if(distance<(panicking?1.8:.45)){if(panicking){npc.panicUntil=0;npc.fleePoint=null;npc.wait=.35;}else{npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;}if(npc.mixer)npc.mixer.timeScale=0;}
       else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer)npc.mixer.timeScale=0;}
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
         const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
-        const targetSpeed=npc.speed*approachFactor;
+        const targetSpeed=(panicking?Math.max(2.45,npc.speed*2.8):npc.speed)*approachFactor;
         npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,targetSpeed,3.2,dt);
         const step=Math.min(distance,npc.currentSpeed*dt);
         npc.model.position.x+=dx/distance*step;
@@ -4978,7 +5591,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activeVehicle||ragdollActive){
         // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
         // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
-        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.8,z:player.position.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.83+getDriveSurfaceHeight(player.position.x,player.position.z),z:player.position.z});
         rapierWorld.step();
         rapierLastPosition={x:player.position.x,z:player.position.z};
       }else{
@@ -4986,7 +5599,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
         rapierController.computeColliderMovement(rapierPlayerCollider,desired);
         const movement=rapierController.computedMovement();
-        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
+        const nextX=previous.x+movement.x,nextZ=previous.z+movement.z;
+        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:0.83+getDriveSurfaceHeight(nextX,nextZ),z:nextZ});
         rapierWorld.step();
         const physicsPosition=rapierPlayerBody.translation();
         player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
@@ -5004,9 +5618,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
 
   return ()=>{
     worldDisposed=true;
+    gameplayUnlocked=false;
+    worldBootOverlay.remove();
     if(rapierWorld){try{rapierWorld.free();}catch{}}
     if(hdriEnvironmentTarget)hdriEnvironmentTarget.dispose();
-    pmremGenerator.dispose();
+    if(pmremGenerator)pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
@@ -5017,14 +5633,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
     window.removeEventListener('game-toggle-vehicle',onToggleVehicle);
+    window.removeEventListener('game-vehicle-repair-apply',onRepairVehicle);
+    window.dispatchEvent(new CustomEvent('game-nearby-vehicle',{detail:{nearby:false}}));
     window.removeEventListener('game-admin-spawn-vehicle',onAdminSpawnVehicle);
-    window.removeEventListener('game-admin-spawn-weapon',onAdminSpawnWeapon);
     window.removeEventListener('game-analog-move',onAnalogMove);
     window.removeEventListener('game-fresh-input',onFreshInput);
     window.removeEventListener('game-auto-walk',onAutoWalk);
     window.removeEventListener('game-stop-walk',onStopWalk);
     window.removeEventListener('game-fresh-run',onFreshRun);
-    window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);
+    window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);window.removeEventListener('game-weapon-jammed',onWeaponJammed);
     window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
     window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);
@@ -5035,7 +5652,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
-    waterTexture.dispose();
+    waterTexture.dispose();waterNormalTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
