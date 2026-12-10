@@ -3202,6 +3202,45 @@ function Game() {
       {x:-720,z:720,rotation:.15},{x:720,z:720,rotation:-.2},
       {x:-720,z:-720,rotation:.35},{x:720,z:-720,rotation:-.3}
     ]});
+    // Photoreal CC0 street and utility props from Poly Haven; downloaded at build time.
+    // Small props use the same texture budget, frustum culling and distance LOD policy as vehicles.
+    const loadPolyHavenProp=(slug,{height=1.2,placements=[]}={})=>{
+      const url=modelAsset('assets/models/polyhaven/'+slug+'/model.gltf');
+      loadTrackedModel(url,gltf=>{
+        const template=prepareModel(gltf.scene,{height});
+        let instances=0;
+        placements.forEach(({x,z,rotation=0,scale=1})=>{
+          if(!isBuildingSiteClear(x,z,1.6,1.6,2))return;
+          const instance=cloneSkinnedModel(template);
+          instance.position.set(x,0,z);instance.rotation.y=rotation;instance.scale.multiplyScalar(scale);
+          instance.userData.assetSource='Poly Haven CC0';
+          instance.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=!mobileQuality;}});
+          scene.add(instance);instances++;
+        });
+        window.__artyPolyHavenPropsStatus ||= {};
+        window.__artyPolyHavenPropsStatus[slug]={loaded:true,instances,license:'CC0-1.0'};
+      },error=>{
+        window.__artyPolyHavenPropsStatus ||= {};
+        window.__artyPolyHavenPropsStatus[slug]={loaded:false,error:String(error?.message||error)};
+      });
+    };
+    // Weathered street bins and planters dress sidewalks without narrowing vehicle lanes.
+    loadPolyHavenProp('metal_trash_can',{height:1.05,placements:[
+      {x:-628,z:660},{x:-628,z:670},{x:628,z:660}
+    ]});
+    loadPolyHavenProp('potted_plant_01',{height:1.35,placements:[
+      {x:-674,z:660,scale:.82},{x:-674,z:670,scale:.82},{x:646,z:540,scale:.8}
+    ]});
+    // Industrial details for service yards and the outer workshop area.
+    loadPolyHavenProp('Barrel_01',{height:.9,placements:[
+      {x:720,z:700},{x:724,z:700,rotation:.4},{x:728,z:700,rotation:.8}
+    ]});
+    loadPolyHavenProp('portable_generator',{height:.72,placements:[
+      {x:738,z:700},{x:744,z:700,rotation:Math.PI*.5}
+    ]});
+    loadPolyHavenProp('metal_tool_chest',{height:.82,placements:[
+      {x:750,z:700,rotation:Math.PI*.5}
+    ]});
     // Optional assets are only requested when their exact local path is included in the build.
     // Pedestrian crowd remains procedural to avoid replacing every actor with a single huge skinned GLB.
     /*
