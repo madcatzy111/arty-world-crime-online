@@ -2091,7 +2091,7 @@ function Game() {
       imported.updateMatrixWorld(true);
       bounds=new THREE.Box3().setFromObject(imported);
       const center=bounds.getCenter(new THREE.Vector3());
-      imported.position.set(-center.x,.025-bounds.min.y,-center.z);
+      imported.position.set(-center.x,-bounds.min.y,-center.z);
       imported.traverse(node=>{
         if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
       });
