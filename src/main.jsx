@@ -1446,7 +1446,18 @@ function Game() {
     // Lightweight ambient traffic and local residents for a living Thai neighborhood.
     const traffic=[];
     const vehicleEscapers=[];
-    const setVehicleDoorState=(car,open)=>{if(!car?.userData?.doors)return;car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;};
+    const setVehicleDoorState=(car,open)=>{
+      if(!car)return;
+      if(car.userData?.doors?.length){car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;}
+      const importedDoors=car.userData?.importedDoorActions||[car.userData?.importedDoorAction].filter(Boolean);
+      importedDoors.forEach(importedDoor=>{
+        const clip=importedDoor.getClip();
+        importedDoor.stop();importedDoor.reset();importedDoor.setLoop(THREE.LoopOnce,1);importedDoor.clampWhenFinished=true;
+        if(!open)importedDoor.time=clip.duration;
+        importedDoor.timeScale=open?1:-1;
+        importedDoor.play();
+      });
+    };
     const settleVehicleOnRoad=(root,contactY=.025)=>{
       root.updateMatrixWorld(true);
       const bounds=new THREE.Box3().setFromObject(root);
@@ -1485,6 +1496,7 @@ function Game() {
         }
       }
       const plate=new THREE.Mesh(new THREE.BoxGeometry(.68,.2,.035),mat(0xe9e8dc));plate.position.set(0,.58,2.36);car.add(plate);
+      car.scale.setScalar(1.08); // Match sedan proportions to the playable hero without stretching individual axes.
       car.position.set(x,.06,z);car.rotation.y=rotation;car.userData.wheels=rollingWheels;settleVehicleOnRoad(car,.025);enhanceVehicleMaterials(car,{mobile:mobileQuality});addVehicleContactShadow(car,{length:4.6,width:2.2,opacity:mobileQuality?.3:.5});scene.add(car);return car;
     };
     // Thai-style police patrol sedan with roof lightbar, reflective side stripe and door insignia.
@@ -1790,6 +1802,7 @@ function Game() {
     const tail=bikeAdd(new THREE.BoxGeometry(.24,.12,.1),new THREE.MeshStandardMaterial({color:0xe43b31,emissive:0x79100b,emissiveIntensity:.55}),0,1.12,-1.03);
     bikeAdd(new THREE.BoxGeometry(.42,.22,.035),bikeChrome,0,.55,-1.08);
     bikeAdd(new THREE.BoxGeometry(.36,.15,.025),mat(0xf0eee5),0,.56,-1.105);
+    motorcycle.scale.setScalar(1.06); // Bring motorcycle seat/handlebar height closer to the hero's proportions.
     motorcycle.position.set(2,.08,8);scene.add(motorcycle);
     // Align each drivable vehicle from its actual wheel/body bounds, rather than
     // assuming a fixed root height. This prevents different model sizes from
@@ -2061,7 +2074,91 @@ function Game() {
       return model;
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
-    const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
+    const loadOptionalModel=(path,onLoaded,onError)=>loadTrackedModel(path,onLoaded,onError);
+    // Shared CC0 Spectral GT RS vehicle asset: detailed body, glass, wheels and full cockpit.
+    // Source repository is pinned to a reviewed commit; its GLB includes door and steering clips.
+    const spectralVehicleAsset=modelAsset('assets/models/spectral/spectral-gt-rs.glb');
+    const attachSpectralVehicle=(car,sourceScene,clips)=>{
+      if(!car||car.userData.spectralVehicleAttached)return;
+      const imported=sourceScene.clone(true);
+      imported.name='Spectral GT RS • CC0 imported vehicle';
+      imported.rotation.y=-Math.PI/2; // source front is +X; game vehicle forward is +Z
+      imported.updateMatrixWorld(true);
+      let bounds=new THREE.Box3().setFromObject(imported);
+      const size=bounds.getSize(new THREE.Vector3());
+      const fitScale=4.5/Math.max(size.x,size.z,.001);
+      imported.scale.setScalar(fitScale);
+      imported.updateMatrixWorld(true);
+      bounds=new THREE.Box3().setFromObject(imported);
+      const center=bounds.getCenter(new THREE.Vector3());
+      imported.position.set(-center.x,-bounds.min.y,-center.z);
+      imported.traverse(node=>{
+        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
+      });
+      // Keep gameplay root, steering, traffic routing and hijack state; replace only its visual shell.
+      car.children.forEach(child=>{child.visible=false;});
+      car.add(imported);
+      const mixer=new THREE.AnimationMixer(imported);
+      const actions={};
+      clips.forEach(clip=>{
+        const action=mixer.clipAction(clip);
+        actions[clip.name]=action;
+      });
+      // Bind the imported wheel nodes to the existing speed-based driving update.
+      const spectralWheelNodes=[];
+      imported.traverse(node=>{
+        const name=String(node.name||'');
+        if(/wheel/i.test(name)&&!/(steer|spare|display)/i.test(name)&&!spectralWheelNodes.includes(node))spectralWheelNodes.push(node);
+      });
+      if(spectralWheelNodes.length)car.userData.wheels=spectralWheelNodes;
+      const doorClips=clips.filter(clip=>/^Doors_PingPong(?:\\.001)?$/i.test(clip.name));
+      const doorActions=doorClips.map(clip=>mixer.clipAction(clip));
+      if(doorActions.length){
+        car.userData.importedDoorActions=doorActions;
+        car.userData.importedDoorAction=doorActions[0];
+      }
+      car.userData.spectralVehicleRoot=imported;
+      car.userData.spectralVehicleActions=actions;
+      car.userData.spectralVehicleAttached=true;
+      modelMixers.push(mixer);
+      return imported;
+    };
+    loadOptionalModel(spectralVehicleAsset,gltf=>{
+      const candidates=[driveCar,...traffic.filter(entry=>entry.kind==='sedan').map(entry=>entry.mesh)];
+      candidates.forEach(car=>attachSpectralVehicle(car,gltf.scene,gltf.animations||[]));
+      window.__artyVehicleAssetStatus={name:'Spectral GT RS',license:'CC0 1.0',source:'JaronKBragg7337/spectral-gt-rs',loaded:true,instances:candidates.length,clips:(gltf.animations||[]).map(clip=>clip.name)};
+      console.info('[ArtyWorld] CC0 Spectral GT RS vehicle model attached',window.__artyVehicleAssetStatus);
+    },error=>{
+      window.__artyVehicleAssetStatus={name:'Spectral GT RS',loaded:false,error:String(error?.message||error)};
+    });
+    const attachStaticVehicleAsset=(car,sourceScene,name,targetLength=4.5)=>{
+      if(!car||car.userData.staticVehicleAssetAttached)return;
+      const imported=sourceScene.clone(true);
+      imported.name=name+' • CC0 imported vehicle';
+      imported.updateMatrixWorld(true);
+      let bounds=new THREE.Box3().setFromObject(imported);
+      const size=bounds.getSize(new THREE.Vector3());
+      imported.scale.setScalar(targetLength/Math.max(size.x,size.z,.001));
+      imported.updateMatrixWorld(true);
+      bounds=new THREE.Box3().setFromObject(imported);
+      const center=bounds.getCenter(new THREE.Vector3());
+      imported.position.set(-center.x,-bounds.min.y,-center.z);
+      imported.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
+      car.children.forEach(child=>{child.visible=false;});
+      car.add(imported);
+      car.userData.staticVehicleAssetAttached=true;
+      car.userData.importedVehicleRoot=imported;
+    };
+    loadOptionalModel(modelAsset('assets/models/mint/pickup.glb'),gltf=>{
+      const entries=traffic.filter(entry=>entry.kind==='pickup');
+      entries.forEach(entry=>attachStaticVehicleAsset(entry.mesh,gltf.scene,'Mint CC0 pickup'));
+      window.__artyPickupAssetStatus={loaded:true,instances:entries.length,source:'Mint CC0'};
+    });
+    loadOptionalModel(modelAsset('assets/models/mint/police-car.glb'),gltf=>{
+      const entries=traffic.filter(entry=>entry.kind==='police');
+      entries.forEach(entry=>attachStaticVehicleAsset(entry.mesh,gltf.scene,'Mint CC0 police car'));
+      window.__artyPoliceCarAssetStatus={loaded:true,instances:entries.length,source:'Mint CC0'};
+    });
     // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
     player.children.forEach(child=>{child.visible=false;});
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
@@ -2391,7 +2488,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(1.2);
+      model.scale.multiplyScalar(1.12); // Slightly smaller hero while preserving the authored skeleton and clips.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
@@ -3119,14 +3216,31 @@ function Game() {
         buildingBlockers.push([x,z,13,13]);
       });
     });
-    loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
-      const model=prepareModel(gltf.scene,{length:2.25,width:.92});
-      motorcycle.clear();model.position.y=0;enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
-      alignVehicleToRoad(motorcycle,.025);
-      if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(model);
-        mixer.clipAction(gltf.animations[0]).play();modelMixers.push(mixer);
+    // Detailed game-ready sport motorcycle from Vinish.dev. The model has
+    // separate Fork, Wheel_Front and Wheel_Rear nodes for real steering/rolling.
+    const vinishMotorcycleAsset='https://models.vinish.dev/motorcycles/sport-motorcycle.glb';
+    loadOptionalModel(vinishMotorcycleAsset,gltf=>{
+      const model=prepareModel(gltf.scene,{length:2.12});
+      motorcycle.clear();
+      model.position.y=0;
+      enhanceVehicleMaterials(model,{mobile:mobileQuality});
+      addVehicleContactShadow(motorcycle,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});
+      motorcycle.add(model);
+      const frontWheel=model.getObjectByName('Wheel_Front');
+      const rearWheel=model.getObjectByName('Wheel_Rear');
+      const fork=model.getObjectByName('Fork');
+      const importedWheels=[frontWheel,rearWheel].filter(Boolean);
+      if(importedWheels.length===2){
+        wheelMeshes.splice(0,wheelMeshes.length,...importedWheels);
+        motorcycle.userData.importedBikeWheels=importedWheels;
       }
+      if(fork){motorcycle.userData.importedFork=fork;motorcycle.userData.importedForkBaseY=fork.rotation.y;}
+      alignVehicleToRoad(motorcycle,.025);
+      window.__artyMotorcycleAssetStatus={name:'Vinish Sport Motorcycle',license:'CC BY 4.0',source:'https://vinish.dev/free-3d-models/motorcycles',loaded:true,wheels:importedWheels.length,fork:!!fork};
+      console.info('[ArtyWorld] Detailed sport motorcycle GLB attached',window.__artyMotorcycleAssetStatus);
+    },error=>{
+      window.__artyMotorcycleAssetStatus={name:'Vinish Sport Motorcycle',loaded:false,error:String(error?.message||error),fallback:'procedural motorcycle'};
+      console.warn('[ArtyWorld] External motorcycle GLB unavailable; keeping procedural fallback.',error);
     });
 
     // CC0 GLB city dressing: supermarket, apartment and tropical palms.
@@ -3617,7 +3731,7 @@ function Game() {
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
-          bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
+          const bikeFork=motorcycle.userData.importedFork;if(bikeFork)bikeFork.rotation.y=THREE.MathUtils.damp(bikeFork.rotation.y,(motorcycle.userData.importedForkBaseY||0)+bikeSteer*.42,10,dt);else bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);(motorcycle.userData.importedBikeWheels||wheelMeshes).forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
           torso.position.y=1.23;torso.rotation.x=-.2-THREE.MathUtils.clamp(Math.abs(bikeVelocity)*.004,0,.11);torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-bikeSteer*.13,7,dt);head.position.y=2.04;head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-bikeSteer*.055,6,dt);legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
