@@ -5029,15 +5029,26 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           item.bone.rotation.x=item.base.x+(arm?-swing:swing);
         }
       }
-      const target=npc.points[npc.point];
+      const threat=window.__artyNpcThreat,now=performance.now();
+      if(threat&&Number(threat.until)>now){
+        const tx=Number(threat.x)||0,tz=Number(threat.z)||0,awayX=npc.model.position.x-tx,awayZ=npc.model.position.z-tz,threatDistance=Math.hypot(awayX,awayZ);
+        if(threatDistance<38&&(!npc.panicUntil||npc.panicUntil<now)){
+          const length=Math.max(.001,threatDistance),directionX=awayX/length,directionZ=awayZ/length;
+          npc.fleePoint=new THREE.Vector3(THREE.MathUtils.clamp(npc.model.position.x+directionX*42,-1080,1080),0,THREE.MathUtils.clamp(npc.model.position.z+directionZ*42,-1080,1480));
+          npc.panicUntil=Math.min(Number(threat.until),now+6500);npc.wait=0;
+        }
+      }
+      const panicking=Number(npc.panicUntil)>now&&npc.fleePoint;
+      if(npc.panicUntil&&!panicking){npc.panicUntil=0;npc.fleePoint=null;npc.wait=.25;}
+      const target=panicking?npc.fleePoint:npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
+      if(distance<(panicking?1.8:.45)){if(panicking){npc.panicUntil=0;npc.fleePoint=null;npc.wait=.35;}else{npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;}if(npc.mixer)npc.mixer.timeScale=0;}
       else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer)npc.mixer.timeScale=0;}
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
         const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
-        const targetSpeed=npc.speed*approachFactor;
+        const targetSpeed=(panicking?Math.max(2.45,npc.speed*2.8):npc.speed)*approachFactor;
         npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,targetSpeed,3.2,dt);
         const step=Math.min(distance,npc.currentSpeed*dt);
         npc.model.position.x+=dx/distance*step;
