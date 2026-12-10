@@ -32,3 +32,29 @@ export function getChairThrowPose(elapsed) {
     foreX: 1.05 * wind - 0.62 * release - 0.25 * follow
   };
 }
+
+/** Route gameplay requests to verified, compatible animation families. */
+export function getHeroActionForInput(action, weapon = 'unarmed', driving = false) {
+  const input = String(action || '').toLowerCase();
+  const id = String(weapon || 'unarmed').toLowerCase();
+  if (driving && input === 'fire') return 'drivebyFire';
+  if (driving && input === 'aim') return 'drivebyAim';
+  if (input === 'throw') return 'throw';
+  if (input === 'cover') return 'cover';
+  if (input === 'uncover') return 'idleRelaxed';
+  if (input === 'clearjam') return 'jamClear';
+  if (input === 'melee') {
+    if (id === 'knife' || id === 'katana') return 'knifeSlash';
+    if (id === 'bat' || id === 'plank' || id === 'folding_chair') return 'clubSwing';
+    return 'punchLeft';
+  }
+  return input;
+}
+
+/** Short, bounded malfunction-clear gesture layered onto the authored arm rig. */
+export function getWeaponJamPose(elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.72) return { active: false, upperX: 0, upperZ: 0, foreX: 0, foreZ: 0 };
+  const tap = t < 0.16 ? t / 0.16 : t < 0.34 ? 1 : t < 0.52 ? 1 - (t - 0.34) / 0.18 : Math.max(0, 1 - (t - 0.52) / 0.20);
+  return { active: true, upperX: -0.16 * tap, upperZ: -0.22 * tap, foreX: 0.42 * tap, foreZ: 0.18 * tap };
+}
