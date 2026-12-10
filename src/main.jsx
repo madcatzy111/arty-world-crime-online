@@ -3261,7 +3261,7 @@ function Game() {
     const builderSnapshot=()=>[...placedBuilds.values()].map(g=>({id:g.userData.buildId,type:g.userData.type,x:g.position.x,y:g.position.y,z:g.position.z,rotation:g.rotation.y,scale:g.scale.x}));
     const commitBuilderHistory=()=>{if(restoringBuilderHistory)return;const snap=builderSnapshot(),encoded=JSON.stringify(snap);if(builderHistoryIndex>=0&&JSON.stringify(builderHistory[builderHistoryIndex])===encoded)return;builderHistory.splice(builderHistoryIndex+1);builderHistory.push(snap);if(builderHistory.length>60)builderHistory.shift();builderHistoryIndex=builderHistory.length-1;};
     const saveBuilds=()=>{const data=builderSnapshot();try{localStorage.setItem('arty-world-buildings',JSON.stringify(data));}catch{}commitBuilderHistory();};
-    const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].filter(g=>!['road','plaza','streetlight','fence','water','parking'].includes(g.userData.type)).map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
+    const updateBuilderBlockers=()=>{const custom=[...placedBuilds.values()].filter(g=>!['road','roadSmall','roadLocal','roadMain','roadHighway','plaza','streetlight','fence','water','parking'].includes(g.userData.type)).map(g=>[g.position.x,g.position.z,g.userData.width*g.scale.x,g.userData.depth*g.scale.z]);blockers.splice(0,blockers.length,...buildingBlockers,...custom);};
     const placeSavedBuild=data=>{
       const g=makePrefab(data.type,false);g.userData.buildId=data.id||nextBuildId++;nextBuildId=Math.max(nextBuildId,g.userData.buildId+1);
       g.position.set(data.x,data.y||0,data.z);g.rotation.y=data.rotation||0;g.scale.setScalar(data.scale||1);
