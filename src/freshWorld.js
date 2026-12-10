@@ -5330,32 +5330,54 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
-    // The supplied Arty GLB is static, so add restrained whole-body acting from
-    // the existing movement state (breathing, directional lean and run anticipation).
-    // Apply these transforms before sole alignment so they cannot lift the feet.
+    // The exact supplied Arty Bentley GLB is a static mesh (no weighted skin).
+    // Until its matching skinned source is approved, add restrained, state-driven
+    // full-body acting without replacing the model or introducing a donor character.
+    // These layered poses cover idle variation, walk/run anticipation, crouch,
+    // aiming, jumping and landing; sole alignment runs immediately afterwards.
     if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
-      const bodyMotion=THREE.MathUtils.smoothstep(speed,.18,4.8);
-      const breath=1+Math.sin(worldElapsed*2.15)*.0018;
-      const idleSway=Math.sin(worldElapsed*1.15)*.006*(1-bodyMotion);
-      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,-movementLean*.48+idleSway,7.5,dt);
-      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,bodyMotion?-.032:Math.sin(worldElapsed*1.7)*.004,6.5,dt);
-      if(activePlayerAvatar.userData.artyBaseScaleY)activePlayerAvatar.scale.y=activePlayerAvatar.userData.artyBaseScaleY*breath;
+      const gait=THREE.MathUtils.smoothstep(speed,.18,4.8);
+      const running=THREE.MathUtils.smoothstep(speed,5.2,8.6);
+      const crouchBlend=isCrouching?1:0;
+      const aiming=keys.ActionAim&&activeWeaponId!=='unarmed'?1:0;
+      const airborne=isGrounded?0:1;
+      const landing=landingCooldown>0?THREE.MathUtils.clamp(landingCooldown/.42,0,1):0;
+      const breath=1+Math.sin(worldElapsed*2.05)*.0022;
+      const idleWeight=1-gait;
+      const idleSway=(Math.sin(worldElapsed*.83)*.007+Math.sin(worldElapsed*1.37+.8)*.0035)*idleWeight;
+      const idleLook=Math.sin(worldElapsed*.42)*.012*idleWeight;
+      const stepBob=Math.abs(Math.sin(walkPhase*2))*(.008+running*.009)*gait;
+      const turnLean=-movementLean*(.72+running*.22);
+      const targetRoll=turnLean+idleSway+Math.sin(walkPhase)*.008*gait;
+      const targetPitch=-.018*gait-.035*running-.052*aiming-.075*airborne+.018*landing;
+      const baseY=activePlayerAvatar.userData.artyBaseScaleY||activePlayerAvatar.scale.y;
+      const crouchScale=1-.075*crouchBlend;
+      const landingScale=1-.018*landing;
+      const bobScale=1+stepBob*.45;
+      activePlayerAvatar.rotation.z=THREE.MathUtils.damp(activePlayerAvatar.rotation.z,targetRoll,8.5,dt);
+      activePlayerAvatar.rotation.x=THREE.MathUtils.damp(activePlayerAvatar.rotation.x,targetPitch,7.5,dt);
+      activePlayerAvatar.rotation.y=THREE.MathUtils.damp(activePlayerAvatar.rotation.y,idleLook+Math.sin(walkPhase*.5)*.009*gait,5.5,dt);
+      activePlayerAvatar.scale.y=THREE.MathUtils.damp(activePlayerAvatar.scale.y,baseY*breath*crouchScale*landingScale*bobScale,9,dt);
+      activePlayerAvatar.scale.x=THREE.MathUtils.damp(activePlayerAvatar.scale.x,(activePlayerAvatar.userData.artyBaseScaleX||activePlayerAvatar.scale.x)*(1+crouchBlend*.018),8,dt);
+      activePlayerAvatar.scale.z=THREE.MathUtils.damp(activePlayerAvatar.scale.z,(activePlayerAvatar.userData.artyBaseScaleZ||activePlayerAvatar.scale.z)*(1+crouchBlend*.018),8,dt);
+      activePlayerAvatar.userData.artyMotionState=airborne?'airborne':crouchBlend?'crouch':aiming?'aim':running?'sprint':gait?'locomotion':'idle';
     }
-    // The supplied Arty GLB is a static mesh without sole/bone metadata. Align its
-    // measured world-space lowest point to the active ground plane every frame; this
-    // avoids relying on an assumed GLB origin or a missing skeleton/sole list.
+    // Ground the exact hero from its measured world-space bounds after all pose
+    // transforms. Use the live player root height (including jump arc), not a
+    // hard-coded world zero, so raised sidewalks and ramps remain supported.
+    // The correction is absolute and tightly bounded around the fitted origin;
+    // it cannot accumulate into a floating/sinking offset over successive frames.
     if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
       activePlayerAvatar.updateMatrixWorld(true);
       const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
       if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
-        // Assign the absolute local root offset rather than accumulating a
-        // per-frame delta. This prevents drift when the player group changes
-        // height on ramps, sidewalks, stairs, or after physics correction.
-        const targetSoleHeight=playerGroundY+Math.max(0,jumpHeight)+0.003;
-        const groundCorrection=targetSoleHeight-(avatarWorldBounds.min.y-activePlayerAvatar.position.y);
+        const targetSoleHeight=player.position.y+0.004;
+        const measuredLocalBottom=avatarWorldBounds.min.y-activePlayerAvatar.position.y;
+        const rawCorrection=targetSoleHeight-measuredLocalBottom;
+        const groundCorrection=THREE.MathUtils.clamp(rawCorrection,-.18,.18);
         if(Number.isFinite(groundCorrection)){
-          activePlayerAvatar.position.y=groundCorrection;
-          activePlayerAvatar.userData.artyGroundCorrection=groundCorrection;
+          activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,groundCorrection,isGrounded?18:12,dt);
+          activePlayerAvatar.userData.artyGroundCorrection=activePlayerAvatar.position.y;
           activePlayerAvatar.updateMatrixWorld(true);
         }
       }
