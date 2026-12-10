@@ -43,3 +43,10 @@ assert.equal(jamStart.active,true);
 assert.ok(jamTap.foreX>0 && jamTap.upperZ<0);
 assert.equal(jamEnd.active,false);
 console.log('Hero combat action routing and weapon jam pose tests passed.');
+
+import { getKickPose } from '../src/heroMotion.js';
+const kickWind=getKickPose(.1),kickStrike=getKickPose(.25),kickDone=getKickPose(.7);
+assert.equal(kickWind.active,true);
+assert.ok(kickStrike.thighX<0 && kickStrike.shinX>0);
+assert.equal(kickDone.active,false);
+console.log('Hero kick pose tests passed.');
