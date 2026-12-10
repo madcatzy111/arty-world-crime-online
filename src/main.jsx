@@ -4027,7 +4027,6 @@ try{
         <aside className="city-map-overview-side">
           <div className="info-card"><b>ตำแหน่งปัจจุบัน</b><strong>KHĀHA BANGPHLI CITY</strong><span>พิกัด X: {Math.round(playerMapPosition.x)} • Z: {Math.round(playerMapPosition.z)}</span><small>ตำแหน่งผู้เล่นแสดงด้วยลูกศรสีฟ้าบนแผนที่</small></div>
           <div className="map-legend"><b>สัญลักษณ์แผนที่</b><span><i className="map-legend-road"/> ถนนหลัก / ถนนชุมชน</span><span><i className="map-legend-water"/> คลองและทางน้ำ</span><span><i className="map-legend-player"/> ตำแหน่งผู้เล่น</span><span><i className="map-legend-route"/> เส้นทาง GPS</span></div>
-          <button className="map-center-player" onClick={()=>window.dispatchEvent(new CustomEvent('game-map-center-player',{detail:{x:playerMapPosition.x,z:playerMapPosition.z}}))}>ตำแหน่งของฉัน</button>
         </aside>
       </div>}
       {panel==='builder' && <div className="panel-content city-builder-workspace">
