@@ -253,10 +253,11 @@ function Game() {
   const [speed, setSpeed] = useState(false);
   const [driving, setDriving] = useState(false);
   const [panel, setPanel] = useState('');
+  const [nearbyActivity,setNearbyActivity]=useState(null);
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
+    const defaults={cash:5000,bankBalance:0,vehicleFuel:100,ownedVehicles:[],level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
     catch { return defaults; }
   });
@@ -440,6 +441,52 @@ function Game() {
     return()=>{window.clearInterval(id);window.removeEventListener('game-survival-consume',onConsume);window.removeEventListener('game-player-damage',onDamage);window.removeEventListener('game-player-rest',onRest);};
   },[]);
   const changeProfile = patch => setProfile(p => ({...p,...patch}));
+  const useNearbyActivity=()=>{
+    if(!nearbyActivity)return;
+    window.dispatchEvent(new CustomEvent('game-rpg-use',{detail:nearbyActivity}));
+    const type=nearbyActivity.type;
+    if(type==='atm'){
+      const balance=Math.max(0,Number(profile.bankBalance)||0),cash=Math.max(0,Number(profile.cash)||0);
+      if(balance>=500){changeProfile({cash:cash+500,bankBalance:balance-500});setHint('ATM • ถอนเงินสด ฿500 สำเร็จ');}
+      else if(cash>=500){changeProfile({cash:cash-500,bankBalance:balance+500});setHint('ATM • ฝากเงินเข้าบัญชี ฿500 สำเร็จ');}
+      else setHint('ATM • เงินสดและยอดบัญชีไม่เพียงพอ');
+    }else if(type==='gas'){
+      if((profile.vehicleFuel??100)>=99){setHint('น้ำมันเต็มถังแล้ว');return;}
+      if(profile.cash<400){setHint('เงินไม่พอเติมน้ำมัน • ต้องใช้ ฿400');return;}
+      changeProfile({cash:profile.cash-400,vehicleFuel:100});setHint('เติมน้ำมันเต็มถังแล้ว • ฿400');
+      window.dispatchEvent(new CustomEvent('game-vehicle-refuel',{detail:{fuel:100}}));
+    }else if(type==='store'){
+      if(profile.cash<120){setHint('เงินไม่พอซื้ออาหารและน้ำดื่ม • ฿120');return;}
+      changeProfile({cash:profile.cash-120});
+      setBagItems(v=>{
+        const next=[...v];
+        for(const item of [{id:'food',name:'อาหารกล่อง',icon:'🍱',description:'ฟื้นฟูความหิวและพลังงาน',duration:'3 วินาที',quantity:2,kind:'food',amount:30},{id:'water',name:'น้ำดื่ม',icon:'🧴',description:'ลดความกระหายน้ำ',duration:'2 วินาที',quantity:2,kind:'drink',amount:35}]){
+          const i=next.findIndex(x=>x.id===item.id);if(i>=0)next[i]={...next[i],quantity:(next[i].quantity||0)+item.quantity};else next.push(item);
+        }return next;
+      });
+      setHint('ซื้ออาหารกล่อง 2 ชิ้นและน้ำดื่ม 2 ขวด • ฿120');
+    }else if(type==='dealer')setPanel('dealer');
+    else if(type==='gunshop'){setWeaponWheelOpen(true);setWeaponShopOpen(true);setInventoryPage(false);setHint('ร้านอาวุธ • เลือกซื้ออุปกรณ์จากรายการ');}
+    else if(type==='clothing')setPanel('wardrobe');
+    else if(type==='gym'){
+      changeProfile({fitness:Math.min(100,(Number(profile.fitness)||0)+1),endurance:Math.min(300,(Number(profile.endurance)||0)+1)});
+      setCombatSkills(v=>({...v,endurance:Math.min(300,(Number(v.endurance)||0)+1)}));
+      setSurvival(v=>({...v,energy:Math.max(0,v.energy-8)}));setStamina(100);staminaRef.current=100;setHint('ออกกำลังกายสำเร็จ • Fitness +1 • Endurance +1');
+    }else if(type==='phone')setHint('ตู้โทรศัพท์สาธารณะ • ระบบโทรเรียกบริการและรับภารกิจจะเชื่อมต่อในขั้นถัดไป');
+    else if(type==='home'){
+      window.dispatchEvent(new Event('game-player-rest'));
+      try{localStorage.setItem('arty-world-save-slot',JSON.stringify({profile,survival,position:playerMapPosition,savedAt:new Date().toISOString()}));}catch{}
+      setHint('พักผ่อนและบันทึกความคืบหน้าในเครื่องแล้ว');
+    }
+  };
+  useEffect(()=>{
+    const onNearby=e=>{const next=e.detail?.activity?e.detail:null;setNearbyActivity(next);if(next)setHint('ใกล้ '+next.label+' • กด E เพื่อ '+next.actionLabel);};
+    window.addEventListener('game-rpg-nearby',onNearby);return()=>window.removeEventListener('game-rpg-nearby',onNearby);
+  },[]);
+  useEffect(()=>{
+    const onKey=e=>{if(e.code!=='KeyE'||e.repeat||driving||!nearbyActivity||panel)return;const tag=e.target?.tagName?.toLowerCase();if(tag==='input'||tag==='textarea'||tag==='select')return;e.preventDefault();useNearbyActivity();};
+    window.addEventListener('keydown',onKey);return()=>window.removeEventListener('keydown',onKey);
+  },[nearbyActivity,driving,panel,profile,bagItems,survival,playerMapPosition]);
   const roleplayXpAwardAt=useRef(0);
   useEffect(()=>{
     const award=e=>{
@@ -2445,7 +2492,7 @@ renderer.render(scene,camera);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setVehicleIdentity(e.detail?.vehicle||'รถไม่ทราบรุ่น');setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}else setVehicleIdentity('เดินเท้า');setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
   useEffect(()=>{const onRagdoll=()=>setAutoWalking(false);window.addEventListener('game-player-ragdoll',onRagdoll);return()=>window.removeEventListener('game-player-ragdoll',onRagdoll);},[]);
-  const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
+  const toggleVehicle=()=>nearbyActivity&&!driving?useNearbyActivity():window.dispatchEvent(new Event('game-toggle-vehicle'));
   const spawnAdminVehicle=kind=>{window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดลยานพาหนะและสร้างรถด้านหน้าตัวละคร...');};
   const spawnAdminWeapon=id=>{if(!isGameAdmin)return;const def=weaponCatalog.find(w=>w.id===id);if(!def)return;const ammo=def.kind==='melee'?0:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1);window.dispatchEvent(new CustomEvent('game-admin-spawn-weapon',{detail:{weapon:id,ammo}}));setNotice('กำลังสร้าง '+def.name+' เป็นโมเดล 3D ด้านหน้าตัวละคร...');};
   useEffect(()=>{const onAdminWeapon=e=>setNotice(e.detail?.ok?'สร้างอาวุธ '+(weaponCatalog.find(w=>w.id===e.detail.weapon)?.name||e.detail.weapon)+' สำเร็จ • เดินไปกด PICK UP เพื่อเก็บ':(e.detail?.message||'สร้างอาวุธไม่สำเร็จ'));window.addEventListener('game-admin-weapon-spawned',onAdminWeapon);return()=>window.removeEventListener('game-admin-weapon-spawned',onAdminWeapon);},[]);
@@ -2521,7 +2568,7 @@ renderer.render(scene,camera);
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
-          <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
+          <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>{nearbyActivity&&!driving?nearbyActivity.actionLabel:'ENTER'}</small></button>
 
           <button className="action-btn gta-action-weapon-select" aria-label="เลือกอาวุธ" title="เลือกอาวุธ" onClick={()=>{setInventoryPage(false);setWeaponShopOpen(false);setTrainingOpen(false);setWeaponWheelOpen(true);}}><span>⚔</span><small>WEAPON</small></button>
           <button className="action-btn gta-action-bag" aria-label="เปิดกระเป๋าสัมภาระ" title="กระเป๋าสัมภาระ" onClick={()=>{setWeaponShopOpen(false);setTrainingOpen(false);setInventoryPage(true);setWeaponWheelOpen(true);}}><span>🎒</span><small>BAG</small></button>
