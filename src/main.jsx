@@ -2074,7 +2074,7 @@ function Game() {
       return model;
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
-    const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
+    const loadOptionalModel=(path,onLoaded,onError)=>loadTrackedModel(path,onLoaded,onError);
     // Shared CC0 Spectral GT RS vehicle asset: detailed body, glass, wheels and full cockpit.
     // Source repository is pinned to a reviewed commit; its GLB includes door and steering clips.
     const spectralVehicleAsset='https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb';
@@ -3188,14 +3188,31 @@ function Game() {
         buildingBlockers.push([x,z,13,13]);
       });
     });
-    loadOptionalModel(modelAsset('assets/models/motorcycle.glb'),gltf=>{
-      const model=prepareModel(gltf.scene,{length:2.25,width:.92});
-      motorcycle.clear();model.position.y=0;enhanceVehicleMaterials(model,{mobile:mobileQuality});addVehicleContactShadow(model,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});motorcycle.add(model);
-      alignVehicleToRoad(motorcycle,.025);
-      if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(model);
-        mixer.clipAction(gltf.animations[0]).play();modelMixers.push(mixer);
+    // Detailed game-ready sport motorcycle from Vinish.dev. The model has
+    // separate Fork, Wheel_Front and Wheel_Rear nodes for real steering/rolling.
+    const vinishMotorcycleAsset='https://models.vinish.dev/motorcycles/sport-motorcycle.glb';
+    loadOptionalModel(vinishMotorcycleAsset,gltf=>{
+      const model=prepareModel(gltf.scene,{length:2.12});
+      motorcycle.clear();
+      model.position.y=0;
+      enhanceVehicleMaterials(model,{mobile:mobileQuality});
+      addVehicleContactShadow(motorcycle,{length:2.25,width:.9,opacity:mobileQuality?.28:.46});
+      motorcycle.add(model);
+      const frontWheel=model.getObjectByName('Wheel_Front');
+      const rearWheel=model.getObjectByName('Wheel_Rear');
+      const fork=model.getObjectByName('Fork');
+      const importedWheels=[frontWheel,rearWheel].filter(Boolean);
+      if(importedWheels.length===2){
+        wheelMeshes.splice(0,wheelMeshes.length,...importedWheels);
+        motorcycle.userData.importedBikeWheels=importedWheels;
       }
+      if(fork)motorcycle.userData.importedFork=fork;
+      alignVehicleToRoad(motorcycle,.025);
+      window.__artyMotorcycleAssetStatus={name:'Vinish Sport Motorcycle',license:'CC BY 4.0',source:'https://vinish.dev/free-3d-models/motorcycles',loaded:true,wheels:importedWheels.length,fork:!!fork};
+      console.info('[ArtyWorld] Detailed sport motorcycle GLB attached',window.__artyMotorcycleAssetStatus);
+    },error=>{
+      window.__artyMotorcycleAssetStatus={name:'Vinish Sport Motorcycle',loaded:false,error:String(error?.message||error),fallback:'procedural motorcycle'};
+      console.warn('[ArtyWorld] External motorcycle GLB unavailable; keeping procedural fallback.',error);
     });
 
     // CC0 GLB city dressing: supermarket, apartment and tropical palms.
@@ -3686,7 +3703,7 @@ function Game() {
           if(!hit){motorcycle.position.x=THREE.MathUtils.clamp(bx,-1320,1320);motorcycle.position.y=THREE.MathUtils.damp(motorcycle.position.y,(motorcycle.userData.roadContactY??.025)+sidewalkRiseAt(bx,bz,.55),8,dt);motorcycle.position.z=THREE.MathUtils.clamp(bz,-1320,1320);}else if(Math.abs(bikeVelocity)>4){applyVehicleDamage(Math.abs(bikeVelocity)*.34);bikeVelocity*=.22;}
           bikeFuel=Math.max(0,bikeFuel-Math.abs(bikeVelocity*dt)*.012);if(frame%90===0)persistVehicleState();
           motorcycle.rotation.z=THREE.MathUtils.damp(motorcycle.rotation.z,THREE.MathUtils.clamp(-bikeSteer*bikeVelocity*.012,-.24,.24),8,dt);
-          bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);wheelMeshes.forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
+          const bikeFork=motorcycle.userData.importedFork;if(bikeFork)bikeFork.rotation.y=THREE.MathUtils.damp(bikeFork.rotation.y,bikeSteer*.42,10,dt);else bikeHandlebar.rotation.y=THREE.MathUtils.damp(bikeHandlebar.rotation.y,bikeSteer*.42,10,dt);(motorcycle.userData.importedBikeWheels||wheelMeshes).forEach(w=>w.rotation.x+=bikeVelocity*dt*2.5);
           player.visible=true;player.position.set(motorcycle.position.x,.12,motorcycle.position.z);player.rotation.y=motorcycle.rotation.y;
           torso.position.y=1.23;torso.rotation.x=-.2-THREE.MathUtils.clamp(Math.abs(bikeVelocity)*.004,0,.11);torso.rotation.z=THREE.MathUtils.damp(torso.rotation.z,-bikeSteer*.13,7,dt);head.position.y=2.04;head.rotation.z=THREE.MathUtils.damp(head.rotation.z,-bikeSteer*.055,6,dt);legs.forEach((leg,i)=>{leg.rotation.x=.82;leg.rotation.z=i===0?-.16:.16;});arms.forEach((arm,i)=>{arm.rotation.x=-.62;arm.rotation.z=i===0?.2:-.2;});
           dx=Math.sin(motorcycle.rotation.y)*bikeVelocity*dt;dz=Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
