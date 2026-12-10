@@ -2485,7 +2485,7 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.84});
+      const model=prepareModel(gltf.scene,{height:1.78});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
       model.scale.multiplyScalar(0.90); // Reduce overall hero size modestly to better match vehicle body height; preserve the original rig and animation clips.
