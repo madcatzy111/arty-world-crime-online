@@ -1855,6 +1855,18 @@ function Game() {
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      // Expose read-only runtime rig diagnostics so foot grounding can be measured
+      // against the actual animated skeleton before applying any corrective offsets.
+      const heroRigBones=[];heroModel.traverse(node=>{if(node.isBone)heroRigBones.push(node);});
+      const heroFootBones=heroRigBones.filter(b=>/(foot|ankle|toe)/i.test(b.name));
+      window.__artyHeroRigDiagnostics={
+        boneNames:heroRigBones.map(b=>b.name),
+        footBoneNames:heroFootBones.map(b=>b.name),
+        sample:()=>{
+          heroModel.updateMatrixWorld(true);
+          return heroFootBones.map(b=>{const p=b.getWorldPosition(new THREE.Vector3());return {name:b.name,x:Number(p.x.toFixed(4)),y:Number(p.y.toFixed(4)),z:Number(p.z.toFixed(4))};});
+        }
+      };
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
