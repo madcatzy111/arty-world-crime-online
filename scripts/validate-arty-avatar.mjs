@@ -19,16 +19,25 @@ const hasSkinWeights=primitives.some(p=>p.attributes.JOINTS_0!==undefined&&p.att
 const hasNormalMap=(gltf.materials||[]).some(m=>!!m.normalTexture);
 const hasBaseColorMap=(gltf.materials||[]).some(m=>!!m.pbrMetallicRoughness?.baseColorTexture);
 const required=['idle','walk','run','jump','crouch','aim','ride'];
+const expectedNativeClips=['Arty_Idle','Arty_Walk','Arty_Run','Arty_Jump','Arty_Crouch','Arty_Aim','Arty_Ride'];
+const nativeClipNames=clips.map(c=>c.name.toLowerCase());
+const missingNativeClips=expectedNativeClips.filter(name=>!nativeClipNames.includes(name.toLowerCase()));
+const nodeNames=gltf.nodes||[];
+const limbCoverage=Object.fromEntries((gltf.animations||[]).map(clip=>{
+  const targets=new Set((clip.channels||[]).map(channel=>nodeNames[channel.target.node]?.name||''));
+  const count=pattern=>[...targets].filter(name=>pattern.test(name)).length;
+  return [clip.name,{leftArm:count(/left.*(shoulder|upperarm|forearm|hand)/i),rightArm:count(/right.*(shoulder|upperarm|forearm|hand)/i),leftLeg:count(/left.*(upperleg|lowerleg|foot|toe)/i),rightLeg:count(/right.*(upperleg|lowerleg|foot|toe)/i)}];
+}));
 const missing=required.filter(name=>!clips.some(c=>c.name.toLowerCase().includes(name)));
 const report={
  file,bytes:data.length,glbVersion:version,meshes:gltf.meshes?.length||0,primitives:primitives.length,
  materials:gltf.materials?.length||0,skins,boneCount:Math.max(0,...skins.map(s=>s.joints)),
  weightedSkinnedPrimitives:primitives.filter(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined).length,
  uvMappedPrimitives:primitives.filter(p=>p.attributes.TEXCOORD_0!==undefined).length,
- hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
+ hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,\n missingNativeClips,limbCoverage,
  runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
 };
 console.log(JSON.stringify(report,null,2));
-if(!report.runtimeRigReady) process.exitCode=1;
+if(!report.runtimeRigReady || missingNativeClips.length) process.exitCode=1;
