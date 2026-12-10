@@ -432,6 +432,7 @@ function Game() {
   const [builderType,setBuilderType]=useState('shop');
   const [builderTopDown,setBuilderTopDown]=useState(false);
   const [builderCategory,setBuilderCategory]=useState('all');
+  const [builderSearch,setBuilderSearch]=useState('');
   const [builderSelection,setBuilderSelection]=useState(null);
   useEffect(()=>{const onSelection=e=>setBuilderSelection(e.detail||null);window.addEventListener('game-builder-selection',onSelection);return()=>window.removeEventListener('game-builder-selection',onSelection);},[]);
   const [animationLibrary,setAnimationLibrary]=useState([]);
@@ -2136,12 +2137,29 @@ function Game() {
         });
         if(invalidTracks.length)throw new Error('Retarget contains invalid keyframes: '+invalidTracks.slice(0,3).map(item=>item.track).join(', '));
         if(animatedTrackCount<3||keyframeCount<6)throw new Error('Retarget clip has insufficient motion data: '+clipName);
-        retargeted.tracks=resolvedTracks;
+        // Imported retarget clips must never scale individual bones: non-uniform
+        // scale tracks are a common source of twisted limbs and collapsing joints.
+        // Quaternion tracks are normalized key-by-key before they reach the live rig.
+        const poseTracks=[];let removedScaleTracks=0,normalizedQuaternionKeys=0;
+        resolvedTracks.forEach(track=>{
+          const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+          if(parsed.propertyName==='scale'){removedScaleTracks++;return;}
+          if(track.ValueTypeName==='quaternion'||track.getValueSize?.()===4&&/quaternion/i.test(track.name)){
+            const values=track.values;
+            for(let i=0;i+3<values.length;i+=4){
+              const length=Math.hypot(values[i],values[i+1],values[i+2],values[i+3]);
+              if(length>1e-8){values[i]/=length;values[i+1]/=length;values[i+2]/=length;values[i+3]/=length;normalizedQuaternionKeys++;}
+            }
+          }
+          poseTracks.push(track);
+        });
+        if(poseTracks.length<3)throw new Error('Retarget clip has too few safe pose tracks: '+clipName);
+        retargeted.tracks=poseTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-and-motion-verified',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
@@ -3324,7 +3342,7 @@ function Game() {
     let yaw=0, pitch=0.22, cameraRecoil=0, frame=0, previous=performance.now(), animation=0;
     const onCameraRecoil=e=>{cameraRecoil=Math.min(.12,cameraRecoil+THREE.MathUtils.clamp(Number(e.detail?.amount)||.035,0,.08));};
     window.addEventListener('game-camera-recoil',onCameraRecoil);
-    const onCameraDrag=(event)=>{yaw+=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
+    const onCameraDrag=(event)=>{yaw-=event.detail.dx*0.006;pitch=THREE.MathUtils.clamp(pitch-event.detail.dy*0.004,-0.12,0.72);};
     window.addEventListener('game-camera-drag',onCameraDrag);
     const onToggleVehicle=()=>{
       if(drivingRef.current){
@@ -3939,7 +3957,7 @@ try{
 
   const requestLandscape=()=>{const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(!touchMode||window.innerWidth>=window.innerHeight)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});screen.orientation?.lock?.('landscape').catch(()=>{});};
   const startLook=e=>{if(builderModeRef.current)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;requestLandscape();if(touchMode&&e.clientX<window.innerWidth*0.46)return;cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
-  const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Match orbit yaw convention: raw left drag decreases yaw (camera turns left); raw right drag increases yaw (camera turns right). Movement reads this same yaw, so forward follows the camera immediately. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
+  const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;/* Natural orbit direction: swipe/drag left turns the view left; drag right turns it right. Keep movement aligned to the same yaw. */window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
 
   return <main className="game-shell pc-console-ui" onPointerDownCapture={requestLandscape}>
@@ -4013,6 +4031,7 @@ try{
           <button onClick={()=>window.dispatchEvent(new Event('game-builder-redo'))}>↷ Redo</button>
           <button onClick={()=>window.dispatchEvent(new Event('game-builder-reset-view'))}>จัดมุมมองใหม่</button>
         </div>
+        <label className="city-builder-search"><span>⌕</span><input value={builderSearch} onChange={e=>setBuilderSearch(e.target.value)} placeholder="ค้นหาอาคาร ถนน ป้าย และอุปกรณ์เมือง…"/><button type="button" onClick={()=>setBuilderSearch('')} aria-label="ล้างคำค้น">ล้าง</button></label>
         <div className="city-builder-categories">{[{id:'all',label:'ทั้งหมด'},{id:'road',label:'ถนน/ทางเท้า'},{id:'shop',label:'ร้านค้า/บ้าน'},{id:'service',label:'บริการเมือง'},{id:'street',label:'ของริมถนน'},{id:'light',label:'ป้าย/ไฟ'},{id:'bridge',label:'สะพาน'},{id:'green',label:'สวน/ต้นไม้'},{id:'water',label:'น้ำ/คลอง'}].map(c=><button key={c.id} className={builderCategory===c.id?'active':''} onClick={()=>setBuilderCategory(c.id)}>{c.label}</button>)}</div>
         <div className="city-builder-assets">{[
           ['roadSmall','ถนนซอย 4 ม.','road'],['roadLocal','ถนนชุมชน 8 ม.','road'],['roadMain','ถนนหลัก 12 ม.','road'],['roadHighway','ถนนใหญ่ 18 ม.','road'],['sidewalk','ฟุตบาท','road'],['crosswalk','ทางม้าลาย','road'],['speedbump','ลูกระนาด','road'],['bridge','สะพานข้ามคลอง','bridge'],['overpass','สะพานลอย','bridge'],['elevatedRoad','สะพานทางด่วน','bridge'],['tollbooth','ด่านเก็บเงินทางด่วน','service'],
@@ -4020,7 +4039,7 @@ try{
           ['hospital','โรงพยาบาล','service'],['police','สถานีตำรวจ','service'],['school','โรงเรียน','service'],['gasstation','ปั๊มน้ำมัน','service'],['autoshop','อู่ซ่อมรถ','service'],['busStop','ที่รอรถเมล์','street'],['foodcart','รถพ่วงขายของ','street'],['marketKiosk','ซุ้มตลาดสด','street'],['tuktuk','รถตุ๊กตุ๊กไทย','street'],['japanesePickup','รถกระบะเล็กญี่ปุ่น','street'],['bicycle','รถจักรยาน','street'],
           ['payphone','ตู้โทรศัพท์','street'],['extinguisher','ตู้ดับเพลิง','street'],['postbox','ตู้ไปรษณีย์','street'],['atm','ตู้ ATM','street'],['jobBoard','ป้ายรับสมัครงาน','street'],['highwaySign','ป้ายทางหลวง','light'],['soiSign','ป้ายบอกซอย','light'],['trafficLight','ไฟจราจร','light'],['billboard','ป้ายโฆษณา','light'],['lcd','จอ LCD ห้าง','light'],['streetlight','ไฟถนน','light'],
           ['park','สวนสาธารณะ','green'],['tree','ต้นไม้','green'],['shrub','พุ่มไม้','green'],['grass','แปลงหญ้า','green'],['canal','คลอง/แหล่งน้ำ','water'],['water','บ่อน้ำ','water'],['pool','สระว่ายน้ำ','water'],['atm','ตู้ ATM','street'],['motorcycleTaxi','ซุ้มวินมอเตอร์ไซค์','street'],['songthaew','รถสองแถวไทย','street'],['roadSign','ป้ายบอกทาง/จราจร','light'],['constructionSign','ป้ายเขตก่อสร้าง','light'],['gasPump','หัวจ่ายน้ำมัน','service']
-        ].filter(item=>builderCategory==='all'||item[2]===builderCategory).map(([type,label])=><button key={type} className={builderType===type?'active':''} onClick={()=>{setBuilderType(type);window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));}}><b>{label}</b><small>{type.toUpperCase()}</small></button>)}</div>
+        ].filter(item=>(builderCategory==='all'||item[2]===builderCategory)&&(!builderSearch.trim()||(item[0]+' '+item[1]).toLowerCase().includes(builderSearch.trim().toLowerCase()))).map(([type,label])=><button key={type} className={builderType===type?'active':''} onClick={()=>{setBuilderType(type);window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));}}><b>{label}</b><small>{type.toUpperCase()}</small></button>)}</div>
         <div className="city-builder-transform"><b>เครื่องมือวัตถุ</b><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate90'}}))}>หมุน 90°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:.1}}))}>ขยาย</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:-.1}}))}>ย่อ</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'duplicate'}}))}>ทำสำเนา</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'delete'}}))}>ลบวัตถุ</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-export'))}>ส่งออกผังเมือง JSON</button><label className="city-builder-import">นำเข้าผังเมือง<input type="file" accept="application/json,.json" onChange={async e=>{const file=e.target.files?.[0];if(!file)return;try{const data=JSON.parse(await file.text());window.dispatchEvent(new CustomEvent('game-builder-import',{detail:data}));setNotice('นำเข้าผังเมืองแล้ว');}catch{setNotice('ไฟล์ผังเมืองไม่ถูกต้อง');}e.target.value='';}}/></label><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'save'}}))}>บันทึก</button><button onClick={()=>window.dispatchEvent(new Event('game-builder-clear'))}>ล้างวัตถุที่สร้างเอง</button></div>
         <small>Undo / Redo ย้อนกลับและทำซ้ำการวาง ย้าย หมุน ลบ และแก้ไขวัตถุได้ • คำแนะนำ: เลือกชิ้นส่วนจากคลัง แล้วคลิก/ลากบนฉากเพื่อวาง • ใช้ล้อเมาส์หรือปุ่มซูม • การบันทึกผังเมืองเก็บไว้ในอุปกรณ์นี้</small>
       </div>}
