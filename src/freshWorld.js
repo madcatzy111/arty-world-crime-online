@@ -4302,7 +4302,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
-    const avatar=fitModel(source,2.0);
+    const avatar=fitModel(source,2.34);
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
     // animation clips. Do not filter its meshes or mix in the old low-poly donor.
@@ -4324,6 +4324,24 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       // materials, hair, clothing and proportions. No rig donor or generated overlays.
       avatar.userData.preserveOriginalArtyMaterials=true;
       avatar.userData.staticSourceAvatar=true;
+      // Restore neutral albedo on the supplied GLB while preserving all embedded PBR maps.
+      // This prevents the authored material from rendering as a near-black silhouette outdoors.
+      avatar.traverse(node=>{
+        if(!node.isMesh)return;
+        node.castShadow=renderer.shadowMap.enabled;
+        node.receiveShadow=true;
+        const materials=Array.isArray(node.material)?node.material:[node.material];
+        for(const material of materials){
+          if(!material)continue;
+          if(material.color)material.color.set(0xffffff);
+          if(material.map?.isTexture){material.map.colorSpace=THREE.SRGBColorSpace;material.map.needsUpdate=true;}
+          if('roughness' in material)material.roughness=Math.max(Number(material.roughness)||0.55,0.62);
+          if('metalness' in material)material.metalness=Math.min(Number(material.metalness)||0,0.35);
+          if(material.emissive)material.emissive.set(0x000000);
+          if('emissiveIntensity' in material)material.emissiveIntensity=0;
+          material.needsUpdate=true;
+        }
+      });
       console.info('[ArtyWorld] Exact supplied static Arty GLB active; original appearance preserved; legacy polygon avatar and overlays disabled.');
     }else{
       applyImportedAvatarProfile(avatar,profile);
@@ -4366,7 +4384,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
+  player.position.set(-9,0.035,18);scene.add(player);
   // Start streaming after the real player group and wardrobe state exist; no substitute body is enabled.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics().then(()=>setWorldBootProgress(58,'ระบบฟิสิกส์และการชนพร้อมแล้ว'));
@@ -5039,15 +5057,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    const followDistance=activeVehicle?7.4:(landscapeFollow?4.25:4.8);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.45:2.85)+pitch*2.2,-Math.cos(yaw)*followDistance);
+    const followDistance=activeVehicle?7.4:(landscapeFollow?3.95:4.15);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.55:2.72)+pitch*2.0,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
+    lookAt.copy(player.position).add(new THREE.Vector3(0,1.36,0));
     const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
