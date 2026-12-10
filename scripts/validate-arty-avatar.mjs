@@ -34,7 +34,8 @@ const report={
  materials:gltf.materials?.length||0,skins,boneCount:Math.max(0,...skins.map(s=>s.joints)),
  weightedSkinnedPrimitives:primitives.filter(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined).length,
  uvMappedPrimitives:primitives.filter(p=>p.attributes.TEXCOORD_0!==undefined).length,
- hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,\n missingNativeClips,limbCoverage,
+ hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
+ missingNativeClips,limbCoverage,
  runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
