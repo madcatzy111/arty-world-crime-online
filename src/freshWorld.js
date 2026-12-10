@@ -3574,7 +3574,7 @@ export function createFreshWorld(host) {
   // Geometry is instanced per mesh/material to retain detail without creating one draw call per tree.
   const loadDetailedCityTrees=async()=>{
     try{
-      const [treeA,treeB]=await Promise.all([loadModel('quaternius/tree-1.glb'),loadModel('quaternius/tree-3.glb')]);
+      const [treeA,treeB]=await Promise.all([loadModel('quaternius/tree-1.glb'),loadModel('mint/palm-tree.glb')]);
       if(!treeA||!treeB||worldDisposed)return;
       const models=[treeA,treeB].map(root=>{
         root.updateMatrixWorld(true);
@@ -3586,7 +3586,7 @@ export function createFreshWorld(host) {
       if(models.some(model=>!model.parts.length))return;
       const batches=new Map();
       treePlacements.forEach((placement,index)=>{
-        const modelIndex=index%4===0?1:0,model=models[modelIndex];
+        const modelIndex=index%6===0?1:0,model=models[modelIndex];
         const targetHeight=(mobile?6.8:7.5)*placement.scale,scale=targetHeight/model.height;
         const yaw=((index*2.399963229728653)%(Math.PI*2));
         const placementMatrix=new THREE.Matrix4().makeTranslation(placement.x,0,placement.z)
@@ -3608,7 +3608,7 @@ export function createFreshWorld(host) {
       // Remove only the temporary stylized tree batches after both real GLBs are ready.
       treeProceduralBatches.forEach(mesh=>{if(mesh.parent)mesh.parent.remove(mesh);});
       treeWindBatches.length=0;
-      window.__artyCityTreeAssets={loaded:true,models:['tree-1.glb','tree-3.glb'],instances:treePlacements.length,license:'CC0'};
+      window.__artyCityTreeAssets={loaded:true,models:['quaternius/tree-1.glb','mint/palm-tree.glb'],instances:treePlacements.length,license:'CC0'};
       console.info('[ArtyWorld] Detailed CC0 city tree assets loaded',window.__artyCityTreeAssets);
     }catch(error){
       window.__artyCityTreeAssets={loaded:false,error:String(error?.message||error),fallback:'procedural trees'};
