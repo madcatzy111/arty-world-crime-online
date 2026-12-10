@@ -4567,13 +4567,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
     const avatar=fitModel(source,1.75);
-    // Normalize the supplied Arty GLB to a realistic 1.75 m human height while
-    // retaining its original proportions and mesh/material structure.
-    // Do not add an arbitrary import-time lift. fitModel already places the
-    // measured bottom-centre of the supplied GLB at local Y=0; the live ground
-    // solver below performs the final alignment against the actual terrain.
-    avatar.position.y=0;
+    // fitModel has already normalized the supplied Arty GLB to 1.75 m and
+    // translated its measured bottom-centre to local Y=0. Preserve that fitted
+    // pivot: resetting avatar.position.y here moves half the body below the floor.
+    // The live ground solver below then aligns this bottom-centre with the sampled
+    // road/sidewalk height, including jump height and vehicle transitions.
     avatar.userData.artyGroundClearance=0;
+    avatar.userData.artyGroundInitialized=false;
     avatar.updateMatrixWorld(true);
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
@@ -5378,7 +5378,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const rawCorrection=targetSoleHeight-measuredLocalBottom;
         const groundCorrection=THREE.MathUtils.clamp(rawCorrection,-.18,.18);
         if(Number.isFinite(groundCorrection)){
-          activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,groundCorrection,isGrounded?18:12,dt);
+          // Snap the first valid measurement to the true sole height on spawn;
+          // only damp subsequent terrain/pose corrections to avoid visible jitter.
+          if(!activePlayerAvatar.userData.artyGroundInitialized){
+            activePlayerAvatar.position.y=groundCorrection;
+            activePlayerAvatar.userData.artyGroundInitialized=true;
+          }else{
+            activePlayerAvatar.position.y=THREE.MathUtils.damp(activePlayerAvatar.position.y,groundCorrection,isGrounded?22:14,dt);
+          }
           activePlayerAvatar.userData.artyGroundCorrection=activePlayerAvatar.position.y;
           activePlayerAvatar.updateMatrixWorld(true);
         }
