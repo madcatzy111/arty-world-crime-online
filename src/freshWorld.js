@@ -1985,14 +1985,12 @@ export function createFreshWorld(host) {
     police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
     motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
     streetMotorcycle:{file:'mint/blue-street-motorbike.glb',height:1.91,label:'มอเตอร์ไซค์ไทยสตรีท'},
-    bicycle:{file:'mint/city-bicycle.glb',height:1.9,label:'จักรยาน'}
+    bicycle:{file:'mint/city-bicycle.glb',height:1.9,label:'จักรยาน'},
     taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
     suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
     delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
     kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'},
-    streetMotorcycle:{file:'mint/blue-street-motorbike.glb',height:1.91,label:'มอเตอร์ไซค์ไทยสตรีท'},
-    bicycle:{file:'mint/city-bicycle.glb',height:1.9,label:'จักรยาน'}
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
