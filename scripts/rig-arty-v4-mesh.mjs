@@ -105,18 +105,24 @@ const jointBuf=toU16(joints),weightBuf=toFloat(weights),normalBuf=toFloat(normal
 const jointOffset=cursor;cursor=align4(cursor+jointBuf.length);
 const weightOffset=cursor;cursor=align4(cursor+weightBuf.length);
 const normalOffset=cursor;cursor=align4(cursor+normalBuf.length);
-const bin=Buffer.alloc(cursor);rig.bin.copy(bin,0);stat.bin.copy(bin,staticBinOffset);jointBuf.copy(bin,jointOffset);weightBuf.copy(bin,weightOffset);normalBuf.copy(bin,normalOffset);
+const positionValues=p3.flat();
+const positionBuf=toFloat(positionValues);
+const positionOffset=cursor;cursor=align4(cursor+positionBuf.length);
+const bin=Buffer.alloc(cursor);rig.bin.copy(bin,0);stat.bin.copy(bin,staticBinOffset);jointBuf.copy(bin,jointOffset);weightBuf.copy(bin,weightOffset);normalBuf.copy(bin,normalOffset);positionBuf.copy(bin,positionOffset);
 const baseViewCount=g.bufferViews.length,baseAccessorCount=g.accessors.length;
 g.images ||= [];g.textures ||= [];g.samplers ||= [];
 for(const v of s.bufferViews||[])g.bufferViews.push({...v,buffer:0,byteOffset:staticBinOffset+(v.byteOffset||0)});
 for(const a of s.accessors||[])g.accessors.push({...a,bufferView:a.bufferView===undefined?undefined:baseViewCount+a.bufferView});
 const addView=(byteOffset,byteLength)=>{const i=g.bufferViews.length;g.bufferViews.push({buffer:0,byteOffset,byteLength});return i;};
-const jointView=addView(jointOffset,jointBuf.length),weightView=addView(weightOffset,weightBuf.length),normalView=addView(normalOffset,normalBuf.length);
+const jointView=addView(jointOffset,jointBuf.length),weightView=addView(weightOffset,weightBuf.length),normalView=addView(normalOffset,normalBuf.length),positionView=addView(positionOffset,positionBuf.length);
 const addAccessor=(bufferView,componentType,type,count,min,max)=>{const i=g.accessors.length;g.accessors.push({bufferView,componentType,type,count,min,max});return i;};
 const jointAccessor=addAccessor(jointView,5123,'VEC4',p3.length);
 const weightAccessor=addAccessor(weightView,5126,'VEC4',p3.length);
 const normalAccessor=addAccessor(normalView,5126,'VEC3',p3.length);
-const posAccessor=baseAccessorCount+prim.attributes.POSITION,uvAccessor=baseAccessorCount+prim.attributes.TEXCOORD_0,indexAccessor=baseAccessorCount+prim.indices;
+const positionMin=[0,1,2].map(k=>Math.min(...p3.map(v=>v[k])));
+const positionMax=[0,1,2].map(k=>Math.max(...p3.map(v=>v[k])));
+const posAccessor=addAccessor(positionView,5126,'VEC3',p3.length,positionMin,positionMax);
+const uvAccessor=baseAccessorCount+prim.attributes.TEXCOORD_0,indexAccessor=baseAccessorCount+prim.indices;
 const positionAccessor=g.accessors[posAccessor];positionAccessor.min=[0,0,0];positionAccessor.max=[0,0,0];
 for(const p of p3)for(let k=0;k<3;k++){positionAccessor.min[k]=Math.min(positionAccessor.min[k],p[k]);positionAccessor.max[k]=Math.max(positionAccessor.max[k],p[k]);}
 const imageOffset=g.images?.length||0,textureOffset=g.textures?.length||0,samplerOffset=g.samplers?.length||0,materialOffset=g.materials?.length||0;
