@@ -213,6 +213,8 @@ jobs:
           # Additional Thai street traffic and market props from the CC0 asset register.
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
+          download_mint "blue-street-motorbike" "https://cdn.mint.gg/owned-artifacts/3e7e6206c66300fda648a0570a411fcea5dd0d38b7c32edf48e53ae11aaf799e" 10000
+          download_mint "city-bicycle" "https://cdn.mint.gg/owned-artifacts/07ae96f706e052055aad955d94ed1736f1d40ac76c1e047b294734c052feb5d0" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
       - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
         run: |
@@ -385,6 +387,8 @@ jobs:
           test -s dist/assets/models/mint/palm-tree.glb
           test -s dist/assets/models/mint/pickup.glb
           test -s dist/assets/models/mint/motorcycle.glb
+          test -s dist/assets/models/mint/blue-street-motorbike.glb
+          test -s dist/assets/models/mint/city-bicycle.glb
           test -s dist/assets/models/mint/police-car.glb
           test -s dist/assets/models/quaternius/building-large.glb
           test -s dist/assets/models/quaternius/bush-1.glb
