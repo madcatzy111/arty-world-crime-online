@@ -2493,6 +2493,17 @@ export function createFreshWorld(host) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
+      const modelPath=file.toLowerCase();
+      // Enlarge imported road vehicles proportionally so their body, wheels and cabin
+      // read at a more substantial real-world scale against the city blocks.
+      // Motorcycles receive a gentler increase to preserve their bike-like proportions.
+      const isRoadVehicle=modelPath.includes('/vehicles/')||modelPath.includes('mint/sedan')||modelPath.includes('mint/pickup')||modelPath.includes('mint/motorcycle')||modelPath.includes('mint/police-car')||modelPath.includes('mint/auto-rickshaw');
+      if(isRoadVehicle){
+        const vehicleScale=modelPath.includes('motorcycle')?1.10:1.18;
+        model.scale.multiplyScalar(vehicleScale);
+        model.position.multiplyScalar(vehicleScale);
+        model.updateMatrixWorld(true);
+      }
       styleImportedModel(model,file);
       model.position.x=x;
       model.position.z=z;
@@ -5380,9 +5391,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    // Close third-person follow: keep the camera directly behind the current orbit heading.
-    const followDistance=activeVehicle?7.4:(landscapeFollow?2.9:3.12);
-    const followHeight=activeVehicle?(landscapeFollow?1.88:1.98):(landscapeFollow?1.16:1.24);
+    // Wider third-person follow: pull the camera farther back for a clearer
+    // view of the smaller 0.95 m hero and the enlarged vehicles/city surroundings.
+    const followDistance=activeVehicle?8.6:(landscapeFollow?3.65:3.85);
+    const followHeight=activeVehicle?(landscapeFollow?2.05:2.16):(landscapeFollow?1.28:1.36);
     cameraOffset.set(-Math.sin(yaw)*followDistance,followHeight+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
