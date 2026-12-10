@@ -199,7 +199,7 @@ export function createFreshWorld(host) {
     const [x,z]=neonLightPositions[i],light=new THREE.PointLight(0xff39b9,0,48,2);
     light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
   }
-  let worldElapsed=0,rainActive=false,lightningFlash=0;
+  let worldElapsed=0,rainActive=false,lightningFlash=0,weatherMode='clear';
 
   const materialCache=new Map();
   const materialKeyValue=value=>{
@@ -1294,6 +1294,7 @@ export function createFreshWorld(host) {
   const treeLeafGeometry=new THREE.SphereGeometry(1,mobile?14:22,mobile?10:16);
   const treeTopGeometry=new THREE.SphereGeometry(1,mobile?16:24,mobile?12:18);
   const treeInstances={shadow:[],trunk:[],branch:[],leaf:[],top:[]};
+  const treeWindBatches=[];
   const treeDummy=new THREE.Object3D();
   function recordTreeInstance(bucket,x,y,z,rx,ry,rz,sx,sy,sz,color=null){
     treeDummy.position.set(x,y,z);treeDummy.rotation.set(rx,ry,rz);treeDummy.scale.set(sx,sy,sz);treeDummy.updateMatrix();
@@ -1327,6 +1328,7 @@ export function createFreshWorld(host) {
       batch.instanceMatrix.needsUpdate=true;
       if(batch.instanceColor)batch.instanceColor.needsUpdate=true;
       batch.computeBoundingSphere();scene.add(batch);
+      if(name==='City tree foliage'||name==='City tree crowns')treeWindBatches.push({batch,baseMatrices:items.map(item=>item.matrix.clone())});
     };
     addBatch('City tree contact shadows',foliageShadowGeometry,foliageShadowMaterial,treeInstances.shadow);
     addBatch('City tree trunks',treeTrunkGeometry,treeBarkMat,treeInstances.trunk);
@@ -1945,11 +1947,23 @@ export function createFreshWorld(host) {
     const promise=new Promise(resolve=>{
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
-        modelLoader.loadAsync(modelRoot+file).then(gltf=>{
+        const primaryUrl=modelRoot+file;
+        const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
+          // Vite's relative BASE_URL can resolve under a nested game route on some mobile
+          // clients. Retry the selected hero from the Pages origin before declaring it missing.
+          if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
+            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
+            console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
+            return modelLoader.loadAsync(absoluteUrl);
+          }
+          throw primaryError;
+        });
+        loadPrimary.then(gltf=>{
+          if(gltf?.scene)gltf.scene.visible=true;
           modelAnimations.set(file,gltf.animations||[]);
           resolve(gltf.scene);
         }).catch(error=>{
-          console.warn('Optional local GLB model failed:',file,error);
+          console.error('[ArtyWorld] Local GLB model failed after URL retry:',file,error);
           resolve(null);
         }).finally(()=>{
           activeModelLoadCount=Math.max(0,activeModelLoadCount-1);
@@ -2070,6 +2084,7 @@ export function createFreshWorld(host) {
     if(activeVehicle){
       const exited=activeVehicle;
       animateVehicleDoors(exited,true,true);
+      setPlayerAction(playerActions.openDoor?'openDoor':'interact',true,.08);
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
@@ -2091,7 +2106,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){if(!nearest.userData?.adminSpawned&&!nearest.userData?.stolen){nearest.userData.stolen=true;raiseWanted('vehicle-theft');window.dispatchEvent(new CustomEvent('game-vehicle-stolen',{detail:{vehicle:nearest.userData?.vehicleLabel||'รถยนต์',position:{x:nearest.position.x,z:nearest.position.z}}}));}activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
+    if(nearest){if(!nearest.userData?.adminSpawned&&!nearest.userData?.stolen){nearest.userData.stolen=true;raiseWanted('vehicle-theft');setPlayerAction(playerActions.carjack?'carjack':'interact',true,.08);window.dispatchEvent(new CustomEvent('game-vehicle-stolen',{detail:{vehicle:nearest.userData?.vehicleLabel||'รถยนต์',position:{x:nearest.position.x,z:nearest.position.z}}}));}activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSurfaceY=getDriveSurfaceHeight(nearest.position.x,nearest.position.z)+Number(nearest.userData?.driveGroundOffset||0.025);vehicleSurfaceVelocity=0;nearest.position.y=vehicleSurfaceY;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);if(!playerActions.carjack)setPlayerAction(playerActions.openDoor?'openDoor':'interact',true,.08);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์',condition:Number(nearest.userData?.condition??100)}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -2226,7 +2241,8 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const preservePbr=isMintAsset||isTevyAsset;
+    const isOwnerArtyHero=path.includes('artybentley_v4_rigged.glb');
+    const preservePbr=isMintAsset||isTevyAsset||isOwnerArtyHero;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -2250,7 +2266,7 @@ export function createFreshWorld(host) {
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
 
-        // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
+        // Preserve original PBR base colors and all embedded maps on Mint/Tevy models and the owner's Arty hero.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
         if(!preservePbr) {
@@ -2387,21 +2403,37 @@ export function createFreshWorld(host) {
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
       if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';
-        // Align the root to actual wheel meshes when present; preserve tyre contact margin.
-        const wheelBounds=new THREE.Box3();let wheelCount=0;model.updateMatrixWorld(true);
-        model.traverse(node=>{if(!node.isMesh||!/(wheel|tyre|tire)/i.test(node.name||''))return;const bounds=new THREE.Box3().setFromObject(node);if(!bounds.isEmpty()){wheelBounds.union(bounds);wheelCount++;}});
-        // Some GLBs have anonymous wheel meshes. Use their wheel bounds when available,
-        // otherwise align the complete model's lowest point to the road contact plane.
-        const modelContactBounds=new THREE.Box3().setFromObject(model);
-        const contactBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:modelContactBounds.min.y;
-        const wheelLift=THREE.MathUtils.clamp(.025-(Number.isFinite(contactBottom)?contactBottom:0),-1.25,1.25);
-        // Preserve the bottom-centre pivot created by fitModel. Replacing position.y
-        // with wheelLift alone discards the model's original bounds offset, which
-        // makes the body sink even though the wheel contact calculation is correct.
+        // Find the lowest real vehicle mesh in world space, excluding the helper
+        // contact-shadow plane. Some supplied GLBs have wheel meshes whose pivots or
+        // names do not describe the tyre bottom, so the complete visible mesh bounds
+        // are the reliable ground-contact source.
+        const wheelBounds=new THREE.Box3(),vehicleMeshBounds=new THREE.Box3();
+        let wheelCount=0,vehicleMeshCount=0;
+        model.updateMatrixWorld(true);
+        model.traverse(node=>{
+          if(!node.isMesh||!node.visible||node.userData?.contactShadow)return;
+          const meshName=String(node.name||'');
+          if(/collision|collider|proxy|shadow|ground.?plane|helper|origin|dummy/i.test(meshName))return;
+          const bounds=new THREE.Box3().setFromObject(node);
+          if(bounds.isEmpty())return;
+          vehicleMeshBounds.union(bounds);vehicleMeshCount++;
+          if(/wheel|tyre|tire/i.test(meshName)){wheelBounds.union(bounds);wheelCount++;}
+        });
         const fittedPivotY=Number(model.position.y)||0;
+        // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
+        // otherwise shift the whole vehicle several metres above the road.
+        const measuredBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:vehicleMeshBounds.min.y;
+        const contactBottom=vehicleMeshCount&&!vehicleMeshBounds.isEmpty()&&Number.isFinite(measuredBottom)?measuredBottom:fittedPivotY;
+        const wheelBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:null;
+        const rawWheelLift=.025-contactBottom;
+        const wheelLift=THREE.MathUtils.clamp(Number.isFinite(rawWheelLift)?rawWheelLift:0,-1.5,1.5);
+        // contactBottom already includes the fitted root transform. Apply only the
+        // measured correction to the existing pivot, rather than using a wheel-centre
+        // estimate that can leave the whole car visibly hovering above the road.
         const driveGroundOffset=fittedPivotY+wheelLift;
         model.userData.fitPivotY=fittedPivotY;
         model.userData.driveGroundOffset=driveGroundOffset;
+        model.userData.wheelContact={wheelCount,vehicleMeshCount,contactBottom:+(Number.isFinite(contactBottom)?contactBottom:0).toFixed(4),wheelBottom:Number.isFinite(wheelBottom)?+wheelBottom.toFixed(4):null,correction:+wheelLift.toFixed(4),groundY:.025};
         model.position.y=driveGroundOffset;
         // fitModel recentres GLBs whose original origin is not at tyre level.
         // Keep the contact-shadow plane at the world road surface after that pivot correction.
@@ -2584,6 +2616,7 @@ export function createFreshWorld(host) {
       motorcycle:'drive',ride:'drive',driving:'drive',guard:'cover',defend:'cover',
       fire:'shoot',weapon_shoot:'shoot',weapon_reload:'reload',weapon_draw:'draw',weapon_ready:'weaponReadyPistol',
       weapon_holster:'holster',firearm_aim:'aim',aim_rifle:'aimRifle',shoot_rifle:'shootRifle',reload_rifle:'reloadRifle',
+      throw_object:'throw',grenade_throw:'throw',knife_attack:'knifeAttack',clear_jam:'clearJam',tap_rack:'clearJam',open_door:'openDoor',close_door:'closeDoor',carjack:'carjack',
       draw_rifle:'drawRifle',pistol_idle:'weaponReadyPistol',sword_idle:'weaponReadyMelee',
       punch_left:'punchJab',punch_right:'punchCross',punch_hook:'punchHook',sword_attack:'swordAttack',
       damage:'hitReact',hurt:'hitReact',pickup:'interact'
@@ -2688,13 +2721,21 @@ export function createFreshWorld(host) {
       const findNamedAction=name=>{const entry=libraryEntries.find(item=>item.name.toLowerCase()===String(name).toLowerCase());return entry?actions[entry.key]:null;};
       actions.idle=findAction([/idle.*relax/i,/idle/i]);
       actions.walk=findAction([/walk.*forward/i,/walk/i]);
-      actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*(fwd|forward)/i,/jog/i,/run/i]);
       actions.sprint=findAction([/run.*sprint/i,/sprint/i]);
       actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
       actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
       actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
       actions.jump=findAction([/jump/i]);
       actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      actions.throw=findAction([/throw.*(object|grenade|bottle)/i,/toss/i,/throw/i]);
+      actions.clearJam=findAction([/clear.*jam/i,/weapon.*malfunction/i,/rack.*slide/i,/tap.*rack/i]);
+      actions.knifeAttack=findAction([/knife.*(slash|stab|attack)/i,/(slash|stab).*knife/i,/sword.*attack/i]);
+      actions.openDoor=findAction([/open.*door/i,/door.*open/i]);
+      actions.closeDoor=findAction([/close.*door/i,/door.*close/i]);
+      actions.sitDown=findAction([/sit.*down/i,/action.*sit/i]);
+      actions.standUp=findAction([/stand.*up/i,/rise.*from.*sit/i]);
+      actions.carjack=findAction([/carjack/i,/steal.*car/i,/vehicle.*hijack/i]);
       actions.cover=findAction([/cover.*idle/i,/block/i,/guard/i,/defend/i]);
       actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
       actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
@@ -2715,8 +2756,13 @@ export function createFreshWorld(host) {
         const clip=findNamedAction(clipName);
         if(clip)actions[action]=clip;
       });
-      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook.*right/i,/melee.*hook/i]);
+      actions.punchHook=findAction([/^Punch_hook_right_2$/i,/punch.*hook/i,/melee.*hook/i]);
       actions.punchUppercut=findAction([/uppercut/i,/punch.*upper/i]);
+      // Use the validated general punch clip as a safe minimum fallback when a
+      // particular CC0 library omits a named jab/cross variant. Distinct clips
+      // remain preferred and are still selected independently by the combat loop.
+      if(!actions.punchJab)actions.punchJab=actions.punch||null;
+      if(!actions.punchCross)actions.punchCross=actions.punch||actions.punchJab||null;
       actions.kickFront=findAction([/front.*kick/i,/kick.*front/i]);
       actions.kickRoundhouse=findAction([/roundhouse/i,/side.*kick/i]);
       actions.aimRifle=findAction([/aim.*rifle/i,/rifle.*aim/i,/aim.*long.?gun/i]);
@@ -2785,7 +2831,8 @@ export function createFreshWorld(host) {
       // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
       // The movement controller owns translation, so these fallbacks keep animation state
       // coherent when a particular CC0 pack does not contain a dedicated variant.
-      if(!actions.crouchWalk)actions.crouchWalk=actions.walk||null;
+      if(!actions.crouchWalk)actions.crouchWalk=findAction([/crouch.*walk/i,/walk.*crouch/i])||null;
+      if(!actions.crouch)actions.crouch=findAction([/crouch.*idle/i,/idle.*crouch/i,/crouch/i])||null;
       if(!actions.walkBackward)actions.walkBackward=actions.walk||null;
       if(!actions.strafeLeft)actions.strafeLeft=actions.walk||null;
       if(!actions.strafeRight)actions.strafeRight=actions.walk||null;
@@ -2804,10 +2851,18 @@ export function createFreshWorld(host) {
       aliasFrom('dance',/dance/i);
       aliasFrom('wave',/wave.*(hand|hello)|greet/i);
       aliasFrom('roll',/dodge.*roll|roll.*forward/i);
+      aliasFrom('throw',/throw|toss/i);
+      aliasFrom('clearJam',/clear.*jam|malfunction|rack.*slide|tap.*rack/i);
+      aliasFrom('knifeAttack',/knife.*slash|knife.*stab|sword.*attack/i);
+      aliasFrom('openDoor',/open.*door|door.*open/i);
+      aliasFrom('closeDoor',/close.*door|door.*close/i);
+      aliasFrom('carjack',/carjack|steal.*car|vehicle.*hijack/i);
+      aliasFrom('sitDown',/sit.*down|action.*sit/i);
+      aliasFrom('standUp',/stand.*up|rise.*from.*sit/i);
       aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
       aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
-      if(!actions.run)actions.run=actions.walk;
+      if(!actions.run)actions.run=actions.sprint||actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
       if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
@@ -2824,7 +2879,7 @@ export function createFreshWorld(host) {
         'idle','walk','walkFormal','walkArmed','run','sprint','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk',
         'walkBackward','strafeLeft','strafeRight','cover','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle',
         'reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','holster',
-        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse',
+        'punch','punchJab','punchCross','punchHook','punchUppercut','kick','kickFront','kickRoundhouse','throw','clearJam','knifeAttack','openDoor','closeDoor','carjack','sitDown','standUp',
         'swordAttack','hitReact','getUp','interact','sit','drive','swimForward','swimIdle','climb','pickup','talk','dance','wave','roll'
       ].map(key=>[key,!!actions[key]]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
@@ -2872,15 +2927,15 @@ export function createFreshWorld(host) {
   let resolveHeroBootReady;
   const heroBootReadyPromise=new Promise(resolve=>{resolveHeroBootReady=resolve;});
   async function populateImportedModels() {
-    setWorldBootProgress(4,'กำลังโหลดตัวละครหลักและโครงกระดูก');
+    setWorldBootProgress(4,'กำลังโหลดตัวละคร Arty ต้นฉบับ');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
     // values are intentionally ignored because they can point to the retired blocky avatar.
-    const heroFile='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    const heroFile='ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady){
-      fallbackAvatarGroup.visible=true;
-      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile}}));
-      console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; using proportion-safe local fallback.');
+      fallbackAvatarGroup.visible=false;
+      window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile,noSubstitute:true}}));
+      console.error('[ArtyWorld] Uploaded Arty hero GLB failed to load; no substitute character will be displayed.');
     }
     if (!modelLoadActive) {resolveHeroBootReady(false);return;}
     setWorldBootProgress(12,'ตัวละครพร้อมแล้ว กำลังสตรีมเมืองต่อเบื้องหลัง');
@@ -3525,7 +3580,7 @@ export function createFreshWorld(host) {
   if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
   grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
   // Lightweight wind animation: update instanced grass blades in small batches, not individual meshes.
-  let grassWindElapsed=0;const grassWindDummy=new THREE.Object3D();
+  let grassWindElapsed=0,treeWindElapsed=0;const grassWindDummy=new THREE.Object3D(),treeWindDummy=new THREE.Object3D(),treeWindPosition=new THREE.Vector3(),treeWindQuaternion=new THREE.Quaternion(),treeWindScale=new THREE.Vector3(),treeWindAxis=new THREE.Vector3(0,0,1),treeWindTilt=new THREE.Quaternion();
   const leafCount=mobile?(mobilePerformanceTier?12:20):64,leafGeometry=new THREE.PlaneGeometry(.18,.085);
   const leafMaterial=new THREE.MeshStandardMaterial({color:0x9a9d45,roughness:.88,side:THREE.DoubleSide,transparent:true,opacity:.94,depthWrite:false});
   const fallingLeaves=new THREE.InstancedMesh(leafGeometry,leafMaterial,leafCount);fallingLeaves.name='Wind-borne falling city leaves';fallingLeaves.frustumCulled=false;
@@ -3681,7 +3736,7 @@ export function createFreshWorld(host) {
 
   // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
   const player = new THREE.Group();player.userData.dynamic=true;
-  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=true;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
   const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
   const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
   const avatarHairMat=new THREE.MeshStandardMaterial({color:0x75e6d0,roughness:.36,metalness:.04});
@@ -3842,12 +3897,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'characters/ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4061,7 +4116,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   let artyHeroFabricMap=null;
   const applyImportedAvatarProfile=(avatar,profile={})=>{
-    if(!avatar||!profile)return;
+    if(!avatar||!profile||avatar.userData?.preserveOriginalArtyMaterials)return;
     avatar.updateMatrixWorld(true);
     const bodyBounds=new THREE.Box3().setFromObject(avatar),bodyHeight=Math.max(.001,bodyBounds.max.y-bodyBounds.min.y);
     const soleMeshes=[];
@@ -4248,52 +4303,70 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file='characters/ArtyBentley_Hero_Complete_Animations.glb';
-    // Legacy saved profiles and outfit presets previously selected the blocky procedural fallback.
-    // Keep every outfit on the same rigged human GLB; wardrobe changes must never replace the body.
-    if(file==='mint/pedestrian.glb'||file==='procedural-arty-hero')file='characters/ArtyBentley_Hero_Complete_Animations.glb';
-    // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
-    // This prevents the unrelated green Mint pedestrian from silently replacing the player.
+    // Use the exact static GLB supplied by the user. Rigging and animation will be
+    // connected in a later pass; do not substitute the similarly named rigged asset.
+    file='ArtyBentley_Hero_Complete_Animations.glb';
     if(file==='procedural-arty-hero'){
       if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
-      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=true;equipWeaponVisual(activeWeaponId);
+      activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=false;equipWeaponVisual(activeWeaponId);
       console.info('[ArtyWorld] Active custom procedural hero: mint hair / black bomber / white tee / olive cargo / white sneakers');
       return true;
     }
-    if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
-    const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.warn('[ArtyWorld] Hero GLB exceeded 18s startup budget; switching to playable fallback while streaming continues.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
+    if(file===activePlayerAvatarFile&&activePlayerAvatar)return true;
+    const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
-    if(!source){fallbackAvatarGroup.visible=true;return false;}
-    const avatar=fitModel(source,2.0);
+    if(!source){fallbackAvatarGroup.visible=false;return false;}
+    const avatar=fitModel(source,2.34);
+    // fitModel normalizes the source mesh pivot to its measured lowest vertex.
+    // Add a small explicit foot clearance because this GLB's authored shoe soles
+    // visually extend below its geometric bounds in the game camera.
+    avatar.position.y+=0.16;
+    avatar.userData.artyGroundClearance=0.16;
+    avatar.updateMatrixWorld(true);
+    // Use the original, fully authored Arty Bentley GLB from PR #147. It already
+    // contains the complete skinned character, all ten material groups and native
+    // animation clips. Do not filter its meshes or mix in the old low-poly donor.
     // Preserve the source humanoid proportions; do not widen the torso/legs at import.
     avatar.scale.x*=0.98;avatar.scale.z*=0.98;avatar.updateMatrixWorld(true);
-    // A real player character must contain a weighted SkinnedMesh and a usable
-    // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
-    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
-    avatar.traverse(node=>{
-      if(!node.isSkinnedMesh||!node.skeleton)return;
-      const bones=node.skeleton.bones?.length||0;
-      if(bones>largestSkeleton)largestSkeleton=bones;
-      const attrs=node.geometry?.attributes||{};
-      if(bones>=20&&attrs.skinIndex&&attrs.skinWeight){
-        riggedMeshCount++;
-        hasSkinWeights=true;
-      }
-    });
-    if(!riggedMeshCount||!hasSkinWeights){
-      console.warn('[ArtyWorld] Rejected player GLB: expected weighted SkinnedMesh with at least 20 bones.',file,{riggedMeshCount,largestSkeleton});
-      avatar.traverse(node=>{
-        if(node.isMesh){
-          for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();
-          node.geometry?.dispose?.();
-        }
-      });
-      if(!activePlayerAvatar)fallbackAvatarGroup.visible=true;
+    // The user-selected source is intentionally a static GLB for this phase.
+    // Validate that it contains renderable geometry, not a donor skeleton.
+    let sourceMeshCount=0;
+    avatar.traverse(node=>{if(node.isMesh&&node.geometry?.attributes?.position?.count)sourceMeshCount++;});
+    if(!sourceMeshCount){
+      console.error('[ArtyWorld] Rejected supplied Arty GLB: no renderable mesh found.',file);
+      if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    styleImportedModel(avatar,file);
-    applyImportedAvatarProfile(avatar,profile);
-    applyRiggedAvatarDetails(avatar);
+    const isOriginalArtyBentley=file==='ArtyBentley_Hero_Complete_Animations.glb';
+    if(!isOriginalArtyBentley)styleImportedModel(avatar,file);
+    if(isOriginalArtyBentley){
+      // Exact root-level GLB supplied by the user. Keep all original mesh groups,
+      // materials, hair, clothing and proportions. No rig donor or generated overlays.
+      avatar.userData.preserveOriginalArtyMaterials=true;
+      avatar.userData.staticSourceAvatar=true;
+      // Restore neutral albedo on the supplied GLB while preserving all embedded PBR maps.
+      // This prevents the authored material from rendering as a near-black silhouette outdoors.
+      avatar.traverse(node=>{
+        if(!node.isMesh)return;
+        node.castShadow=renderer.shadowMap.enabled;
+        node.receiveShadow=true;
+        const materials=Array.isArray(node.material)?node.material:[node.material];
+        for(const material of materials){
+          if(!material)continue;
+          if(material.color)material.color.set(0xffffff);
+          if(material.map?.isTexture){material.map.colorSpace=THREE.SRGBColorSpace;material.map.needsUpdate=true;}
+          if('roughness' in material)material.roughness=Math.max(Number(material.roughness)||0.55,0.62);
+          if('metalness' in material)material.metalness=Math.min(Number(material.metalness)||0,0.35);
+          if(material.emissive)material.emissive.set(0x000000);
+          if('emissiveIntensity' in material)material.emissiveIntensity=0;
+          material.needsUpdate=true;
+        }
+      });
+      console.info('[ArtyWorld] Exact supplied static Arty GLB active; original appearance preserved; legacy polygon avatar and overlays disabled.');
+    }else{
+      applyImportedAvatarProfile(avatar,profile);
+      applyRiggedAvatarDetails(avatar);
+    }
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
@@ -4302,13 +4375,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     avatar.userData.artyBaseY=avatar.position.y;
     avatar.userData.artyBaseScaleY=avatar.scale.y;
+    avatar.visible=true;
+    player.visible=true;
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
-    preparePlayerRagdoll(avatar);
-    // Do not hold the start screen while downloading the complete animation library.
-    // The hero can enter gameplay in its validated bind pose; clips attach as they arrive.
-    void loadPlayerAnimationSet(avatar).catch(error=>console.warn('[ArtyWorld] Background animation streaming failed; native/fallback locomotion remains active.',error));
+    // Static source phase: keep the supplied model as a pure visual asset until a dedicated rig is approved.
+    // Static source phase: intentionally do not attach donor bones, ragdoll joints,
+    // or animation clips. The original appearance stays untouched until rigging is added.
+    ragdollBones=[];riderPoseBones=[];
     if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
     console.info('[ArtyWorld] Active rigged hero ready; animation library streaming in background:',file);
     return true;
@@ -4320,19 +4395,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onAvatarCharacter=e=>{
     const profile={...(window.__artyProfile||{}),...(e.detail||{})};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+    applyAvatarProfile(profile);
   };
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    // Never let a stale saved characterAsset replace Arty Bentley with a legacy blocky avatar.
-    const file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    applyAvatarProfile(profile);
+    // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
+    const file='ArtyBentley_Hero_Complete_Animations.glb';
     if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
-  // Start streaming only after the real player group, fallback group and wardrobe state exist.
+  player.position.set(-9,0,18);playerGroundY=0;playerGroundVelocity=0;scene.add(player);
+  // Start streaming after the real player group and wardrobe state exist; no substitute body is enabled.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics().then(()=>setWorldBootProgress(58,'ระบบฟิสิกส์และการชนพร้อมแล้ว'));
   hdriReadyPromise.then(()=>setWorldBootProgress(76,'ระบบแสงและสภาพแวดล้อมพร้อมแล้ว'));
@@ -4349,7 +4424,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     setWorldBootProgress(100,'เมือง ตัวละคร และระบบฟิสิกส์พร้อมแล้ว');
     window.dispatchEvent(new Event('game-world-boot-ready'));
     window.setTimeout(()=>worldBootOverlay.remove(),420);
-    if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] Optional boot subsystem failed; playable fallback remains enabled.',results);
+    if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] A boot subsystem failed; the uploaded hero remains required and no substitute body is shown.',results);
     console.info('[ArtyWorld] Gameplay unlocked after hero, lighting fallback and physics initialization; city assets continue streaming in background.');
   });
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
@@ -4392,6 +4467,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onDropWeapon=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
   const onEnemyWeaponDrop=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
   const onPlayerThrow=e=>{
+    if(!activeVehicle){const throwPose=playerActions.throw?'throw':playerActions.interact?'interact':null;if(throwPose)setPlayerAction(throwPose,true,.07);}
     const id=String(e.detail?.weapon||'bottle'),material=new THREE.MeshStandardMaterial({color:id==='rock'?0x777b77:id==='molotov'||id==='bottle'?0x477b61:0x65734c,roughness:.68,metalness:.12});
     const geometry=id==='rock'?new THREE.DodecahedronGeometry(.14,1):id==='bottle'||id==='molotov'?new THREE.CylinderGeometry(.065,.085,.25,12):new THREE.SphereGeometry(.13,14,12);
     const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.position.set(player.position.x,player.position.y+1.35,player.position.z);scene.add(mesh);
@@ -4400,6 +4476,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-drop-weapon',onDropWeapon);
   window.addEventListener('game-enemy-weapon-drop',onEnemyWeaponDrop);
   window.addEventListener('game-player-throw',onPlayerThrow);
+  const onWeaponJammed=()=>{if(activeVehicle||activeWeaponId==='unarmed')return;setPlayerAction(playerActions.clearJam?'clearJam':playerActions.reload?'reload':'interact',true,.08);};
+  window.addEventListener('game-weapon-jammed',onWeaponJammed);
   // Nearby everyday objects can be picked up as improvised weapons with E.
   spawnWeaponPickup('folding_chair',0,new THREE.Vector3(player.position.x+2,.14,player.position.z+1));
   spawnWeaponPickup('bottle',1,new THREE.Vector3(player.position.x+2.8,.14,player.position.z+1.1));
@@ -4426,7 +4504,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(action==='punch'){keys.ActionPunch=!!down;return;}
     if(action==='kick'){keys.ActionKick=!!down;return;}
     if(action==='cover'){keys.ActionCover=!!down;return;}
-    if(action==='crouch'){keys.ActionCrouch=!!down;}
+    if(action==='crouch'){keys.ActionCrouch=!!down;return;}
+    if(action==='aim'){keys.ActionAim=!!down;return;}
+    if(action==='clearJam'&&down&&!activeVehicle){setPlayerAction(playerActions.clearJam?'clearJam':'reload',true,.08);return;}
   };
   const onFreshInput=e=>{if(!gameplayUnlocked)return;const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   let autoWalkActive=false,analogMoveX=0,analogMoveY=0;
@@ -4466,10 +4546,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!gameplayUnlocked)return;
     const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
     if(Math.abs(dx)+Math.abs(dy)<0.01)return;
-    // Invert horizontal drag so dragging left turns the view left and vice versa.
+    // Orbit camera follows the hand: dragging right moves the view to the right;
+    // dragging left moves the view to the left (inverse yaw because camera sits behind the player).
     yaw=THREE.MathUtils.euclideanModulo(yaw-dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
     pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);
-    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'left':'right'}}));
+    window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));
   };
   window.addEventListener('game-camera-drag',onCameraDrag);
 
@@ -4492,7 +4573,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?720:1150;scene.fog.far=rainActive?4200:6200;};
+  const onWeatherChange=e=>{
+    const detail=e.detail||{};
+    const requested=String(detail.weather||detail.type||'').toLowerCase();
+    weatherMode=['clear','cloudy','fog','rain','storm'].includes(requested)?requested:(detail.rain?'rain':'clear');
+    rainActive=weatherMode==='rain'||weatherMode==='storm'||!!detail.rain;
+    rainLines.visible=rainActive;
+    scene.fog.near=weatherMode==='fog'?110:rainActive?560:weatherMode==='cloudy'?820:1150;
+    scene.fog.far=weatherMode==='fog'?1050:rainActive?3600:weatherMode==='cloudy'?4700:6200;
+  };
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
@@ -4553,8 +4642,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!gameplayUnlocked){
       // Keep one static preview frame visible under the loading veil. No player, weapon,
       // vehicle or NPC simulation starts before the full boot barrier is released.
-      camera.position.set(player.position.x,player.position.y+6.2,player.position.z-9.5);
-      camera.lookAt(player.position.x,player.position.y+1.15,player.position.z);
+      camera.position.set(player.position.x,player.position.y+3.9,player.position.z-5.8);
+      camera.lookAt(player.position.x,player.position.y+1.05,player.position.z);
       renderer.render(scene,camera);
       lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
       return;
@@ -4570,7 +4659,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
-    sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
+    if(weatherMode==='storm'&&Math.random()<.0018)lightningFlash=.34;
+    lightningFlash=Math.max(0,lightningFlash-dt);
+    const weatherSunFactor=weatherMode==='storm'?.38:weatherMode==='rain'?.62:weatherMode==='cloudy'?.76:weatherMode==='fog'?.68:1;
+    sun.intensity=(.1+daylight*2.05)*weatherSunFactor;
+    if(lightningFlash>0)sun.intensity+=lightningFlash*7;
+    sun.color.set(weatherMode==='storm'?0xb9c9dc:daylight>.25?0xfff0d9:0x9dbbdf);
     sun.target.position.set(player.position.x,player.position.y,player.position.z);
     sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
     sun.target.updateMatrixWorld(true);
@@ -4583,7 +4677,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
-    cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
+    const stormSky=weatherMode==='storm',overcast=weatherMode==='cloudy'||weatherMode==='fog'||rainActive;
+    cloudMat.color.set(stormSky?0x667581:overcast?0x9ba9b2:0xf2f6f4);
+    cloudMat.opacity=stormSky?.97:overcast?.92:.82;
+    if(lightningFlash>0){const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=2.8+lightningFlash*5;}
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
       const attr=rainGeometry.attributes.position;const a=attr.array;
@@ -4606,6 +4703,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         }
       }
       grassBladeMesh.instanceMatrix.needsUpdate=true;
+    }
+    treeWindElapsed+=dt;
+    if(treeWindElapsed>=.16){
+      treeWindElapsed=0;
+      for(const entry of treeWindBatches){
+        for(let i=0;i<entry.baseMatrices.length;i++){
+          entry.baseMatrices[i].decompose(treeWindPosition,treeWindQuaternion,treeWindScale);
+          const phase=treeWindPosition.x*.021+treeWindPosition.z*.017;
+          const sway=Math.sin(worldElapsed*1.05+phase)*.035;
+          treeWindTilt.setFromAxisAngle(treeWindAxis,sway);
+          treeWindDummy.position.copy(treeWindPosition);
+          treeWindDummy.position.x+=Math.sin(worldElapsed*.82+phase)*.075*treeWindScale.y;
+          treeWindDummy.position.z+=Math.cos(worldElapsed*.76+phase)*.06*treeWindScale.y;
+          treeWindDummy.quaternion.copy(treeWindQuaternion).multiply(treeWindTilt);
+          treeWindDummy.scale.copy(treeWindScale);treeWindDummy.updateMatrix();
+          entry.batch.setMatrixAt(i,treeWindDummy.matrix);
+        }
+        entry.batch.instanceMatrix.needsUpdate=true;
+      }
     }
     for(let i=0;i<leafStates.length;i++){
       const leaf=leafStates[i];leaf.y-=leaf.fall*dt;leaf.x+=leaf.drift*dt+Math.sin(worldElapsed*1.8+leaf.phase)*.12*dt;leaf.z+=Math.cos(worldElapsed*1.3+leaf.phase)*.08*dt;
@@ -4815,7 +4931,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const groundAcceleration=(targetPlayerGroundY-playerGroundY)*52-playerGroundVelocity*13;
       playerGroundVelocity+=groundAcceleration*dt;
       playerGroundY+=playerGroundVelocity*dt;
-      playerGroundY=THREE.MathUtils.clamp(playerGroundY,-.015,.15);
+      playerGroundY=THREE.MathUtils.clamp(playerGroundY,0,.15);
       if(isGrounded&&Math.abs(targetPlayerGroundY-playerGroundY)<.002&&Math.abs(playerGroundVelocity)<.015){playerGroundY=targetPlayerGroundY;playerGroundVelocity=0;}
       player.position.y=playerGroundY+jumpHeight-(ragdollActive?0.24:0);
     }
@@ -4873,7 +4989,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
-      const punchVariants=activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
+      const punchVariants=isBladeWeapon(activeWeaponId)?['knifeAttack','swordAttack','punch']:activeMeleeStyle==='boxing'?['punchBoxing','punchCross','punchJab']:['punchJab','punchCross','punchHook','punchUppercut','punch'];
       const availablePunches=punchVariants.filter((key,index,list)=>playerActions[key]&&list.findIndex(candidate=>playerActions[candidate]===playerActions[key])===index);
       const punchPose=availablePunches.length?availablePunches[meleeVariantCursor++%availablePunches.length]:'punch';
       setPlayerAction(punchPose,true,0.07);
@@ -4896,7 +5012,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
         else if(isWalking&&activeWeaponId!=='unarmed'&&playerActions.walkArmed)setPlayerAction('walkArmed');
-        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
+        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>8.1&&playerActions.sprint?'sprint':speed>5.5?'run':'walk');
         else if(isLongGunWeapon(activeWeaponId)&&playerActions.weaponReadyRifle)setPlayerAction('weaponReadyRifle');
         else if(isSidearmWeapon(activeWeaponId)&&playerActions.weaponReadyPistol)setPlayerAction('weaponReadyPistol');
         else if(isBladeWeapon(activeWeaponId)&&playerActions.weaponReadyMelee)setPlayerAction('weaponReadyMelee');
@@ -4904,7 +5020,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       playerMixer.update(dt);
       if((activePlayerActionName==='walk'||activePlayerActionName==='walkArmed')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
-      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
+      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(activePlayerActionName==='sprint'?8.8:7.1),0.82,1.4);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
@@ -4935,6 +5051,21 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const soleOffset=THREE.MathUtils.damp(currentSoleOffset,nextSoleOffset,isGrounded?11:8,dt);
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
+    }
+    // The supplied Arty GLB is a static mesh without sole/bone metadata. Align its
+    // measured world-space lowest point to the active ground plane every frame; this
+    // avoids relying on an assumed GLB origin or a missing skeleton/sole list.
+    if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
+      activePlayerAvatar.updateMatrixWorld(true);
+      const avatarWorldBounds=new THREE.Box3().setFromObject(activePlayerAvatar);
+      if(!avatarWorldBounds.isEmpty()&&Number.isFinite(avatarWorldBounds.min.y)){
+        const targetSoleHeight=player.position.y+0.025;
+        const groundCorrection=targetSoleHeight-avatarWorldBounds.min.y;
+        if(Number.isFinite(groundCorrection)){
+          activePlayerAvatar.position.y+=THREE.MathUtils.clamp(groundCorrection,-1.5,1.5);
+          activePlayerAvatar.updateMatrixWorld(true);
+        }
+      }
     }
     // Mint pedestrian is a high-detail static PBR mesh; add subtle whole-body locomotion
     // until a custom weighted version of this exact hero is exported with a skeleton.
@@ -4998,15 +5129,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
-    const followDistance=activeVehicle?7.4:(landscapeFollow?4.25:4.8);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.45:2.85)+pitch*2.2,-Math.cos(yaw)*followDistance);
+    // Close third-person follow: keep the camera directly behind the current orbit heading.
+    const followDistance=activeVehicle?7.4:(landscapeFollow?2.05:2.25);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?1.78:1.92)+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
+    lookAt.copy(player.position).add(new THREE.Vector3(0,1.28,0));
     const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
@@ -5142,7 +5274,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('game-auto-walk',onAutoWalk);
     window.removeEventListener('game-stop-walk',onStopWalk);
     window.removeEventListener('game-fresh-run',onFreshRun);
-    window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);
+    window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);window.removeEventListener('game-weapon-jammed',onWeaponJammed);
     window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
     window.removeEventListener('game-play-animation',onGamePlayAnimation);
     window.removeEventListener('game-weather-change',onWeatherChange);

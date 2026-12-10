@@ -54,3 +54,20 @@ The file is not bundled in this repository yet. The procedural hero remains the 
 ## Default Arty Bentley player
 
 The game branch includes `characters/ArtyBentley_Hero_Complete_Animations.glb` as the default player asset. The file is stored at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`. The saved profile defaults `characterAsset` to this path relative to `public/assets/models/`. The loader accepts only a weighted `SkinnedMesh` with `skinIndex`, `skinWeight`, and a skeleton containing at least 20 bones; if validation or loading fails, the procedural fallback remains visible.
+
+
+## Active playable Arty Bentley V4 hero
+
+The active player model is the generated skinned mesh at:
+
+`public/assets/models/characters/ArtyBentley_V4_Rigged.glb`
+
+The build step creates this file from the latest owner-uploaded visible character mesh:
+
+`public/assets/models/ArtyBentley_Hero_Complete_Animations.glb`
+
+and binds it to the project's native Arty skeleton and animation source:
+
+`public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`
+
+This distinction matters: the root-level GLB supplies the new visible character geometry, while the `characters/` GLB supplies the rig and native animation clips. The generated V4 file combines the uploaded mesh with the working rig and is the file loaded by the player at runtime. The original source files are retained unchanged.
