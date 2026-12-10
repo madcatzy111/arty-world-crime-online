@@ -623,10 +623,13 @@ function Game() {
     const sun = new THREE.DirectionalLight(0x9bb9ff, 0.16);
     sun.position.set(-42, 72, 32); sun.castShadow = !mobileQuality;
     sun.shadow.mapSize.set(lowEndDevice ? 512 : mobileQuality ? 1024 : 2048, lowEndDevice ? 512 : mobileQuality ? 1024 : 2048);
-    sun.shadow.camera.left = -75; sun.shadow.camera.right = 75;
-    sun.shadow.camera.top = 75; sun.shadow.camera.bottom = -75;
+    // Keep the real-time shadow frustum tight around the player instead of wasting
+    // texels on the entire world; it will follow the player in the render loop.
+    sun.shadow.camera.left = -52; sun.shadow.camera.right = 52;
+    sun.shadow.camera.top = 52; sun.shadow.camera.bottom = -52;
+    sun.shadow.camera.near = 0.5; sun.shadow.camera.far = 220;
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
-    sun.shadow.radius = 3; scene.add(sun);
+    sun.shadow.radius = 3; scene.add(sun); scene.add(sun.target);
 
     const detectedGraphicsTier = memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced');
     const graphicsProfiles = {
@@ -688,6 +691,19 @@ function Game() {
       const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
+    // Fine hairline wear and repaired seams make asphalt read as a road surface at close range.
+    if(!mobileQuality){
+      const roadCanvas=asphaltMap.image,roadCtx=roadCanvas.getContext('2d');
+      for(let i=0;i<95;i++){
+        const x=Math.random()*roadCanvas.width,y=Math.random()*roadCanvas.height;
+        roadCtx.beginPath();roadCtx.moveTo(x,y);
+        roadCtx.lineTo(x+(Math.random()-.5)*28,y+4+Math.random()*34);
+        roadCtx.lineWidth=.45+Math.random()*.65;
+        roadCtx.strokeStyle=i%3===0?'rgba(190,185,165,.10)':'rgba(8,10,11,.18)';
+        roadCtx.stroke();
+      }
+      asphaltMap.needsUpdate=true;
+    }
     const concreteMap=makeNoiseTexture('#aaa89f',28);concreteMap.repeat.set(4,35);
     const terrainMap=makeNoiseTexture('#71885a',34);terrainMap.repeat.set(85,85);
     const facadeMap=makeNoiseTexture('#e4e0d6',22);facadeMap.repeat.set(1.2,2.4);
@@ -2288,7 +2304,13 @@ function Game() {
       const adminOverride=window.__artyAdminClock;
       const gameHours=adminOverride?.enabled?adminOverride.hours:(12+clock.elapsedTime/20)%24;
       const daylight=THREE.MathUtils.clamp((Math.sin(gameHours/24*Math.PI*2-Math.PI/2)+.12)*1.12,.055,1);
-      sun.position.set(Math.cos(gameHours/24*Math.PI*2)*90,Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105),32);
+      // Track the shadow camera with the player so nearby buildings, trees and vehicles
+      // keep receiving crisp shadows while exploring beyond the city origin.
+      const sunOffsetX=Math.cos(gameHours/24*Math.PI*2)*90;
+      const sunHeight=Math.max(8,Math.sin(gameHours/24*Math.PI*2)*105);
+      sun.target.position.set(player.position.x,player.position.y,player.position.z);
+      sun.position.set(player.position.x+sunOffsetX,player.position.y+sunHeight,player.position.z+32);
+      sun.target.updateMatrixWorld();sun.updateMatrixWorld();
       sun.intensity=.08+daylight*2.55;sun.color.setRGB(.58+.42*daylight,.66+.31*daylight,.94-.35*daylight);
       scene.background.setRGB(.006+daylight*.36,.012+daylight*.44,.035+daylight*.56);
       skyMaterial.color.copy(scene.background);
