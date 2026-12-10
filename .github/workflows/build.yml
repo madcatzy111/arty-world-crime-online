@@ -461,7 +461,7 @@ jobs:
 # Validate the limited 4/8 weapon inventory, pickup and throw gameplay pass.
 
   deploy-cloudflare-preview:
-    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/arty-v4-rigged-runtime-20261210'
+    if: github.event_name == 'pull_request' || (github.event_name == 'push' && startsWith(github.ref, 'refs/heads/feature/'))
     needs: build
     runs-on: ubuntu-latest
     steps:
@@ -479,4 +479,5 @@ jobs:
             echo "::warning::Cloudflare preview skipped: configure repository secret CLOUDFLARE_API_TOKEN."
             exit 0
           fi
-          npx --yes wrangler@4 pages deploy dist --project-name arty-world-crime-online --branch fix/arty-v4-rigged-runtime-20261210
+          PREVIEW_BRANCH="${GITHUB_HEAD_REF:-$GITHUB_REF_NAME}"
+          npx --yes wrangler@4 pages deploy dist --project-name arty-world-crime-online --branch "$PREVIEW_BRANCH"
