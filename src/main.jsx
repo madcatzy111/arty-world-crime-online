@@ -276,10 +276,10 @@ function Game() {
   const [cashHudDelta,setCashHudDelta]=useState(0);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_V4_Rigged.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(saved.characterAsset==='characters/ArtyBentley_V4_Rigged.glb') saved.characterAsset='characters/ArtyBentley_Hero_Complete_Animations.glb';
+      if(saved.characterAsset==='characters/ArtyBentley_Hero_Complete_Animations.glb'||saved.characterAsset==='') saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
@@ -2375,9 +2375,9 @@ function Game() {
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-weapon-shot',onHeroFire);
     window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);
-    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
-      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_Hero_Complete_Animations.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] Arty Bentley PR147 hero GLB is not rigged; keeping procedural player.');return;}
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] Arty Bentley V4 generated hero GLB is not rigged; keeping procedural player.');return;}
       // Strip non-rendering authoring helpers and placeholder meshes from the shipped hero asset.
       // Never remove skinned body meshes or alter the skeleton hierarchy.
       const removedHeroHelpers=[];
