@@ -240,8 +240,9 @@ function makeAsset(type,ghost=false){
   } else if(type==='trafficlight'){
     const pole=mat(0x344044,.5,.62),housing=mat(0x20282b,.46,.38);
     box(group,.16,def.h,.16,pole,0,def.h/2,0);box(group,.72,2.05,.52,housing,.15,def.h-.95,.05);
-    for(let i=0;i<3;i++){const color=[0xff332d,0xffc52e,0x37d96d][i],glow=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:.9,roughness:.24});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.22,20),glow);bulb.position.set(.15,def.h+.0-1.55+i*.62,.32);group.add(bulb);}
-    group.userData.worldSolid=true;
+    const signalBulbs=[];
+    for(let i=0;i<3;i++){const color=[0xff332d,0xffc52e,0x37d96d][i],glow=new THREE.MeshStandardMaterial({color,emissive:color,emissiveIntensity:i===0?1.5:.04,roughness:.24});const bulb=new THREE.Mesh(new THREE.CircleGeometry(.22,20),glow);bulb.position.set(.15,def.h+.0-1.55+i*.62,.32);group.add(bulb);signalBulbs.push(glow);}
+    group.userData.trafficSignalBulbs=signalBulbs;group.userData.worldSolid=true;
   } else if(type==='phonebooth'){
     const red=mat(0xc62f35,.52),glass=new THREE.MeshPhysicalMaterial({color:0x8bc6d4,roughness:.12,transparent:true,opacity:.36,metalness:.12}),metal=mat(0x59666a,.42,.72);
     box(group,1.55,.12,1.35,metal,0,.06,0);box(group,.12,2.65,.12,red,-.72,1.38,0);box(group,.12,2.65,.12,red,.72,1.38,0);box(group,1.55,.12,.12,red,0,2.7,0);box(group,1.55,.12,.12,red,0,.2,0);
