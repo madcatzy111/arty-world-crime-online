@@ -4967,7 +4967,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         for(const item of npc.bones){
           const name=(item.bone.name||'').toLowerCase();
           const arm=/upper.?arm|shoulder/i.test(name);
-          if(npc.aimed&&arm){const side=/left|\.l\\b|_l\\b/.test(name)?-1:1;item.bone.rotation.z=item.base.z+side*1.28;item.bone.rotation.x=item.base.x-.28;}
+          if(npc.aimed&&arm){const side=/left|\.l\b|_l\b/.test(name)?-1:1;item.bone.rotation.z=item.base.z+side*1.28;item.bone.rotation.x=item.base.x-.28;}
           else if(arm){item.bone.rotation.z=THREE.MathUtils.damp(item.bone.rotation.z,item.base.z,8,dt);item.bone.rotation.x=THREE.MathUtils.damp(item.bone.rotation.x,item.base.x,8,dt);}
           else {const swing=Math.sin(npc.phase+(item.phase||0))*(/arm|forearm/i.test(name)?0.34:0.48);item.bone.rotation.x=item.base.x+(npc.aimed?0:swing);}
         }
