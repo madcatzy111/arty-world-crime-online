@@ -2033,14 +2033,22 @@ addRoadNavSegment(-910,-78,910,-78,16.5); // Route 1006
 addRoadNavSegment(-980,1250,-820,-260,13.5); // Route 3268
 for(const z of [-145,-205])addRoadNavSegment(-750,z,750,z,5.2);
 for(const x of [-150,-75,0,75,150])addRoadNavSegment(x,-227,x,-92,5.2);
+// Dense warehouse/service grid north of the arterial.
+for(const z of [-275,-300,-420,-490,-590])addRoadNavSegment(-750,z,750,z,4.5);
+for(const x of [-700,-470,-240,-10,220,450,680])addRoadNavSegment(x,-640,x,-100,4.5);
+for(const z of [-650,-780,-910])addRoadNavSegment(-750,z,750,z,6.0);
+for(const x of [-600,-300,0,300,600])addRoadNavSegment(x,-915,x,-645,5.0);
+// Original residential grid and expanded outer-city sois.
 for(const x of [-120,-60,0,60,120,...expansionSoiX])addRoadNavSegment(x,-35,x,725,4.45);
 for(const z of [-5,95,195,295,395,495,595,695])addRoadNavSegment(-750,z,750,z,4.45);
 for(const z of [95,295,495,695]){
   const routeX=-980+160*((1250-z)/1510);
   addRoadNavSegment(routeX+14,z,-750,z,5.0);
 }
+// Southern district street grid plus the long east-west service roads.
 for(const x of [-540,-360,-180,0,180,360,540])addRoadNavSegment(x,850,x,1370,4.45);
 for(const z of [850,980,1110,1240,1370])addRoadNavSegment(-540,z,540,z,4.45);
+for(const z of [800,930,1090])addRoadNavSegment(-725,z,725,z,4.5);
 const scoreRoadCorridor=(x,z,heading)=>{
   const vx=Math.sin(heading),vz=Math.cos(heading);
   let nearestDistance=Infinity,alignment=0,roadWidth=0;
