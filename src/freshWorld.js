@@ -2019,6 +2019,45 @@ export function createFreshWorld(host) {
     });
   }
 
+  // Build the navigation graph once at world initialization; never allocate it per frame.
+// Road-centreline network mirrors the actual procedural street layout below.
+// NPC getaway drivers score candidate corridors against these asphalt segments,
+// rather than treating every clear patch of grass or sidewalk as a drivable route.
+const roadNavSegments=[];
+const addRoadNavSegment=(x1,z1,x2,z2,halfWidth)=>{
+  const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
+  if(length<1)return;
+  roadNavSegments.push({x1,z1,dx,dz,lengthSq:length*length,tx:dx/length,tz:dz/length,halfWidth});
+};
+addRoadNavSegment(-910,-78,910,-78,16.5); // Route 1006
+addRoadNavSegment(-980,1250,-820,-260,13.5); // Route 3268
+for(const z of [-145,-205])addRoadNavSegment(-750,z,750,z,5.2);
+for(const x of [-150,-75,0,75,150])addRoadNavSegment(x,-227,x,-92,5.2);
+for(const x of [-120,-60,0,60,120,...expansionSoiX])addRoadNavSegment(x,-35,x,725,4.45);
+for(const z of [-5,95,195,295,395,495,595,695])addRoadNavSegment(-750,z,750,z,4.45);
+for(const z of [95,295,495,695]){
+  const routeX=-980+160*((1250-z)/1510);
+  addRoadNavSegment(routeX+14,z,-750,z,5.0);
+}
+for(const x of [-540,-360,-180,0,180,360,540])addRoadNavSegment(x,850,x,1370,4.45);
+for(const z of [850,980,1110,1240,1370])addRoadNavSegment(-540,z,540,z,4.45);
+const scoreRoadCorridor=(x,z,heading)=>{
+  const vx=Math.sin(heading),vz=Math.cos(heading);
+  let nearestDistance=Infinity,alignment=0,roadWidth=0;
+  for(const segment of roadNavSegments){
+    const t=THREE.MathUtils.clamp(((x-segment.x1)*segment.dx+(z-segment.z1)*segment.dz)/segment.lengthSq,0,1);
+    const px=segment.x1+segment.dx*t,pz=segment.z1+segment.dz*t;
+    const distance=Math.hypot(x-px,z-pz);
+    if(distance<nearestDistance){
+      nearestDistance=distance;
+      alignment=Math.abs(vx*segment.tx+vz*segment.tz);
+      roadWidth=segment.halfWidth;
+    }
+  }
+  if(nearestDistance>roadWidth+12)return -10-nearestDistance*.35;
+  return 7+alignment*3.2-Math.max(0,nearestDistance-roadWidth*.58)*1.65;
+};
+
   const artyHeroPbrTextureCache=new Map();
   const createArtyHeroPbrTextures=(profile)=>{
     if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
@@ -4970,43 +5009,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Aim detection uses the center camera ray; NPCs only react when the player is actually aiming a weapon at them.
     const weaponAiming=!activeVehicle&&activeWeaponId!=='unarmed'&&!!keys.ActionAim;
     if(weaponAiming)npcAimRaycaster.setFromCamera(npcAimScreenCenter,camera);
-    // Road-centreline network mirrors the actual procedural street layout below.
-    // NPC getaway drivers score candidate corridors against these asphalt segments,
-    // rather than treating every clear patch of grass or sidewalk as a drivable route.
-    const roadNavSegments=[];
-    const addRoadNavSegment=(x1,z1,x2,z2,halfWidth)=>{
-      const dx=x2-x1,dz=z2-z1,length=Math.hypot(dx,dz);
-      if(length<1)return;
-      roadNavSegments.push({x1,z1,dx,dz,lengthSq:length*length,tx:dx/length,tz:dz/length,halfWidth});
-    };
-    addRoadNavSegment(-910,-78,910,-78,16.5); // Route 1006
-    addRoadNavSegment(-980,1250,-820,-260,13.5); // Route 3268
-    for(const z of [-145,-205])addRoadNavSegment(-750,z,750,z,5.2);
-    for(const x of [-150,-75,0,75,150])addRoadNavSegment(x,-227,x,-92,5.2);
-    for(const x of [-120,-60,0,60,120,...expansionSoiX])addRoadNavSegment(x,-35,x,725,4.45);
-    for(const z of [-5,95,195,295,395,495,595,695])addRoadNavSegment(-750,z,750,z,4.45);
-    for(const z of [95,295,495,695]){
-      const routeX=-980+160*((1250-z)/1510);
-      addRoadNavSegment(routeX+14,z,-750,z,5.0);
-    }
-    for(const x of [-540,-360,-180,0,180,360,540])addRoadNavSegment(x,850,x,1370,4.45);
-    for(const z of [850,980,1110,1240,1370])addRoadNavSegment(-540,z,540,z,4.45);
-    const scoreRoadCorridor=(x,z,heading)=>{
-      const vx=Math.sin(heading),vz=Math.cos(heading);
-      let nearestDistance=Infinity,alignment=0,roadWidth=0;
-      for(const segment of roadNavSegments){
-        const t=THREE.MathUtils.clamp(((x-segment.x1)*segment.dx+(z-segment.z1)*segment.dz)/segment.lengthSq,0,1);
-        const px=segment.x1+segment.dx*t,pz=segment.z1+segment.dz*t;
-        const distance=Math.hypot(x-px,z-pz);
-        if(distance<nearestDistance){
-          nearestDistance=distance;
-          alignment=Math.abs(vx*segment.tx+vz*segment.tz);
-          roadWidth=segment.halfWidth;
-        }
-      }
-      if(nearestDistance>roadWidth+12)return -10-nearestDistance*.35;
-      return 7+alignment*3.2-Math.max(0,nearestDistance-roadWidth*.58)*1.65;
-    };
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
       if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
