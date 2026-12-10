@@ -263,7 +263,7 @@ function Game() {
   const [vehicleFuel,setVehicleFuel]=useState({fuel:100,kind:'bike',nearStation:false});
   const [vehicleCondition,setVehicleCondition]=useState(100);
   const [fuelGrade,setFuelGrade]=useState('91');
-  const [panel, setPanel] = useState('');
+  const [panel, setPanel] = useState(()=>new URLSearchParams(window.location.search).get('cityEditor')==='1'?'builder':'');
   const [interactionNearby,setInteractionNearby]=useState(null);
   const [interactionMenu,setInteractionMenu]=useState('');
   const [fuelPayment,setFuelPayment]=useState('200');
@@ -4024,6 +4024,7 @@ try{
       {panel==='builder' && <div className="panel-content city-builder-workspace">
         <div className="info-card"><b>ARTY ENGINE • CITY SOURCE EDITOR</b><p>โหมดมุมมองด้านบน • เลือกสินทรัพย์แล้วคลิกตำแหน่งในฉากเพื่อวาง ลากวัตถุเพื่อย้าย และใช้เครื่องมือด้านล่างเพื่อหมุน/ปรับขนาด/บันทึกผังเมือง</p><span className="connection-state">● EDIT MODE • {builderSelection?.label||'ยังไม่ได้เลือกวัตถุ'}</span></div>
         <div className="city-builder-toolbar">
+          <button onClick={()=>{const editorUrl=new URL(window.location.href);editorUrl.searchParams.set('cityEditor','1');window.open(editorUrl.toString(),'_blank','noopener,noreferrer');}}>↗ เปิด City Editor แท็บใหม่</button>
           <button onClick={()=>{setBuilderTopDown(v=>{const next=!v;window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:next}}));return next;});}}>{builderTopDown?'มุมมอง 3D':'มุมมองผังเมือง 2D'}</button>
           <button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-zoom',{detail:{delta:-18}}))}>＋ ซูมเข้า</button>
           <button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-zoom',{detail:{delta:18}}))}>－ ซูมออก</button>
