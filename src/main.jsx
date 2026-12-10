@@ -1446,7 +1446,18 @@ function Game() {
     // Lightweight ambient traffic and local residents for a living Thai neighborhood.
     const traffic=[];
     const vehicleEscapers=[];
-    const setVehicleDoorState=(car,open)=>{if(!car?.userData?.doors)return;car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;};
+    const setVehicleDoorState=(car,open)=>{
+      if(!car)return;
+      if(car.userData?.doors?.length){car.userData.doorTarget=open?1:0;if(open)car.userData.doorCloseAt=performance.now()+720;}
+      const importedDoor=car.userData?.importedDoorAction;
+      if(importedDoor){
+        const clip=importedDoor.getClip();
+        importedDoor.stop();importedDoor.reset();importedDoor.setLoop(THREE.LoopOnce,1);importedDoor.clampWhenFinished=true;
+        if(!open)importedDoor.time=clip.duration;
+        importedDoor.timeScale=open?1:-1;
+        importedDoor.play();
+      }
+    };
     const settleVehicleOnRoad=(root,contactY=.025)=>{
       root.updateMatrixWorld(true);
       const bounds=new THREE.Box3().setFromObject(root);
