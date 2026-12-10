@@ -14,7 +14,7 @@ import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffi
 import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose } from './heroMotion.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -2325,7 +2325,7 @@ function Game() {
     const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroBaseRotation={x:0,z:0},heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop',drivebyAim:'Pistol_Aim_Neutral',drivebyFire:'Pistol_Shoot'};
-    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroWeaponJammed=false,heroCovering=false;
+    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null;
     const makeFoldingChair=()=>{
       const object=new THREE.Group(),metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
       const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
@@ -2616,12 +2616,12 @@ function Game() {
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
       if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
-      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
+      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
       const routed=getHeroActionForInput(action,window.__artyHeroWeaponState?.weapon||'unarmed',drivingRef.current);const map={fire:routed==='fire'?'fire':routed,reload:'reload',crouch:'crouch',cover:'cover',uncover:'idleRelaxed',clearjam:'jamClear',throw:'throw',melee:routed,jump:'jump',kick:'kick',aim:routed==='aim'?'aim':routed,usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched',carry:'carry',pickup:'pickup',sitdown:'sitDown',standup:'standUp',talk:'talk',dance:'dance',wave:'interact',idle:'idleRelaxed',idlerelaxed:'idleRelaxed',idlefolded:'idleFolded',walkformal:'walkFormal',sprint:'sprint',bat:'clubSwing',knife:'knifeSlash',club:'clubSwing',drivebyfire:'drivebyFire',drivebyaim:'drivebyAim'};
-      const requested=punchAction||map[action];
+      const heldWeapon=String(window.__artyHeroWeaponState?.weapon||'unarmed');const heldMeleeAction=getHeroActionForInput('melee',heldWeapon,false);const requested=action==='punch'&&['bat','plank','folding_chair','knife','katana'].includes(heldWeapon)?heldMeleeAction:(punchAction||map[action]);
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
       if(['punch','punchleft','punchright','punchhookright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
     };
@@ -2642,7 +2642,7 @@ function Game() {
     const onHeroFire=e=>{
       const weapon=String(e.detail?.weapon||window.__artyHeroWeaponState?.weapon||'');
       if(!heroFirearmIds.has(weapon)||heroWeaponJammed)return;
-      playHeroAction(drivingRef.current?'drivebyFire':'fire',true);
+      if(drivingRef.current&&activeVehicle==='car')driveByPoseUntil=performance.now()+1250;playHeroAction(drivingRef.current?'drivebyFire':'fire',true);
     };
     const onHeroWeaponJammed=()=>{heroWeaponJammed=true;heroJamMotion={active:true,elapsed:0};playHeroAction('jamClear',true);window.__artyHeroWeaponState={...(window.__artyHeroWeaponState||{}),jammed:true,jammedAt:performance.now()};window.dispatchEvent(new CustomEvent('game-hero-weapon-state',{detail:window.__artyHeroWeaponState}));};
     const onHeroReloadNeeded=e=>{
@@ -2900,7 +2900,9 @@ function Game() {
       const rightUpper=findHeroBone(/right.?arm(?!.*fore)|upperarm.?r|arm.?r$/);
       const rightFore=findHeroBone(/right.?forearm|lowerarm.?r|forearm.?r/);
       heroThrowBones=rightUpper&&rightFore?{upper:rightUpper,fore:rightFore,upperRest:rightUpper.quaternion.clone(),foreRest:rightFore.quaternion.clone()}:null;
-      window.__artyHeroBoneDiagnostics={rightHand:heroRightHandBone?.name||null,rightUpperArm:rightUpper?.name||null,rightForearm:rightFore?.name||null,throwPoseReady:!!heroThrowBones};
+      const rightThigh=findHeroBone(/right.?upleg|right.?thigh|thigh.?r|upperleg.?r/),rightShin=findHeroBone(/right.?leg(?!.*upper)|right.?calf|lowerleg.?r|calf.?r/);
+      heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
+      window.__artyHeroBoneDiagnostics={rightHand:heroRightHandBone?.name||null,rightUpperArm:rightUpper?.name||null,rightForearm:rightFore?.name||null,throwPoseReady:!!heroThrowBones,kickPoseReady:!!heroKickBones};
       if(heroHeldChairRequested)syncHeroHeldChair(true);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
@@ -3948,6 +3950,18 @@ function Game() {
           heroJamMotion.active=false;
         }
       }
+      if(heroKickMotion.active){
+        heroKickMotion.elapsed+=dt;const pose=getKickPose(heroKickMotion.elapsed);
+        if(heroKickBones&&pose.active){
+          const thighOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.thighX,0,0,'XYZ'));
+          const shinOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.shinX,0,0,'XYZ'));
+          heroKickBones.thigh.quaternion.copy(heroKickBones.thighRest).multiply(thighOffset);
+          heroKickBones.shin.quaternion.copy(heroKickBones.shinRest).multiply(shinOffset);
+        }else if(!pose.active){
+          if(heroKickBones){heroKickBones.thigh.quaternion.copy(heroKickBones.thighRest);heroKickBones.shin.quaternion.copy(heroKickBones.shinRest);}
+          heroKickMotion.active=false;
+        }
+      }
       // Stream small CC0 city props only when their district is approaching the player.
       if(frame%30===0&&distanceLoadQueue.length){
         const px=player.position.x,pz=player.position.z;
@@ -4070,7 +4084,13 @@ function Game() {
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
-          player.position.set(driveCar.position.x,.06,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
+          const driveByActive=performance.now()<driveByPoseUntil;
+           player.visible=driveByActive;
+           if(driveByActive){
+             const seatOffset=new THREE.Vector3(-.48,.08,.10).applyAxisAngle(new THREE.Vector3(0,1,0),driveCar.rotation.y);
+             player.position.set(driveCar.position.x+seatOffset.x,driveCar.position.y+.04,driveCar.position.z+seatOffset.z);
+           }else player.position.set(driveCar.position.x,.06,driveCar.position.z);
+           player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
       }else{
