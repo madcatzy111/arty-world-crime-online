@@ -1508,6 +1508,21 @@ function Game() {
       const hoodHinge=new THREE.Group();hoodHinge.position.set(0,1.02,1.0);const hood=new THREE.Mesh(new RoundedBoxGeometry(2.02,.17,1.12,4,.07),paint);hood.position.set(0,.08,.5);hoodHinge.add(hood);car.add(hoodHinge);car.userData.hoodHinge=hoodHinge;car.userData.hoodOpen=false;
       const trunk=new THREE.Mesh(new RoundedBoxGeometry(2.0,.19,.9,4,.07),paint);trunk.position.set(0,1.08,-1.72);car.add(trunk);
       const cabin=new THREE.Mesh(new RoundedBoxGeometry(1.76,.86,2.18,6,.22),glass);cabin.position.set(0,1.4,-.18);cabin.castShadow=true;car.add(cabin);
+      // Visible cabin details: dashboard, steering wheel, centre console and front/rear seats.
+      // These are lightweight authored meshes, so the interior is present even on low-end devices.
+      const cabinDark=mat(0x20272b,.78,.12),seatMat=mat(0x343a3e,.88,.04),trimMat=mat(0x9da6a8,.38,.58);
+      const dashboard=new THREE.Mesh(new RoundedBoxGeometry(1.58,.22,.34,4,.06),cabinDark);dashboard.position.set(0,1.17,.72);car.add(dashboard);
+      const instrumentPanel=new THREE.Mesh(new RoundedBoxGeometry(.56,.16,.045,4,.025),trimMat);instrumentPanel.position.set(-.48,1.29,.53);car.add(instrumentPanel);
+      const steeringColumn=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.28,10),cabinDark);steeringColumn.rotation.x=Math.PI/2;steeringColumn.position.set(-.52,1.22,.48);car.add(steeringColumn);
+      const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.17,.027,8,20),cabinDark);steeringWheel.position.set(-.52,1.31,.34);car.add(steeringWheel);
+      const steeringHub=new THREE.Mesh(new THREE.SphereGeometry(.052,10,8),trimMat);steeringHub.position.copy(steeringWheel.position);car.add(steeringHub);
+      for(const seatX of [-.46,.46]){
+        const cushion=new THREE.Mesh(new RoundedBoxGeometry(.56,.16,.66,5,.07),seatMat);cushion.position.set(seatX,.88,.12);car.add(cushion);
+        const backrest=new THREE.Mesh(new RoundedBoxGeometry(.56,.66,.16,5,.07),seatMat);backrest.position.set(seatX,1.19,-.17);backrest.rotation.x=-.08;car.add(backrest);
+        const headrest=new THREE.Mesh(new RoundedBoxGeometry(.28,.22,.13,4,.05),seatMat);headrest.position.set(seatX,1.62,-.2);car.add(headrest);
+      }
+      const rearBench=new THREE.Mesh(new RoundedBoxGeometry(1.32,.22,.48,5,.08),seatMat);rearBench.position.set(0,.91,-.92);car.add(rearBench);
+      const centreConsole=new THREE.Mesh(new RoundedBoxGeometry(.22,.18,.62,4,.045),cabinDark);centreConsole.position.set(.02,1.02,.03);car.add(centreConsole);
       const roof=new THREE.Mesh(new RoundedBoxGeometry(1.62,.13,1.72,4,.05),paint);roof.position.set(0,1.87,-.2);car.add(roof);
       // Hinged front doors and two seated NPC silhouettes are shared by ambient and player vehicles.
       const doorHinges=[];for(const side of [-1,1]){const hinge=new THREE.Group();hinge.position.set(side*.88,1.04,-.22);const panel=new THREE.Mesh(new RoundedBoxGeometry(.09,.48,1.02,4,.035),paint);panel.position.set(side*.035,-.16,0);hinge.add(panel);const windowPane=new THREE.Mesh(new RoundedBoxGeometry(.045,.34,.82,4,.025),glass);windowPane.position.set(side*.035,.25,0);hinge.add(windowPane);const handle=new THREE.Mesh(new THREE.BoxGeometry(.035,.045,.2),mat(0xb7c1c5,.32,.7));handle.position.set(side*.085,-.12,.22);hinge.add(handle);hinge.userData.openSign=side;car.add(hinge);doorHinges.push(hinge);}
@@ -3927,7 +3942,10 @@ function Game() {
         legs.forEach((leg,i)=>{leg.rotation.x=airborne?-.32+i*.12:moving?Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.62:.48):Math.sin(now*.0015+i)*.008;leg.rotation.z=airborne?(i===0?-.08:.08):moving?Math.cos(gait*3+i*Math.PI)*.035:0;});
         arms.forEach((arm,i)=>{arm.rotation.x=airborne?-.72:moving?-Math.sin(gait*3+i*Math.PI)*(keys.sprint||speed?.34:.28):Math.sin(now*.0017+i)*.01;arm.rotation.z=airborne?(i===0?-.42:.42):(i===0?-1:1)*(moving?.055:0);});
       }
-      traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z';let target=t.fleeUntil>now?Math.max(t.speed,10.5):t.speed;if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
+      traffic.forEach(t=>{if(t.hijacked)return;if(t.fleeUntil&&now>=t.fleeUntil){t.fleeUntil=0;t.speed=t.kind==='sedan'?4.5:2.8;t.mesh.userData.hazardLights=false;}const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';
+        // Yield at pedestrian crossings: only actors directly ahead in this lane affect traffic.
+        const pedestrianAhead=pedestrians.some(p=>{const lateral=Math.abs(p.mesh.position[crossAxis]-t.mesh.position[crossAxis]);const ahead=(p.mesh.position[key]-t.mesh.position[key])*t.direction;return lateral<2.35&&ahead>-1.8&&ahead<8.5;});
+        let target=pedestrianAhead?0:(t.fleeUntil>now?Math.max(t.speed,10.5):t.speed);if(axis==='z'&&Math.abs(Math.abs(t.mesh.position.x)-5.1)<.8){const stopZ=t.direction>0?-9:9,remaining=(stopZ-t.mesh.position.z)*t.direction;if(remaining>=0&&remaining<13){if(signalPhase===0)target=0;else if(signalPhase===1&&remaining<8)target=t.speed*.42;}}t.currentSpeed=THREE.MathUtils.damp(t.currentSpeed??t.speed,target,signalPhase===0?7:3,dt);t.mesh.position[key]+=t.direction*t.currentSpeed*dt;t.mesh.userData.wheels?.forEach(w=>w.rotation.x+=t.direction*t.currentSpeed*dt*2.2);t.mesh.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign|| (index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*t.mesh.userData.doorTarget,8,dt);});if(t.mesh.userData.doorCloseAt&&now>t.mesh.userData.doorCloseAt){t.mesh.userData.doorTarget=0;t.mesh.userData.doorCloseAt=0;}if(t.mesh.position[key]>t.max)t.mesh.position[key]=t.min;if(t.mesh.position[key]<t.min)t.mesh.position[key]=t.max;});
       driveCar.userData.doors?.forEach((door,index)=>{const side=door.userData.openSign||(index===0?-1:1);door.rotation.y=THREE.MathUtils.damp(door.rotation.y,side*.92*(driveCar.userData.doorTarget||0),8,dt);});if(driveCar.userData.doorCloseAt&&now>driveCar.userData.doorCloseAt){driveCar.userData.doorTarget=0;driveCar.userData.doorCloseAt=0;}
       vehicleEscapers.forEach((npc,index)=>{npc.life-=dt;npc.mesh.position.addScaledVector(npc.velocity,dt);npc.mesh.rotation.y=Math.atan2(npc.velocity.x,npc.velocity.z);npc.mesh.position.y=Math.abs(Math.sin(now*.012+index))*0.06;if(npc.life<=0||Math.hypot(npc.mesh.position.x-player.position.x,npc.mesh.position.z-player.position.z)>95){scene.remove(npc.mesh);vehicleEscapers.splice(index,1);}});
       pedestrians.forEach((p,index)=>{
@@ -3938,6 +3956,7 @@ function Game() {
         const threatDx=p.mesh.position.x-threatX,threatDz=p.mesh.position.z-threatZ;
         const threatGap=Math.hypot(threatDx,threatDz);
         // Civilians react to nearby gunfire/dispatch: look first, then flee while keeping separation.
+        const roadThreat=traffic.find(t=>{if(t.hijacked||Math.abs(t.currentSpeed??t.speed)<.65)return false;const axis=t.axis||'z',key=axis==='x'?'x':'z',crossAxis=axis==='x'?'z':'x';const lateral=Math.abs(p.mesh.position[crossAxis]-t.mesh.position[crossAxis]);const ahead=(p.mesh.position[key]-t.mesh.position[key])*t.direction;return lateral<2.65&&ahead>-2.5&&ahead<7.5;});
         if(threatActive&&threatGap<34){
           panicking=true;walking=true;p.routeWait=0;
           const inv=Math.max(threatGap,.001),escapeX=threatDx/inv,escapeZ=threatDz/inv;
@@ -3949,6 +3968,14 @@ function Game() {
           p.mesh.position.x+=moveX/len*runSpeed*dt;p.mesh.position.z+=moveZ/len*runSpeed*dt;
           p.mesh.rotation.y=Math.atan2(moveX,moveZ);
           p.panicUntil=threat.until;
+        }else if(roadThreat){
+          // Step out of the vehicle lane and pause briefly; traffic simultaneously yields.
+          const axis=roadThreat.axis||'z',crossAxis=axis==='x'?'z':'x';
+          const laneOffset=p.mesh.position[crossAxis]-roadThreat.mesh.position[crossAxis];
+          const evadeSign=Math.abs(laneOffset)>.12?Math.sign(laneOffset):((index%2)?1:-1);
+          p.mesh.position[crossAxis]+=evadeSign*2.8*dt;
+          p.mesh.rotation.y=axis==='x'?(evadeSign>0?Math.PI/2:-Math.PI/2):(evadeSign>0?0:Math.PI);
+          p.phase+=dt*2.2;walking=true;panicking=true;p.routeWait=.7;
         }else if(p.route?.length){
           const target=p.route[p.routeIndex],dx=target.x-p.mesh.position.x,dz=target.z-p.mesh.position.z,dist=Math.hypot(dx,dz);
           if(dist<.8){p.routeIndex=(p.routeIndex+1)%p.route.length;p.routeWait=.35+(p.routeIndex%3)*.22;walking=false;}
