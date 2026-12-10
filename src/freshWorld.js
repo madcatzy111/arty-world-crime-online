@@ -4407,6 +4407,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onDropWeapon=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
   const onEnemyWeaponDrop=e=>{const d=e.detail||{};spawnWeaponPickup(d.weapon,d.ammo);};
   const onPlayerThrow=e=>{
+    if(!activeVehicle){const throwPose=playerActions.throw?'throw':playerActions.interact?'interact':null;if(throwPose)setPlayerAction(throwPose,true,.07);}
     const id=String(e.detail?.weapon||'bottle'),material=new THREE.MeshStandardMaterial({color:id==='rock'?0x777b77:id==='molotov'||id==='bottle'?0x477b61:0x65734c,roughness:.68,metalness:.12});
     const geometry=id==='rock'?new THREE.DodecahedronGeometry(.14,1):id==='bottle'||id==='molotov'?new THREE.CylinderGeometry(.065,.085,.25,12):new THREE.SphereGeometry(.13,14,12);
     const mesh=new THREE.Mesh(geometry,material);mesh.castShadow=true;mesh.position.set(player.position.x,player.position.y+1.35,player.position.z);scene.add(mesh);
@@ -4415,6 +4416,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-drop-weapon',onDropWeapon);
   window.addEventListener('game-enemy-weapon-drop',onEnemyWeaponDrop);
   window.addEventListener('game-player-throw',onPlayerThrow);
+  const onWeaponJammed=()=>{if(activeVehicle||activeWeaponId==='unarmed')return;setPlayerAction(playerActions.clearJam?'clearJam':playerActions.reload?'reload':'interact',true,.08);};
+  window.addEventListener('game-weapon-jammed',onWeaponJammed);
   // Nearby everyday objects can be picked up as improvised weapons with E.
   spawnWeaponPickup('folding_chair',0,new THREE.Vector3(player.position.x+2,.14,player.position.z+1));
   spawnWeaponPickup('bottle',1,new THREE.Vector3(player.position.x+2.8,.14,player.position.z+1.1));
@@ -4913,7 +4916,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else if(isCrouching&&Math.abs(analogMoveX)>.24&&playerActions[analogMoveX<0?'crouchTurnLeft':'crouchTurnRight'])setPlayerAction(analogMoveX<0?'crouchTurnLeft':'crouchTurnRight');
         else if(isCrouching)setPlayerAction(isCrouchWalking&&playerActions.crouchWalk?'crouchWalk':isCrouchWalking?'walk':'crouch');
         else if(isWalking&&activeWeaponId!=='unarmed'&&playerActions.walkArmed)setPlayerAction('walkArmed');
-        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>5.5?'run':'walk');
+        else if(isWalking)setPlayerAction(forwardInput<-.1&&playerActions.walkBackward?'walkBackward':speed>8.1&&playerActions.sprint?'sprint':speed>5.5?'run':'walk');
         else if(isLongGunWeapon(activeWeaponId)&&playerActions.weaponReadyRifle)setPlayerAction('weaponReadyRifle');
         else if(isSidearmWeapon(activeWeaponId)&&playerActions.weaponReadyPistol)setPlayerAction('weaponReadyPistol');
         else if(isBladeWeapon(activeWeaponId)&&playerActions.weaponReadyMelee)setPlayerAction('weaponReadyMelee');
@@ -4921,7 +4924,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       playerMixer.update(dt);
       if((activePlayerActionName==='walk'||activePlayerActionName==='walkArmed')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
-      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
+      if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(activePlayerActionName==='sprint'?8.8:7.1),0.82,1.4);
       if(activePlayerActionName==='crouch'&&activePlayerAction)activePlayerAction.timeScale=0.92;
       if(activePlayerActionName==='crouchWalk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/2.1,0.68,1.05);
       if(activePlayerActionName==='cover'&&activePlayerAction)activePlayerAction.timeScale=0.9;
