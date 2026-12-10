@@ -2444,7 +2444,7 @@ const scoreRoadCorridor=(x,z,heading)=>{
       model.userData.lodManaged=true;
       model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
         path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
-        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || /motorcycle|motorbike|bicycle/.test(path) || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
       const maxViewDistance=model.userData.maxViewDistance;
       model.visible=isWithinInitialView(x,z,maxViewDistance);
       distanceManagedModels.push(model);
