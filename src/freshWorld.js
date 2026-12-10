@@ -2396,16 +2396,22 @@ export function createFreshWorld(host) {
         let wheelCount=0,vehicleMeshCount=0;
         model.updateMatrixWorld(true);
         model.traverse(node=>{
-          if(!node.isMesh||node.userData?.contactShadow)return;
+          if(!node.isMesh||!node.visible||node.userData?.contactShadow)return;
+          const meshName=String(node.name||'');
+          if(/collision|collider|proxy|shadow|ground.?plane|helper|origin|dummy/i.test(meshName))return;
           const bounds=new THREE.Box3().setFromObject(node);
           if(bounds.isEmpty())return;
           vehicleMeshBounds.union(bounds);vehicleMeshCount++;
-          if(/wheel|tyre|tire/i.test(node.name||'')){wheelBounds.union(bounds);wheelCount++;}
+          if(/wheel|tyre|tire/i.test(meshName)){wheelBounds.union(bounds);wheelCount++;}
         });
         const fittedPivotY=Number(model.position.y)||0;
-        const contactBottom=vehicleMeshCount&&!vehicleMeshBounds.isEmpty()?vehicleMeshBounds.min.y:0;
+        // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
+        // otherwise shift the whole vehicle several metres above the road.
+        const measuredBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:vehicleMeshBounds.min.y;
+        const contactBottom=vehicleMeshCount&&!vehicleMeshBounds.isEmpty()&&Number.isFinite(measuredBottom)?measuredBottom:fittedPivotY;
         const wheelBottom=wheelCount&&!wheelBounds.isEmpty()?wheelBounds.min.y:null;
-        const wheelLift=.025-(Number.isFinite(contactBottom)?contactBottom:0);
+        const rawWheelLift=.025-contactBottom;
+        const wheelLift=THREE.MathUtils.clamp(Number.isFinite(rawWheelLift)?rawWheelLift:0,-1.5,1.5);
         // contactBottom already includes the fitted root transform. Apply only the
         // measured correction to the existing pivot, rather than using a wheel-centre
         // estimate that can leave the whole car visibly hovering above the road.
@@ -2700,7 +2706,7 @@ export function createFreshWorld(host) {
       const findNamedAction=name=>{const entry=libraryEntries.find(item=>item.name.toLowerCase()===String(name).toLowerCase());return entry?actions[entry.key]:null;};
       actions.idle=findAction([/idle.*relax/i,/idle/i]);
       actions.walk=findAction([/walk.*forward/i,/walk/i]);
-      actions.run=findAction([/run.*jog/i,/run.*forward/i,/run/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*(fwd|forward)/i,/jog/i,/run/i]);
       actions.sprint=findAction([/run.*sprint/i,/sprint/i]);
       actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
       actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
@@ -2841,7 +2847,7 @@ export function createFreshWorld(host) {
       aliasFrom('draw',/draw.*(pistol|weapon)|weapon.*draw/i);
       aliasFrom('holster',/holster.*(pistol|weapon)|weapon.*holster/i);
       if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
-      if(!actions.run)actions.run=actions.walk;
+      if(!actions.run)actions.run=actions.sprint||actions.walk;
       if(!actions.sprint)actions.sprint=actions.run;
       if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
@@ -4505,8 +4511,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!gameplayUnlocked)return;
     const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
     if(Math.abs(dx)+Math.abs(dy)<0.01)return;
-    // Match the hand gesture directly: drag left decreases orbit yaw; drag right increases it.
-    yaw=THREE.MathUtils.euclideanModulo(yaw+dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
+    // Orbit camera follows the hand: dragging right moves the view to the right;
+    // dragging left moves the view to the left (inverse yaw because camera sits behind the player).
+    yaw=THREE.MathUtils.euclideanModulo(yaw-dx*0.0042+Math.PI,Math.PI*2)-Math.PI;
     pitch=THREE.MathUtils.clamp(pitch-dy*0.0032,-0.12,0.62);
     window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));
   };
