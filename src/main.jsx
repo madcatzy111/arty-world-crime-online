@@ -3752,17 +3752,18 @@ function Game() {
     const fxMaterial=(color,emissive=color)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
     const spawnCombatBurst=(kind,position)=>{
       const center=new THREE.Vector3(position.x,position.y??.9,position.z);
-      const duration=kind==='muzzle'?0.17:kind==='bottle'?0.48:1.05;
-      const radius=kind==='muzzle'?.32:kind==='bottle'?2.8:kind==='molotov'?6.5:5.2;
-      const color=kind==='muzzle'?0xffe49a:kind==='molotov'?0xff6a1a:kind==='bottle'?0x9eeeff:0xffb34d;
+      const duration=kind==='muzzle'?0.17:kind==='bottle'?0.48:kind==='flashbang'?.72:1.05;
+      const radius=kind==='muzzle'?.32:kind==='bottle'?2.8:kind==='flashbang'?8:kind==='molotov'?6.5:5.2;
+      const color=kind==='muzzle'?0xffe49a:kind==='molotov'?0xff6a1a:kind==='bottle'?0x9eeeff:kind==='flashbang'?0xeaf7ff:0xffb34d;
       const glow=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.2:.55,12,8),fxMaterial(color));
       glow.position.copy(center);scene.add(glow);
-      const light=new THREE.PointLight(color,kind==='muzzle'?4:kind==='bottle'?7:12,radius*2,2);
+      const light=new THREE.PointLight(color,kind==='muzzle'?4:kind==='bottle'?7:kind==='flashbang'?18:12,radius*2,2);
       light.position.copy(center);scene.add(light);
       const sparks=[];
       const count=kind==='muzzle'?8:kind==='bottle'?12:24;
       for(let i=0;i<count;i++){
-        const mesh=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.025:.055,6,5),fxMaterial(i%3===0?0xffe9a4:color));
+        const shardGeometry=kind==='bottle'?new THREE.TetrahedronGeometry(.085,0):new THREE.SphereGeometry(kind==='muzzle'?.025:.055,6,5);
+        const mesh=new THREE.Mesh(shardGeometry,fxMaterial(i%3===0?0xffe9a4:color));
         mesh.position.copy(center);
         const angle=(i/count)*Math.PI*2,spread=kind==='muzzle'?.7:2.1;
         sparks.push({mesh,v:new THREE.Vector3(Math.cos(angle)*spread*(.45+Math.random()),.5+Math.random()*2,Math.sin(angle)*spread*(.45+Math.random()))});
@@ -3823,10 +3824,15 @@ function Game() {
       if(!isChair){
         if(throwableKind==='rock'){
           object.add(new THREE.Mesh(new THREE.DodecahedronGeometry(.22,1),mat(0x777b79,.96)));
+        }else if(throwableKind==='grenade'||throwableKind==='flashbang'){
+          const shell=mat(throwableKind==='flashbang'?0xd9dfe2:0x46564a,.48,.42);
+          const body=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),shell);object.add(body);
+          for(let band=0;band<3;band++){const rib=new THREE.Mesh(new THREE.TorusGeometry(.16,.018,6,18),mat(throwableKind==='flashbang'?0x89949a:0x26352d,.62,.3));rib.rotation.x=Math.PI/2;rib.position.y=(band-1)*.075;object.add(rib);}
+          const cap=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.11,8),mat(0x7b8586,.45,.55));cap.position.y=.2;object.add(cap);
         }else{
           const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,.48,10),glass);bottle.rotation.x=Math.PI/2;object.add(bottle);
           const neck=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.16,8),glass);neck.position.z=.28;neck.rotation.x=Math.PI/2;object.add(neck);
-          if(throwableKind==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23d}));wick.position.z=.38;object.add(wick);}
+          if(throwableKind==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23a}));wick.position.z=.38;object.add(wick);}
         }
       }
       if(isChair)syncHeroHeldChair(false);
