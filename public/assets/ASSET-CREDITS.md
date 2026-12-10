@@ -35,3 +35,9 @@ The following model listings identify the downloads as CC0 1.0 Universal. Mint's
 - The game loads locally bundled copies; gameplay does not depend on a live third-party asset host.
 - Keep this file, `models/SOURCES.md` and `../../assets/asset-register.csv` with the project.
 - Recheck the exact source and licence before adding or replacing third-party models.
+
+## Additional Thai street transport (Mint CC0)
+
+- Blue Street Motorbike: https://mint.gg/free-3d-models/blue-street-motorbike — CC0 1.0 Universal; bundled as `models/mint/blue-street-motorbike.glb`.
+- City Commuter Bicycle: https://mint.gg/free-3d-models/city-commuter-bicycle — CC0 1.0 Universal; bundled as `models/mint/city-bicycle.glb`.
+- The street motorcycle receives a custom Thai-style orange rear-carrier accent in the game; the bicycle is added as a rideable city vehicle with a reduced top speed.
