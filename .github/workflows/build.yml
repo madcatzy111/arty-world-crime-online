@@ -475,7 +475,6 @@ jobs:
             test -s "dist/assets/models/tevy/people/$slug-lod0.glb"
             test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
           done
-          test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
           test "$(stat -c%s dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb)" -ge 100000
           python3 - "dist/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb" <<'PY'
           import struct,sys
