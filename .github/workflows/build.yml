@@ -347,6 +347,9 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Generate Arty V4 skinned mesh from uploaded static GLB and preserve native rig animations
+        working-directory: source
+        run: node scripts/rig-arty-v4-mesh.mjs
       - name: Build
         working-directory: source
         run: npm run build
@@ -355,7 +358,7 @@ jobs:
         run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
-        run: node scripts/validate-arty-avatar.mjs
+        run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
       - name: Validate staged Sam hero UV and PBR texture readiness
         working-directory: source
         run: node scripts/validate-arty-hero-hd.mjs
