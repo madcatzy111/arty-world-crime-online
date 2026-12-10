@@ -2207,7 +2207,8 @@ const scoreRoadCorridor=(x,z,heading)=>{
     const isTevyAsset=path.startsWith('tevy/people/');
     const isSamHero=path==='ArtyBentley_Hero_Complete_Animations.glb';
     const isArtyHero=path.includes('artybentley_hero_complete_animations');
-    const preservePbr=isMintAsset||isTevyAsset||isSamHero||isArtyHero;
+    const isUploadedArtyV4=path.includes('artybentley_v4_rigged');
+    const preservePbr=isMintAsset||isTevyAsset||isSamHero||isArtyHero||isUploadedArtyV4;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -2929,9 +2930,9 @@ const scoreRoadCorridor=(x,z,heading)=>{
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Load the staged rigged Sam human hero as the default playable avatar.
-    const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
+    const heroFile='characters/ArtyBentley_V4_Rigged.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
-    if(!heroReady)fallbackAvatarGroup.visible=true;
+    if(!heroReady)fallbackAvatarGroup.visible=false;
     if (!modelLoadActive) return;
 
     // City props stream in after the player is visible.
@@ -3871,12 +3872,12 @@ const scoreRoadCorridor=(x,z,heading)=>{
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดช่าง':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_V4_Rigged.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4560,14 +4561,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
-    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
-    // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
-    // This prevents the unrelated green Mint pedestrian from silently replacing the player.
-    // Never use the block-built Roblox-like placeholder as the playable hero.
-    // Every wardrobe preset keeps the same weighted, textured Sam human rig.
-    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
-    if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
+    // The uploaded Arty V4 mesh is the one and only playable hero.
+    // Wardrobe presets and saved legacy profile values must never swap in an older mannequin.
+    file='characters/ArtyBentley_V4_Rigged.glb';
+    if(file===activePlayerAvatarFile&&activePlayerAvatar)return true;
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;console.error('[ArtyWorld] Human hero GLB failed to load; blocky fallback intentionally suppressed.',file);return false;}
@@ -4597,8 +4594,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       return false;
     }
     styleImportedModel(avatar,file);
-    applyImportedAvatarProfile(avatar,profile);
-    applyRiggedAvatarDetails(avatar);
+    // Preserve the uploaded mesh's own appearance: do not add legacy hair, beard, jewelry or outfit geometry.
     // Save natural leg alignment to suppress extreme split-leg jump poses.
     avatar.traverse(node=>{if(node.isBone&&/(left|right).*(upperleg|thigh|lowerleg|calf)/i.test(node.name||''))node.userData.artyJumpNeutralQuaternion=node.quaternion.clone();});
     if(activePlayerAvatar){
@@ -4629,12 +4625,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   const onAvatarCharacter=e=>{
     const profile={...(window.__artyProfile||{}),...(e.detail||{})};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
+    applyAvatarProfile(profile);
   };
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
-    applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb');
+    applyAvatarProfile(profile);
+    const file='characters/ArtyBentley_V4_Rigged.glb';
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
