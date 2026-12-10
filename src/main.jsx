@@ -13,6 +13,7 @@ import { intersectsVehicleBounds, intersectsVehicleAabb } from './vehicleCollisi
 import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffic.js';
 import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
+import { getWantedStatus } from './wantedHud.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -434,10 +435,31 @@ function Game() {
     };
     const onHeading=e=>{const d=e.detail||{};setCameraHeading(Number(d.yaw)||0);if(d.direction&&d.direction!=='none')setCameraTurnDirection(d.direction);};
     const onWanted=e=>{const d=e.detail||{};setWantedState({level:Math.max(0,Math.min(6,Number(d.level)||0)),heat:Math.max(0,Math.min(600,Number(d.heat)||0)),zone:d.zone||null,police:Array.isArray(d.police)?d.police:[],escaped:!!d.escaped});};
+    const onWantedLevelChange=e=>{
+      const level=Math.max(0,Math.min(5,Number(e.detail?.level)||0));
+      setWantedState(prev=>({...prev,level,heat:level?Math.max(Number(prev.heat)||0,level*100):0,escaped:false,status:getWantedStatus(level,false,false)}));
+    };
+    const onPoliceIntercept=e=>{
+      setWantedState(prev=>({...prev,level:Math.max(prev.level,Number(e.detail?.wantedLevel)||1),intercepted:true,status:getWantedStatus(Math.max(prev.level,Number(e.detail?.wantedLevel)||1),true,false)}));
+      setNotice('ตำรวจเข้าประชิดแล้ว • ระวังการถูกสกัดกั้น');
+    };
+    const onPoliceDispatchEnded=()=>{
+      setWantedState(prev=>({...prev,level:0,heat:0,intercepted:false,escaped:false,status:getWantedStatus(0)}));
+    };
     window.addEventListener('game-map-position',onMap);
     window.addEventListener('game-wanted-state',onWanted);
+    window.addEventListener('game-wanted-level-change',onWantedLevelChange);
+    window.addEventListener('game-police-intercept',onPoliceIntercept);
+    window.addEventListener('game-police-dispatch-ended',onPoliceDispatchEnded);
     window.addEventListener('game-camera-heading',onHeading);
-    return()=>{window.removeEventListener('game-wanted-state',onWanted);window.removeEventListener('game-map-position',onMap);window.removeEventListener('game-camera-heading',onHeading);};
+    return()=>{
+      window.removeEventListener('game-wanted-state',onWanted);
+      window.removeEventListener('game-wanted-level-change',onWantedLevelChange);
+      window.removeEventListener('game-police-intercept',onPoliceIntercept);
+      window.removeEventListener('game-police-dispatch-ended',onPoliceDispatchEnded);
+      window.removeEventListener('game-map-position',onMap);
+      window.removeEventListener('game-camera-heading',onHeading);
+    };
   },[]);
   const [builderType,setBuilderType]=useState('shop');
   const [builderTopDown,setBuilderTopDown]=useState(false);
@@ -4401,7 +4423,7 @@ try{
     {driving&&vehicleFuel.nearStation&&<><button className="fuel-refill-button" onClick={refuelCurrentVehicle} disabled={vehicleFuel.fuel>=99}>⛽ เติมน้ำมัน</button><button className="vehicle-repair-button" onClick={repairCurrentVehicle} disabled={vehicleCondition>=99}>🔧 ซ่อมรถ</button></>}
     <div className="gta-top-right">
       {cashHudVisible&&<div className={'weapon-cash-hud '+(cashHudDelta>=0?'cash-in':'cash-out')}><b>{cashHudDelta>=0?'+':'−'}฿{Math.abs(cashHudDelta).toLocaleString('th-TH')}</b></div>}
-      {(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small></div>}
+      {(wantedState.level>0||wantedState.heat>0||wantedState.escaped)&&<div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}><div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div><div className="wanted-heat-label"><span>ระดับการจดจำ</span><b>{Math.round(wantedState.heat||0)}/600</b></div><div className="wanted-heat-track"><i style={{width:(Math.min(100,Math.max(0,(wantedState.heat||0)/6)))+"%"}}/></div><small className="wanted-status">{wantedState.status||getWantedStatus(wantedState.level,!!wantedState.intercepted,!!wantedState.escaped)}</small></div>}
       <div className="gta-status-icons" aria-label="สถานะตัวละคร">
         <span title="เกราะ">⬡</span><span title="กระเป๋า">▤</span><span title="เสื้อผ้า">♧</span><span title="ตัวละคร">♙</span><span title="อาวุธ">⌑</span>
       </div>
