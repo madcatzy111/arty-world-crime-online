@@ -1947,11 +1947,23 @@ export function createFreshWorld(host) {
     const promise=new Promise(resolve=>{
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
-        modelLoader.loadAsync(modelRoot+file).then(gltf=>{
+        const primaryUrl=modelRoot+file;
+        const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
+          // Vite's relative BASE_URL can resolve under a nested game route on some mobile
+          // clients. Retry the selected hero from the Pages origin before declaring it missing.
+          if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
+            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
+            console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
+            return modelLoader.loadAsync(absoluteUrl);
+          }
+          throw primaryError;
+        });
+        loadPrimary.then(gltf=>{
+          if(gltf?.scene)gltf.scene.visible=true;
           modelAnimations.set(file,gltf.animations||[]);
           resolve(gltf.scene);
         }).catch(error=>{
-          console.warn('Optional local GLB model failed:',file,error);
+          console.error('[ArtyWorld] Local GLB model failed after URL retry:',file,error);
           resolve(null);
         }).finally(()=>{
           activeModelLoadCount=Math.max(0,activeModelLoadCount-1);
@@ -4363,6 +4375,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     avatar.userData.artyBaseY=avatar.position.y;
     avatar.userData.artyBaseScaleY=avatar.scale.y;
+    avatar.visible=true;
+    player.visible=true;
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
