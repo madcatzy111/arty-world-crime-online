@@ -2488,7 +2488,7 @@ function Game() {
       const model=prepareModel(gltf.scene,{height:1.84});
       // Slightly broader, more substantial PC-proportioned hero silhouette.
       // Keep the skeleton and animation clips intact by scaling the model root only.
-      model.scale.multiplyScalar(1.12); // Slightly smaller hero while preserving the authored skeleton and clips.
+      model.scale.multiplyScalar(1.04); // Lower overall hero height to fit the imported vehicle cabin; skeleton/clips stay unchanged.
       model.updateMatrixWorld(true);
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
