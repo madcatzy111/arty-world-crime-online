@@ -3632,6 +3632,51 @@ export function createFreshWorld(host) {
   };
   loadDetailedCityTrees();
 
+  // Replace low-detail shrub placeholders with bundled Quaternius GLB bushes.
+  // Keep the instanced fallback until both licensed models have loaded successfully.
+  const loadDetailedCityShrubs=async()=>{
+    try{
+      const [bushA,bushB]=await Promise.all([loadModel('quaternius/bush-1.glb'),loadModel('quaternius/bush-2.glb')]);
+      if(!bushA||!bushB||worldDisposed)return;
+      const models=[bushA,bushB].map(root=>{
+        root.updateMatrixWorld(true);
+        const bounds=new THREE.Box3().setFromObject(root),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+        const parts=[];
+        root.traverse(node=>{if(node.isMesh&&node.geometry&&node.material)parts.push({geometry:node.geometry,material:node.material,matrix:node.matrixWorld.clone()});});
+        return {height:Math.max(.1,size.y),bottom:bounds.min.y,center,parts};
+      });
+      if(models.some(model=>!model.parts.length))return;
+      const batches=new Map();
+      shrubPositions.forEach(([x,z],index)=>{
+        const modelIndex=index%2,model=models[modelIndex];
+        const targetHeight=.82+(index%4)*.09,scale=targetHeight/model.height;
+        const yaw=((index*2.399963229728653)%(Math.PI*2));
+        const placementMatrix=new THREE.Matrix4().makeTranslation(x,.02,z)
+          .multiply(new THREE.Matrix4().makeRotationY(yaw))
+          .multiply(new THREE.Matrix4().makeScale(scale,scale,scale))
+          .multiply(new THREE.Matrix4().makeTranslation(-model.center.x,-model.bottom,-model.center.z));
+        model.parts.forEach((part,partIndex)=>{
+          const key=modelIndex+':'+partIndex;
+          if(!batches.has(key))batches.set(key,{part,matrices:[]});
+          batches.get(key).matrices.push(new THREE.Matrix4().multiplyMatrices(placementMatrix,part.matrix));
+        });
+      });
+      for(const {part,matrices} of batches.values()){
+        const mesh=new THREE.InstancedMesh(part.geometry,part.material,matrices.length);
+        mesh.name='Quaternius detailed shrub instances';mesh.castShadow=!mobile;mesh.receiveShadow=true;
+        matrices.forEach((matrix,index)=>mesh.setMatrixAt(index,matrix));
+        mesh.instanceMatrix.needsUpdate=true;mesh.computeBoundingSphere();scene.add(mesh);
+      }
+      if(shrubMesh.parent)shrubMesh.parent.remove(shrubMesh);
+      window.__artyCityShrubAssets={loaded:true,models:['quaternius/bush-1.glb','quaternius/bush-2.glb'],instances:shrubPositions.length,license:'CC0'};
+      console.info('[ArtyWorld] Detailed CC0 city shrub assets loaded',window.__artyCityShrubAssets);
+    }catch(error){
+      window.__artyCityShrubAssets={loaded:false,error:String(error?.message||error),fallback:'instanced shrubs'};
+      console.warn('[ArtyWorld] Detailed shrub GLB load failed; keeping instanced fallback.',error);
+    }
+  };
+  loadDetailedCityShrubs();
+
   // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
   const grassBladePositions=[];
   const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
