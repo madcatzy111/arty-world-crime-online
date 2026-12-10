@@ -2363,7 +2363,7 @@ function Game() {
         p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
       });
       cameraTarget.set(player.position.x,drivingRef.current?1.8:1.5,player.position.z);
-      const distance=builderTopDown?builderCameraHeight:7.8, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
+      const distance=builderTopDown?builderCameraHeight:7.2, horizontal=builderTopDown?0:Math.cos(pitch)*distance;
       const cameraYaw=yaw;
       const desired=builderTopDown?new THREE.Vector3(cameraTarget.x+builderPanOffset.x,cameraTarget.y+distance,cameraTarget.z+builderPanOffset.y+.01):new THREE.Vector3(cameraTarget.x-Math.sin(cameraYaw)*horizontal,cameraTarget.y+2.2+Math.sin(pitch)*distance,cameraTarget.z-Math.cos(cameraYaw)*horizontal);
       camera.up.set(0,builderTopDown?0:1,builderTopDown?-1:0);
