@@ -1438,7 +1438,7 @@ export function createFreshWorld(host) {
     ));
   }
   // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
-  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.20;
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Above the .24 m autostep limit, but below the jump arc.
   for(const segment of verticalWalkSegments){
     const side=Math.sign(segment.x)||1;
     const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
