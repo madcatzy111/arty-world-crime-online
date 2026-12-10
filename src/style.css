@@ -2858,3 +2858,42 @@ transform:rotate(-9deg);opacity:.96}
   .city-editor-open>.builder-panel>.city-builder-workspace{width:min(292px,62vw)!important}
   .city-editor-open .city-builder-workspace>.info-card p{display:none!important}
 }
+
+
+/* City Editor runs as a clean full-screen workspace: hide gameplay HUD and
+   driving/action controls while the editor panel is open. */
+body:has(.game-panel.builder-panel) .top-hud,
+body:has(.game-panel.builder-panel) .gta-top-right,
+body:has(.game-panel.builder-panel) .mobile-controls,
+body:has(.game-panel.builder-panel) .gta-quick-access,
+body:has(.game-panel.builder-panel) .minimap,
+body:has(.game-panel.builder-panel) .mission,
+body:has(.game-panel.builder-panel) .status,
+body:has(.game-panel.builder-panel) .player-card,
+body:has(.game-panel.builder-panel) .camera-turn-indicator,
+body:has(.game-panel.builder-panel) .fuel-refill-button,
+body:has(.game-panel.builder-panel) .vehicle-repair-button{
+  display:none!important;
+}
+.game-panel.builder-panel{
+  display:flex!important;flex-direction:column!important;gap:8px!important;
+  background:linear-gradient(145deg,rgba(7,16,29,.99),rgba(12,29,47,.99))!important;
+  overflow:hidden!important;
+}
+.builder-panel .pause-profile-strip,
+.builder-panel .pause-menu-tabs{display:none!important}
+.builder-panel>header{
+  flex:0 0 auto!important;min-height:48px!important;
+  border-bottom:1px solid rgba(119,190,220,.2)!important;
+}
+.builder-panel .panel-content.city-builder-workspace{
+  flex:1 1 auto!important;height:auto!important;min-height:0!important;
+  overflow:auto!important;overscroll-behavior:contain!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  align-content:start!important;
+}
+.builder-panel .city-builder-toolbar{top:0}
+@media(min-width:900px){
+  .builder-panel .city-builder-workspace>.info-card{grid-column:1/-1}
+  .builder-panel .city-builder-assets{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));max-height:46vh}
+}
