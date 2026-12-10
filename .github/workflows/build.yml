@@ -242,6 +242,41 @@ jobs:
           if missing: raise SystemExit("UAL1 missing required gameplay clips: "+", ".join(sorted(missing)))
           print(f"Quaternius UAL1 verified: {len(names)} clips; pistol and driving actions present")
           PY
+          # Add Quaternius Universal Animation Library 2 Standard (CC0).
+          # UAL2 contributes object throwing, distinct melee and weapon-tool actions.
+          ual2archive="/tmp/Universal-Animation-Library-2-Standard.zip"
+          curl -fL --retry 4 --retry-delay 3 "https://github.com/WaviestSun/atelier-packs/releases/download/packs-2/Universal-Animation-Library-2-Standard.zip" -o "$ual2archive"
+          echo "4008ea208a604773a2b2177d965f0f5d3195498b5bf838c3f5785d68e95f2a68  $ual2archive" | sha256sum -c -
+          python3 - "$ual2archive" "$root/ual" <<'PY'
+          import json, struct, sys, zipfile
+          from pathlib import Path
+          archive, out = Path(sys.argv[1]), Path(sys.argv[2])
+          with zipfile.ZipFile(archive) as z:
+              matches = [n for n in z.namelist() if Path(n).name.lower() == "ual2_standard.glb"]
+              if len(matches) != 1:
+                  raise SystemExit(f"Expected one UAL2_Standard.glb in archive, found {len(matches)}")
+              target = out / "UAL2_Standard.glb"
+              target.write_bytes(z.read(matches[0]))
+          data = target.read_bytes()
+          if data[:4] != b"glTF" or struct.unpack_from("<I", data, 4)[0] != 2 or struct.unpack_from("<I", data, 8)[0] != len(data):
+              raise SystemExit("Invalid Quaternius UAL2 GLB header")
+          size, kind = struct.unpack_from("<I4s", data, 12)
+          if kind != b"JSON": raise SystemExit("UAL2 GLB missing JSON chunk")
+          doc = json.loads(data[20:20+size].decode("utf-8").rstrip("\\x00 "))
+          names = {a.get("name", "") for a in doc.get("animations", [])}
+          required = {"TreeChopping_Loop", "Sword_Regular_A", "Melee_Hook", "OverhandThrow"}
+          missing = required - names
+          if missing: raise SystemExit("UAL2 missing gameplay clips: " + ", ".join(sorted(missing)))
+          print(f"Quaternius UAL2 verified: {len(names)} clips; throw, melee and tool actions present")
+          PY
+          cp "$root/CC0-LICENSE.txt" "$root/ual/UAL2-CC0-LICENSE.txt"
+          cat > "$root/ual/UAL2-ASSET-SOURCES.txt" <<'EOF'
+          Quaternius — Universal Animation Library 2 Standard, UAL2_Standard.glb.
+          Source: https://quaternius.itch.io/universal-animation-library-2
+          Mirror: https://github.com/WaviestSun/atelier-packs/releases/tag/packs-2
+          License: CC0 1.0 Universal; original CC0 license text is bundled beside the GLB.
+          Included clips: tree/tool swing, sword strikes, melee hook, overhand throw and interactions.
+          EOF
           python3 - <<'PY'
           import json
           from pathlib import Path
@@ -452,6 +487,40 @@ jobs:
           invalid={name:report for name,report in clip_reports.items() if report["matchedHeroJoints"]<4}
           if invalid: raise SystemExit("UAL1 clips have insufficient matching Arty joints: "+json.dumps(invalid))
           PY
+      - name: Validate Quaternius UAL2 CC0 actions against Arty Bentley rig
+        run: |
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          def read_glb(path):
+              data=Path(path).read_bytes()
+              if data[:4]!=b"glTF" or struct.unpack_from("<I",data,4)[0]!=2 or struct.unpack_from("<I",data,8)[0]!=len(data):
+                  raise SystemExit(f"Invalid GLB: {path}")
+              size,kind=struct.unpack_from("<I4s",data,12)
+              if kind!=b"JSON": raise SystemExit(f"Missing JSON chunk: {path}")
+              return json.loads(data[20:20+size].decode("utf-8").rstrip("\\x00 "))
+          def joints(doc):
+              nodes=doc.get("nodes",[])
+              return {nodes[i].get("name",f"node-{i}") for skin in doc.get("skins",[]) for i in skin.get("joints",[]) if i<len(nodes)}
+          hero=read_glb("source/public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb")
+          ual2=read_glb("source/public/assets/animations/ual/UAL2_Standard.glb")
+          hero_joints,ual2_joints=joints(hero),joints(ual2)
+          shared=hero_joints & ual2_joints
+          names={a.get("name","") for a in ual2.get("animations",[])}
+          required={"TreeChopping_Loop","Sword_Regular_A","Melee_Hook","OverhandThrow"}
+          nodes=ual2.get("nodes",[])
+          reports={}
+          for animation in ual2.get("animations",[]):
+              name=animation.get("name","")
+              if name not in required: continue
+              targets={nodes[ch.get("target",{}).get("node",-1)].get("name","") for ch in animation.get("channels",[]) if 0<=ch.get("target",{}).get("node",-1)<len(nodes)}
+              reports[name]={"tracks":len(targets),"matchedHeroJoints":len(targets & hero_joints)}
+          print(json.dumps({"heroJoints":len(hero_joints),"ual2Joints":len(ual2_joints),"sharedJoints":len(shared),"clipReports":reports},indent=2))
+          if len(shared)<45: raise SystemExit(f"UAL2 rig shares only {len(shared)} hero joints; expected >=45")
+          if required-names: raise SystemExit("UAL2 missing required clips: "+", ".join(sorted(required-names)))
+          invalid={name:r for name,r in reports.items() if r["matchedHeroJoints"]<4}
+          if invalid: raise SystemExit("UAL2 clips have insufficient compatible joints: "+json.dumps(invalid))
+          PY
       - name: Setup Node
         uses: actions/setup-node@v4
         with:
@@ -484,6 +553,9 @@ jobs:
           test -s dist/assets/models/kenney/nature/k-nature-tree-palmdetailedtall.glb
           test -s dist/assets/models/kenney/characters/k-blocky-characters-character-a.glb
           test -s dist/assets/animations/ual/UAL1_Standard.glb
+          test -s dist/assets/animations/ual/UAL2_Standard.glb
+          test -s dist/assets/animations/ual/UAL2-CC0-LICENSE.txt
+          test -s dist/assets/animations/ual/UAL2-ASSET-SOURCES.txt
           test -s dist/assets/models/kenney/characters/k-mini-characters-character-male-a.glb
           test -s dist/assets/models/kenney/vehicles/k-car-sedan.glb
           test -s dist/assets/animations/manifest.json
