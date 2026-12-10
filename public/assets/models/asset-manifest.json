@@ -112,6 +112,24 @@
       "license": "CC0-1.0",
       "targetHeightMeters": 9,
       "triangles": 19100
+    },
+    "streetMotorcycle": {
+      "path": "/assets/models/mint/blue-street-motorbike.glb",
+      "format": "glTF 2.0 binary",
+      "source": "https://mint.gg/free-3d-models/blue-street-motorbike",
+      "license": "CC0-1.0",
+      "triangles": 19336,
+      "targetLengthMeters": 1.91,
+      "description": "Realistic street motorbike with embedded PBR textures; custom Thai livery added at runtime."
+    },
+    "bicycle": {
+      "path": "/assets/models/mint/city-bicycle.glb",
+      "format": "glTF 2.0 binary",
+      "source": "https://mint.gg/free-3d-models/city-commuter-bicycle",
+      "license": "CC0-1.0",
+      "triangles": 19042,
+      "targetLengthMeters": 1.9,
+      "description": "Realistic city commuter bicycle with embedded textures; rideable with reduced urban speed."
     }
   },
   "mobileProfiles": {
@@ -218,6 +236,18 @@
           "file": "mint/motorcycle.glb",
           "role": "motorcycle",
           "targetLengthMeters": 2.25,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/blue-street-motorbike.glb",
+          "role": "additional Thai-style street motorcycle",
+          "targetLengthMeters": 1.91,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/city-bicycle.glb",
+          "role": "rideable city bicycle",
+          "targetLengthMeters": 1.9,
           "license": "CC0-1.0"
         }
       ],
