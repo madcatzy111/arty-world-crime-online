@@ -4102,7 +4102,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   let artyHeroFabricMap=null;
   const applyImportedAvatarProfile=(avatar,profile={})=>{
-    if(!avatar||!profile)return;
+    if(!avatar||!profile||avatar.userData?.preserveOriginalArtyMaterials)return;
     avatar.updateMatrixWorld(true);
     const bodyBounds=new THREE.Box3().setFromObject(avatar),bodyHeight=Math.max(.001,bodyBounds.max.y-bodyBounds.min.y);
     const soleMeshes=[];
@@ -4301,7 +4301,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       console.info('[ArtyWorld] Active custom procedural hero: mint hair / black bomber / white tee / olive cargo / white sneakers');
       return true;
     }
-    if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
+    if(file===activePlayerAvatarFile&&activePlayerAvatar){if(file!=='characters/ArtyBentley_V4_Rigged.glb')applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.error('[ArtyWorld] Uploaded Arty hero GLB exceeded the 18s startup budget; no substitute character will be displayed.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
@@ -4351,8 +4351,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       return false;
     }
     styleImportedModel(avatar,file);
-    applyImportedAvatarProfile(avatar,profile);
-    applyRiggedAvatarDetails(avatar);
+    if(file==='characters/ArtyBentley_V4_Rigged.glb'){
+      // The uploaded Bentley GLB is the finished visual design. Do not recolor its
+      // authored PBR materials or attach the retired procedural mint hair, cuffs,
+      // arm tattoos, backpack and other legacy mesh decorations to its donor rig.
+      avatar.userData.preserveOriginalArtyMaterials=true;
+      console.info('[ArtyWorld] Preserving original Arty Bentley GLB appearance; legacy procedural overlays disabled.');
+    }else{
+      applyImportedAvatarProfile(avatar,profile);
+      applyRiggedAvatarDetails(avatar);
+    }
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
