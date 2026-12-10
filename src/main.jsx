@@ -285,10 +285,10 @@ function Game() {
   const [cashHudDelta,setCashHudDelta]=useState(0);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_V4_Rigged.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(saved.characterAsset==='characters/ArtyBentley_Hero_Complete_Animations.glb') saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
+      if(saved.characterAsset==='characters/ArtyBentley_Hero_Complete_Animations.glb'||saved.characterAsset==='characters/ArtyBentley_Hero_Rigged.glb') saved.characterAsset='characters/ArtyBentley_Hero_Complete_Animations.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
@@ -2666,9 +2666,9 @@ function Game() {
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-weapon-shot',onHeroFire);
     window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);window.addEventListener('game-weapon-jammed',onHeroWeaponJammed);
-    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
-      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; no substitute character will be shown');console.error('[ArtyWorld] Required uploaded Arty hero GLB is not rigged; no substitute character will be shown.');return;}
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_Hero_Complete_Animations.glb: missing SkinnedMesh/skeleton; no substitute character will be shown');console.error('[ArtyWorld] Required uploaded Arty hero GLB is not rigged; no substitute character will be shown.');return;}
       // Strip non-rendering authoring helpers and placeholder meshes from the shipped hero asset.
       // Never remove skinned body meshes or alter the skeleton hierarchy.
       const removedHeroHelpers=[];
@@ -2905,13 +2905,14 @@ function Game() {
       const heroBones=[];heroModel.traverse(node=>{if(node.isBone)heroBones.push(node);});
       const findHeroBone=pattern=>heroBones.find(bone=>pattern.test(String(bone.name||'').toLowerCase()));
       heroRightHandBone=findHeroBone(/right.?hand|hand.?r$/)||findHeroBone(/right.?forearm|lowerarm.?r|forearm.?r/);
-      const rightUpper=findHeroBone(/right.?arm(?!.*fore)|upperarm.?r|arm.?r$/);
-      const rightFore=findHeroBone(/right.?forearm|lowerarm.?r|forearm.?r/);
-      const leftUpper=findHeroBone(/left.?arm(?!.*fore)|upperarm.?l|arm.?l$/);
-      const leftFore=findHeroBone(/left.?forearm|lowerarm.?l|forearm.?l/);
+      // Match ArtyBentley_HumanoidRig bone names and common Mixamo variants.
+      const rightUpper=findHeroBone(/right.*upper.?arm|upper.?arm.*right|upperarm.?r|arm.?r$/);
+      const rightFore=findHeroBone(/right.*forearm|forearm.*right|lowerarm.?r|forearm.?r/);
+      const leftUpper=findHeroBone(/left.*upper.?arm|upper.?arm.*left|upperarm.?l|arm.?l$/);
+      const leftFore=findHeroBone(/left.*forearm|forearm.*left|lowerarm.?l|forearm.?l/);
       heroThrowBones=rightUpper&&rightFore?{upper:rightUpper,fore:rightFore,upperRest:rightUpper.quaternion.clone(),foreRest:rightFore.quaternion.clone()}:null;
       heroAimBones=rightUpper&&rightFore&&leftUpper&&leftFore?{rightUpper,rightFore,leftUpper,leftFore}:null;
-      const rightThigh=findHeroBone(/right.?upleg|right.?thigh|thigh.?r|upperleg.?r/),rightShin=findHeroBone(/right.?leg(?!.*upper)|right.?calf|lowerleg.?r|calf.?r/);
+      const rightThigh=findHeroBone(/right.*upper.?leg|upper.?leg.*right|right.*thigh|thigh.?r|upperleg.?r/),rightShin=findHeroBone(/right.*lower.?leg|lower.?leg.*right|right.*calf|lowerleg.?r|calf.?r/);
       heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
       window.__artyHeroBoneDiagnostics={rightHand:heroRightHandBone?.name||null,rightUpperArm:rightUpper?.name||null,rightForearm:rightFore?.name||null,throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones};
       if(heroHeldChairRequested)syncHeroHeldChair(true);
@@ -3337,7 +3338,7 @@ function Game() {
       window.__artyHeroModel=heroModel;
       window.__artyHeroActions={play:playHeroAction,model:heroModel};
       console.info('[ArtyWorld] Arty Bentley rigged GLB base ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
-    },error=>{assetLoadStats.errors.push('Required Arty hero GLB failed to load: '+String(error?.message||error));window.dispatchEvent(new CustomEvent('game-hero-model-load-failed',{detail:{message:String(error?.message||error),asset:'ArtyBentley_V4_Rigged.glb'}}));console.error('[ArtyWorld] Required uploaded Arty character failed to load; no substitute character will be shown.',error);});
+    },error=>{assetLoadStats.errors.push('Required Arty hero GLB failed to load: '+String(error?.message||error));window.dispatchEvent(new CustomEvent('game-hero-model-load-failed',{detail:{message:String(error?.message||error),asset:'ArtyBentley_Hero_Complete_Animations.glb'}}));console.error('[ArtyWorld] Required uploaded Arty character failed to load; no substitute character will be shown.',error);});
     const replaceTrafficModels=(kind,gltf,length,width)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
         const model=prepareModel(gltf.scene,{length,width});
