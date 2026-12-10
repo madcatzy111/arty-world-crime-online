@@ -4942,7 +4942,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
-    const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
+    const keyboardForward=(keys.KeyW||keys.ArrowUp||keys.gas?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
     const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
@@ -4959,8 +4959,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if((ragdollActive||ragdollRecover>0)&&!activeVehicle){
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
-      const brakeHeld=!!(keys.Space||keys.KeyS);
-      const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
+      const brakeHeld=!!(keys.Space||keys.brake);
+      // S / ArrowDown or pulling the mobile steering stick down selects reverse;
+      // the BRAKE pedal is independent and no longer cancels reverse input.
+      const reverseRequested=!!(keys.KeyS||keys.KeyR||keys.ArrowDown||analogMoveY>0.35);
       const handbrake=!!keys.Space;
       const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
       const engineDisabled=Number(activeVehicle.userData?.condition??100)<=0||activeVehicle.userData?.driveable===false;
@@ -4969,7 +4971,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const wantsForward=forward>0.05;
       const changingToReverse=reverseRequested&&vehicleSpeed>0.35;
       const changingToForward=wantsForward&&vehicleSpeed<-.35;
-      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-2.65):wantsForward?(changingToForward?0:maxForward):0;
+      const targetSpeed=engineDisabled||handbrake||brakeHeld?0:reverseRequested?(changingToReverse?0:-3.8):wantsForward?(changingToForward?0:maxForward):0;
       const accel=handbrake?38:brakeHeld?22:reverseRequested?(changingToReverse?17:3.6):wantsForward?(changingToForward?17:4.8):2.4;
       vehicleSpeed=THREE.MathUtils.damp(vehicleSpeed,targetSpeed,accel,dt);
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
