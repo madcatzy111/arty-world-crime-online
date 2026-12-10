@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocomotionTimeScale, getHeroBodyLean } from '../src/heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose } from '../src/heroMotion.js';
 
 assert.equal(getLocomotionTimeScale('idle', 1), 1);
 assert.ok(getLocomotionTimeScale('walk', .8) > getLocomotionTimeScale('walk', .1));
@@ -16,3 +16,15 @@ const driving=getHeroBodyLean(1,1,true);
 assert.equal(driving.pitch,0);
 assert.ok(Math.abs(driving.roll)<=.035);
 console.log('Hero secondary motion tests passed.');
+
+const windup=getChairThrowPose(.09);
+const release=getChairThrowPose(.29);
+const follow=getChairThrowPose(.50);
+const recovered=getChairThrowPose(.9);
+assert.equal(windup.active,true);
+assert.ok(windup.foreX>0);
+assert.ok(release.release>0 && release.upperZ>0);
+assert.ok(follow.upperX>0);
+assert.equal(recovered.active,false);
+assert.ok(Math.abs(release.upperZ)<1.5 && Math.abs(release.foreX)<1.2);
+console.log('Chair throw pose tests passed.');
