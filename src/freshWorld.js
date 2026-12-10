@@ -4626,7 +4626,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.traverse(node=>{if(node.isMesh){for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();if(node.userData.contactShadow)node.geometry?.dispose?.();}});
     }
     avatar.userData.artyBaseY=avatar.position.y;
+    avatar.userData.artyBaseScaleX=avatar.scale.x;
     avatar.userData.artyBaseScaleY=avatar.scale.y;
+    avatar.userData.artyBaseScaleZ=avatar.scale.z;
     avatar.visible=true;
     player.visible=true;
     player.add(avatar);
