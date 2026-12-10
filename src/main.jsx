@@ -666,9 +666,25 @@ function Game() {
 
     const mat = (color, roughness = 0.88, metalness = 0) => new THREE.MeshStandardMaterial({ color, roughness, metalness });
     const makeNoiseTexture=(base,spread=18)=>{
-      const canvas=document.createElement('canvas');canvas.width=mobileQuality?384:512;canvas.height=mobileQuality?384:512;
-      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,canvas.width,canvas.height);
-      for(let i=0;i<(mobileQuality?4200:15000);i++){const v=Math.floor(Math.random()*spread);ctx.fillStyle=`rgba(${v},${v},${v},0.16)`;ctx.fillRect(Math.random()*canvas.width,Math.random()*canvas.height,1.5,1.5);}
+      // Higher-resolution multi-scale surface grain for desktop; keep phone uploads bounded.
+      const size=mobileQuality?384:1024;
+      const canvas=document.createElement('canvas');canvas.width=size;canvas.height=size;
+      const ctx=canvas.getContext('2d');ctx.fillStyle=base;ctx.fillRect(0,0,size,size);
+      const grains=mobileQuality?5200:52000;
+      for(let i=0;i<grains;i++){
+        const v=Math.floor(Math.random()*spread),alpha=.07+Math.random()*.12;
+        ctx.fillStyle=`rgba(${v},${v},${v},${alpha})`;
+        const radius=mobileQuality?.8:0.65+Math.random()*1.5;
+        ctx.fillRect(Math.random()*size,Math.random()*size,radius,radius);
+      }
+      const stains=mobileQuality?36:180;
+      for(let i=0;i<stains;i++){
+        const x=Math.random()*size,y=Math.random()*size,r=8+Math.random()*(mobileQuality?28:72);
+        const gradient=ctx.createRadialGradient(x,y,1,x,y,r);
+        gradient.addColorStop(0,`rgba(18,20,18,${mobileQuality?.035:.045})`);
+        gradient.addColorStop(1,'rgba(18,20,18,0)');
+        ctx.fillStyle=gradient;ctx.beginPath();ctx.arc(x,y,r,0,Math.PI*2);ctx.fill();
+      }
       const tex=new THREE.CanvasTexture(canvas);tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.colorSpace=THREE.SRGBColorSpace;return tex;
     };
     const asphaltMap=makeNoiseTexture('#45494b',48);asphaltMap.repeat.set(5,35);
