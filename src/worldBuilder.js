@@ -469,7 +469,23 @@ function makeAsset(type,ghost=false){
       box(group,def.w*.48,.12,.18,metal,0,def.h+.12,-def.d*.38);
     }
   }
-  group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
+  if(type==='payphone'){box(group,1,2.15,.45,mat(0x126b62),0,1.08,0);box(group,.78,.82,.07,glass,0,1.48,.25);box(group,1.08,.14,.62,mat(0x0d514b),0,2.22,0);}
+  else if(type==='extinguisher'){box(group,.8,1.4,.42,mat(0xd52e28),0,.7,0);box(group,.35,.18,.22,trim,0,1.48,0);}
+  else if(type==='postbox'){box(group,.12,1.7,.12,dark,0,.85,0);box(group,.9,.8,.65,mat(0x1d6591),0,1.65,0);box(group,.55,.06,.04,dark,0,1.82,.34);}
+  else if(type==='atm'){box(group,1.25,2.1,.7,mat(0x344b59),0,1.05,0);box(group,.8,.6,.06,dark,0,1.55,.38);box(group,.55,.3,.04,glass,0,1.55,.42);}
+  else if(type==='billboard'||type==='lcd'||type==='highwaySign'||type==='soiSign'){box(group,.18,def.h, .18,dark,-def.w*.36,def.h/2,0);box(group,.18,def.h,.18,dark,def.w*.36,def.h/2,0);box(group,def.w,def.h*.62,.28,type==='soiSign'?mat(0x1c6a49):mat(0x16527a),0,def.h*.72,0);box(group,def.w*.82,def.h*.38,.04,glass,0,def.h*.72,.17);}
+  else if(type==='trafficLight'){box(group,.16,4.8,.16,dark,0,2.4,0);box(group,.85,2.2,.42,dark,0,3.5,0);box(group,.28,.28,.08,mat(0xd8322e),0,4.05,.24);box(group,.28,.28,.08,mat(0xe6b938),0,3.4,.24);box(group,.28,.28,.08,mat(0x35a85b),0,2.75,.24);}
+  else if(type==='crosswalk'){box(group,def.w,.035,def.d,mat(0x30383d),0,.02,0);for(let x=-def.w/2+.7;x<def.w/2;x+=1.6)box(group,.85,.045,def.d*.82,trim,x,.05,0);}
+  else if(type==='busStop'){for(const x of [-3.2,3.2])box(group,.16,3.3,.16,dark,x,1.65,0);box(group,7,.18,3.2,mat(0x316b80),0,3.35,0);box(group,6.2,.14,.7,steel,0,1.25,-.4);box(group,6.3,1.45,.08,glass,0,2.2,-1.35);}
+  else if(type==='jobBoard'){box(group,.12,2.4,.12,dark,-1.2,1.2,0);box(group,.12,2.4,.12,dark,1.2,1.2,0);box(group,2.8,1.6,.18,mat(0xf0e4c9),0,2.2,0);box(group,2.35,.1,.06,red,0,2.75,.12);}
+  else if(type==='snooker'){box(group,3.1,.25,1.7,mat(0x17633f),0,.78,0);for(const x of [-1.45,1.45])for(const z of [-.75,.75])box(group,.12,.75,.12,dark,x,.37,z);}
+  else if(type==='tollbooth'){box(group,4.2,3.4,4,wall,0,1.7,0);box(group,3.1,1.2,.1,glass,0,2.35,2.05);box(group,.12,4.2,.12,dark,4,2.1,0);box(group,5,.16,.2,trim,4,4.1,0);}
+  else if(type==='overpass'||type==='elevatedRoad'){box(group,def.w,.55,def.d,mat(0x626d70),0,def.h,0);for(const x of [-def.w*.42,def.w*.42])box(group,.4,def.h+1,.4,steel,x,def.h/2,0);}
+  else if(type==='tuktuk'||type==='japanesePickup'){box(group,def.w,def.h*.4,def.d*.8,type==='tuktuk'?mat(0x2d8b73):mat(0xddd7c8),0,def.h*.38,0);box(group,def.w*.85,def.h*.4,def.d*.35,glass,0,def.h*.78,-def.d*.12);}
+  else if(type==='bicycle'){box(group,.08,.08,1.5,mat(0x286e8d),0,.86,0);for(const z of [-.82,.82]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(.42,.055,8,24),dark);wheel.rotation.y=Math.PI/2;wheel.position.set(0,.48,z);group.add(wheel);}}
+  else if(type==='construction'){box(group,def.w,.18,def.d,mat(0x9b8b70),0,.1,0);box(group,def.w*.8,.2,.2,trim,0,def.h,0);for(const x of [-def.w*.45,def.w*.45])box(group,.16,def.h,.16,dark,x,def.h/2,0);}
+  else if(type==='marketKiosk'){box(group,def.w,.95,def.d*.72,mat(0xb77a3e),0,1,0);box(group,def.w*1.08,.16,def.d,mat(0xe0b34e),0,2.15,0);}
+    group.traverse(o=>{if(o.isMesh){o.userData.builderPart=true;o.castShadow=!ghost;o.receiveShadow=!ghost;if(group.userData.walkIn&&(o.material===wall||o.material===glass))o.userData.worldCollisionWall=true;}});
   return group;
 }
 
