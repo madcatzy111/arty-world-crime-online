@@ -1916,6 +1916,8 @@ export function createFreshWorld(host) {
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
   let modelLoadActive = true;
+  // Gameplay stays locked until the real hero rig, animation clips, streamed city assets,
+  // HDRI/fallback lighting, physics controller and scene shader programs are ready.
   let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
