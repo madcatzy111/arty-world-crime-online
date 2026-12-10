@@ -2395,7 +2395,7 @@ function Game() {
         p.arms.forEach((arm,i)=>{arm.rotation.x=walking?-Math.sin(p.phase*(panicking?5.8:3)+i*Math.PI)*(panicking?.56:.24):Math.sin(now*.0012+i)*.015;arm.rotation.z=panicking?(i===0?-.28:.28):0;});
       });
       // Ground the current animated pose, not only the GLB bind-pose bounds.
-      // Throttle the precise skinned-vertex query to limit per-frame CPU cost.
+      // Throttle precise skinned-vertex sampling and converge gradually to avoid snapping.
       if(heroModel&&!drivingRef.current&&isGrounded&&frame%4===0){
         // Refresh the player root first so the skinned mesh bounds include this
         // frame's jump/ground correction before measuring the animated feet.
@@ -2403,8 +2403,9 @@ function Game() {
         heroModel.updateMatrixWorld(true);
         heroGroundProbeBounds.setFromObject(heroModel,true);
         const footClearance=heroGroundProbeBounds.min.y-playerGroundY;
-        if(Number.isFinite(footClearance)&&Math.abs(footClearance)<.32){
-          player.position.y-=footClearance;
+        if(Number.isFinite(footClearance)&&Math.abs(footClearance)<1.0){
+          const correction=THREE.MathUtils.clamp(footClearance,-.06,.06);
+          player.position.y-=correction;
           player.updateMatrixWorld(true);
         }
       }
