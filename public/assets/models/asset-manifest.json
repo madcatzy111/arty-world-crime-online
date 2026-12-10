@@ -8,8 +8,8 @@
       "runtimeId": "arty-bentley-v4-original-mesh-skinned",
       "format": "glTF 2.0 binary",
       "status": "Generated from the uploaded 4,188-vertex Arty character mesh. The legacy model contributes only its 24-joint skeleton and seven animation clips; legacy render meshes are stripped from the generated asset.",
-      "targetHeightMeters": 1.84,
-      "appearance": "The uploaded Arty mesh and its embedded base-color texture are the sole visible character geometry. Legacy mannequin mesh, hair, beard and accessory meshes are not used or layered on top.",
+      "targetHeightMeters": 1.75,
+      "appearance": "The uploaded Arty mesh and its embedded base-color texture are the sole visible character geometry. Legacy mannequin mesh, hair, beard and accessory meshes are not used or layered on top. Runtime fits the visible hero to 1.75 m.",
       "source": "Original mesh: public/assets/models/ArtyBentley_Hero_Complete_Animations.glb; skeleton and animations: public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb.",
       "required": "GLB 2.0 with weighted SkinnedMesh, JOINTS_0/WEIGHTS_0, 24-joint skin and the 7 native Arty clips.",
       "animations": [
