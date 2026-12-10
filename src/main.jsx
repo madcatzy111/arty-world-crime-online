@@ -521,8 +521,8 @@ function Game() {
 
   const chooseJob = job => { changeProfile({job}); setNotice('รับอาชีพ '+job+' แล้ว'); };
   const buyHome = (name,cost) => { if(profile.cash<cost){setNotice('เงินไม่เพียงพอ');return;} changeProfile({cash:profile.cash-cost,home:name});setNotice('ซื้อ '+name+' สำเร็จ'); };
-  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color,characterAsset:''});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนเป็น '+outfit+' แล้ว'); };
-  const chooseCharacterAsset=asset=>{changeProfile({characterAsset:asset});window.dispatchEvent(new CustomEvent('game-profile-change',{detail:{...profile,characterAsset:asset}}));setNotice('เปลี่ยนโมเดลตัวละครแล้ว');};
+  const chooseOutfit = (outfit,color) => { changeProfile({outfit,outfitColor:color,characterAsset:'characters/ArtyBentley_V4_Rigged.glb'});window.dispatchEvent(new CustomEvent('game-change-outfit',{detail:{outfit,color}}));setNotice('เปลี่ยนชุดโปรไฟล์แล้ว • คงโมเดล Arty V4'); };
+  const chooseCharacterAsset=()=>{const characterAsset='characters/ArtyBentley_V4_Rigged.glb';changeProfile({characterAsset});window.dispatchEvent(new CustomEvent('game-profile-change',{detail:{...profile,characterAsset}}));setNotice('ตัวละครหลักถูกกำหนดเป็น Arty V4 ที่คุณอัปโหลดแล้ว');};
   const chooseCharacterColor=(kind,color)=>{changeProfile({[kind]:color});window.dispatchEvent(new CustomEvent('game-change-character',{detail:{[kind]:color}}));setNotice('บันทึกการปรับแต่งตัวละครแล้ว');};
   const chooseAvatarPart=(key,value)=>{const avatarParts={...(profile.avatarParts||{}),[key]:value};changeProfile({avatarParts});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:avatarParts}));setNotice('ปรับแต่งตัวละครแล้ว');};
   const startMission = (name,x,z) => { setActiveMission(name);window.dispatchEvent(new CustomEvent('game-start-mission',{detail:{name,x,z}}));setPanel('');setNotice('รับภารกิจแล้ว: '+name+' • ไปยังจุดหมายบนแผนที่'); };
