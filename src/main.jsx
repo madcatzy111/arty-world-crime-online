@@ -4138,7 +4138,9 @@ try{
         <button className={panel==='online'?'active':''} onClick={()=>setPanel('online')}>ONLINE</button>
         <button className={panel==='builder'?'active':''} onClick={()=>setPanel('builder')}>🏗 CITY BUILDER</button>
         <button className={panel==='animations'?'active':''} onClick={()=>setPanel('animations')}>🎭 ANIMATIONS</button>
+        <button className={panel==='admin-vehicles'?'active':''} onClick={()=>setPanel('admin-vehicles')}>🚗 VEHICLES</button>
         <button className={panel==='admin-weapons'?'active':''} onClick={()=>setPanel('admin-weapons')}>🔫 WEAPON SPAWNER</button>
+        <button className={panel==='weather'?'active':''} onClick={()=>setPanel('weather')}>🌦 TIME / WEATHER</button>
       </nav>
       {panel==='map' && <div className="panel-content city-map-overview-workspace">
         <div className="city-map-overview-canvas"><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute} className="district-map-overview" overview={true}/></div>
@@ -4196,6 +4198,20 @@ try{
         <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
       </div>}
       {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
+      {panel==='admin-vehicles' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>VEHICLE SPAWNER</b><p>เลือกยานพาหนะเพื่อสร้างด้านหน้าตัวละคร • รถที่เสกจะเพิ่มระบบขับขี่และการชนกับตัวละคร</p></div>
+        <div className="panel-grid">{[['sedan','🚘','รถเก๋ง'],['pickup','🛻','รถกระบะ'],['police','🚔','รถตำรวจ'],['motorcycle','🏍️','มอเตอร์ไซค์'],['taxi','🚕','แท็กซี่'],['suv','🚙','SUV'],['delivery','🚐','รถส่งของ'],['kenneySedan','🚗','รถเก๋งสำรอง'],['kenneyPolice','🚓','รถตำรวจสำรอง']].map(([kind,icon,label])=><button key={kind} onClick={()=>spawnAdminVehicle(kind)}><b>{icon}</b><span>{label}</span><small>SPAWN</small></button>)}</div>
+      </div>}
+      {panel==='admin-weapons' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>WEAPON SPAWNER</b><p>เลือกอาวุธเพื่อเพิ่มเข้าคลังและติดตั้งทันที • กระสุนเริ่มต้นกำหนดตามประเภทอาวุธ</p></div>
+        <div className="city-builder-assets">{weaponCatalog.filter(w=>w.id!=='unarmed').map(w=><button key={w.id} onClick={()=>adminSpawnWeapon(w.id)}><WeaponGlyph type={w.icon} weaponId={w.id}/><b>{w.name}</b><small>{String(w.kind||'weapon').toUpperCase()}</small></button>)}</div>
+      </div>}
+      {panel==='weather' && <div className="panel-content city-builder-workspace">
+        <div className="info-card"><b>WORLD TIME & WEATHER</b><p>เลือกสภาพอากาศของเมือง • วงจรเวลาอัตโนมัติจะสลับกลางวันและกลางคืนเอง</p></div>
+        <div className="city-builder-categories">{[['clear','☀️','ท้องฟ้าโปร่ง'],['cloudy','☁️','มีเมฆ'],['fog','🌫️','หมอก'],['rain','🌧️','ฝนตก'],['storm','⛈️','พายุฝน']].map(([weather,icon,label])=><button key={weather} onClick={()=>{window.dispatchEvent(new CustomEvent('game-weather-change',{detail:{weather}}));setNotice('เปลี่ยนสภาพอากาศ: '+label);}}>{icon} {label}</button>)}</div>
+        <div className="info-card"><b>ควบคุมกลางวัน / กลางคืน</b><p>{isGameAdmin?'ผู้ดูแลสามารถกำหนดเวลาโลกได้':'วงจรเวลาโลกเดินอัตโนมัติ'}</p><div className="city-builder-categories">{[['06:00',6],['12:00',12],['18:00',18],['00:00',0]].map(([label,hours])=><button key={label} disabled={!isGameAdmin} onClick={()=>{setAdminClock({enabled:true,hours});setNotice('ตั้งเวลาโลกเป็น '+label+' แล้ว');}}>{label}</button>)}<button disabled={!isGameAdmin} onClick={()=>{setAdminClock({enabled:false,hours:12});setNotice('เปิดวงจรเวลาอัตโนมัติแล้ว');}}>AUTO</button></div></div>
+      </div>}
+
       {interactionNearby&&!interactionMenu&&<div className="world-interaction-prompt" role="status"><span>● INTERACTION</span><b>กด E</b><small>{interactionNearby.label}</small></div>}
       {interactionMenu&&<div className="world-interaction-backdrop" onClick={()=>setInteractionMenu('')}><section className="world-interaction-panel" onClick={e=>e.stopPropagation()}>
         <header><div><small>ARTY WORLD • INTERACTION</small><h2>{interactionMenu==='gas'?'สถานีบริการน้ำมัน':interactionMenu==='atm'?'ตู้ ATM':interactionMenu==='repair'?'ศูนย์ซ่อมรถ':interactionMenu==='hospital'?'โรงพยาบาล':interactionMenu==='shop'?'ร้านค้า / จุดบริการ':'บริการ'}</h2></div><button onClick={()=>setInteractionMenu('')}>✕</button></header>
