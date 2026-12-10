@@ -4340,6 +4340,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     player.add(avatar);
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
+    // Static source phase: keep the supplied model as a pure visual asset until a dedicated rig is approved.
     // Static source phase: intentionally do not attach donor bones, ragdoll joints,
     // or animation clips. The original appearance stays untouched until rigging is added.
     ragdollBones=[];riderPoseBones=[];
