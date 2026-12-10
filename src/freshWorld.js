@@ -4992,38 +4992,56 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
             item.bone.rotation.z=THREE.MathUtils.damp(item.bone.rotation.z,item.base.z-side*.12,8,dt);
           }
         }
-        // Probe ahead and choose the clearer side before moving, avoiding buildings and parked traffic.
-        const isEscapeLaneBlocked=(heading,distance)=>{
+        // Score several forward corridors instead of randomly alternating left/right.
+        // This gives a stable, smooth avoidance path around buildings and nearby vehicles.
+        const laneBlocked=(heading,distance)=>{
           const px=car.position.x+Math.sin(heading)*distance,pz=car.position.z+Math.cos(heading)*distance;
           for(const collider of worldCollisionBoxes){
             const b=collider.bounds;
             if(b.max.y<car.position.y+.25||b.min.y>car.position.y+2.15)continue;
-            if(px>b.min.x-1.45&&px<b.max.x+1.45&&pz>b.min.z-1.45&&pz<b.max.z+1.45)return true;
+            if(px>b.min.x-1.65&&px<b.max.x+1.65&&pz>b.min.z-1.65&&pz<b.max.z+1.65)return true;
           }
           for(const other of driveableVehicles){
             if(!other||other===car||!other.visible)continue;
             const dx=px-other.position.x,dz=pz-other.position.z;
-            if(dx*dx+dz*dz<12.25)return true;
+            if(dx*dx+dz*dz<16)return true;
           }
           return false;
         };
-        let heading=car.rotation.y;
-        const blocked=isEscapeLaneBlocked(heading,4.6);
-        if(blocked){
-          const left=heading+.62,right=heading-.62;
-          const leftBlocked=isEscapeLaneBlocked(left,4.1),rightBlocked=isEscapeLaneBlocked(right,4.1);
-          const steer=leftBlocked&&!rightBlocked?-1:rightBlocked&&!leftBlocked?1:(Math.sin(worldElapsed+npc.phase)>0?1:-1);
-          heading+=steer*1.35*dt;
-          car.rotation.y=heading;
+        const offsets=[-1.05,-.72,-.4,-.2,0,.2,.4,.72,1.05];
+        let bestOffset=0,bestScore=-Infinity,bestClearance=0;
+        const priorSteer=npc.escapeSteer||0;
+        for(const offset of offsets){
+          const candidate=car.rotation.y+offset;
+          let clearance=0,blocked=false;
+          for(const distance of [3.8,6.8,10.2]){
+            if(laneBlocked(candidate,distance)){blocked=true;break;}
+            clearance+=distance;
+          }
+          const score=(blocked?-100:clearance)-Math.abs(offset)*3.2-Math.abs(offset-priorSteer)*1.7;
+          if(score>bestScore){bestScore=score;bestOffset=offset;bestClearance=clearance;}
         }
-        const escapeSpeed=blocked?7.8:12.5;
+        const hasRoute=bestScore>-50;
+        const desiredSteer=hasRoute?bestOffset:0;
+        npc.escapeSteer=THREE.MathUtils.damp(priorSteer,desiredSteer,hasRoute?2.8:1.4,dt);
+        const desiredHeading=car.rotation.y+npc.escapeSteer;
+        const angleDelta=Math.atan2(Math.sin(desiredHeading-car.rotation.y),Math.cos(desiredHeading-car.rotation.y));
+        car.rotation.y+=angleDelta*(1-Math.exp(-2.4*dt));
+        npc.escapeBlockedTime=hasRoute?0:(npc.escapeBlockedTime||0)+dt;
+        // Brake when boxed in; reverse briefly if no forward corridor opens.
+        const reversing=!hasRoute&&npc.escapeBlockedTime>2.2;
+        const desiredSpeed=hasRoute?(bestClearance>=18?12.5:8.2):(reversing?-3.2:0);
+        npc.escapeSpeed=THREE.MathUtils.damp(npc.escapeSpeed||0,desiredSpeed,hasRoute?2.0:3.4,dt);
+        const escapeSpeed=npc.escapeSpeed;
         const previousX=car.position.x,previousZ=car.position.z;
-        car.position.x+=Math.sin(heading)*escapeSpeed*dt;
-        car.position.z+=Math.cos(heading)*escapeSpeed*dt;
-        const hit=resolveWorldCollision(car,previousX,previousZ,1.45);
+        const movementHeading=escapeSpeed<0?car.rotation.y+Math.PI:car.rotation.y;
+        car.position.x+=Math.sin(movementHeading)*escapeSpeed*dt;
+        car.position.z+=Math.cos(movementHeading)*escapeSpeed*dt;
+        const hit=resolveWorldCollision(car,previousX,previousZ,1.55);
         if(hit){
           car.position.x=previousX;car.position.z=previousZ;
-          car.rotation.y+=((npc.phase%2)?1:-1)*1.6*dt;
+          npc.escapeSpeed=0;
+          npc.escapeBlockedTime=(npc.escapeBlockedTime||0)+dt;
         }
         npc.escapeDistance+=escapeSpeed*dt;
         if(npc.escapeDistance>145){
