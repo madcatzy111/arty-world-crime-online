@@ -2445,6 +2445,11 @@ function Game() {
         retargeted.tracks=poseTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
+        // Reuse verified CC0 locomotion clips when the uploaded Arty GLB has
+        // no native walk/run/idle clips. Replace only the old walk-as-run fallback.
+        if(action==='walkFormal'&&!playerAnimation.actions.walk)playerAnimation.actions.walk=actionObject;
+        if(action==='sprint'&&(!playerAnimation.actions.run||playerAnimation.actions.run===playerAnimation.actions.walk))playerAnimation.actions.run=actionObject;
+        if(action==='idleRelaxed'&&!playerAnimation.actions.idle)playerAnimation.actions.idle=actionObject;
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
         window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
@@ -2910,9 +2915,11 @@ function Game() {
       heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
       window.__artyHeroBoneDiagnostics={rightHand:heroRightHandBone?.name||null,rightUpperArm:rightUpper?.name||null,rightForearm:rightFore?.name||null,throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones};
       if(heroHeldChairRequested)syncHeroHeldChair(true);
-      if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
-        const clips=gltf.animations;
+      {
+        // Always create a mixer for the uploaded rig. The hero GLB may contain
+        // only the skinned mesh; CC0/UAL clips are retargeted into this mixer later.
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations||[];
+        const clips=gltf.animations||[];
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
