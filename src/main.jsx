@@ -1819,6 +1819,51 @@ function Game() {
     const steeringWheel=new THREE.Mesh(new THREE.TorusGeometry(.25,.035,8,24),cabinTrimMat);steeringWheel.position.set(-.48,1.36,.63);steeringWheel.rotation.x=.45;driveCar.add(steeringWheel);
     const steeringHub=new THREE.Mesh(new THREE.CylinderGeometry(.065,.065,.08,12),mat(0x42494d,.5,.4));steeringHub.position.copy(steeringWheel.position);steeringHub.rotation.x=Math.PI/2;driveCar.add(steeringHub);
     alignVehicleToRoad(driveCar,.025);
+    // Shared CC0 Spectral GT RS vehicle asset: detailed body, glass, wheels and full cockpit.
+    // Source repository is pinned to a reviewed commit; its GLB includes door and steering clips.
+    const spectralVehicleAsset='https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb';
+    const attachSpectralVehicle=(car,sourceScene,clips)=>{
+      if(!car||car.userData.spectralVehicleAttached)return;
+      const imported=sourceScene.clone(true);
+      imported.name='Spectral GT RS • CC0 imported vehicle';
+      imported.rotation.y=-Math.PI/2; // source front is +X; game vehicle forward is +Z
+      imported.updateMatrixWorld(true);
+      let bounds=new THREE.Box3().setFromObject(imported);
+      const size=bounds.getSize(new THREE.Vector3());
+      const fitScale=4.5/Math.max(size.x,size.z,.001);
+      imported.scale.setScalar(fitScale);
+      imported.updateMatrixWorld(true);
+      bounds=new THREE.Box3().setFromObject(imported);
+      const center=bounds.getCenter(new THREE.Vector3());
+      imported.position.set(-center.x,.025-bounds.min.y,-center.z);
+      imported.traverse(node=>{
+        if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}
+      });
+      // Keep gameplay root, steering, traffic routing and hijack state; replace only its visual shell.
+      car.children.forEach(child=>{child.visible=false;});
+      car.add(imported);
+      const mixer=new THREE.AnimationMixer(imported);
+      const actions={};
+      clips.forEach(clip=>{
+        const action=mixer.clipAction(clip);
+        actions[clip.name]=action;
+      });
+      const doorClip=clips.find(clip=>/^Doors_PingPong(?:\.001)?$/i.test(clip.name));
+      if(doorClip)car.userData.importedDoorAction=mixer.clipAction(doorClip);
+      car.userData.spectralVehicleRoot=imported;
+      car.userData.spectralVehicleActions=actions;
+      car.userData.spectralVehicleAttached=true;
+      modelMixers.push(mixer);
+      return imported;
+    };
+    loadOptionalModel(spectralVehicleAsset,gltf=>{
+      const candidates=[driveCar,...traffic.filter(entry=>entry.kind==='sedan').map(entry=>entry.mesh)];
+      candidates.forEach(car=>attachSpectralVehicle(car,gltf.scene,gltf.animations||[]));
+      window.__artyVehicleAssetStatus={name:'Spectral GT RS',license:'CC0 1.0',source:'JaronKBragg7337/spectral-gt-rs',loaded:true,instances:candidates.length,clips:(gltf.animations||[]).map(clip=>clip.name)};
+      console.info('[ArtyWorld] CC0 Spectral GT RS vehicle model attached',window.__artyVehicleAssetStatus);
+    },error=>{
+      window.__artyVehicleAssetStatus={name:'Spectral GT RS',loaded:false,error:String(error?.message||error)};
+    });
     // Shared curb/sidewalk height sampling. The generated footpaths are raised
     // 0.36 world units above the road; smooth the step so pedestrians and
     // vehicles climb the curb instead of clipping through it or sinking.
