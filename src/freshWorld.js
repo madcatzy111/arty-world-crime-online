@@ -1019,6 +1019,7 @@ export function createFreshWorld(host) {
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
       rapierController.setMaxSlopeClimbAngle(Math.PI/4);
+      rapierController.enableAutostep(.24,.16,true);
       rapierController.setMinSlopeSlideAngle(Math.PI/4);
       rapierController.setApplyImpulsesToDynamicBodies(true);
       rapierLastPosition={x:player.position.x,z:player.position.z};
@@ -1398,9 +1399,23 @@ export function createFreshWorld(host) {
       }
     }
   }
-  // Collision rails on the outside edge of each neighbourhood sidewalk.
-  // The walking surface remains traversable; only the drop-off into the grass is blocked.
-  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.48;
+  // Give the sidewalk itself a physical top surface so the character can step up onto it
+  // instead of falling through the rendered pavement. The controller autostep handles the curb rise.
+  const sidewalkTopY=sidewalkY+sidewalkThickness/2;
+  for(const segment of verticalWalkSegments){
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-sidewalkThickness/2,segment.z-segment.length/2),
+      new THREE.Vector3(segment.x+sidewalkWidth/2,sidewalkTopY,segment.z+segment.length/2)
+    ));
+  }
+  for(const segment of horizontalWalkSegments){
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-segment.length/2,sidewalkY-sidewalkThickness/2,segment.z-sidewalkWidth/2),
+      new THREE.Vector3(segment.x+segment.length/2,sidewalkTopY,segment.z+sidewalkWidth/2)
+    ));
+  }
+  // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.20;
   for(const segment of verticalWalkSegments){
     const side=Math.sign(segment.x)||1;
     const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
