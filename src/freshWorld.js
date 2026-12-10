@@ -107,8 +107,8 @@ export function createFreshWorld(host) {
   if(getComputedStyle(host).position==='static')host.style.position='relative';
   const worldBootOverlay=document.createElement('div');
   worldBootOverlay.className='arty-world-boot-overlay';
-  worldBootOverlay.style.cssText='position:absolute;inset:0;z-index:10000;display:flex;align-items:center;justify-content:center;padding:24px;background:linear-gradient(145deg,rgba(6,13,20,.96),rgba(10,26,35,.94));color:#f5fbff;font:500 14px/1.5 system-ui,sans-serif;pointer-events:auto;';
-  worldBootOverlay.innerHTML='<div style="width:min(420px,92%);text-align:center"><div style="font-size:11px;letter-spacing:.22em;color:#73d9e8;margin-bottom:10px">ARTYWORLD CRIME ONLINE</div><div style="font-size:clamp(20px,4vw,30px);font-weight:800;margin-bottom:7px">กำลังเตรียมเมืองและตัวละคร</div><div data-boot-label style="color:#c0d0d9;margin-bottom:18px">กำลังโหลดตัวละครหลักและ Asset 3D</div><div style="height:9px;border-radius:99px;background:rgba(255,255,255,.12);overflow:hidden"><div data-boot-bar style="height:100%;width:2%;border-radius:99px;background:linear-gradient(90deg,#22b7c8,#76e4cf);transition:width .18s ease"></div></div><div data-boot-percent style="font-variant-numeric:tabular-nums;font-size:12px;color:#9db2bd;margin-top:9px">2%</div><div style="font-size:11px;color:#8ea1ab;margin-top:16px">จะเปิดการควบคุมเมื่อโมเดล ฟิสิกส์ และสภาพแวดล้อมพร้อม</div></div>';
+  worldBootOverlay.style.cssText='position:absolute;inset:0;z-index:10000;overflow:hidden;color:#fff;font:500 14px/1.5 system-ui,sans-serif;pointer-events:auto;background:#080b10;';
+  worldBootOverlay.innerHTML='<style>.aw-load{position:absolute;inset:0;overflow:hidden;background:radial-gradient(ellipse at 72% 34%,rgba(203,112,66,.32),transparent 38%),linear-gradient(115deg,#101923 0%,#26323a 42%,#111820 72%,#080b10 100%)}.aw-load:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(4,8,13,.88),rgba(4,8,13,.25) 62%,rgba(4,8,13,.7)),repeating-linear-gradient(125deg,transparent 0 70px,rgba(255,255,255,.025) 71px 73px);}.aw-skyline{position:absolute;right:-4%;bottom:16%;width:78%;height:48%;opacity:.8;background:linear-gradient(0deg,#070b10 0 18%,transparent 18%),linear-gradient(90deg,transparent 0 4%,#101820 4% 9%,transparent 9% 12%,#151f27 12% 20%,transparent 20% 23%,#0c151d 23% 31%,transparent 31% 34%,#1c252b 34% 44%,transparent 44% 47%,#111a22 47% 55%,transparent 55% 59%,#18232b 59% 68%,transparent 68% 72%,#0d161e 72% 82%,transparent 82%);filter:drop-shadow(0 0 28px rgba(255,151,90,.12));transform:skewY(-3deg)}.aw-skyline:after{content:"";position:absolute;inset:15% 0 0;background:repeating-linear-gradient(90deg,transparent 0 34px,rgba(255,190,112,.28) 35px 38px,transparent 39px 56px);mask-image:linear-gradient(0deg,#000,transparent)}.aw-light{position:absolute;width:42vw;height:42vw;right:10%;top:4%;border-radius:50%;background:radial-gradient(circle,rgba(246,147,91,.24),transparent 68%);animation:aw-pulse 5s ease-in-out infinite}.aw-content{position:absolute;left:clamp(24px,8vw,112px);right:24px;top:22%;max-width:700px;text-shadow:0 3px 24px #000}.aw-kicker{font-size:11px;letter-spacing:.42em;color:#f0b58e;font-weight:800}.aw-title{font-size:clamp(34px,7vw,76px);font-weight:1000;letter-spacing:-.055em;line-height:.94;margin:16px 0 12px}.aw-title span{display:block;color:#eaa078}.aw-sub{font-size:clamp(12px,2vw,16px);color:#d0d6d9;letter-spacing:.16em}.aw-footer{position:absolute;left:clamp(24px,8vw,112px);right:clamp(24px,8vw,112px);bottom:7%;display:grid;grid-template-columns:1fr auto;gap:12px;align-items:end}.aw-status{font-size:11px;letter-spacing:.12em;color:#d6dce0}.aw-track{height:4px;background:rgba(255,255,255,.17);overflow:hidden;margin-top:11px;max-width:620px}.aw-bar{height:100%;width:2%;background:linear-gradient(90deg,#e38c62,#f7c49b);box-shadow:0 0 16px #ed9b70;transition:width .25s ease}.aw-percent{font-size:24px;font-weight:800;font-variant-numeric:tabular-nums}.aw-tip{font-size:10px;color:#aab5bd;letter-spacing:.1em;margin-top:9px}.aw-sweep{position:absolute;inset:0 auto 0 -35%;width:28%;background:linear-gradient(90deg,transparent,rgba(255,255,255,.08),transparent);transform:skewX(-18deg);animation:aw-sweep 3.8s ease-in-out infinite}@keyframes aw-sweep{to{left:130%}}@keyframes aw-pulse{50%{opacity:.55;transform:scale(1.12)}}@media(max-width:600px){.aw-content{top:27%}.aw-skyline{width:110%;right:-25%;height:38%;bottom:20%}.aw-footer{bottom:6%}.aw-title{font-size:40px}}</style><div class="aw-load"><div class="aw-light"></div><div class="aw-skyline"></div><div class="aw-sweep"></div><div class="aw-content"><div class="aw-kicker">MADCATZY PRESENTS</div><div class="aw-title">ARTYWORLD <span>CRIME</span></div><div class="aw-sub">KHАHA BANGPHLI CITY · OPEN WORLD</div></div><div class="aw-footer"><div><div class="aw-status" data-boot-label>กำลังโหลดตัวละครหลักและระบบเมือง</div><div class="aw-track"><div class="aw-bar" data-boot-bar></div></div><div class="aw-tip">เมืองมีชีวิต · สำรวจ · ขับขี่ · ใช้ชีวิตในบางพลี</div></div><div class="aw-percent" data-boot-percent>2%</div></div></div>';
   host.appendChild(worldBootOverlay);
   const setWorldBootProgress=(value,label)=>{
     const progress=THREE.MathUtils.clamp(Number(value)||0,0,100);
@@ -2832,6 +2832,8 @@ export function createFreshWorld(host) {
       setWorldBootProgress(startProgress+(endProgress-startProgress)*(settled/total),label);
     }));
   }
+  let resolveHeroBootReady;
+  const heroBootReadyPromise=new Promise(resolve=>{resolveHeroBootReady=resolve;});
   async function populateImportedModels() {
     setWorldBootProgress(4,'กำลังโหลดตัวละครหลักและโครงกระดูก');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
@@ -2843,8 +2845,9 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile}}));
       console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; using proportion-safe local fallback.');
     }
-    if (!modelLoadActive) return;
-    setWorldBootProgress(12,'ตัวละครหลักและแอนิเมชันพร้อมแล้ว');
+    if (!modelLoadActive) {resolveHeroBootReady(false);return;}
+    setWorldBootProgress(12,'ตัวละครพร้อมแล้ว กำลังสตรีมเมืองต่อเบื้องหลัง');
+    resolveHeroBootReady(true);
 
     // City props stream in only after the player rig and animation library are initialized.
     const buildings = [
@@ -4221,7 +4224,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       return true;
     }
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
-    const source=await loadModel(file);
+    const source=await new Promise(resolve=>{let settled=false;const timer=window.setTimeout(()=>{if(!settled){settled=true;console.warn('[ArtyWorld] Hero GLB exceeded 18s startup budget; switching to playable fallback while streaming continues.');resolve(null);}},18000);loadModel(file).then(value=>{if(settled)return;settled=true;window.clearTimeout(timer);resolve(value);}).catch(error=>{if(settled)return;settled=true;window.clearTimeout(timer);console.warn('[ArtyWorld] Hero GLB request failed:',error);resolve(null);});});
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=true;return false;}
     const avatar=fitModel(source,2.0);
@@ -4266,9 +4269,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
-    await loadPlayerAnimationSet(avatar);
+    // Do not hold the start screen while downloading the complete animation library.
+    // The hero can enter gameplay in its validated bind pose; clips attach as they arrive.
+    void loadPlayerAnimationSet(avatar).catch(error=>console.warn('[ArtyWorld] Background animation streaming failed; native/fallback locomotion remains active.',error));
     if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
-    console.info('[ArtyWorld] Active rigged CC0 avatar and animation set ready:',file);
+    console.info('[ArtyWorld] Active rigged hero ready; animation library streaming in background:',file);
     return true;
   }
   const onAvatarOutfit=e=>{
@@ -4293,7 +4298,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics();
-  Promise.allSettled([worldModelsPromise,physicsBootPromise,hdriReadyPromise]).then(async results=>{
+  Promise.allSettled([heroBootReadyPromise,physicsBootPromise,hdriReadyPromise]).then(async results=>{
     if(worldDisposed||!modelLoadActive)return;
     setWorldBootProgress(98,'กำลังเตรียม Shader และตรวจสอบวัสดุ 3D');
     // Warm the scene's material programs before unlocking input to reduce first-use hitches.
@@ -4307,7 +4312,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.dispatchEvent(new Event('game-world-boot-ready'));
     window.setTimeout(()=>worldBootOverlay.remove(),420);
     if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] Optional boot subsystem failed; playable fallback remains enabled.',results);
-    console.info('[ArtyWorld] Gameplay unlocked after hero, city assets, lighting fallback and physics initialization.');
+    console.info('[ArtyWorld] Gameplay unlocked after hero, lighting fallback and physics initialization; city assets continue streaming in background.');
   });
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
