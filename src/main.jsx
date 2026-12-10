@@ -4027,7 +4027,7 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
       const keyboardSteer=(keys.right?1:0)-(keys.left?1:0);const side=THREE.MathUtils.clamp(keyboardSteer+touch.current.x,-1,1);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      let locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(heroHeldChairRequested?(moving?'carry':'idle'):(!moving?'idle':(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk'))));
+      let locomotionAction=drivingRef.current?'ride':(heroCovering?(moving?'walkCrouched':'cover'):(window.__artyHeroAiming?'aim':(heroHeldChairRequested?(moving?'carry':'idle'):(!moving?'idle':(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk')))));
       if(!drivingRef.current&&!window.__artyHeroAiming&&!heroHeldChairRequested&&!moving){
         if(idleVariationRemaining>0){idleVariationRemaining=Math.max(0,idleVariationRemaining-dt);if(idleVariationRemaining>0)locomotionAction=idleVariationCurrent;else idleVariationElapsed=0;}
         else{idleVariationElapsed+=dt;if(idleVariationElapsed>17){const variants=['idleRelaxed','idleFolded'].filter(key=>!!playerAnimation.actions[key]);if(variants.length){idleVariationCurrent=variants[idleVariationIndex++%variants.length];idleVariationRemaining=3.8;locomotionAction=idleVariationCurrent;}idleVariationElapsed=0;}}
@@ -4047,7 +4047,7 @@ function Game() {
         heroModel.rotation.z=THREE.MathUtils.damp(heroModel.rotation.z,heroBaseRotation.z+secondaryMotion.roll,8,dt);
         heroModel.rotation.x=THREE.MathUtils.damp(heroModel.rotation.x,heroBaseRotation.x+secondaryMotion.pitch,8,dt);
       }
-      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
+      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(heroCovering?2.2:(keys.sprint||speedRef.current?8:4.2))*dt*survivalFactor*staminaFactor;
       const footVectorLength=Math.hypot(forward,side);const footVectorScale=!drivingRef.current&&footVectorLength>1?1/footVectorLength:1;
        let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed*footVectorScale;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed*footVectorScale;
