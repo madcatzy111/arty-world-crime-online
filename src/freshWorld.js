@@ -156,6 +156,30 @@ export function createFreshWorld(host) {
     light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
   }
   let worldElapsed=0,rainActive=false,lightningFlash=0;
+  // Low-level urban ambience starts only after the player's first gesture (browser autoplay policy).
+  let cityAudioContext=null,cityAmbienceNodes=[];
+  const startCityAmbience=()=>{
+    if(cityAudioContext||!(window.AudioContext||window.webkitAudioContext))return;
+    try{
+      const AudioCtor=window.AudioContext||window.webkitAudioContext;
+      const audio=cityAudioContext=new AudioCtor();
+      const master=audio.createGain();master.gain.value=.32;master.connect(audio.destination);
+      const rumbleFilter=audio.createBiquadFilter();rumbleFilter.type='lowpass';rumbleFilter.frequency.value=185;rumbleFilter.Q.value=.55;rumbleFilter.connect(master);
+      const noiseBuffer=audio.createBuffer(1,audio.sampleRate*3,audio.sampleRate);
+      const noiseData=noiseBuffer.getChannelData(0);
+      for(let i=0;i<noiseData.length;i++)noiseData[i]=(Math.random()*2-1)*.42;
+      const trafficNoise=audio.createBufferSource();trafficNoise.buffer=noiseBuffer;trafficNoise.loop=true;
+      const noiseGain=audio.createGain();noiseGain.gain.value=.035;trafficNoise.connect(noiseGain);noiseGain.connect(rumbleFilter);trafficNoise.start();
+      const engineOsc=audio.createOscillator();engineOsc.type='sawtooth';engineOsc.frequency.value=48;
+      const engineGain=audio.createGain();engineGain.gain.value=.006;engineOsc.connect(engineGain);engineGain.connect(rumbleFilter);engineOsc.start();
+      const distantTone=audio.createOscillator();distantTone.type='sine';distantTone.frequency.value=73;
+      const toneGain=audio.createGain();toneGain.gain.value=.0025;distantTone.connect(toneGain);toneGain.connect(master);distantTone.start();
+      cityAmbienceNodes=[master,rumbleFilter,trafficNoise,noiseGain,engineOsc,engineGain,distantTone,toneGain];
+      audio.resume?.();
+    }catch(error){console.warn('[ArtyWorld] City ambience unavailable:',error);cityAudioContext=null;cityAmbienceNodes=[];}
+  };
+  window.addEventListener('pointerdown',startCityAmbience,{once:true,passive:true});
+  window.addEventListener('keydown',startCityAmbience,{once:true});
 
   const materialCache=new Map();
   const materialKeyValue=value=>{
@@ -5292,6 +5316,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     window.removeEventListener('game-fresh-action',onFreshAction);window.removeEventListener('game-weapon-change',onGameWeaponChange);
     window.removeEventListener('game-fresh-release',onFreshRelease);window.removeEventListener('game-change-outfit',onAvatarOutfit);window.removeEventListener('game-change-character',onAvatarCharacter);window.removeEventListener('game-profile-change',onAvatarProfile);
     window.removeEventListener('game-play-animation',onGamePlayAnimation);
+    window.removeEventListener('pointerdown',startCityAmbience);
+    window.removeEventListener('keydown',startCityAmbience);
+    if(cityAudioContext){try{cityAmbienceNodes.forEach(node=>{try{node.stop?.();}catch{}try{node.disconnect?.();}catch{}});cityAudioContext.close?.();}catch{}cityAudioContext=null;cityAmbienceNodes=[];}
     window.removeEventListener('game-weather-change',onWeatherChange);
     window.removeEventListener('game-graphics-change',onGraphicsChange);
     if(observer)observer.disconnect();else window.removeEventListener('resize',resize);
