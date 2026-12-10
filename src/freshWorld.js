@@ -199,7 +199,7 @@ export function createFreshWorld(host) {
     const [x,z]=neonLightPositions[i],light=new THREE.PointLight(0xff39b9,0,48,2);
     light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
   }
-  let worldElapsed=0,rainActive=false,lightningFlash=0;
+  let worldElapsed=0,rainActive=false,lightningFlash=0,weatherMode='clear';
 
   const materialCache=new Map();
   const materialKeyValue=value=>{
@@ -4553,7 +4553,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?720:1150;scene.fog.far=rainActive?4200:6200;};
+  const onWeatherChange=e=>{
+    const detail=e.detail||{};
+    const requested=String(detail.weather||detail.type||'').toLowerCase();
+    weatherMode=['clear','cloudy','fog','rain','storm'].includes(requested)?requested:(detail.rain?'rain':'clear');
+    rainActive=weatherMode==='rain'||weatherMode==='storm'||!!detail.rain;
+    rainLines.visible=rainActive;
+    scene.fog.near=weatherMode==='fog'?110:rainActive?560:weatherMode==='cloudy'?820:1150;
+    scene.fog.far=weatherMode==='fog'?1050:rainActive?3600:weatherMode==='cloudy'?4700:6200;
+  };
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
@@ -4631,7 +4639,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
-    sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
+    if(weatherMode==='storm'&&Math.random()<.0018)lightningFlash=.34;
+    lightningFlash=Math.max(0,lightningFlash-dt);
+    const weatherSunFactor=weatherMode==='storm'?.38:weatherMode==='rain'?.62:weatherMode==='cloudy'?.76:weatherMode==='fog'?.68:1;
+    sun.intensity=(.1+daylight*2.05)*weatherSunFactor;
+    if(lightningFlash>0)sun.intensity+=lightningFlash*7;
+    sun.color.set(weatherMode==='storm'?0xb9c9dc:daylight>.25?0xfff0d9:0x9dbbdf);
     sun.target.position.set(player.position.x,player.position.y,player.position.z);
     sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
     sun.target.updateMatrixWorld(true);
@@ -4644,7 +4657,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
-    cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
+    const stormSky=weatherMode==='storm',overcast=weatherMode==='cloudy'||weatherMode==='fog'||rainActive;
+    cloudMat.color.set(stormSky?0x667581:overcast?0x9ba9b2:0xf2f6f4);
+    cloudMat.opacity=stormSky?.97:overcast?.92:.82;
+    if(lightningFlash>0){const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=2.8+lightningFlash*5;}
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
       const attr=rainGeometry.attributes.position;const a=attr.array;
