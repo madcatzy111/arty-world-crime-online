@@ -4,14 +4,14 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/characters/ArtyBentley_V4_Rigged.glb",
-      "runtimeId": "arty-bentley-v4-original-mesh-skinned",
+      "path": "/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb",
+      "runtimeId": "arty-bentley-pr147-original-rigged-hero",
       "format": "glTF 2.0 binary",
-      "status": "Generated during CI from the owner-uploaded Arty V4 static mesh, using the existing 24-joint Arty rig and seven native animation clips.",
+      "status": "Playable hero uses the original owner-uploaded rigged character from PR #147; 24-joint skin and seven native animation clips.",
       "targetHeightMeters": 1.84,
-      "appearance": "Original uploaded Arty V4 mesh with embedded base-color texture, generated smooth vertex normals and automated nearest-bone skin weights.",
-      "source": "Mesh: public/assets/models/ArtyBentley_Hero_Complete_Animations.glb; rig and animation source: public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb.",
-      "required": "GLB 2.0 with weighted SkinnedMesh, JOINTS_0/WEIGHTS_0, 24-joint skin and preserved Arty animation clips.",
+      "appearance": "Original Arty Bentley rigged hero GLB from PR #147, with 10 named material sections, 24-joint skin and native animations.",
+      "source": "public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb (same rigged character asset uploaded in PR #147). The generated Arty V4 mesh remains as a separate build artifact, not the active player model.",
+      "required": "GLB 2.0 with weighted SkinnedMesh, JOINTS_0/WEIGHTS_0, 24-joint skin and seven preserved native Arty animation clips.",
       "animations": [
         "Arty_Idle",
         "Arty_Walk",
@@ -21,7 +21,7 @@
         "Arty_Aim",
         "Arty_Ride"
       ],
-      "validation": "CI checks generated GLB structure, weighted 24-joint skin, seven animation clips and mesh alignment. Visual deformation still requires in-game review."
+      "validation": "CI validates the active PR #147 rigged hero GLB and its native animation clips; visual deformation still requires in-game review."
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
