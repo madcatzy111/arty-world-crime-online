@@ -4384,7 +4384,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,0.035,18);scene.add(player);
+  player.position.set(-9,-0.025,18);scene.add(player);
   // Start streaming after the real player group and wardrobe state exist; no substitute body is enabled.
   const worldModelsPromise=populateImportedModels();
   const physicsBootPromise=initializeRapierPhysics().then(()=>setWorldBootProgress(58,'ระบบฟิสิกส์และการชนพร้อมแล้ว'));
