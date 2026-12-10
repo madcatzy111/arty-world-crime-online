@@ -1909,6 +1909,7 @@ export function createFreshWorld(host) {
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
   let modelLoadActive = true;
+  let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
@@ -2811,19 +2812,31 @@ export function createFreshWorld(host) {
       console.info('[ArtyWorld] Native Arty Bentley animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
+  async function loadWorldAssetStage(items,startProgress,endProgress,label){
+    if(!Array.isArray(items)||!items.length){setWorldBootProgress(endProgress,label);return;}
+    let settled=0;
+    const total=items.length;
+    await Promise.all(items.map(async args=>{
+      await addImportedModel(...args);
+      settled++;
+      setWorldBootProgress(startProgress+(endProgress-startProgress)*(settled/total),label);
+    }));
+  }
   async function populateImportedModels() {
+    setWorldBootProgress(4,'กำลังโหลดตัวละครหลักและโครงกระดูก');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
     // values are intentionally ignored because they can point to the retired blocky avatar.
     const heroFile='characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady){
-      fallbackAvatarGroup.visible=false;
+      fallbackAvatarGroup.visible=true;
       window.dispatchEvent(new CustomEvent('game-avatar-load-error',{detail:{asset:heroFile}}));
-      console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; blocky fallback suppressed.');
+      console.error('[ArtyWorld] Human Arty Bentley GLB failed to load; using proportion-safe local fallback.');
     }
     if (!modelLoadActive) return;
+    setWorldBootProgress(12,'ตัวละครหลักและแอนิเมชันพร้อมแล้ว');
 
-    // City props stream in after the player is visible.
+    // City props stream in only after the player rig and animation library are initialized.
     const buildings = [
       ['mint/storefront-row.glb',-155,-105,8.8,0],
       ['mint/storefront-row.glb',-75,-105,8.8,0],
@@ -2882,7 +2895,7 @@ export function createFreshWorld(host) {
       ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
       ['mint/apartment.glb',450,-715,28,Math.PI],
     ];
-    await Promise.all(buildings.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(buildings,12,42,'กำลังโหลดอาคาร ร้านค้า และพื้นผิวเมือง');
     if (!modelLoadActive) return;
 
     const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
@@ -2925,7 +2938,7 @@ export function createFreshWorld(host) {
         trees.push(['mint/palm-tree.glb',x+11.5,z+35,7.8,-Math.PI/2]);
       }
     }
-    await Promise.all(trees.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(trees,42,58,'กำลังโหลดต้นไม้ ใบไม้ และพุ่มไม้');
     if (!modelLoadActive) return;
 
     const streetFurniture=[
@@ -2949,7 +2962,7 @@ export function createFreshWorld(host) {
       ['quaternius/streetlight-single.glb',810,230,6.4,Math.PI],
       ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI]
     ];
-    await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(streetFurniture,58,68,'กำลังโหลดป้าย ไฟ และอุปกรณ์ริมถนน');
     if (!modelLoadActive) return;
 
     const people = [
@@ -2987,7 +3000,7 @@ export function createFreshWorld(host) {
       ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
     ];
     const activePeople=people.slice(0,mobile?26:people.length);
-    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(activePeople,68,80,'กำลังโหลดผู้คนและตัวละคร NPC');
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -3019,7 +3032,8 @@ export function createFreshWorld(host) {
       ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
     ];
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    await loadWorldAssetStage(vehicles,80,97,'กำลังโหลดรถและยานพาหนะ');
+    setWorldBootProgress(98,'กำลังตรวจสอบความพร้อมของฉาก');
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
@@ -4240,8 +4254,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     activePlayerAvatar=avatar;activePlayerAvatarFile=file;playerMixerRoot=avatar;equipWeaponVisual(activeWeaponId);
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
-    void loadPlayerAnimationSet(avatar);
-    console.info('[ArtyWorld] Active rigged CC0 avatar:',file);
+    await loadPlayerAnimationSet(avatar);
+    if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
+    console.info('[ArtyWorld] Active rigged CC0 avatar and animation set ready:',file);
     return true;
   }
   const onAvatarOutfit=e=>{
@@ -4264,9 +4279,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   applyAvatarProfile(window.__artyProfile||{});
   player.position.set(-9,-0.1,18);scene.add(player);
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
-  populateImportedModels();
-
-  void initializeRapierPhysics();
+  const worldModelsPromise=populateImportedModels();
+  const physicsBootPromise=initializeRapierPhysics();
+  Promise.allSettled([worldModelsPromise,physicsBootPromise]).then(results=>{
+    if(worldDisposed||!modelLoadActive)return;
+    gameplayUnlocked=true;
+    setWorldBootProgress(100,'เมือง ตัวละคร และระบบฟิสิกส์พร้อมแล้ว');
+    window.dispatchEvent(new Event('game-world-boot-ready'));
+    window.setTimeout(()=>worldBootOverlay.remove(),420);
+    if(results.some(result=>result.status==='rejected'))console.warn('[ArtyWorld] Optional boot subsystem failed; playable fallback remains enabled.',results);
+    console.info('[ArtyWorld] Gameplay unlocked after hero, city assets and physics initialization.');
+  });
   let yaw=0, playerYaw=0, pitch=0.16, speed=0, frame=0;
   const keys = Object.create(null);
   const weaponPickups=[],thrownProps=[];
@@ -4329,11 +4352,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const item=pickup.item;removeWeaponPickup(item);window.dispatchEvent(new CustomEvent('game-weapon-pickup',{detail:{weapon:item.id,ammo:item.ammo}}));return true;
   };
   window.addEventListener('game-pickup-nearest',tryPickupWeapon);
-  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
+  const onKeyDown=e=>{if(!gameplayUnlocked){e.preventDefault();return;}if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
     if(tryPickupWeapon()){e.preventDefault();e.stopImmediatePropagation?.();return;}
     onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
+    if(!gameplayUnlocked)return;
     const {action,down=true}=e.detail||{};
     if(action==='jump'){keys.Space=!!down;return;}
     if(action==='fire'){keys.ActionFire=!!down;return;}
@@ -4342,11 +4366,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(action==='cover'){keys.ActionCover=!!down;return;}
     if(action==='crouch'){keys.ActionCrouch=!!down;}
   };
-  const onFreshInput=e=>{const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
+  const onFreshInput=e=>{if(!gameplayUnlocked)return;const {key,down}=e.detail||{};if(key)keys[key]=!!down;};
   let autoWalkActive=false,analogMoveX=0,analogMoveY=0;
-  const onAnalogMove=e=>{const d=e.detail||{};analogMoveX=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);analogMoveY=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);if(Math.hypot(analogMoveX,analogMoveY)>.06)autoWalkActive=false;};
-  const onFreshRun=e=>{keys.ShiftLeft=!!e.detail?.down;};
-  const onAutoWalk=()=>{if(activeVehicle)return;autoWalkActive=true;};
+  const onAnalogMove=e=>{if(!gameplayUnlocked){analogMoveX=0;analogMoveY=0;return;}const d=e.detail||{};analogMoveX=THREE.MathUtils.clamp(Number(d.x)||0,-1,1);analogMoveY=THREE.MathUtils.clamp(Number(d.y)||0,-1,1);if(Math.hypot(analogMoveX,analogMoveY)>.06)autoWalkActive=false;};
+  const onFreshRun=e=>{if(!gameplayUnlocked)return;keys.ShiftLeft=!!e.detail?.down;};
+  const onAutoWalk=()=>{if(!gameplayUnlocked||activeVehicle)return;autoWalkActive=true;};
   const onStopWalk=()=>{autoWalkActive=false;analogMoveX=0;analogMoveY=0;playerVelocity.set(0,0,0);speed=0;if(!activeVehicle&&!ragdollActive)setPlayerAction('idle',false,.12);};
   const onFreshRelease=()=>{for(const k of Object.keys(keys))keys[k]=false;autoWalkActive=false;analogMoveX=0;analogMoveY=0;playerVelocity.set(0,0,0);speed=0;};
   window.addEventListener('game-analog-move',onAnalogMove);
@@ -4377,6 +4401,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
   const onCameraDrag=e=>{
+    if(!gameplayUnlocked)return;
     const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;
     if(Math.abs(dx)+Math.abs(dy)<0.01)return;
     // Positive screen drag is a right turn; negative screen drag is a left turn.
@@ -4463,6 +4488,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     try{
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const dt=Math.min(clock.getDelta(),0.04);
+    if(!gameplayUnlocked){
+      // Keep one static preview frame visible under the loading veil. No player, weapon,
+      // vehicle or NPC simulation starts before the full boot barrier is released.
+      camera.position.set(player.position.x,player.position.y+6.2,player.position.z-9.5);
+      camera.lookAt(player.position.x,player.position.y+1.15,player.position.z);
+      renderer.render(scene,camera);
+      lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
+      return;
+    }
     for(let i=thrownProps.length-1;i>=0;i--){const p=thrownProps[i];p.life-=dt;p.velocity.y-=9.8*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.rotation.z+=dt*3;if(p.mesh.position.y<.12){p.mesh.position.y=.12;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.x*=.62;p.velocity.z*=.62;}if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();thrownProps.splice(i,1);}}
     worldElapsed+=dt;
     const adminTime=window.__artyAdminClock;
@@ -5012,6 +5046,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
 
   return ()=>{
     worldDisposed=true;
+    gameplayUnlocked=false;
+    worldBootOverlay.remove();
     if(rapierWorld){try{rapierWorld.free();}catch{}}
     if(hdriEnvironmentTarget)hdriEnvironmentTarget.dispose();
     if(pmremGenerator)pmremGenerator.dispose();
