@@ -462,6 +462,9 @@ jobs:
       - name: Validate generated Arty V4 playable character rig and animations
         working-directory: source
         run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
+      - name: Validate active PR147 Arty Bentley playable hero
+        working-directory: source
+        run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb
       - name: Verify bundled 3D model files
         working-directory: source
         run: |
