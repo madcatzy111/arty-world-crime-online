@@ -15,3 +15,54 @@ export function getHeroBodyLean(side, forward, driving = false) {
     pitch: Math.max(-0.045, Math.min(0.045, longitudinal * 0.028))
   };
 }
+
+/** Deterministic upper-body folding-chair throw envelope, in seconds. */
+export function getChairThrowPose(elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.82) return { active: false, release: 0, upperX: 0, upperZ: 0, foreX: 0 };
+  const wind = t < 0.18 ? Math.max(0, Math.min(1, t / 0.18)) : 0;
+  const release = t >= 0.18 && t < 0.40 ? Math.max(0, Math.min(1, (t - 0.18) / 0.22)) : 0;
+  const follow = t >= 0.40 && t < 0.62 ? Math.max(0, Math.min(1, (t - 0.40) / 0.22)) : 0;
+  const recover = t >= 0.62 ? Math.max(0, Math.min(1, (t - 0.62) / 0.20)) : 0;
+  return {
+    active: true,
+    release,
+    upperX: -0.18 * wind + 0.48 * release + 0.22 * follow,
+    upperZ: -0.82 * wind + 0.92 * release + 0.28 * follow - 0.28 * recover,
+    foreX: 1.05 * wind - 0.62 * release - 0.25 * follow
+  };
+}
+
+/** Route gameplay requests to verified, compatible animation families. */
+export function getHeroActionForInput(action, weapon = 'unarmed', driving = false) {
+  const input = String(action || '').toLowerCase();
+  const id = String(weapon || 'unarmed').toLowerCase();
+  if (driving && (input === 'fire' || input === 'drivebyfire')) return 'drivebyFire';
+  if (driving && (input === 'aim' || input === 'drivebyaim')) return 'drivebyAim';
+  if (input === 'throw') return 'throw';
+  if (input === 'cover') return 'cover';
+  if (input === 'uncover') return 'idleRelaxed';
+  if (input === 'clearjam') return 'jamClear';
+  if (input === 'melee') {
+    if (id === 'knife' || id === 'katana') return 'knifeSlash';
+    if (id === 'bat' || id === 'plank' || id === 'folding_chair') return 'clubSwing';
+    return 'punchLeft';
+  }
+  return input;
+}
+
+/** Short, bounded malfunction-clear gesture layered onto the authored arm rig. */
+export function getWeaponJamPose(elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.72) return { active: false, upperX: 0, upperZ: 0, foreX: 0, foreZ: 0 };
+  const tap = t < 0.16 ? t / 0.16 : t < 0.34 ? 1 : t < 0.52 ? 1 - (t - 0.34) / 0.18 : Math.max(0, 1 - (t - 0.52) / 0.20);
+  return { active: true, upperX: -0.16 * tap, upperZ: -0.22 * tap, foreX: 0.42 * tap, foreZ: 0.18 * tap };
+}
+
+/** Compact lower-body kick envelope, normalized over a single strike. */
+export function getKickPose(elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.62) return { active: false, thighX: 0, shinX: 0 };
+  const rise = t < 0.18 ? t / 0.18 : t < 0.34 ? 1 : Math.max(0, 1 - (t - 0.34) / 0.28);
+  return { active: true, thighX: -0.92 * rise, shinX: 1.08 * rise };
+}

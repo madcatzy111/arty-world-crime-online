@@ -14,7 +14,8 @@ import { isPedestrianAhead, isPedestrianInVehiclePath } from './pedestrianTraffi
 import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
-import { getLocomotionTimeScale, getHeroBodyLean } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose } from './heroMotion.js';
+import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
   const colors = ({house:['#f0d3a0','#b77c4e','#9e493e'],shop:['#e9d8b8','#a56a42','#d49a48'],apartment:['#c9d7dc','#758b97','#506f80'],tower:['#c7d5db','#718994','#394f61'],supermarket:['#e8e4d9','#9caeae','#41647a'],hospital:['#e7eceb','#9aacab','#c54650'],police:['#dce6eb','#627d93','#244b70'],warehouse:['#c6c5b9','#818a85','#59666b'],gasstation:['#e8e7dc','#879795','#cf4a3f'],clothing:['#d9c7aa','#8b6d58','#9b4c62'],barber:['#d8e0e2','#627c89','#b18b4d'],gunshop:['#b7c1c2','#4c5a61','#28353d'],school:['#e7dfc9','#9caaab','#477a9a'],dealer:['#dce3e4','#718a91','#347caa'],autoshop:['#c7c7c0','#737e80','#d49a42'],spraybooth:['#cfd5d5','#7b8a8b','#d95c47'],freshmarket:['#dfd2b4','#9d754d','#4e8b60'],foodcart:['#e8d6a9','#b17c39','#4e765d']})[type] || ['#d7d7cd','#8c9694','#56656b'];
@@ -326,6 +327,9 @@ function Game() {
   const [stamina,setStamina]=useState(100);
   const [staminaVisible,setStaminaVisible]=useState(false);
   const [selectedWeapon,setSelectedWeapon]=useState('unarmed');
+  const [weaponJammed,setWeaponJammed]=useState(false);
+  const weaponJammedRef=useRef(false);
+  const [coverMode,setCoverMode]=useState(false);
   const [weaponInventory,setWeaponInventory]=useState(()=>{try{const v=JSON.parse(localStorage.getItem('arty-weapon-inventory')||'null');return Array.isArray(v?.items)?v:{items:[{id:'unarmed',ammo:null}],bag:false};}catch{return {items:[{id:'unarmed',ammo:null}],bag:false};}});
   const [weaponShopOpen,setWeaponShopOpen]=useState(false);
   const [weaponPage,setWeaponPage]=useState(0);
@@ -388,7 +392,7 @@ function Game() {
     const onAmmo=e=>{const d=e.detail||{};if(!d.weapon)return;setWeaponInventory(v=>({...v,items:v.items.map(x=>x.id===d.weapon?{...x,ammo:Math.max(0,Number(d.ammo)||0),...(Number.isFinite(Number(d.magazine))?{magazine:Math.max(0,Number(d.magazine))}:{})}:x)}));};
     const onPickupBlocked=e=>setHint(e.detail?.reason==='duplicate'?'มีอาวุธชนิดนี้อยู่แล้ว':'ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธหรือซื้อกระเป๋าก่อน');
     const onPickupNone=()=>setHint('ไม่มีอาวุธหรือสิ่งของอยู่ใกล้พอให้หยิบ');
-    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id))return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);const entry=window.__artyWeaponInventoryItems?.find(item=>item.id===id);const capacity=weaponMagazineSizes[id]||ammo;const magazine=Math.max(0,Number(entry?.magazine??Math.min(capacity,ammo))||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}if(magazine<=0){window.dispatchEvent(new CustomEvent('game-weapon-reload-needed',{detail:{weapon:id,reserve:ammo}}));return;}const next=ammo-1,nextMagazine=magazine-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next,magazine:nextMagazine}}));window.dispatchEvent(new CustomEvent('game-weapon-shot',{detail:{weapon:id,ammo:next,magazine:nextMagazine}}));window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:id,amount:1}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
+    const onFire=e=>{const id=String(e.detail?.weapon||'');const inv=window.__artyWeaponInventory;if(!id||id==='unarmed'||!inv?.items?.includes(id)||weaponJammedRef.current)return;const ammo=Math.max(0,Number(inv.ammo?.[id])||0);const entry=window.__artyWeaponInventoryItems?.find(item=>item.id===id);const capacity=weaponMagazineSizes[id]||ammo;const magazine=Math.max(0,Number(entry?.magazine??Math.min(capacity,ammo))||0);if(ammo<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));return;}if(magazine<=0){window.dispatchEvent(new CustomEvent('game-weapon-reload-needed',{detail:{weapon:id,reserve:ammo}}));return;}if(Math.random()<.0015){weaponJammedRef.current=true;setWeaponJammed(true);window.dispatchEvent(new CustomEvent('game-weapon-jammed',{detail:{weapon:id}}));setHint('ปืนขัดลำกล้อง • กด CLEAR JAM เพื่อแก้ไข');return;}const next=ammo-1,nextMagazine=magazine-1;inv.ammo[id]=next;window.dispatchEvent(new CustomEvent('game-weapon-ammo',{detail:{weapon:id,ammo:next,magazine:nextMagazine}}));window.dispatchEvent(new CustomEvent('game-weapon-shot',{detail:{weapon:id,ammo:next,magazine:nextMagazine}}));window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:id,amount:1}}));if(next===0)window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:id}}));};
     window.addEventListener('game-weapon-pickup',onPickup);window.addEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.addEventListener('game-pickup-none',onPickupNone);window.addEventListener('game-weapon-empty',onEmpty);window.addEventListener('game-weapon-ammo',onAmmo);window.addEventListener('game-player-fire',onFire);
     return()=>{window.removeEventListener('game-weapon-pickup',onPickup);window.removeEventListener('game-weapon-pickup-blocked',onPickupBlocked);window.removeEventListener('game-pickup-none',onPickupNone);window.removeEventListener('game-weapon-empty',onEmpty);window.removeEventListener('game-weapon-ammo',onAmmo);window.removeEventListener('game-player-fire',onFire);};
   },[]);
@@ -2097,6 +2101,8 @@ function Game() {
         // Match specific transitions before broad idle/locomotion aliases.
         // Otherwise "stand_up" is swallowed by the generic "stand" idle rule.
         ['walkCrouched',/^walk.?crouch/],['standUp',/^stand.?up/],['sitDown',/^sit.?down/],
+        ['idleRelaxed',/^idle[ _-]?relaxed/],['idleFolded',/(?:arms|arm)[ _-]?folded|folded[ _-]?arms/],
+        ['walkFormal',/^walk[ _-]?formal/],['sprint',/^run[ _-]?sprint/],
         ['idle',/^(idle|stand|breath|relax)(?:$|[ _-])/],['walk',/walk|walking|locomotion/],['run',/run|running|sprint|jog/],['carry',/carry|carrying/],
         ['jump',/jump|leap|take.?off/],['land',/land|landing/],['ride',/ride|motorcycle|drive|riding/],['crouch',/crouch|squat|stealth/],
         ['dodge',/dodge|roll/],['getup',/get.?up|rise.?from.?ground/],
@@ -2124,7 +2130,7 @@ function Game() {
         const variants=['punchLeft','punchRight','punchHookRight'];
         action=variants[heroPunchVariantIndex++%variants.length];
       }
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle'];
+      const looping=['idle','idleRelaxed','idleFolded','walk','walkFormal','run','sprint','ride','crouch','cover','sit','carry','walkCrouched','talk','dance','aim','drivebyAim','pistolIdle'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
       if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
@@ -2319,14 +2325,36 @@ function Game() {
     player.children.forEach(child=>{child.visible=false;});
     const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroBaseRotation={x:0,z:0},heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
-    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
+    const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop',drivebyAim:'Pistol_Aim_Neutral',drivebyFire:'Pistol_Shoot'};
+    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null;
+    const makeFoldingChair=()=>{
+      const object=new THREE.Group(),metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
+      const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
+      const back=new THREE.Mesh(new THREE.BoxGeometry(.9,.78,.08),seatMat);back.position.set(0,1.02,-.36);object.add(back);
+      for(const x of [-.37,.37])for(const z of [-.3,.3]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.72,7),metal);leg.position.set(x,.35,z);object.add(leg);}
+      object.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
+      return object;
+    };
+    const syncHeroHeldChair=held=>{
+      heroHeldChairRequested=!!held;
+      if(!heroHeldChairRequested){if(heroHeldChair){heroHeldChair.parent?.remove(heroHeldChair);heroHeldChair=null;}return true;}
+      if(!heroModel||!heroRightHandBone)return false;
+      if(!heroHeldChair){heroHeldChair=makeFoldingChair();heroHeldChair.name='ArtyHeldFoldingChair';heroHeldChair.scale.setScalar(.48);}
+      if(heroHeldChair.parent!==heroRightHandBone)heroRightHandBone.add(heroHeldChair);
+      heroHeldChair.position.set(.035,-.30,.015);heroHeldChair.rotation.set(.12,0,-.18);
+      return true;
+    };
+    window.__artySyncHeldChair=syncHeroHeldChair;
+    const onHeroHoldChair=event=>syncHeroHeldChair(!!event.detail?.held);
+    window.addEventListener('game-hero-hold-chair',onHeroHoldChair);
     const heroRetargetClipNames={
       jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
       talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
-      swordAttack:'Sword_slash',death:'Death_fall_backwards'
+      swordAttack:'Sword_slash',death:'Death_fall_backwards',idleRelaxed:'Idle_relaxed',idleFolded:'Idle_arms_folded_waiting',
+      walkFormal:'Walk_formal',sprint:'Run_sprint',jumpTakeoff:'Jump_take_off',cover:'Idle_crouching',clubSwing:'Sword_slash',knifeSlash:'Sword_slash',throw:'Action_interact',jamClear:'Action_interact'
     };
     let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
     const heroRetargetPromises=new Map();
@@ -2588,34 +2616,37 @@ function Game() {
     let punchComboIndex=0;
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
-      if(d.down===false){if(action==='aim')window.__artyHeroAiming=false;return;}
-      if(action==='aim')window.__artyHeroAiming=true;
+      if(d.down===false){if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=false;return;}
+      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
-      const requested=punchAction||map[action];
+      const routed=getHeroActionForInput(action,window.__artyHeroWeaponState?.weapon||'unarmed',drivingRef.current);const map={fire:routed==='fire'?'fire':routed,reload:'reload',crouch:'crouch',cover:'cover',uncover:'idleRelaxed',clearjam:'jamClear',throw:'throw',melee:routed,jump:'jump',kick:'kick',aim:routed==='aim'?'aim':routed,usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched',carry:'carry',pickup:'pickup',sitdown:'sitDown',standup:'standUp',talk:'talk',dance:'dance',wave:'interact',idle:'idleRelaxed',idlerelaxed:'idleRelaxed',idlefolded:'idleFolded',walkformal:'walkFormal',sprint:'sprint',bat:'clubSwing',knife:'knifeSlash',club:'clubSwing',drivebyfire:'drivebyFire',drivebyaim:'drivebyAim'};
+      const heldWeapon=String(window.__artyHeroWeaponState?.weapon||'unarmed');const heldMeleeAction=getHeroActionForInput('melee',heldWeapon,false);const requested=action==='punch'&&['bat','plank','folding_chair','knife','katana'].includes(heldWeapon)?heldMeleeAction:(punchAction||map[action]);
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
       if(['punch','punchleft','punchright','punchhookright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
     };
     const heroFirearmIds=new Set(['colt','glock17','eagle','revolver38','uzi','mp5','mini_uzi','ak47','m4a1','m16','shotgun','combat_shotgun','sniper','rpg','minigun']);
     const onHeroWeaponChange=e=>{
       const weapon=String(e.detail?.weapon||'unarmed');
+      if(heroFirearmIds.has(weapon))ensureRetargetedHeroAction('pistolIdle').catch(error=>console.warn('[ArtyWorld] pistol idle retarget unavailable',error));
       const previous=String(window.__artyHeroWeaponState?.weapon||'unarmed');
       window.__artyHeroAiming=false;
       // Play a holster request when leaving an equipped item; idle is not
       // reported as a successful holster transition.
-      const action=weapon==='unarmed'?(previous==='unarmed'?'idle':'holster'):'draw';
-      const result=playHeroAction(action,weapon!=='unarmed');
+      const action=weapon==='folding_chair'?'carry':weapon==='unarmed'?(previous==='unarmed'?'idle':'holster'):'draw';
+      const result=playHeroAction(action,weapon!=='unarmed'&&weapon!=='folding_chair');
+      window.dispatchEvent(new CustomEvent('game-hero-hold-chair',{detail:{held:weapon==='folding_chair'}}));
       window.__artyHeroWeaponState={weapon,previous,transition:action,animation:result,updatedAt:performance.now()};
       window.dispatchEvent(new CustomEvent('game-hero-weapon-state',{detail:window.__artyHeroWeaponState}));
       window.__artyHeroInspectWeapon?.(weapon);
     };
     const onHeroFire=e=>{
       const weapon=String(e.detail?.weapon||window.__artyHeroWeaponState?.weapon||'');
-      if(!heroFirearmIds.has(weapon))return;
-      playHeroAction('fire',true);
+      if(!heroFirearmIds.has(weapon)||heroWeaponJammed)return;
+      if(drivingRef.current&&activeVehicle==='car')driveByPoseUntil=performance.now()+1250;playHeroAction(drivingRef.current?'drivebyFire':'fire',true);
     };
+    const onHeroWeaponJammed=()=>{heroWeaponJammed=true;heroJamMotion={active:true,elapsed:0};playHeroAction('jamClear',true);window.__artyHeroWeaponState={...(window.__artyHeroWeaponState||{}),jammed:true,jammedAt:performance.now()};window.dispatchEvent(new CustomEvent('game-hero-weapon-state',{detail:window.__artyHeroWeaponState}));};
     const onHeroReloadNeeded=e=>{
       const weapon=String(e.detail?.weapon||window.__artyHeroWeaponState?.weapon||'');
       if(!heroFirearmIds.has(weapon))return;
@@ -2628,7 +2659,7 @@ function Game() {
     window.addEventListener('game-fresh-action',onHeroGameplayAction);
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-weapon-shot',onHeroFire);
-    window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);
+    window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);window.addEventListener('game-weapon-jammed',onHeroWeaponJammed);
     loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; no substitute character will be shown');console.error('[ArtyWorld] Required uploaded Arty hero GLB is not rigged; no substitute character will be shown.');return;}
@@ -2865,6 +2896,16 @@ function Game() {
       });
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
       player.children.forEach(child=>{child.visible=false;});heroModel=model;heroBaseRotation={x:model.rotation.x,z:model.rotation.z};player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      const heroBones=[];heroModel.traverse(node=>{if(node.isBone)heroBones.push(node);});
+      const findHeroBone=pattern=>heroBones.find(bone=>pattern.test(String(bone.name||'').toLowerCase()));
+      heroRightHandBone=findHeroBone(/right.?hand|hand.?r$/)||findHeroBone(/right.?forearm|lowerarm.?r|forearm.?r/);
+      const rightUpper=findHeroBone(/right.?arm(?!.*fore)|upperarm.?r|arm.?r$/);
+      const rightFore=findHeroBone(/right.?forearm|lowerarm.?r|forearm.?r/);
+      heroThrowBones=rightUpper&&rightFore?{upper:rightUpper,fore:rightFore,upperRest:rightUpper.quaternion.clone(),foreRest:rightFore.quaternion.clone()}:null;
+      const rightThigh=findHeroBone(/right.?upleg|right.?thigh|thigh.?r|upperleg.?r/),rightShin=findHeroBone(/right.?leg(?!.*upper)|right.?calf|lowerleg.?r|calf.?r/);
+      heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
+      window.__artyHeroBoneDiagnostics={rightHand:heroRightHandBone?.name||null,rightUpperArm:rightUpper?.name||null,rightForearm:rightFore?.name||null,throwPoseReady:!!heroThrowBones,kickPoseReady:!!heroKickBones};
+      if(heroHeldChairRequested)syncHeroHeldChair(true);
       if(gltf.animations?.length){
         const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
         const clips=gltf.animations;
@@ -3251,7 +3292,7 @@ function Game() {
         // Warm the core missing movement/combat clips after the hero rig is
         // attached. Sequential loading avoids a burst of large GLB requests,
         // especially on Android; each clip is retarget-validated before use.
-        const coreRetargetWarmup=['jump','land','hit','melee','punchLeft','punchRight','punchHookRight','crouch','sit','carry','walkCrouched','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
+        const coreRetargetWarmup=['jump','jumpTakeoff','land','hit','melee','punchLeft','punchRight','punchHookRight','crouch','sit','carry','walkCrouched','walkFormal','sprint','idleRelaxed','idleFolded','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
         window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[],required:coreRetargetWarmup.slice()};
         const warmCoreRetargets=async()=>{
           const report=window.__artyHeroRetargetWarmup;
@@ -3711,17 +3752,18 @@ function Game() {
     const fxMaterial=(color,emissive=color)=>new THREE.MeshBasicMaterial({color,transparent:true,opacity:1,depthWrite:false,blending:THREE.AdditiveBlending});
     const spawnCombatBurst=(kind,position)=>{
       const center=new THREE.Vector3(position.x,position.y??.9,position.z);
-      const duration=kind==='muzzle'?0.17:kind==='bottle'?0.48:1.05;
-      const radius=kind==='muzzle'?.32:kind==='bottle'?2.8:kind==='molotov'?6.5:5.2;
-      const color=kind==='muzzle'?0xffe49a:kind==='molotov'?0xff6a1a:kind==='bottle'?0x9eeeff:0xffb34d;
+      const duration=kind==='muzzle'?0.17:kind==='bottle'?0.48:kind==='flashbang'?.72:1.05;
+      const radius=kind==='muzzle'?.32:kind==='bottle'?2.8:kind==='flashbang'?8:kind==='molotov'?6.5:5.2;
+      const color=kind==='muzzle'?0xffe49a:kind==='molotov'?0xff6a1a:kind==='bottle'?0x9eeeff:kind==='flashbang'?0xeaf7ff:0xffb34d;
       const glow=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.2:.55,12,8),fxMaterial(color));
       glow.position.copy(center);scene.add(glow);
-      const light=new THREE.PointLight(color,kind==='muzzle'?4:kind==='bottle'?7:12,radius*2,2);
+      const light=new THREE.PointLight(color,kind==='muzzle'?4:kind==='bottle'?7:kind==='flashbang'?18:12,radius*2,2);
       light.position.copy(center);scene.add(light);
       const sparks=[];
       const count=kind==='muzzle'?8:kind==='bottle'?12:24;
       for(let i=0;i<count;i++){
-        const mesh=new THREE.Mesh(new THREE.SphereGeometry(kind==='muzzle'?.025:.055,6,5),fxMaterial(i%3===0?0xffe9a4:color));
+        const shardGeometry=kind==='bottle'?new THREE.TetrahedronGeometry(.085,0):new THREE.SphereGeometry(kind==='muzzle'?.025:.055,6,5);
+        const mesh=new THREE.Mesh(shardGeometry,fxMaterial(i%3===0?0xffe9a4:color));
         mesh.position.copy(center);
         const angle=(i/count)*Math.PI*2,spread=kind==='muzzle'?.7:2.1;
         sparks.push({mesh,v:new THREE.Vector3(Math.cos(angle)*spread*(.45+Math.random()),.5+Math.random()*2,Math.sin(angle)*spread*(.45+Math.random()))});
@@ -3763,7 +3805,8 @@ function Game() {
     };
     const onCombatExplosion=e=>{
       const d=e.detail||{},p=d.position||{};
-      spawnCombatBurst(d.kind==='molotov'?'molotov':d.kind==='bottle'?'bottle':'grenade',{x:Number(p.x??player.position.x)||0,y:Number(p.y??.25)||.25,z:Number(p.z??player.position.z)||0});
+      const kind=d.kind==='molotov'?'molotov':d.kind==='bottle'?'bottle':d.kind==='flashbang'?'flashbang':'grenade';
+      spawnCombatBurst(kind,{x:Number(p.x??player.position.x)||0,y:Number(p.y??.25)||.25,z:Number(p.z??player.position.z)||0});
     };
     window.addEventListener('game-weapon-shot',onCombatShot);
     window.addEventListener('game-grenade-explode',onCombatExplosion);
@@ -3774,24 +3817,32 @@ function Game() {
       const weapon=String(e.detail?.weapon||'bottle');
       const origin=player.getWorldPosition(new THREE.Vector3());
       const forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));
-      const object=new THREE.Group();
-      const glass=mat(weapon==='molotov'?0x6b9a4c:weapon==='bottle'?0x8fc7d4:0x555d61,.28,.18);
-      if(weapon==='folding_chair'||weapon==='chair'){
-        const metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
-        const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
-        const back=new THREE.Mesh(new THREE.BoxGeometry(.9,.78,.08),seatMat);back.position.set(0,1.02,-.36);object.add(back);
-        for(const x of [-.37,.37])for(const z of [-.3,.3]){const leg=new THREE.Mesh(new THREE.CylinderGeometry(.035,.045,.72,7),metal);leg.position.set(x,.35,z);object.add(leg);}
-      }else if(weapon==='rock'){
-        object.add(new THREE.Mesh(new THREE.DodecahedronGeometry(.22,1),mat(0x777b79,.96)));
-      }else{
-        const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,.48,10),glass);bottle.rotation.x=Math.PI/2;object.add(bottle);
-        const neck=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.16,8),glass);neck.position.z=.28;neck.rotation.x=Math.PI/2;object.add(neck);
-        if(weapon==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23d}));wick.position.z=.38;object.add(wick);}
+      const throwableKind=resolveThrowableKind(weapon);
+      const isChair=throwableKind==='chair';
+      const object=isChair?makeFoldingChair():new THREE.Group();
+      const glass=mat(throwableKind==='molotov'?0x6b9a4c:throwableKind==='bottle'?0x8fc7d4:0x555d61,.28,.18);
+      if(!isChair){
+        if(throwableKind==='rock'){
+          object.add(new THREE.Mesh(new THREE.DodecahedronGeometry(.22,1),mat(0x777b79,.96)));
+        }else if(throwableKind==='grenade'||throwableKind==='flashbang'){
+          const shell=mat(throwableKind==='flashbang'?0xd9dfe2:0x46564a,.48,.42);
+          const body=new THREE.Mesh(new THREE.SphereGeometry(.19,14,10),shell);object.add(body);
+          for(let band=0;band<3;band++){const rib=new THREE.Mesh(new THREE.TorusGeometry(.16,.018,6,18),mat(throwableKind==='flashbang'?0x89949a:0x26352d,.62,.3));rib.rotation.x=Math.PI/2;rib.position.y=(band-1)*.075;object.add(rib);}
+          const cap=new THREE.Mesh(new THREE.CylinderGeometry(.045,.055,.11,8),mat(0x7b8586,.45,.55));cap.position.y=.2;object.add(cap);
+        }else{
+          const bottle=new THREE.Mesh(new THREE.CylinderGeometry(.105,.14,.48,10),glass);bottle.rotation.x=Math.PI/2;object.add(bottle);
+          const neck=new THREE.Mesh(new THREE.CylinderGeometry(.045,.06,.16,8),glass);neck.position.z=.28;neck.rotation.x=Math.PI/2;object.add(neck);
+          if(throwableKind==='molotov'){const wick=new THREE.Mesh(new THREE.SphereGeometry(.045,8,6),new THREE.MeshBasicMaterial({color:0xffa23a}));wick.position.z=.38;object.add(wick);}
+        }
       }
-      object.scale.setScalar(weapon==='folding_chair'||weapon==='chair'?.72:1);
-      object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;object.rotation.y=player.rotation.y;scene.add(object);
-      thrownObjects.push({object,weapon,velocity:forward.multiplyScalar(weapon==='folding_chair'||weapon==='chair'?12:15).add(new THREE.Vector3(0,weapon==='folding_chair'||weapon==='chair'?7:8,0)),life:3.2});
-      playHeroAction?.('interact',true);
+      if(isChair)syncHeroHeldChair(false);
+      heroThrowMotion={active:true,elapsed:0};
+      object.scale.setScalar(isChair?.72:1);
+      if(heroRightHandBone){heroRightHandBone.updateWorldMatrix(true,false);heroRightHandBone.getWorldPosition(origin);object.position.copy(origin).addScaledVector(forward,.18);object.position.y+=.02;}
+      else{object.position.copy(origin).addScaledVector(forward,.85);object.position.y+=1.25;}
+      object.rotation.y=player.rotation.y;scene.add(object);
+      thrownObjects.push({object,weapon,throwableKind,velocity:forward.multiplyScalar(isChair?12:15).add(new THREE.Vector3(0,isChair?7:8,0)),life:3.2});
+      playHeroAction?.('throw',true);
     };
     window.addEventListener('game-player-throw',onThrowObject);
     const clock=new THREE.Clock();
@@ -3856,6 +3907,7 @@ function Game() {
     const ro=typeof ResizeObserver!=='undefined'?new ResizeObserver(onResize):null; if(ro)ro.observe(host);else window.addEventListener('resize',onResize);
 
     let lastInteractionMarker='';
+    let idleVariationElapsed=0,idleVariationRemaining=0,idleVariationIndex=0,idleVariationCurrent='idleRelaxed';
     const animate=()=>{
       frame=requestAnimationFrame(animate);
       const now=performance.now(), dt=Math.min((now-previous)/1000,.04); previous=now;
@@ -3883,6 +3935,43 @@ function Game() {
         }
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
+      if(heroThrowMotion.active){
+        heroThrowMotion.elapsed+=dt;
+        const pose=getChairThrowPose(heroThrowMotion.elapsed);
+        if(heroThrowBones&&pose.active){
+          const upperOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.upperX,0,pose.upperZ,'XYZ'));
+          const foreOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.foreX,0,.08*pose.release,'XYZ'));
+          heroThrowBones.upper.quaternion.copy(heroThrowBones.upperRest).multiply(upperOffset);
+          heroThrowBones.fore.quaternion.copy(heroThrowBones.foreRest).multiply(foreOffset);
+        }else if(!pose.active){
+          if(heroThrowBones){heroThrowBones.upper.quaternion.copy(heroThrowBones.upperRest);heroThrowBones.fore.quaternion.copy(heroThrowBones.foreRest);}
+          heroThrowMotion.active=false;
+        }
+      }
+      if(heroJamMotion.active){
+        heroJamMotion.elapsed+=dt;const pose=getWeaponJamPose(heroJamMotion.elapsed);
+        if(heroThrowBones&&pose.active){
+          const upperOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.upperX,0,pose.upperZ,'XYZ'));
+          const foreOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.foreX,0,pose.foreZ,'XYZ'));
+          heroThrowBones.upper.quaternion.copy(heroThrowBones.upperRest).multiply(upperOffset);
+          heroThrowBones.fore.quaternion.copy(heroThrowBones.foreRest).multiply(foreOffset);
+        }else if(!pose.active){
+          if(heroThrowBones){heroThrowBones.upper.quaternion.copy(heroThrowBones.upperRest);heroThrowBones.fore.quaternion.copy(heroThrowBones.foreRest);}
+          heroJamMotion.active=false;
+        }
+      }
+      if(heroKickMotion.active){
+        heroKickMotion.elapsed+=dt;const pose=getKickPose(heroKickMotion.elapsed);
+        if(heroKickBones&&pose.active){
+          const thighOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.thighX,0,0,'XYZ'));
+          const shinOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.shinX,0,0,'XYZ'));
+          heroKickBones.thigh.quaternion.copy(heroKickBones.thighRest).multiply(thighOffset);
+          heroKickBones.shin.quaternion.copy(heroKickBones.shinRest).multiply(shinOffset);
+        }else if(!pose.active){
+          if(heroKickBones){heroKickBones.thigh.quaternion.copy(heroKickBones.thighRest);heroKickBones.shin.quaternion.copy(heroKickBones.shinRest);}
+          heroKickMotion.active=false;
+        }
+      }
       // Stream small CC0 city props only when their district is approaching the player.
       if(frame%30===0&&distanceLoadQueue.length){
         const px=player.position.x,pz=player.position.z;
@@ -3900,9 +3989,9 @@ function Game() {
         const hitWall=blockers.some(([x,z,w,d])=>Math.abs(item.object.position.x-x)<w/2+.18&&Math.abs(item.object.position.z-z)<d/2+.18&&item.object.position.y<3);
         if(hitGround||hitWall||item.life<=0){
           const pos=item.object.position.clone();scene.remove(item.object);
-          if(item.weapon==='grenade'||item.weapon==='flashbang')window.dispatchEvent(new CustomEvent('game-grenade-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:item.weapon}}));
-          else if(item.weapon==='molotov')window.dispatchEvent(new CustomEvent('game-molotov-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'molotov'}}));
-          else if(item.weapon==='bottle')window.dispatchEvent(new CustomEvent('game-bottle-break',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'bottle'}}));
+          if(item.throwableKind==='grenade'||item.throwableKind==='flashbang')window.dispatchEvent(new CustomEvent('game-grenade-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:item.throwableKind}}));
+          else if(item.throwableKind==='molotov')window.dispatchEvent(new CustomEvent('game-molotov-explode',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'molotov'}}));
+          else if(item.throwableKind==='bottle')window.dispatchEvent(new CustomEvent('game-bottle-break',{detail:{position:{x:pos.x,y:.25,z:pos.z},kind:'bottle'}}));
           thrownObjects.splice(i,1);
         }
       }
@@ -3948,7 +4037,13 @@ function Game() {
       const forward=(keys.forward?1:0)-(keys.back?1:0)-touch.current.y+(Math.abs(turnInput)>.16?.82:0);
       const keyboardSteer=(keys.right?1:0)-(keys.left?1:0);const side=THREE.MathUtils.clamp(keyboardSteer+touch.current.x,-1,1);
       const moving=Math.abs(forward)+Math.abs(side)>.05;
-      const locomotionAction=drivingRef.current?'ride':(window.__artyHeroAiming?'aim':(!moving?'idle':(keys.sprint||speedRef.current?'run':'walk')));
+      const equippedWeaponId=String(window.__artyHeroWeaponState?.weapon||'unarmed');
+      const weaponIdleAction=getEquippedWeaponIdleAction(equippedWeaponId);
+      let locomotionAction=drivingRef.current?'ride':(heroCovering?(moving?'walkCrouched':'cover'):(window.__artyHeroAiming?'aim':(heroHeldChairRequested?(moving?'carry':'idle'):(weaponIdleAction&&!moving?weaponIdleAction:(!moving?'idle':(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk'))))));
+      if(!drivingRef.current&&!window.__artyHeroAiming&&!heroHeldChairRequested&&!moving){
+        if(idleVariationRemaining>0){idleVariationRemaining=Math.max(0,idleVariationRemaining-dt);if(idleVariationRemaining>0)locomotionAction=idleVariationCurrent;else idleVariationElapsed=0;}
+        else{idleVariationElapsed+=dt;if(idleVariationElapsed>17){const variants=['idleRelaxed','idleFolded'].filter(key=>!!playerAnimation.actions[key]);if(variants.length){idleVariationCurrent=variants[idleVariationIndex++%variants.length];idleVariationRemaining=3.8;locomotionAction=idleVariationCurrent;}idleVariationElapsed=0;}}
+      }else{idleVariationElapsed=0;idleVariationRemaining=0;}
       const activeClipName=playerAnimation.active?.getClip?.()?.name||'';
       // Ground movement or entering a vehicle can interrupt ordinary one-shot
       // actions, but never cut off a jump/landing pose while airborne or landing.
@@ -3964,7 +4059,7 @@ function Game() {
         heroModel.rotation.z=THREE.MathUtils.damp(heroModel.rotation.z,heroBaseRotation.z+secondaryMotion.roll,8,dt);
         heroModel.rotation.x=THREE.MathUtils.damp(heroModel.rotation.x,heroBaseRotation.x+secondaryMotion.pitch,8,dt);
       }
-      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(keys.sprint||speedRef.current?8:4.2)*dt*survivalFactor*staminaFactor;
+      const survivalFactor=drivingRef.current?1:THREE.MathUtils.clamp(Number(window.__artySurvival?.movementMultiplier??1),.55,1);const staminaFactor=drivingRef.current?1:(staminaRef.current<15?.72:staminaRef.current<35?.86:1);const moveSpeed=(heroCovering?2.2:(keys.sprint||speedRef.current?8:4.2))*dt*survivalFactor*staminaFactor;
       const footVectorLength=Math.hypot(forward,side);const footVectorScale=!drivingRef.current&&footVectorLength>1?1/footVectorLength:1;
        let dx=(Math.sin(yaw)*forward+Math.cos(yaw)*side)*moveSpeed*footVectorScale;
       let dz=(Math.cos(yaw)*forward-Math.sin(yaw)*side)*moveSpeed*footVectorScale;
@@ -4001,7 +4096,13 @@ function Game() {
           carFuel=Math.max(0,carFuel-Math.abs(carVelocity*dt)*.009);if(frame%90===0)persistVehicleState();
           driveCar.rotation.z=THREE.MathUtils.damp(driveCar.rotation.z,THREE.MathUtils.clamp(-carSteer*carVelocity*.0025,-.055,.055),5,dt);
           driveCar.userData.wheels?.forEach(w=>w.rotation.x+=carVelocity*dt*2.2);
-          player.position.set(driveCar.position.x,.06,driveCar.position.z);player.rotation.y=driveCar.rotation.y;
+          const driveByActive=performance.now()<driveByPoseUntil;
+           player.visible=driveByActive;
+           if(driveByActive){
+             const seatOffset=new THREE.Vector3(-.48,.08,.10).applyAxisAngle(new THREE.Vector3(0,1,0),driveCar.rotation.y);
+             player.position.set(driveCar.position.x+seatOffset.x,driveCar.position.y+.04,driveCar.position.z+seatOffset.z);
+           }else player.position.set(driveCar.position.x,.06,driveCar.position.z);
+           player.rotation.y=driveCar.rotation.y;
           dx=Math.sin(driveCar.rotation.y)*carVelocity*dt;dz=Math.cos(driveCar.rotation.y)*carVelocity*dt;
         }
       }else{
@@ -4396,7 +4497,7 @@ try{
     };
     if(compactWindowFrames&&compactWindowGlass){compactWindowFrames.count=compactWindowCount;compactWindowGlass.count=compactWindowCount;compactWindowFrames.instanceMatrix.needsUpdate=true;compactWindowGlass.instanceMatrix.needsUpdate=true;}
     animate();
-    return ()=>{window.removeEventListener('game-weapon-change',onHeroWeaponChange);window.removeEventListener('game-weapon-shot',onHeroFire);window.removeEventListener('game-weapon-reload-needed',onHeroReloadNeeded);cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-camera-recoil',onCameraRecoil);window.removeEventListener('game-weapon-shot',onCombatShot);window.removeEventListener('game-grenade-explode',onCombatExplosion);window.removeEventListener('game-molotov-explode',onCombatExplosion);window.removeEventListener('game-bottle-break',onCombatExplosion);window.removeEventListener('game-player-throw',onThrowObject);window.removeEventListener('game-analog-move',onAnalogMove);clearAnalogMove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-refuel-apply',onRefuelApply);window.removeEventListener('game-vehicle-repair-apply',onRepairApply);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-zoom',onBuilderZoom);window.removeEventListener('keydown',onBuilderKey);window.removeEventListener('game-builder-undo',onBuilderUndo);window.removeEventListener('game-builder-redo',onBuilderRedo);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);gunAudioContext?.close?.().catch?.(()=>{});renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
+    return ()=>{window.removeEventListener('game-hero-hold-chair',onHeroHoldChair);window.removeEventListener('game-weapon-change',onHeroWeaponChange);window.removeEventListener('game-weapon-shot',onHeroFire);window.removeEventListener('game-weapon-reload-needed',onHeroReloadNeeded);window.removeEventListener('game-weapon-jammed',onHeroWeaponJammed);cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-camera-recoil',onCameraRecoil);window.removeEventListener('game-weapon-shot',onCombatShot);window.removeEventListener('game-grenade-explode',onCombatExplosion);window.removeEventListener('game-molotov-explode',onCombatExplosion);window.removeEventListener('game-bottle-break',onCombatExplosion);window.removeEventListener('game-player-throw',onThrowObject);window.removeEventListener('game-hero-hold-chair',onHeroHoldChair);window.removeEventListener('game-analog-move',onAnalogMove);clearAnalogMove();window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-refuel-apply',onRefuelApply);window.removeEventListener('game-vehicle-repair-apply',onRepairApply);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-zoom',onBuilderZoom);window.removeEventListener('keydown',onBuilderKey);window.removeEventListener('game-builder-undo',onBuilderUndo);window.removeEventListener('game-builder-redo',onBuilderRedo);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);gunAudioContext?.close?.().catch?.(()=>{});renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
   useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);if(active){setNearbyVehicle(null);setVehicleIdentity(e.detail?.vehicle||'รถไม่ทราบรุ่น');setVehicleCondition(Math.max(0,Math.min(100,Number(e.detail?.condition??100))));setVehicleFuel(v=>({...v,fuel:Math.max(0,Math.min(100,Number(e.detail?.fuel??v.fuel)||0)),kind:e.detail?.kind||v.kind}));setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}else setVehicleIdentity('เดินเท้า');setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};const onFuel=e=>setVehicleFuel(v=>({...v,fuel:Math.max(0,Math.min(100,Number(e.detail?.fuel)||0)),kind:e.detail?.kind||v.kind}));const onDamage=e=>setVehicleCondition(Math.max(0,Math.min(100,Number(e.detail?.condition)||0)));const onStation=e=>setVehicleFuel(v=>({...v,nearStation:!!e.detail?.near}));window.addEventListener('game-vehicle-state',onVehicleState);window.addEventListener('game-vehicle-fuel',onFuel);window.addEventListener('game-vehicle-damage',onDamage);window.addEventListener('game-fuel-station-nearby',onStation);return()=>{window.removeEventListener('game-vehicle-state',onVehicleState);window.removeEventListener('game-vehicle-fuel',onFuel);window.removeEventListener('game-vehicle-damage',onDamage);window.removeEventListener('game-fuel-station-nearby',onStation);};},[]);
@@ -4409,7 +4510,7 @@ try{
   // Pointer capture keeps each mobile control active during multi-touch gestures.
   const emitFreshInput=(key,down)=>window.dispatchEvent(new CustomEvent('game-fresh-input',{detail:{key,down}}));
   const emitFreshAction=(action,down=true)=>window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action,down}}));
-  const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));emitFreshAction(action,true);};
+  const pressAction=(action,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);if(['jump','crouch','punch','kick','fire','reload'].includes(action))window.dispatchEvent(new Event('game-stamina-use'));if(action==='fire')window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:selectedWeapon,driveBy:drivingRef.current}}));else emitFreshAction(action,true);};
   const releaseAction=(action,e)=>{e.preventDefault();e.stopPropagation();emitFreshAction(action,false);};
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;const movementKey=({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',jump:'Space',gas:'KeyW',brake:'Space'})[key];if(movementKey)emitFreshInput(movementKey,true);};
@@ -4433,6 +4534,9 @@ try{
     }
     setHint('ขว้าง '+def.name+' แล้ว');
   };
+  const clearWeaponJam=()=>{if(!weaponJammedRef.current)return;weaponJammedRef.current=false;setWeaponJammed(false);window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action:'clearjam',down:true}}));setHint('แก้ปืนขัดลำกล้องแล้ว • พร้อมยิง');};
+  const toggleCover=()=>{const next=!coverMode;setCoverMode(next);window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action:next?'cover':'uncover',down:true}}));setHint(next?'เข้าท่าหลบกำบังแล้ว':'ออกจากท่าหลบกำบังแล้ว');};
+  const fireFromVehicle=()=>{if(!weaponUsesAmmo||weaponJammedRef.current)return;window.dispatchEvent(new CustomEvent('game-fresh-action',{detail:{action:'drivebyaim',down:true}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:selectedWeapon,driveBy:true}}));};
   const reloadSelectedWeapon=()=>{if(!weaponUsesAmmo||!activeWeaponItem)return;const currentMagazine=Math.max(0,Number(activeWeaponItem.magazine??Math.min(activeMagazineSize,activeAmmoTotal))||0);if(currentMagazine>0){setHint('ยังมีกระสุนในแม็กกาซีนอยู่');return;}if(activeAmmoTotal<=0){setHint('กระสุนสำรองหมดแล้ว');return;}const magazine=Math.min(activeMagazineSize,activeAmmoTotal);setWeaponInventory(v=>({...v,items:v.items.map(item=>item.id===selectedWeapon?{...item,magazine}:item)}));window.dispatchEvent(new CustomEvent('game-character-action',{detail:{action:'reload',once:true}}));setHint('บรรจุกระสุนแล้ว • '+magazine+' นัด');};
   const adminSpawnWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id);if(!def)return;const ammo=def.kind==='melee'?null:({sidearm:120,smg:240,rifle:300,shotgun:80,heavy:48,throwable:6}[def.kind]||1);const magazine=def.kind==='melee'?null:Math.min(weaponMagazineSizes[id]||ammo,ammo);setWeaponInventory(v=>{const kept=(v.items||[]).filter(x=>x.id!==id);return {...v,items:[...kept,{id,ammo,magazine}].slice(-weaponCapacity)};});setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setNotice('เสก '+def.name+' เข้าคลังและติดตั้งแล้ว');};
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
@@ -4467,7 +4571,7 @@ try{
   const stopLook=()=>{cameraDrag.current.active=false;};
 
   return <main className={"game-shell pc-console-ui "+(panel==="builder"?"city-editor-open":"")} onPointerDownCapture={requestLandscape} onContextMenu={e=>e.preventDefault()}>
-    <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
+    <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)window.dispatchEvent(new CustomEvent("game-player-fire",{detail:{weapon:selectedWeapon,driveBy:drivingRef.current}}));}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-player-bars" aria-label="สุขภาพและเกราะ"><div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div><div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:armor+'%'}}/></i></div></div>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและเส้นทาง GPS" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(10px, calc(env(safe-area-inset-bottom) + 10px))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute}/><span className="minimap-north">N</span><span className="minimap-distance">{missionRoute?'GPS • '+Math.round(Math.hypot(missionRoute.x-playerMapPosition.x,missionRoute.z-playerMapPosition.z))+' m':'GPS • BANG PHLI'}</span></div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
@@ -4490,10 +4594,12 @@ try{
         {analogActive&&<div className="floating-steering-visual" style={{left:analogOrigin.x,top:analogOrigin.y}}><div className="floating-steering-ring"/><div className="floating-steering-knob" style={{left:analogStick.x*38,top:analogStick.y*38}}/><small>{driving?'STEER / REVERSE':'TURN / MOVE'}</small></div>}
       </div>
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
-        {driving?<><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="vehicle-pedal gas" aria-label="คันเร่ง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button></>:<>
+        {driving?<>{weaponUsesAmmo&&<button className="action-btn gta-action-fire" aria-label="ยิงจากในรถ" onClick={fireFromVehicle}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>DRIVE-BY</small></button>}{weaponJammed&&<button className="action-btn gta-action-jam" aria-label="แก้ปืนขัดลำกล้อง" onClick={clearWeaponJam}><span>↻</span><small>CLEAR JAM</small></button>}<button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="vehicle-pedal gas" aria-label="คันเร่ง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button></>:<>
           {activeWeapon.kind!=='throwable'&&<button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>}
           <button className="action-btn gta-action-jump" aria-label="กระโดด" onPointerDown={e=>pressAction('jump',e)} onPointerUp={e=>releaseAction('jump',e)} onPointerCancel={e=>releaseAction('jump',e)} onLostPointerCapture={e=>releaseAction('jump',e)}><span>↑</span><small>JUMP</small></button>
           <button className="action-btn gta-action-crouch" aria-label="นั่งยอง" onPointerDown={e=>pressAction('crouch',e)} onPointerUp={e=>releaseAction('crouch',e)} onPointerCancel={e=>releaseAction('crouch',e)} onLostPointerCapture={e=>releaseAction('crouch',e)}><span>⌄</span><small>CROUCH</small></button>
+          <button className="action-btn gta-action-cover" aria-label={coverMode?'ออกจากที่กำบัง':'หลบกำบัง'} onClick={toggleCover}><span>▰</span><small>{coverMode?'UNCOVER':'COVER'}</small></button>
+          {weaponJammed&&<button className="action-btn gta-action-jam" aria-label="แก้ปืนขัดลำกล้อง" onClick={clearWeaponJam}><span>↻</span><small>CLEAR JAM</small></button>}
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           {(activeWeapon.kind==='throwable'||selectedWeapon==='folding_chair')&&<button className="action-btn gta-action-throw" aria-label="ขว้างสิ่งของ" onClick={throwSelectedObject}><span>↗</span><small>THROW</small></button>}

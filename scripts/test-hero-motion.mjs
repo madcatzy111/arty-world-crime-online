@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocomotionTimeScale, getHeroBodyLean } from '../src/heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose } from '../src/heroMotion.js';
 
 assert.equal(getLocomotionTimeScale('idle', 1), 1);
 assert.ok(getLocomotionTimeScale('walk', .8) > getLocomotionTimeScale('walk', .1));
@@ -16,3 +16,39 @@ const driving=getHeroBodyLean(1,1,true);
 assert.equal(driving.pitch,0);
 assert.ok(Math.abs(driving.roll)<=.035);
 console.log('Hero secondary motion tests passed.');
+
+const windup=getChairThrowPose(.09);
+const release=getChairThrowPose(.29);
+const follow=getChairThrowPose(.50);
+const recovered=getChairThrowPose(.9);
+assert.equal(windup.active,true);
+assert.ok(windup.foreX>0);
+assert.ok(release.release>0 && release.upperZ>0);
+assert.ok(follow.upperX>0);
+assert.equal(recovered.active,false);
+assert.ok(Math.abs(release.upperZ)<1.5 && Math.abs(release.foreX)<1.2);
+console.log('Chair throw pose tests passed.');
+
+import { getHeroActionForInput, getWeaponJamPose } from '../src/heroMotion.js';
+assert.equal(getHeroActionForInput('fire','glock17',true),'drivebyFire');
+assert.equal(getHeroActionForInput('aim','ak47',true),'drivebyAim');
+assert.equal(getHeroActionForInput('drivebyfire','ak47',true),'drivebyFire');
+assert.equal(getHeroActionForInput('drivebyaim','ak47',true),'drivebyAim');
+assert.equal(getHeroActionForInput('cover'),'cover');
+assert.equal(getHeroActionForInput('uncover'),'idleRelaxed');
+assert.equal(getHeroActionForInput('clearjam'),'jamClear');
+assert.equal(getHeroActionForInput('melee','bat'),'clubSwing');
+assert.equal(getHeroActionForInput('melee','knife'),'knifeSlash');
+assert.equal(getHeroActionForInput('melee','unarmed'),'punchLeft');
+const jamStart=getWeaponJamPose(.08),jamTap=getWeaponJamPose(.25),jamEnd=getWeaponJamPose(.8);
+assert.equal(jamStart.active,true);
+assert.ok(jamTap.foreX>0 && jamTap.upperZ<0);
+assert.equal(jamEnd.active,false);
+console.log('Hero combat action routing and weapon jam pose tests passed.');
+
+import { getKickPose } from '../src/heroMotion.js';
+const kickWind=getKickPose(.1),kickStrike=getKickPose(.25),kickDone=getKickPose(.7);
+assert.equal(kickWind.active,true);
+assert.ok(kickStrike.thighX<0 && kickStrike.shinX>0);
+assert.equal(kickDone.active,false);
+console.log('Hero kick pose tests passed.');

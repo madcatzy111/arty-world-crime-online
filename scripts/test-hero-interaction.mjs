@@ -1,0 +1,14 @@
+import assert from 'node:assert/strict';
+import { resolveThrowableKind, getEquippedWeaponIdleAction } from '../src/heroInteraction.js';
+for (const id of ['chair','folding_chair','wood_chair','folding-chair','seat']) assert.equal(resolveThrowableKind(id),'chair',id);
+assert.equal(resolveThrowableKind('rock'),'rock');
+assert.equal(resolveThrowableKind('stone'),'rock');
+assert.equal(resolveThrowableKind('glass_bottle'),'bottle');
+assert.equal(resolveThrowableKind('molotov'),'molotov');
+assert.equal(resolveThrowableKind('grenade'),'grenade');
+assert.equal(resolveThrowableKind('flashbang'),'flashbang');
+assert.equal(getEquippedWeaponIdleAction('glock17'),'pistolIdle');
+assert.equal(getEquippedWeaponIdleAction('ak47'),'pistolIdle');
+assert.equal(getEquippedWeaponIdleAction('unarmed'),null);
+assert.equal(getEquippedWeaponIdleAction('folding_chair'),null);
+console.log('Hero interaction classification tests passed.');
