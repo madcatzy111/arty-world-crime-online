@@ -2485,8 +2485,8 @@ function Game() {
           node.visible=false;removedHeroHelpers.push(node.name||'unnamed-helper');
         }
       });
-      const model=prepareModel(gltf.scene,{height:1.04});
-      // Normalize Arty Bentley to the requested 1.04 m game-world height.
+      const model=prepareModel(gltf.scene,{height:1.75});
+      // Normalize Arty Bentley to a realistic 1.75 m human game-world height.
       // prepareModel applies one uniform root scale, preserving the complete
       // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
       model.updateMatrixWorld(true);
