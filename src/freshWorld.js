@@ -198,6 +198,39 @@ export function createFreshWorld(host) {
     if(!material){material=new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});materialCache.set(key,material);}
     return material;
   };
+  // Compact tileable PBR micro-surfaces. These generated maps add real normal/roughness
+  // response to the existing materials without downloading large textures at startup.
+  const generatedSurfaceMaps=[];
+  function makeMicroSurfaceMaps(seed,roughnessBase,normalStrength=1){
+    const size=mobile?128:256,data=new Uint8Array(size*size*4),normalData=new Uint8Array(size*size*4);
+    let state=(seed>>>0)||1;
+    const random=()=>{state^=state<<13;state^=state>>>17;state^=state<<5;return (state>>>0)/4294967296;};
+    const height=new Float32Array(size*size);
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const u=x/size,v=y/size;
+      const broad=Math.sin(u*Math.PI*16+Math.sin(v*Math.PI*8)*.7)*.16+Math.cos(v*Math.PI*22+Math.sin(u*Math.PI*6)*.5)*.13;
+      const grain=(random()-.5)*.52;
+      const fleck=(random()>.986?(random()-.5)*.8:0);
+      const h=.5+broad+grain+fleck;
+      const i=y*size+x;height[i]=h;
+      const rough=THREE.MathUtils.clamp(roughnessBase+(random()-.5)*.22+Math.abs(broad)*.12,.08,.99);
+      const value=Math.round(rough*255);data[i*4]=data[i*4+1]=data[i*4+2]=value;data[i*4+3]=255;
+    }
+    const at=(x,y)=>height[((y+size)%size)*size+((x+size)%size)];
+    for(let y=0;y<size;y++)for(let x=0;x<size;x++){
+      const dx=(at(x+1,y)-at(x-1,y))*normalStrength,dy=(at(x,y+1)-at(x,y-1))*normalStrength;
+      const nx=-dx,ny=-dy,nz=1,len=Math.hypot(nx,ny,nz)||1,i=(y*size+x)*4;
+      normalData[i]=Math.round((nx/len*.5+.5)*255);
+      normalData[i+1]=Math.round((ny/len*.5+.5)*255);
+      normalData[i+2]=Math.round((nz/len*.5+.5)*255);normalData[i+3]=255;
+    }
+    const roughnessMap=new THREE.DataTexture(data,size,size,THREE.RGBAFormat);
+    roughnessMap.colorSpace=THREE.NoColorSpace;roughnessMap.wrapS=roughnessMap.wrapT=THREE.RepeatWrapping;roughnessMap.generateMipmaps=true;roughnessMap.minFilter=THREE.LinearMipmapLinearFilter;roughnessMap.magFilter=THREE.LinearFilter;roughnessMap.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);roughnessMap.needsUpdate=true;
+    const normalMap=new THREE.DataTexture(normalData,size,size,THREE.RGBAFormat);
+    normalMap.colorSpace=THREE.NoColorSpace;normalMap.wrapS=normalMap.wrapT=THREE.RepeatWrapping;normalMap.generateMipmaps=true;normalMap.minFilter=THREE.LinearMipmapLinearFilter;normalMap.magFilter=THREE.LinearFilter;normalMap.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);normalMap.needsUpdate=true;
+    generatedSurfaceMaps.push(roughnessMap,normalMap);
+    return {roughnessMap,normalMap};
+  }
   // These base materials receive unique canvas maps and must not be shared with cached variants.
   const asphalt = mat(0x30383d, 0.98, {}, false);
   const concrete = mat(0xb8b9b2, 0.96, {}, false);
@@ -221,6 +254,8 @@ export function createFreshWorld(host) {
   grassTexture.repeat.set(90,110);
   grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   grass.map=grassTexture;
+  const grassPbr=makeMicroSurfaceMaps(0x6a72,0.94,1.7);
+  grass.roughnessMap=grassPbr.roughnessMap;grass.normalMap=grassPbr.normalMap;grass.normalScale.set(.22,.22);
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
   const yellow = mat(0xf3c84e, 0.65);
@@ -280,6 +315,8 @@ export function createFreshWorld(host) {
   asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
   asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   asphalt.map=asphaltTexture;
+  const asphaltPbr=makeMicroSurfaceMaps(0xa551,0.91,2.1);
+  asphalt.roughnessMap=asphaltPbr.roughnessMap;asphalt.normalMap=asphaltPbr.normalMap;asphalt.normalScale.set(.42,.42);
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
   asphaltReliefTexture.needsUpdate=true;
@@ -312,6 +349,8 @@ export function createFreshWorld(host) {
   concreteTexture.repeat.set(1,10);
   concreteTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   concrete.map=concreteTexture;
+  const concretePbr=makeMicroSurfaceMaps(0xc04c,0.96,1.55);
+  concrete.roughnessMap=concretePbr.roughnessMap;concrete.normalMap=concretePbr.normalMap;concrete.normalScale.set(.28,.28);
   const concreteReliefTexture=concreteTexture.clone();concreteReliefTexture.colorSpace=THREE.NoColorSpace;concreteReliefTexture.needsUpdate=true;
   concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
   concrete.color.setHex(0xffffff);
@@ -1018,7 +1057,8 @@ export function createFreshWorld(host) {
     const depth=kind==='tower'?23:kind==='apartment'?19:18;
     const floorHeight=3.15;
     const height=floors*floorHeight;
-    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
+    const facadePbr=makeMicroSurfaceMaps(0xfa00+index,0.88,1.25);
+    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03,roughnessMap:facadePbr.roughnessMap,normalMap:facadePbr.normalMap,normalScale:new THREE.Vector2(.18,.18)});
     const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
@@ -5339,6 +5379,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     waterTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
+    for(const texture of generatedSurfaceMaps)texture.dispose();
     foliageShadowTexture.dispose();
     rainGeometry.dispose();rainMaterial.dispose();
     renderer.dispose();
