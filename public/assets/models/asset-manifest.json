@@ -4,14 +4,14 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/ArtyBentley_Hero_Complete_Animations.glb",
-      "runtimeId": "arty-bentley-custom-hero-complete-animations",
+      "path": "/assets/models/characters/ArtyBentley_V4_Rigged.glb",
+      "runtimeId": "arty-bentley-v4-original-mesh-skinned",
       "format": "glTF 2.0 binary",
-      "status": "Authored Arty Bentley hero GLB selected for the playable character; verified weighted SkinnedMesh with 24 joints and 7 native clips",
+      "status": "Generated at build time from the uploaded 4,188-vertex Arty V4 static mesh, with the 24-joint humanoid rig and seven native animation clips.",
       "targetHeightMeters": 1.84,
-      "appearance": "Mint swept hair, black jacket, white shirt, pants, shoes, skin, eyes and gold accessory material groups are authored in the GLB; runtime PBR enhancement preserves the model materials",
-      "source": "Bundled ArtyBentley_Hero_Complete_Animations.glb",
-      "required": "SkinnedMesh with 24-joint humanoid skeleton, skinIndex/skinWeight and native locomotion clips; runtime validates weighted skeleton",
+      "appearance": "Uses the uploaded Arty V4 mesh and its embedded base-color texture, with generated smooth vertex normals and automated nearest-bone skin weights.",
+      "source": "Original mesh: public/assets/models/ArtyBentley_Hero_Complete_Animations.glb; skeleton and animations: public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb.",
+      "required": "GLB 2.0 with weighted SkinnedMesh, JOINTS_0/WEIGHTS_0, 24-joint skin and the 7 native Arty clips.",
       "animations": [
         "Arty_Idle",
         "Arty_Walk",
@@ -21,7 +21,7 @@
         "Arty_Aim",
         "Arty_Ride"
       ],
-      "validation": "Verified GLB metadata: one mesh, one 24-joint skin, 7 authored animation clips, 10 named material groups; runtime rejects files without weighted SkinnedMesh"
+      "validation": "Generated skinned GLB contains the original textured mesh, generated vertex normals, JOINTS_0/WEIGHTS_0 for 24 joints, and the seven preserved Arty animation clips."
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
@@ -139,7 +139,7 @@
     "embeddedTextures": true,
     "preferPbr": true,
     "noCommercialGameRips": true,
-    "heroCharacter": "The current rigged CC0 base is a temporary playable hero. Replace it with a custom licensed Arty Bentley GLB only after full skeleton, animation, mobile-memory and in-game tests."
+    "heroCharacter": "Use the generated Arty V4 skinned GLB at characters/ArtyBentley_V4_Rigged.glb as the playable hero. It combines the uploaded original mesh with the 24-joint Arty rig and seven preserved native clips. The source mesh and source rig files remain unchanged."
   },
   "realisticCitySet": {
     "runtimeFolder": "/assets/models/mint/",

@@ -6,7 +6,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
+    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass', 'fix/**']
   pull_request:
     branches: [main]
 
@@ -345,6 +345,9 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Generate Arty V4 skinned mesh from uploaded static GLB and preserve native rig animations
+        working-directory: source
+        run: node scripts/rig-arty-v4-mesh.mjs
       - name: Build
         working-directory: source
         run: npm run build
@@ -353,7 +356,7 @@ jobs:
         run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
-        run: node scripts/validate-arty-avatar.mjs
+        run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
       - name: Validate staged Sam hero UV and PBR texture readiness
         working-directory: source
         run: node scripts/validate-arty-hero-hd.mjs
@@ -375,6 +378,7 @@ jobs:
             test -s "dist/assets/models/tevy/people/$slug-lod0.glb"
             test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
           done
+          test -s dist/assets/models/characters/ArtyBentley_V4_Rigged.glb
           test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
           test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
@@ -455,3 +459,24 @@ jobs:
         uses: actions/deploy-pages@v4
 
 # Validate the limited 4/8 weapon inventory, pickup and throw gameplay pass.
+
+  deploy-cloudflare-preview:
+    if: github.event_name == 'pull_request' || github.ref == 'refs/heads/fix/arty-v4-rigged-runtime-20261210'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified web build
+        uses: actions/download-artifact@v4
+        with:
+          name: arty-world-crime-online-web
+          path: dist
+      - name: Deploy PR preview to Cloudflare Pages
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+        run: |
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::warning::Cloudflare preview skipped: configure repository secret CLOUDFLARE_API_TOKEN."
+            exit 0
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name arty-world-crime-online --branch fix/arty-v4-rigged-runtime-20261210
