@@ -4616,6 +4616,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
+  const trafficSignalControllers=[];
+  scene.traverse(object=>{if(object.userData?.trafficSignalBulbs?.length===3)trafficSignalControllers.push(object);});
 
   // Flush repeated boxes first, then batch the remaining static city props across parent groups.
   flushBoxBatches();
@@ -4688,6 +4690,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const dt=Math.min(clock.getDelta(),0.04);
     for(let i=thrownProps.length-1;i>=0;i--){const p=thrownProps[i];p.life-=dt;p.velocity.y-=9.8*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.rotation.z+=dt*3;if(p.mesh.position.y<.12){p.mesh.position.y=.12;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.x*=.62;p.velocity.z*=.62;}if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();thrownProps.splice(i,1);}}
     worldElapsed+=dt;
+    // Staggered three-phase traffic lights: green, amber, red.
+    for(let i=0;i<trafficSignalControllers.length;i++){
+      const bulbs=trafficSignalControllers[i].userData.trafficSignalBulbs;
+      const phase=(worldElapsed+i*3.1)%14;
+      const active=phase<6?2:phase<8?1:0;
+      for(let j=0;j<3;j++)bulbs[j].emissiveIntensity=j===active?1.65:.035;
+    }
     const adminTime=window.__artyAdminClock;
     const gameHours=adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours)||12,0,23.99):(8+worldElapsed/60)%24;
     const sunAngle=(gameHours-6)/12*Math.PI;
