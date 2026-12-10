@@ -2105,12 +2105,12 @@ function Game() {
         actions[clip.name]=action;
       });
       // Bind the imported wheel nodes to the existing speed-based driving update.
-      const importedWheels=[];
+      const spectralWheelNodes=[];
       imported.traverse(node=>{
         const name=String(node.name||'');
-        if(/wheel/i.test(name)&&!/(steer|spare|display)/i.test(name)&&!importedWheels.includes(node))importedWheels.push(node);
+        if(/wheel/i.test(name)&&!/(steer|spare|display)/i.test(name)&&!spectralWheelNodes.includes(node))spectralWheelNodes.push(node);
       });
-      if(importedWheels.length)car.userData.wheels=importedWheels;
+      if(spectralWheelNodes.length)car.userData.wheels=spectralWheelNodes;
       const doorClips=clips.filter(clip=>/^Doors_PingPong(?:\\.001)?$/i.test(clip.name));
       const doorActions=doorClips.map(clip=>mixer.clipAction(clip));
       if(doorActions.length){
@@ -2118,7 +2118,7 @@ function Game() {
         car.userData.importedDoorAction=doorActions[0];
       }
       car.userData.spectralVehicleRoot=imported;
-      car.userData.importedCarWheels=importedWheels;
+      car.userData.importedCarWheels=spectralWheelNodes;
       car.userData.spectralVehicleActions=actions;
       car.userData.spectralVehicleAttached=true;
       modelMixers.push(mixer);
