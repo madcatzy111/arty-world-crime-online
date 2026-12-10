@@ -982,7 +982,7 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
-  const worldSolidObjects=new Set(),worldCollisionBoxes=[];
+  const worldSolidObjects=new Set(),worldCollisionBoxes=[],worldStaticCollisionBounds=[];
   let collisionRefreshTimer=0;
   // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
   let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierStaticColliderSignature=null,rapierReady=false,rapierLastPosition=null;
@@ -1046,6 +1046,9 @@ export function createFreshWorld(host) {
       if(root.userData.walkIn)root.traverse(node=>{if(node.isMesh&&node.userData.worldCollisionWall)addCollider(node);});
       else addCollider(root);
     }
+    // Explicit low barriers along the outer edge of walkable footpaths keep the player
+    // on the sidewalk without turning the whole pavement into an impassable wall.
+    for(const bounds of worldStaticCollisionBounds)worldCollisionBoxes.push({object:null,bounds});
     collisionRefreshTimer=1.0;
     syncRapierStaticColliders();
   }
@@ -1391,6 +1394,25 @@ export function createFreshWorld(host) {
         horizontalWalkSegments.push({x:(start+end)/2,z:walkZ,length:end-start});
       }
     }
+  }
+  // Collision rails on the outside edge of each neighbourhood sidewalk.
+  // The walking surface remains traversable; only the drop-off into the grass is blocked.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.48;
+  for(const segment of verticalWalkSegments){
+    const side=Math.sign(segment.x)||1;
+    const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(edgeX-sidewalkBarrierHalf,0,segment.z-segment.length/2),
+      new THREE.Vector3(edgeX+sidewalkBarrierHalf,sidewalkBarrierHeight,segment.z+segment.length/2)
+    ));
+  }
+  for(const segment of horizontalWalkSegments){
+    const side=Math.sign(segment.z)||1;
+    const edgeZ=segment.z+side*(sidewalkWidth/2-sidewalkBarrierHalf);
+    worldStaticCollisionBounds.push(new THREE.Box3(
+      new THREE.Vector3(segment.x-segment.length/2,0,edgeZ-sidewalkBarrierHalf),
+      new THREE.Vector3(segment.x+segment.length/2,sidewalkBarrierHeight,edgeZ+sidewalkBarrierHalf)
+    ));
   }
   // Painted curb stones along neighbourhood footpaths: six common city palettes.
   const curbPalettes=[[0xc94b43,0xf0eee6],[0xe0bd42,0xf0eee6],[0xc94b43,0x242a2c],[0xe0bd42,0x242a2c],[0xf0eee6,0x242a2c],[0xf0eee6,0x929896]];
