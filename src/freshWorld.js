@@ -2559,9 +2559,10 @@ export function createFreshWorld(host) {
         });
         const localFootprint=localVehicleBounds.isEmpty()?footprintSize:localVehicleBounds.getSize(new THREE.Vector3());
         const localCenter=localVehicleBounds.isEmpty()?new THREE.Vector3():localVehicleBounds.getCenter(new THREE.Vector3());
-        model.userData.collisionHalfX=THREE.MathUtils.clamp(localFootprint.x*.5,.38,2.25);
-        model.userData.collisionHalfZ=THREE.MathUtils.clamp(localFootprint.z*.5,.55,4.2);
-        model.userData.collisionCenter={x:localCenter.x,z:localCenter.z};
+        const rootScaleX=Math.abs(model.scale.x)||1,rootScaleZ=Math.abs(model.scale.z)||1;
+        model.userData.collisionHalfX=THREE.MathUtils.clamp(localFootprint.x*rootScaleX*.5,.38,2.25);
+        model.userData.collisionHalfZ=THREE.MathUtils.clamp(localFootprint.z*rootScaleZ*.5,.55,4.2);
+        model.userData.collisionCenter={x:localCenter.x*rootScaleX,z:localCenter.z*rootScaleZ};
         model.userData.collisionRadius=THREE.MathUtils.clamp(Math.max(footprintSize.x,footprintSize.z)*.5,.72,3.2);
         const fittedPivotY=Number(model.position.y)||0;
         // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
