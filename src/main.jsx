@@ -1893,7 +1893,7 @@ function Game() {
     loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; keeping placeholder meshes hidden');console.warn('[ArtyWorld] uploaded Arty V4 hero GLB is not rigged; no placeholder character will be shown.');return;}
-      const model=prepareModel(gltf.scene,{height:1.84});
+      const model=prepareModel(gltf.scene,{height:1.75});
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       heroModel=model;player.add(heroModel);
