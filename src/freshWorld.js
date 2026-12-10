@@ -2356,11 +2356,64 @@ const scoreRoadCorridor=(x,z,heading)=>{
     });
   }
 
+  function addThaiVehicleLivery(model,file,bounds){
+    const path=file.toLowerCase(),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+    if(!path.includes('taxi')&&!path.includes('police')&&!path.includes('motorcycle'))return;
+    const detail=new THREE.Group();detail.name='THAI_VEHICLE_LIVERY';detail.userData.dynamic=false;
+    const box=(w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),material);mesh.position.set(x,y,z);mesh.castShadow=false;mesh.receiveShadow=true;detail.add(mesh);return mesh;};
+    const decal=(label,sub,color)=>{
+      const canvas=document.createElement('canvas');canvas.width=512;canvas.height=192;const ctx=canvas.getContext('2d');
+      ctx.fillStyle=color;ctx.fillRect(0,0,512,192);ctx.fillStyle='#fff';ctx.textAlign='center';ctx.textBaseline='middle';
+      ctx.font='bold 72px sans-serif';ctx.fillText(label,256,72);ctx.font='bold 34px sans-serif';ctx.fillText(sub,256,143);
+      const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:8);
+      return new THREE.MeshBasicMaterial({map:texture,transparent:false,side:THREE.DoubleSide});
+    };
+    const roofY=bounds.max.y-center.y-.06;
+    if(path.includes('taxi')){
+      const taxiGreen=new THREE.MeshStandardMaterial({color:0x168b55,roughness:.48,metalness:.08});
+      const taxiYellow=new THREE.MeshStandardMaterial({color:0xffd43b,roughness:.46,metalness:.06});
+      box(size.x*.74,.075,size.z*.84,taxiGreen,0,roofY*.46,0);
+      for(const side of [-1,1]){
+        box(.018,.12,size.z*.72,taxiYellow,side*size.x*.49,bounds.min.y*.18,0);
+        const sign=new THREE.Mesh(new THREE.PlaneGeometry(size.z*.34,.15),decal('แท็กซี่ไทย','TAXI METER','#168b55'));
+        sign.position.set(side*(size.x*.505),bounds.min.y*.18+.08,0);sign.rotation.y=side>0?Math.PI/2:-Math.PI/2;detail.add(sign);
+      }
+      const roofBase=box(size.x*.2,.09,size.z*.12,taxiYellow,0,roofY+.08,0);
+      const roofFace=new THREE.Mesh(new THREE.PlaneGeometry(size.x*.18,.12),decal('TAXI','แท็กซี่','#168b55'));
+      roofFace.position.set(0,roofY+.13,size.z*.061);detail.add(roofFace);
+      model.userData.thaiLivery='green-yellow-meter-taxi';
+    }else if(path.includes('police')){
+      const black=new THREE.MeshStandardMaterial({color:0x17232d,roughness:.55});
+      const white=new THREE.MeshStandardMaterial({color:0xe9eceb,roughness:.68});
+      const red=new THREE.MeshStandardMaterial({color:0xff3038,emissive:0x7e080e,emissiveIntensity:.65,roughness:.28});
+      const blue=new THREE.MeshStandardMaterial({color:0x2d79ff,emissive:0x0b2e9b,emissiveIntensity:.72,roughness:.28});
+      for(const side of [-1,1]){
+        box(.022,.22,size.z*.36,black,side*size.x*.505,bounds.min.y*.18,0);
+        const badge=new THREE.Mesh(new THREE.PlaneGeometry(size.z*.23,.17),decal('ตำรวจ','POLICE THAILAND','#152e50'));
+        badge.position.set(side*(size.x*.518),bounds.min.y*.18+.04,0);badge.rotation.y=side>0?Math.PI/2:-Math.PI/2;detail.add(badge);
+      }
+      const barY=roofY+.05;
+      box(size.x*.34,.09,.22,black,0,barY,0);
+      box(size.x*.15,.12,.2,red,-size.x*.085,barY+.08,0);
+      box(size.x*.15,.12,.2,blue,size.x*.085,barY+.08,0);
+      model.userData.thaiLivery='thai-police-patrol';
+    }else{
+      // Orange rear carrier and small taxi vest marker make motorcycles recognizable
+      // as common Thai street bikes without changing the underlying licensed mesh.
+      const orange=new THREE.MeshStandardMaterial({color:0xf28a18,roughness:.72});
+      box(size.x*.48,.08,size.z*.2,orange,0,bounds.min.y+size.y*.34,-size.z*.24);
+      model.userData.thaiLivery='thai-street-motorcycle';
+    }
+    model.add(detail);
+  }
+
   function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
       styleImportedModel(model,file);
+      const localVehicleBounds=new THREE.Box3().setFromObject(model);
+      addThaiVehicleLivery(model,file,localVehicleBounds);
       model.position.x=x;
       model.position.z=z;
       model.rotation.y=rotation;
