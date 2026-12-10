@@ -46,7 +46,11 @@ const CATALOG = {
   foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
   school:{label:'โรงเรียน',w:24,d:30,h:13,kind:'service'},
   carwash:{label:'ศูนย์ล้างรถ',w:28,d:22,h:8,kind:'service'},
-  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'}
+  sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'},
+  payphone:{label:'ตู้โทรศัพท์สาธารณะ',w:1.2,d:1,h:2.4,kind:'street'},extinguisher:{label:'ตู้ถังดับเพลิง',w:.9,d:.8,h:1.6,kind:'street'},postbox:{label:'ตู้ไปรษณีย์',w:1,d:1,h:1.8,kind:'street'},atm:{label:'ตู้ ATM',w:1.4,d:1.2,h:2.2,kind:'street'},
+  billboard:{label:'ป้ายโฆษณา',w:12,d:1,h:7,kind:'light'},lcd:{label:'จอ LCD ห้าง',w:8,d:1,h:5,kind:'light'},highwaySign:{label:'ป้ายทางหลวง',w:12,d:1,h:6,kind:'road'},soiSign:{label:'ป้ายบอกซอย',w:3,d:1,h:3,kind:'road'},trafficLight:{label:'ไฟจราจร',w:1.2,d:1,h:5,kind:'light'},crosswalk:{label:'ทางม้าลาย',w:12,d:8,h:.05,kind:'road'},
+  busStop:{label:'ศาลารอรถเมล์',w:8,d:4,h:3.6,kind:'street'},jobBoard:{label:'ป้ายรับสมัครงาน',w:3,d:1,h:2.6,kind:'street'},snooker:{label:'โต๊ะสนุ๊กเกอร์',w:3.2,d:1.8,h:.9,kind:'shop'},tollbooth:{label:'ด่านเก็บเงินทางด่วน',w:8,d:6,h:5,kind:'service'},
+  overpass:{label:'สะพานลอยข้ามถนน',w:22,d:5,h:6,kind:'bridge'},elevatedRoad:{label:'สะพานทางด่วนยกระดับ',w:30,d:12,h:8,kind:'bridge'},tuktuk:{label:'รถตุ๊กตุ๊กไทย',w:2.1,d:3.4,h:2.2,kind:'street'},japanesePickup:{label:'รถกระบะเล็กญี่ปุ่น',w:2.1,d:4.1,h:1.9,kind:'street'},bicycle:{label:'รถจักรยาน',w:1.2,d:2.2,h:1.6,kind:'street'},construction:{label:'ไซต์ก่อสร้าง',w:22,d:18,h:8,kind:'factory'},marketKiosk:{label:'ซุ้มตลาดสด',w:5,d:4,h:3.5,kind:'market'}
 };
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
