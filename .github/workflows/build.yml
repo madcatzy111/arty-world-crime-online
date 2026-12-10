@@ -8,7 +8,7 @@ on:
   push:
     branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
-    branches: [main]
+    branches: [main, 'feature/e7da-reference-mainline-preview-20261211']
 
 permissions:
   contents: read
@@ -345,6 +345,9 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Generate Arty V4 skinned mesh from uploaded static GLB and preserve native rig animations
+        working-directory: source
+        run: node scripts/rig-arty-v4-mesh.mjs
       - name: Build
         working-directory: source
         run: npm run build
@@ -353,7 +356,7 @@ jobs:
         run: node scripts/audit-arty-hero-candidate.mjs public/assets/models/mint/pedestrian.glb --geometry-only --output dist/diagnostics/arty-human-candidate-audit.json
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
-        run: node scripts/validate-arty-avatar.mjs
+        run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
       - name: Validate staged Sam hero UV and PBR texture readiness
         working-directory: source
         run: node scripts/validate-arty-hero-hd.mjs
@@ -428,6 +431,18 @@ jobs:
           find dist/assets/models -type f -name '*.glb' | wc -l
           echo "Bundled model size:"
           du -sh dist/assets/models
+      - name: Deploy isolated character-only PR preview to Cloudflare Pages
+        if: github.event_name == 'pull_request'
+        working-directory: source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+        run: |
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
+            echo "::warning::Isolated preview skipped because CLOUDFLARE_API_TOKEN is not configured."
+            exit 0
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch="preview-pr-${{ github.event.pull_request.number }}"
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
