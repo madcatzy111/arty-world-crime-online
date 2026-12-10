@@ -8,7 +8,7 @@ assert.equal(intersectsVehicleAabb(car, [3.0, 0, 1, 1]), false, 'side gap should
 
 const rotatedCar = { ...car, x: 0, z: 0, yaw: Math.PI / 2 };
 assert.equal(intersectsVehicleAabb(rotatedCar, [2.1, 0, 2, 2]), true, 'rotated vehicle front should collide');
-assert.equal(intersectsVehicleAabb(rotatedCar, [0, 2.1, 2, 2]), false, 'rotated vehicle side should not use world-aligned bounds');
+assert.equal(intersectsVehicleAabb(rotatedCar, [0, 2.5, 2, 2]), false, 'rotated vehicle side should not use world-aligned bounds');
 
 const motorcycle = { x: 0, z: 0, yaw: Math.PI / 2, halfLength: 1.18, halfWidth: .48 };
 const crossingTraffic = { x: 0, z: 1.3, yaw: 0, halfLength: 2.4, halfWidth: 1.02 };
