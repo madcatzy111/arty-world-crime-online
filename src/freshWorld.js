@@ -147,7 +147,7 @@ export function createFreshWorld(host) {
   const starGeometry=new THREE.BufferGeometry();starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
   const starMaterial=new THREE.PointsMaterial({color:0xeaf2ff,size:mobile?1.2:1.55,transparent:true,opacity:0,depthWrite:false,depthTest:false,sizeAttenuation:false});
   const starField=new THREE.Points(starGeometry,starMaterial);starField.name='ArtyWorld Night Stars';starField.renderOrder=3;starField.frustumCulled=false;starField.userData.dynamic=true;scene.add(starField);
-  const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight);
+  const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight,moonLight.target);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
