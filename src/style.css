@@ -2897,3 +2897,30 @@ body:has(.game-panel.builder-panel) .vehicle-repair-button{
   .builder-panel .city-builder-workspace>.info-card{grid-column:1/-1}
   .builder-panel .city-builder-assets{grid-template-columns:repeat(auto-fill,minmax(145px,1fr));max-height:46vh}
 }
+
+
+/* The dedicated editor tab should contain only the city workspace and scene. */
+body:has(.game-panel.builder-panel) .gta-top-right,
+body:has(.game-panel.builder-panel) .gta-menu-trigger,
+body:has(.game-panel.builder-panel) .gta-controls,
+body:has(.game-panel.builder-panel) .mobile-controls,
+body:has(.game-panel.builder-panel) .vehicle-condition-hud,
+body:has(.game-panel.builder-panel) .vehicle-fuel-hud,
+body:has(.game-panel.builder-panel) .fuel-refill-button,
+body:has(.game-panel.builder-panel) .vehicle-repair-button,
+body:has(.game-panel.builder-panel) .minimap-live,
+body:has(.game-panel.builder-panel) .gta-map-hud,
+body:has(.game-panel.builder-panel) .health-armor-hud,
+body:has(.game-panel.builder-panel) .gta-health-armor{
+  display:none!important;
+}
+.game-panel.builder-panel{
+  position:fixed!important;inset:0!important;z-index:10000!important;
+  width:100vw!important;height:100dvh!important;max-width:none!important;
+  max-height:none!important;margin:0!important;border:0!important;
+  border-radius:0!important;padding:clamp(8px,1.4vw,18px)!important;
+}
+.builder-panel .city-builder-toolbar button:first-child{
+  border-color:rgba(102,211,255,.55)!important;
+  background:linear-gradient(135deg,rgba(34,113,153,.35),rgba(25,58,83,.82))!important;
+}
