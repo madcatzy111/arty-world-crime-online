@@ -139,6 +139,9 @@ g.meshes.push(mesh);
 const meshNodeIndex=g.nodes.length;
 g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
 const scene=g.scenes?.[g.scene||0];if(!scene)throw new Error('Rig GLB has no active scene');
+// The donor GLB contributes only its skeleton and animation tracks. Strip every donor mesh
+// reference (including nested children), so no old body can remain visible beside the new Arty mesh.
+for(const node of g.nodes||[])delete node.mesh;
 scene.nodes=(scene.nodes||[]).filter(i=>i!==24);scene.nodes.push(meshNodeIndex);
 g.buffers[0].byteLength=bin.length;
 g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,animationClips:g.animations.map(a=>a.name)}};

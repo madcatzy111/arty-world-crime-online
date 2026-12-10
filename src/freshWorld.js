@@ -2227,7 +2227,8 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const preservePbr=isMintAsset||isTevyAsset;
+    const isOwnerArtyHero=path.includes('artybentley_v4_rigged.glb');
+    const preservePbr=isMintAsset||isTevyAsset||isOwnerArtyHero;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -2251,7 +2252,7 @@ export function createFreshWorld(host) {
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
 
-        // Preserve original PBR base colors and all embedded maps on Mint's realistic CC0 models.
+        // Preserve original PBR base colors and all embedded maps on Mint/Tevy models and the owner's Arty hero.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
         if(!preservePbr) {
