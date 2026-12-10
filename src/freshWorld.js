@@ -13,6 +13,8 @@ import { addThaiTransitStops } from './thaiTransit.js';
  * All primary geometry is procedural so the first frame never depends on GLB/network assets.
  */
 export function createFreshWorld(host) {
+  const PLAYER_GROUND_OFFSET = 0.025; // Keep the fitted avatar's feet just above the rendered road/terrain surface.
+  const PHYSICS_GROUND_TOP = -0.04; // Matches the visible terrain plane at y=-0.04.
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bc8e6);
   scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
@@ -892,9 +894,9 @@ export function createFreshWorld(host) {
       if(worldDisposed)return;
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
-      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
+      const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,PHYSICS_GROUND_TOP-0.5,0));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
-      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,PLAYER_GROUND_OFFSET+0.825,player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
@@ -1851,7 +1853,7 @@ export function createFreshWorld(host) {
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
-      player.position.y=-0.1;
+      player.position.y=PLAYER_GROUND_OFFSET;
       const wasMotorcycle=/motorcycle/i.test(exited.userData?.vehicleType||exited.userData?.vehicleLabel||'');
       if(wasMotorcycle)resetMotorcycleRiderPose();
       activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
@@ -4374,7 +4376,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
+  player.position.set(-9,PLAYER_GROUND_OFFSET,18);scene.add(player);
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   populateImportedModels();
 
@@ -4688,7 +4690,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(curbStep>.035&&Math.abs(vehicleSpeed)>1.4)activeVehicle.rotation.z+=THREE.MathUtils.clamp(vehicleSurfaceVelocity*.018,-.035,.035);
         const ridingMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
         player.visible=ridingMotorcycle;
-        player.position.copy(activeVehicle.position);player.position.y=vehicleSurfaceY+(ridingMotorcycle?-.02:-0.1);
+        player.position.copy(activeVehicle.position);player.position.y=vehicleSurfaceY+(ridingMotorcycle?-.02:PLAYER_GROUND_OFFSET);
         playerYaw=activeVehicle.rotation.y;
         // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
         speed=THREE.MathUtils.damp(speed,Math.abs(vehicleSpeed),4.5,dt);playerVelocity.set(0,0,0);
@@ -4748,9 +4750,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const mountedMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
       // Keep the rider attached to the vehicle's suspension height; ground-following
       // must not overwrite the seat position after the vehicle controller updates it.
-      player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+      player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:PLAYER_GROUND_OFFSET);
     }else{
-      player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
+      player.position.y=PLAYER_GROUND_OFFSET+jumpHeight-(ragdollActive?0.24:0);
     }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
@@ -4887,7 +4889,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(riderPoseActive)applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=PLAYER_GROUND_OFFSET+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     // Advance short-lived blood droplets with gravity and ground fade.
     for(let i=playerBloodDrops.length-1;i>=0;i--){
       const item=playerBloodDrops[i];item.life-=dt;item.velocity.y-=7.8*dt;item.mesh.position.addScaledVector(item.velocity,dt);
@@ -4978,7 +4980,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activeVehicle||ragdollActive){
         // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
         // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
-        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.8,z:player.position.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:PLAYER_GROUND_OFFSET+0.825,z:player.position.z});
         rapierWorld.step();
         rapierLastPosition={x:player.position.x,z:player.position.z};
       }else{
@@ -4986,7 +4988,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const desired=new RAPIER.Vector3(player.position.x-previous.x,0,player.position.z-previous.z);
         rapierController.computeColliderMovement(rapierPlayerCollider,desired);
         const movement=rapierController.computedMovement();
-        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:0.8,z:previous.z+movement.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:previous.x+movement.x,y:PLAYER_GROUND_OFFSET+0.825,z:previous.z+movement.z});
         rapierWorld.step();
         const physicsPosition=rapierPlayerBody.translation();
         player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
