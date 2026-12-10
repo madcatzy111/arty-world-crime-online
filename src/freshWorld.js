@@ -5003,7 +5003,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
-      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen&&motion.vehicle===activeVehicle){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
+      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.48,0));
