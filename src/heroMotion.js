@@ -37,8 +37,8 @@ export function getChairThrowPose(elapsed) {
 export function getHeroActionForInput(action, weapon = 'unarmed', driving = false) {
   const input = String(action || '').toLowerCase();
   const id = String(weapon || 'unarmed').toLowerCase();
-  if (driving && input === 'fire') return 'drivebyFire';
-  if (driving && input === 'aim') return 'drivebyAim';
+  if (driving && (input === 'fire' || input === 'drivebyfire')) return 'drivebyFire';
+  if (driving && (input === 'aim' || input === 'drivebyaim')) return 'drivebyAim';
   if (input === 'throw') return 'throw';
   if (input === 'cover') return 'cover';
   if (input === 'uncover') return 'idleRelaxed';
