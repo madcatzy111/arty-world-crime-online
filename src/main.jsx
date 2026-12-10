@@ -1456,6 +1456,9 @@ function Game() {
     const neonPools=[];
     for(const [x,z,color] of [[-18,35,0xff39c8],[18,35,0x20dfff],[105,121,0xff35b8],[96,150,0xffb44d],[-285,190,0x38cfff],[145,-340,0xff3b9c]]){const light=new THREE.PointLight(color,mobileQuality?4:7,30,2);light.position.set(x,5.4,z);scene.add(light);neonPools.push(light);}
     const trafficSignals=[]; // Main-road signal heads are the road-aligned GLB models in freshWorld.js.
+    const policeUnits=[];
+    let policeDispatchCooldown=0;
+    let policeBackupWave=0;
     const busStop=(x,z,rotation=0)=>{
       const shelter=new THREE.Group(),steel=mat(0x46535b,.55,.38),roof=mat(0x315d70,.38,.28),glass=new THREE.MeshStandardMaterial({color:0x9cc5d0,transparent:true,opacity:.32,roughness:.2});
       const part=(g,m,px,py,pz)=>{const o=new THREE.Mesh(g,m);o.position.set(px,py,pz);shelter.add(o);return o;};
@@ -1569,8 +1572,22 @@ function Game() {
       // Antenna and front push bar.
       add(new THREE.CylinderGeometry(.018,.025,.42,8),navy,0,2.13,-.72);
       add(new THREE.BoxGeometry(1.72,.1,.12),navy,0,.43,2.2);
-      patrol.userData={...(patrol.userData||{}),vehicleType:"thai-police-patrol"};
+      patrol.userData={...(patrol.userData||{}),vehicleType:"thai-police-patrol",redLight:red,blueLight:blue};
       return patrol;
+    };
+    const dispatchPolice=()=>{
+      const now=performance.now();
+      if(now<policeDispatchCooldown)return;
+      policeDispatchCooldown=now+18000;
+      policeBackupWave++;
+      const offsets=[[-42,34],[38,-46]];
+      offsets.forEach(([ox,oz],index)=>{
+        const patrol=policeVehicle(player.position.x+ox,player.position.z+oz,Math.atan2(-ox,-oz));
+        patrol.userData.redLight.emissiveIntensity=.2;patrol.userData.blueLight.emissiveIntensity=.2;
+        policeUnits.push({mesh:patrol,speed:7.5+index*1.2,phase:index*.8,life:42,backup:policeBackupWave});
+        window.dispatchEvent(new CustomEvent('game-police-unit-dispatched',{detail:{unit:index+1,wave:policeBackupWave}}));
+      });
+      window.__artyPoliceDispatch={active:true,wave:policeBackupWave,until:now+42000};
     };
     // Detailed Thai single-cab pickup truck: separate cabin, cargo bed, wheel arches and lamps.
     const pickupVehicle=(x,z,color=0xd8d8d2,rotation=0)=>{
@@ -1638,7 +1655,7 @@ function Game() {
     const pedestrians=[];
     const reactToTrafficThreat=(entry,forceExit=false)=>{if(!entry||entry.hijacked||!entry.occupied)return;const now=performance.now();if(!forceExit&&entry.fleeUntil>now)return;if(!forceExit&&Math.random()<.62){entry.fleeUntil=now+6500;entry.speed=Math.max(entry.speed||0,10.5);const axis=entry.axis||'z',delta=axis==='x'?entry.mesh.position.x-player.position.x:entry.mesh.position.z-player.position.z;entry.direction=delta>=0?1:-1;entry.currentSpeed=entry.speed;entry.mesh.userData.hazardLights=true;return;}const driver=entry.mesh.userData.occupants?.find(npc=>npc.userData.isDriver);if(driver&&driver.parent===entry.mesh){scene.attach(driver);driver.visible=true;const away=new THREE.Vector3(driver.position.x-player.position.x,0,driver.position.z-player.position.z);if(away.lengthSq()<.01)away.set(1,0,0);away.normalize();vehicleEscapers.push({mesh:driver,velocity:away.multiplyScalar(5.2),life:7});}entry.occupied=false;entry.fleeUntil=0;entry.speed=0;entry.currentSpeed=0;setVehicleDoorState(entry.mesh,true);entry.mesh.userData.doorCloseAt=now+1100;};
     // Gunshots / dispatches create a short-lived threat stimulus for nearby civilians.
-    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
+    const onCrowdGunshot=e=>{const d=e.detail||{};const pos=Array.isArray(d.position)?d.position:[player.position.x,0,player.position.z];window.__artyNpcThreat={x:Number(pos[0])||0,z:Number(pos[2])||0,until:performance.now()+8500,kind:'gunfire'};dispatchPolice();const origin=new THREE.Vector3(player.position.x,0,player.position.z),forward=new THREE.Vector3(Math.sin(player.rotation.y),0,Math.cos(player.rotation.y));traffic.forEach(t=>{if(t.hijacked)return;const delta=new THREE.Vector3(t.mesh.position.x-origin.x,0,t.mesh.position.z-origin.z),distance=delta.length();if(distance<30&&distance>0&&forward.dot(delta.normalize())>.72)reactToTrafficThreat(t,false);});};
     const onCrowdDispatch=e=>{const z=e.detail?.zone;if(z)window.__artyNpcThreat={x:z.x,z:z.z,until:performance.now()+11000,kind:'police'};};
     window.addEventListener('game-player-fire',onCrowdGunshot);
     window.addEventListener('game-police-dispatch',onCrowdDispatch);
@@ -1649,13 +1666,21 @@ function Game() {
       const head=new THREE.Mesh(new THREE.SphereGeometry(.2,24,18),skin);head.position.y=1.95;head.castShadow=true;npc.add(head);
       const hair=new THREE.Mesh(new THREE.SphereGeometry(.207,24,16,0,Math.PI*2,0,Math.PI*.52),mat(0x29211e,.92));hair.position.set(0,2.02,-.015);npc.add(hair);
       const legs=[],arms=[];
+      const phone=new THREE.Mesh(new RoundedBoxGeometry(.095,.16,.025,3,.012),mat(0x171b20,.35,.3));phone.position.set(.34,1.05,.08);phone.visible=false;npc.add(phone);
+      const shoppingBag=new THREE.Mesh(new RoundedBoxGeometry(.22,.28,.16,3,.035),mat(0x9c653b,.82));shoppingBag.position.set(-.36,.86,-.02);shoppingBag.visible=false;npc.add(shoppingBag);
       for(const side of [-1,1]){
         const leg=new THREE.Mesh(new THREE.CapsuleGeometry(.075,.38,8,16),pants);leg.position.set(side*.11,.52,0);leg.castShadow=true;npc.add(leg);legs.push(leg);
         const arm=new THREE.Mesh(new THREE.CapsuleGeometry(.065,.31,8,16),top);arm.position.set(side*.29,1.3,0);arm.rotation.z=side*.12;arm.castShadow=true;npc.add(arm);arms.push(arm);
         const hand=new THREE.Mesh(new THREE.SphereGeometry(.065,14,10),skin);hand.position.set(side*.3,1.02,.015);npc.add(hand);
       }
       npc.position.set(x,0,z);scene.add(npc);
-      pedestrians.push({mesh:npc,legs,arms,torso,head,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5,lookPhase:Math.random()*Math.PI*2});
+      const pedIndex=pedestrians.length;
+      let commuteCar=null;
+      if(pedIndex%11===0){
+        commuteCar=vehicle(x+3.8,z+2.4,[0x354b5c,0x8c4b3e,0xd5d5ce][pedIndex%3],Math.PI);
+        commuteCar.userData.npcCommuteCar=true;
+      }
+      pedestrians.push({mesh:npc,legs,arms,torso,head,phone,shoppingBag,originX:x,originZ:z,phase:Math.random()*Math.PI*2,radius:3+Math.random()*5,lookPhase:Math.random()*Math.PI*2,activity:'walk',activityUntil:performance.now()+3500+pedIndex*430,activityPhase:0,commuteCar,commuteBusy:false});
     };
     for(let i=0;i<(mobileQuality?6:18);i++)makePed(-100+(i%6)*24,110+Math.floor(i/6)*16,[0x376e9b,0x9a513d,0x4d8154,0xd2b77c,0x555b77][i%5]);
     // Shoppers and vendors around the Kheha fresh market pedestrian lanes.
