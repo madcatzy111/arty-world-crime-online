@@ -2077,7 +2077,7 @@ function Game() {
     const loadOptionalModel=(path,onLoaded,onError)=>loadTrackedModel(path,onLoaded,onError);
     // Shared CC0 Spectral GT RS vehicle asset: detailed body, glass, wheels and full cockpit.
     // Source repository is pinned to a reviewed commit; its GLB includes door and steering clips.
-    const spectralVehicleAsset='https://raw.githubusercontent.com/JaronKBragg7337/spectral-gt-rs/34499c501908818a2b08e589a7aecf963343cee7/spectral_gt_rs_game_ready.glb';
+    const spectralVehicleAsset=modelAsset('assets/models/spectral/spectral-gt-rs.glb');
     const attachSpectralVehicle=(car,sourceScene,clips)=>{
       if(!car||car.userData.spectralVehicleAttached)return;
       const imported=sourceScene.clone(true);
