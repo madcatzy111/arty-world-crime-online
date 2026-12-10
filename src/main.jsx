@@ -256,8 +256,8 @@ function Game() {
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
-    try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'ArtyBentley_Hero_Complete_Animations.glb',completed:0};
+    try { const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}'); return {...defaults,...saved,characterAsset:defaults.characterAsset}; }
     catch { return defaults; }
   });
   const [activeMission, setActiveMission] = useState('');
@@ -2596,17 +2596,27 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
-    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(12px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(12px, env(safe-area-inset-bottom))",width:"clamp(190px, 24vw, 285px)",height:"clamp(132px, 19vh, 178px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
+    <div className="gta-player-bars" aria-label="สุขภาพและเกราะ">
+      <div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(survival.health)||0))+'%'}}/></i></div>
+      <div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:Math.max(0,Math.min(100,Number(profile.armor)||0))+'%'}}/></i></div>
+    </div>
+    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(12px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(12px, env(safe-area-inset-bottom))",width:"clamp(112px, 14vw, 148px)",height:"clamp(72px, 11vh, 92px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span></div>
     <div className="minimap-steering-controls">{driving&&<><button className="dir-btn" aria-label="เลี้ยวซ้าย" onPointerDown={e=>pressMove("left",e)} onPointerUp={e=>releaseMove("left",e)} onPointerCancel={e=>releaseMove("left",e)} onLostPointerCapture={e=>releaseMove("left",e)}>◀</button><button className="dir-btn" aria-label="เลี้ยวขวา" onPointerDown={e=>pressMove("right",e)} onPointerUp={e=>releaseMove("right",e)} onPointerCancel={e=>releaseMove("right",e)} onLostPointerCapture={e=>releaseMove("right",e)}>▶</button></>}</div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
-      {cashHudVisible&&selectedWeapon!=='unarmed'&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
-      {selectedWeapon!=='unarmed'&&<button className="weapon-hud weapon-hud-icon-only" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}>
+      {cashHudVisible&&<div className="weapon-cash-hud"><b>฿{Number(profile.cash||0).toLocaleString('th-TH')}</b></div>}
+      {selectedWeapon!=='unarmed'&&<div className="weapon-current-label" aria-label={'อาวุธที่ถือ '+activeWeapon.name}>
+        <div className="weapon-current-copy"><b>{activeWeapon.name}</b><small>{Number(inventoryAmmo[selectedWeapon]??0).toLocaleString('th-TH')} RES</small></div>
         <WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>
-        <small>{activeWeapon.name}</small>
-      </button>}
-      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
-      {wantedState.level>0&&<div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small><small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small></div>}
+      </div>}
+      <div className="gta-status-icons" aria-label="สถานะตัวละคร">
+        <span title="เกราะ">⬡</span><span title="กระเป๋า">▤</span><span title="เสื้อผ้า">♧</span><span title="ตัวละคร">♙</span><span title="อาวุธ">⌑</span>
+      </div>
+      {wantedState.level>0&&<div className="gta-wanted-stack" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>
+        <div className="gta-wanted-stars">{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>
+        <small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small>
+        <small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small>
+      </div>}
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเกม" onClick={()=>setPanel(panel?'':'map')}>☰</button>
     </div>
     <div className="mobile-controls gta-controls">
