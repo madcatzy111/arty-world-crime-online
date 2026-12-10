@@ -56,8 +56,12 @@ The file is not bundled in this repository yet. The procedural hero remains the 
 The game branch includes `characters/ArtyBentley_Hero_Complete_Animations.glb` as the default player asset. The file is stored at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`. The saved profile defaults `characterAsset` to this path relative to `public/assets/models/`. The loader accepts only a weighted `SkinnedMesh` with `skinIndex`, `skinWeight`, and a skeleton containing at least 20 bones; if validation or loading fails, the procedural fallback remains visible.
 
 
-## Generated Arty V4 playable character
+## Active playable Arty Bentley hero
 
-The game build generates `public/assets/models/characters/ArtyBentley_V4_Rigged.glb` using `scripts/rig-arty-v4-mesh.mjs`. It combines the uploaded source mesh at `public/assets/models/ArtyBentley_Hero_Complete_Animations.glb` with the existing rig and animation source at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`.
+The playable player model loads the original rigged GLB uploaded in PR #147:
 
-The generated character retains the 24-joint Arty skeleton and seven native clips: Idle, Walk, Run, Jump, Crouch, Aim and Ride. CI validates the weighted skin, GLB structure and mesh bounds. The transfer uses automated nearest-bone weights; shoulders, elbows, hips, knees and feet still need visual deformation review in the running game. The uploaded mesh is 4,188 vertices / 5,400 triangles with a base-color texture; it should not yet be described as a final high-poly or complete PBR asset.
+`public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`
+
+This is a weighted humanoid character with 24 joints, 10 material primitives and seven native clips: `Arty_Idle`, `Arty_Walk`, `Arty_Run`, `Arty_Jump`, `Arty_Crouch`, `Arty_Aim`, and `Arty_Ride`. The runtime and asset manifest point directly to this file. Existing saved profiles that selected the generated V4 mesh are migrated to this original rigged character.
+
+The separate generated file `characters/ArtyBentley_V4_Rigged.glb` is retained as a build artifact for comparison and validation; it is not the active player model. Final in-game deformation and visual appearance still require review on desktop and mobile.
