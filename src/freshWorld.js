@@ -4305,6 +4305,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
     if(!source){fallbackAvatarGroup.visible=false;return false;}
     const avatar=fitModel(source,2.34);
+    // Re-check the imported model's actual lowest vertex after all import transforms.
+    // Correct the local pivot from measured geometry, not the GLB's authored origin.
+    avatar.updateMatrixWorld(true);
+    const heroFootBounds=new THREE.Box3().setFromObject(avatar);
+    if(Number.isFinite(heroFootBounds.min.y)){
+      avatar.position.y-=heroFootBounds.min.y;
+      avatar.userData.artyMeasuredFootOffset=-heroFootBounds.min.y;
+      avatar.updateMatrixWorld(true);
+    }
     // Use the original, fully authored Arty Bentley GLB from PR #147. It already
     // contains the complete skinned character, all ten material groups and native
     // animation clips. Do not filter its meshes or mix in the old low-poly donor.
@@ -5110,15 +5119,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
     const landscapeFollow=window.matchMedia('(orientation: landscape)').matches;
     // Close third-person follow: keep the camera directly behind the current orbit heading.
-    const followDistance=activeVehicle?7.4:(landscapeFollow?2.85:3.05);
-    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?2.05:2.18)+pitch*1.65,-Math.cos(yaw)*followDistance);
+    const followDistance=activeVehicle?7.4:(landscapeFollow?2.05:2.25);
+    cameraOffset.set(-Math.sin(yaw)*followDistance,(landscapeFollow?1.78:1.92)+pitch*1.45,-Math.cos(yaw)*followDistance);
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
       if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
-    lookAt.copy(player.position).add(new THREE.Vector3(0,1.12,0));
+    lookAt.copy(player.position).add(new THREE.Vector3(0,1.28,0));
     const cameraLookAhead=window.matchMedia('(orientation: landscape)').matches?1.75:1.1;
     lookAt.x+=Math.sin(yaw)*cameraLookAhead;lookAt.z+=Math.cos(yaw)*cameraLookAhead;
     camera.lookAt(lookAt);
