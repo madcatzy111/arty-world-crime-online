@@ -1112,21 +1112,30 @@ export function createFreshWorld(host) {
     if(object===player){
       const overlapsVehicle=(vehicle,fallbackRadius=1.55)=>{
         if(!vehicle||vehicle===activeVehicle||!vehicle.visible)return false;
-        const dx=x-vehicle.position.x,dz=z-vehicle.position.z;
-        const bodyRadius=THREE.MathUtils.clamp(Number(vehicle.userData?.collisionRadius)||fallbackRadius,.72,3.2);
-        const minDistance=radius+bodyRadius;
-        if(dx*dx+dz*dz>=minDistance*minDistance)return false;
-        // Keep the previous safe position; if the character was already overlapping
-        // at spawn, resolve toward the nearest outside point instead of trapping it.
-        const px=previousX-vehicle.position.x,pz=previousZ-vehicle.position.z;
-        const previousDistance=Math.hypot(px,pz);
-        if(previousDistance>=minDistance){x=previousX;z=previousZ;}
+        const yaw=vehicle.rotation.y||0,cos=Math.cos(yaw),sin=Math.sin(yaw);
+        const center=vehicle.userData?.collisionCenter||{x:0,z:0};
+        const worldCenterX=vehicle.position.x+center.x*cos+center.z*sin;
+        const worldCenterZ=vehicle.position.z-center.x*sin+center.z*cos;
+        const dx=x-worldCenterX,dz=z-worldCenterZ;
+        // Use a vehicle-oriented rectangle rather than a circular proxy. The small
+        // player radius expands each face, so doors and bumpers remain solid while
+        // the character can approach the side of a long car more naturally.
+        const localX=dx*cos-dz*sin,localZ=dx*sin+dz*cos;
+        const halfX=Number(vehicle.userData?.collisionHalfX)||.95;
+        const halfZ=Number(vehicle.userData?.collisionHalfZ)||fallbackRadius;
+        const limitX=halfX+radius,limitZ=halfZ+radius;
+        if(Math.abs(localX)>=limitX||Math.abs(localZ)>=limitZ)return false;
+        const prevDx=previousX-worldCenterX,prevDz=previousZ-worldCenterZ;
+        const prevX=prevDx*cos-prevDz*sin,prevZ=prevDx*sin+prevDz*cos;
+        const wasOutside=Math.abs(prevX)>=limitX||Math.abs(prevZ)>=limitZ;
+        if(wasOutside){x=previousX;z=previousZ;}
         else{
-          let nx=dx,nz=dz,length=Math.hypot(nx,nz);
-          if(length<.001){nx=px;nz=pz;length=Math.hypot(nx,nz);}
-          if(length<.001){nx=Math.sin(playerYaw);nz=Math.cos(playerYaw);length=1;}
-          x=vehicle.position.x+nx/length*minDistance;
-          z=vehicle.position.z+nz/length*minDistance;
+          const pushX=limitX-Math.abs(localX),pushZ=limitZ-Math.abs(localZ);
+          let outX=localX,outZ=localZ;
+          if(pushX<pushZ)outX=(localX<0?-1:1)*limitX;
+          else outZ=(localZ<0?-1:1)*limitZ;
+          x=worldCenterX+outX*cos-outZ*sin;
+          z=worldCenterZ+outX*sin+outZ*cos;
         }
         return true;
       };
@@ -2536,8 +2545,23 @@ export function createFreshWorld(host) {
           if(/wheel|tyre|tire/i.test(meshName)){wheelBounds.union(bounds);wheelCount++;}
         });
         const footprintSize=vehicleMeshBounds.getSize(new THREE.Vector3());
-        // Approximate the full vehicle footprint with a conservative live collision radius.
-        // This is used only for on-foot blocking; driving keeps its existing vehicle collision logic.
+        // Build a tight footprint in vehicle-local space so rotated cars and bikes
+        // collide with their actual length/width instead of an oversized circle.
+        const inverseRoot=model.matrixWorld.clone().invert(),localVehicleBounds=new THREE.Box3();
+        model.traverse(node=>{
+          if(!node.isMesh||!node.visible||node.userData?.contactShadow)return;
+          const meshName=String(node.name||'');
+          if(/collision|collider|proxy|shadow|ground.?plane|helper|origin|dummy/i.test(meshName))return;
+          if(!node.geometry.boundingBox)node.geometry.computeBoundingBox();
+          if(!node.geometry.boundingBox)return;
+          const relative=inverseRoot.clone().multiply(node.matrixWorld);
+          localVehicleBounds.union(node.geometry.boundingBox.clone().applyMatrix4(relative));
+        });
+        const localFootprint=localVehicleBounds.isEmpty()?footprintSize:localVehicleBounds.getSize(new THREE.Vector3());
+        const localCenter=localVehicleBounds.isEmpty()?new THREE.Vector3():localVehicleBounds.getCenter(new THREE.Vector3());
+        model.userData.collisionHalfX=THREE.MathUtils.clamp(localFootprint.x*.5,.38,2.25);
+        model.userData.collisionHalfZ=THREE.MathUtils.clamp(localFootprint.z*.5,.55,4.2);
+        model.userData.collisionCenter={x:localCenter.x,z:localCenter.z};
         model.userData.collisionRadius=THREE.MathUtils.clamp(Math.max(footprintSize.x,footprintSize.z)*.5,.72,3.2);
         const fittedPivotY=Number(model.position.y)||0;
         // Prefer visible tyre bottoms; ignore hidden/helper/collision meshes that can
