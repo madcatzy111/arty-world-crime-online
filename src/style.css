@@ -3027,3 +3027,19 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
   .gta-pause-fullscreen>.map-panel-content,
   .gta-pause-fullscreen>.panel-grid{padding:12px 12px 22px!important}
 }
+
+
+/* Ensure every pause-menu page has its own scrollable content region, even when
+   a page uses a custom grid or map wrapper rather than the standard panel-content class. */
+.gta-pause-fullscreen{
+  display:flex!important;flex-direction:column!important;min-height:0!important;
+}
+.gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs){
+  flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+  overflow-y:auto!important;overflow-x:hidden!important;
+  overscroll-behavior:contain!important;touch-action:pan-y!important;
+  scrollbar-width:thin;scrollbar-color:#849087 #151a17;
+}
+.gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs) *{
+  overscroll-behavior:contain;
+}
