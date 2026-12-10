@@ -1850,8 +1850,7 @@ function Game() {
     window.addEventListener('game-refuel-apply',onRefuelApply);
     let jumpVelocity=0,isGrounded=true;
 
-    // Optional production GLB asset pipeline. Procedural models remain as fallbacks
-    // until licensed high-detail assets are added under public/assets/models/.
+    // Required player GLB pipeline. The uploaded Arty mesh is the sole player appearance.
     const modelLoader=new GLTFLoader();
     // GLTFLoader can create MeshPhysicalMaterial from KHR_materials_* extensions.
     // Normalize imported GLB materials before they can enter the live render scene.
@@ -2062,8 +2061,8 @@ function Game() {
     };
     // Skip HEAD preflight: some static hosts reject HEAD while serving GLB GETs.
     const loadOptionalModel=(path,onLoaded)=>loadTrackedModel(path,onLoaded);
-    // Arty Bentley hero GLB: keep the existing procedural player visible until
-    // a real, skinned, validated player.glb has loaded successfully.
+    // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
+    player.children.forEach(child=>{child.visible=false;});
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
@@ -2377,7 +2376,7 @@ function Game() {
     window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);
     loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
-      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; procedural player retained');console.warn('[ArtyWorld] Arty Bentley V4 generated hero GLB is not rigged; keeping procedural player.');return;}
+      if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; no substitute character will be shown');console.error('[ArtyWorld] Required uploaded Arty hero GLB is not rigged; no substitute character will be shown.');return;}
       // Strip non-rendering authoring helpers and placeholder meshes from the shipped hero asset.
       // Never remove skinned body meshes or alter the skeleton hierarchy.
       const removedHeroHelpers=[];
@@ -3016,7 +3015,7 @@ function Game() {
       window.__artyHeroModel=heroModel;
       window.__artyHeroActions={play:playHeroAction,model:heroModel};
       console.info('[ArtyWorld] Arty Bentley rigged GLB base ready:',gltf.animations?.map(c=>c.name).join(', ')||'no animation clips');
-    });
+    },error=>{assetLoadStats.errors.push('Required Arty hero GLB failed to load: '+String(error?.message||error));window.dispatchEvent(new CustomEvent('game-hero-model-load-failed',{detail:{message:String(error?.message||error),asset:'ArtyBentley_V4_Rigged.glb'}}));console.error('[ArtyWorld] Required uploaded Arty character failed to load; no substitute character will be shown.',error);});
     const replaceTrafficModels=(kind,gltf,length,width)=>{
       traffic.filter(item=>item.kind===kind).forEach(item=>{
         const model=prepareModel(gltf.scene,{length,width});
