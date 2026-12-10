@@ -42,6 +42,14 @@ const v4Bounds=v4Positions.length?{
  max:[0,1,2].map(k=>Math.max(...v4Positions.map(v=>v[k])))
 }:null;
 const isV4=file.includes('ArtyBentley_V4_Rigged');
+const activeScene=gltf.scenes?.[gltf.scene||0];
+const activeMeshNodeNames=[];
+if(activeScene){
+ const visited=new Set();
+ const visit=index=>{if(visited.has(index))return;visited.add(index);const node=gltf.nodes?.[index];if(!node)return;if(node.mesh!==undefined)activeMeshNodeNames.push(node.name||'unnamed');(node.children||[]).forEach(visit);};
+ (activeScene.nodes||[]).forEach(visit);
+}
+const onlyUploadedHeroMeshVisible=!isV4||(activeMeshNodeNames.length===1&&activeMeshNodeNames[0]==='ArtyBentley_V4_SkinnedMesh');
 const v4MeshAligned=!isV4||(!!v4Bounds&&v4Bounds.max[1]-v4Bounds.min[1]>1.4&&v4Bounds.min[1]>-0.15&&v4Bounds.max[1]<2.1);
 const required=['idle','walk','run','jump','crouch','aim','ride'];
 const missing=required.filter(name=>!clips.some(c=>c.name.toLowerCase().includes(name)));
@@ -58,4 +66,4 @@ const report={
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
 };
 console.log(JSON.stringify(report,null,2));
-if(!report.runtimeRigReady||!report.v4MeshAligned) process.exitCode=1;
+if(!report.runtimeRigReady||!report.v4MeshAligned||!report.onlyUploadedHeroMeshVisible||report.missingCoreClips.length) process.exitCode=1;
