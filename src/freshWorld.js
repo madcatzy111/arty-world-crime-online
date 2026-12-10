@@ -27,7 +27,7 @@ export function createFreshWorld(host) {
   const cpuThreads = navigator.hardwareConcurrency || 4;
   let mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile,
+    antialias: !mobile || !mobilePerformanceTier,
     alpha: false,
     powerPreference: mobile ? 'low-power' : 'high-performance',
     precision: 'highp',
