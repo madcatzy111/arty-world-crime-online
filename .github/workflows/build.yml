@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**', 'work/**', 'artyworld-hero-hd-surface-pass']
+    branches: [main, 'feature/**', 'feat/**', 'work/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
-    branches: [main, 'feature/e7da-reference-mainline-preview-20261211']
+    branches: [main, 'feature/e7da-reference-mainline-preview-20261211', 'feat/arty-diverse-motions-chair-throw-20261211']
 
 permissions:
   contents: read
