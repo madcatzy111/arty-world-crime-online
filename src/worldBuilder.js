@@ -74,6 +74,7 @@ const CATALOG = {
   roadSign:{label:'ป้ายบอกทาง/ป้ายจราจร',w:3.2,d:.6,h:3.2,kind:'road'},
   constructionSign:{label:'ป้ายเตือนเขตก่อสร้าง',w:2.4,d:.5,h:2.1,kind:'road'},
   gasPump:{label:'หัวจ่ายน้ำมัน',w:1.2,d:1.2,h:2.2,kind:'service'}
+};
 
 const COLORS={wall:0xd6cbbb,roof:0x78564a,glass:0x5e98a8,trim:0xf0e7d4,ground:0x4b5558,green:0x477b4d,water:0x197f9a,neon:0xff4cbe};
 
