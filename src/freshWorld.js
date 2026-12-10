@@ -281,6 +281,29 @@ export function createFreshWorld(host) {
     asphaltCtx.strokeStyle='rgba(13,18,20,0.12)';asphaltCtx.lineWidth=2+Math.random()*2;
     asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(x+(Math.random()-.5)*150,y+8+Math.random()*8);asphaltCtx.stroke();
   }
+
+  // Fine branching asphalt fissures and worn aggregate expose a more natural road surface.
+  // These are baked into the tile so they add no extra draw calls at runtime.
+  for(let i=0;i<(mobile?34:110);i++){
+    let x=Math.random()*1024,y=Math.random()*1024;
+    const branches=3+Math.floor(Math.random()*6);
+    for(let j=0;j<branches;j++){
+      const nx=x+(Math.random()-.5)*28,ny=y+5+Math.random()*24;
+      asphaltCtx.strokeStyle='rgba(12,15,16,'+(0.12+Math.random()*.18)+')';
+      asphaltCtx.lineWidth=.45+Math.random()*.8;
+      asphaltCtx.beginPath();asphaltCtx.moveTo(x,y);asphaltCtx.lineTo(nx,ny);asphaltCtx.stroke();
+      asphaltCtx.strokeStyle='rgba(151,151,139,0.10)';asphaltCtx.lineWidth=.45;
+      asphaltCtx.beginPath();asphaltCtx.moveTo(x+1,y+1);asphaltCtx.lineTo(nx+1,ny+1);asphaltCtx.stroke();
+      x=nx;y=ny;
+    }
+  }
+  // Subtle aggregate speckle and patched repairs, not uniform bright noise.
+  for(let i=0;i<(mobile?420:1500);i++){
+    const x=Math.random()*1024,y=Math.random()*1024;
+    const radius=.7+Math.random()*2.8;
+    asphaltCtx.fillStyle='rgba('+(105+Math.floor(Math.random()*65))+','+(108+Math.floor(Math.random()*62))+','+(104+Math.floor(Math.random()*58))+','+(0.035+Math.random()*.07)+')';
+    asphaltCtx.beginPath();asphaltCtx.arc(x,y,radius,0,Math.PI*2);asphaltCtx.fill();
+  }
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
