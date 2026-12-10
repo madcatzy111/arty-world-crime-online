@@ -2625,3 +2625,14 @@ transform:rotate(-9deg);opacity:.96}
 @media(max-width:700px){.city-builder-workspace{max-height:62vh;padding:8px!important}.city-builder-assets{grid-template-columns:repeat(3,minmax(0,1fr));gap:6px}.city-builder-assets button{min-height:58px;padding:7px}.city-builder-assets button b{font-size:10px}.city-builder-toolbar button,.city-builder-transform button,.city-builder-categories button{padding:8px 9px;font-size:10px}}
 
 .city-builder-import{display:flex;align-items:center;gap:8px;padding:8px 11px;border:1px solid #ffffff24;border-radius:9px;background:#1a3040;color:#eaf7fa;font-size:12px;font-weight:750}.city-builder-import input{max-width:180px;color:#b9d4df;font-size:10px}
+
+/* ArtyEngine City Editor: immersive full-screen workspace on desktop and mobile. */
+.game-panel.builder-panel{position:fixed!important;inset:0!important;left:0!important;right:0!important;top:0!important;bottom:0!important;transform:none!important;width:100vw!important;max-width:none!important;height:100dvh!important;max-height:100dvh!important;margin:0!important;border-radius:0!important;z-index:120!important;display:flex!important;flex-direction:column!important;overflow:hidden!important;background:linear-gradient(145deg,#101d29f7,#142a36f5 58%,#101b27f7)!important;}
+.game-panel.builder-panel>header{flex:0 0 auto!important;min-height:54px!important;padding:8px 14px!important;}
+.game-panel.builder-panel>.pause-profile-strip,.game-panel.builder-panel>.pause-menu-tabs{flex:0 0 auto!important;}
+.game-panel.builder-panel>.pause-menu-tabs{overflow-x:auto!important;white-space:nowrap!important;}
+.game-panel.builder-panel>.panel-content.city-builder-workspace{flex:1 1 auto!important;min-height:0!important;max-height:none!important;height:auto!important;overflow-y:auto!important;overflow-x:hidden!important;padding:12px!important;overscroll-behavior:contain!important;}
+.city-builder-toolbar{position:sticky;top:0;z-index:18;display:flex;flex-wrap:wrap;gap:7px;padding:7px;background:#10212deF;border:1px solid #7bc8d055;border-radius:9px;}
+.city-builder-toolbar button{min-height:38px;}
+.city-builder-workspace .city-builder-assets{max-height:none!important;overflow:visible!important;}
+@media(max-width:700px){.game-panel.builder-panel{inset:0!important;width:100vw!important;height:100dvh!important;max-height:100dvh!important}.game-panel.builder-panel>header{padding:7px 10px!important}.game-panel.builder-panel>.panel-content.city-builder-workspace{padding:8px!important}.city-builder-toolbar{gap:5px}.city-builder-toolbar button{font-size:11px;padding:7px 9px}}
