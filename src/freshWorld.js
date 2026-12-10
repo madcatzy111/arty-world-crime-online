@@ -137,6 +137,17 @@ export function createFreshWorld(host) {
   const sunGlowTexture=new THREE.CanvasTexture(sunGlowCanvas);sunGlowTexture.colorSpace=THREE.SRGBColorSpace;
   const sunGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0xffe0b2,transparent:true,opacity:.68,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
   sunGlow.scale.set(210,210,1);sunGlow.renderOrder=2;scene.add(sunGlow);
+  // Lightweight moon and stars fade in after sunset without costly bloom or volumetric passes.
+  const moon=new THREE.Mesh(new THREE.SphereGeometry(13,24,16),new THREE.MeshBasicMaterial({color:0xdce8ff,transparent:true,opacity:0,fog:false,depthWrite:false}));
+  moon.name='ArtyWorld Moon';moon.userData.dynamic=true;scene.add(moon);
+  const moonGlow=new THREE.Sprite(new THREE.SpriteMaterial({map:sunGlowTexture,color:0x9bb8e8,transparent:true,opacity:0,depthWrite:false,blending:THREE.AdditiveBlending,fog:false}));
+  moonGlow.scale.set(145,145,1);moonGlow.userData.dynamic=true;scene.add(moonGlow);
+  const starCount=mobile?120:420,starPositions=new Float32Array(starCount*3);
+  for(let i=0;i<starCount;i++){const angle=Math.random()*Math.PI*2,elevation=.18+Math.random()*.82,radius=980,horizontal=Math.sqrt(1-elevation*elevation);starPositions[i*3]=Math.cos(angle)*horizontal*radius;starPositions[i*3+1]=elevation*radius;starPositions[i*3+2]=Math.sin(angle)*horizontal*radius;}
+  const starGeometry=new THREE.BufferGeometry();starGeometry.setAttribute('position',new THREE.BufferAttribute(starPositions,3));
+  const starMaterial=new THREE.PointsMaterial({color:0xeaf2ff,size:mobile?1.2:1.55,transparent:true,opacity:0,depthWrite:false,depthTest:false,sizeAttenuation:false});
+  const starField=new THREE.Points(starGeometry,starMaterial);starField.name='ArtyWorld Night Stars';starField.renderOrder=3;starField.frustumCulled=false;starField.userData.dynamic=true;scene.add(starField);
+  const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
   const cloudGroups=[];
@@ -1162,7 +1173,7 @@ export function createFreshWorld(host) {
       const y=1.75+f*floorHeight;
       for(let c=0;c<columns;c++){
         const wx=-width/2+(c+0.5)*width/columns;
-        const litWindow=(f*columns+c+index)%5===0;
+        const litWindow=Math.random()<0.24; // Independent room occupancy: most windows stay dark at night.
         if(litWindow){
           addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
         }
@@ -4871,8 +4882,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sun.color.set(weatherMode==='storm'?0xb9c9dc:daylight>.25?0xfff0d9:0x9dbbdf);
     sun.target.position.set(player.position.x,player.position.y,player.position.z);
     sun.position.set(player.position.x+Math.cos(sunAngle)*420,player.position.y+Math.sin(sunAngle)*360,player.position.z-260);
+    const sunDirection=new THREE.Vector3().subVectors(sun.position,player.position).normalize();
+    const moonDirection=sunDirection.clone().negate();
+    moon.position.copy(player.position).addScaledVector(moonDirection,560);
+    moonGlow.position.copy(moon.position);
+    moonLight.position.copy(player.position).addScaledVector(moonDirection,180);
+    moonLight.target.position.copy(player.position);moonLight.target.updateMatrixWorld(true);
+    moon.material.opacity=night*.94;moonGlow.material.opacity=night*.22;starMaterial.opacity=night*.9;moonLight.intensity=night*.38;
+    starField.position.copy(player.position);
     sun.target.updateMatrixWorld(true);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
+    sunGlow.position.copy(sunDisc.position);sunGlow.material.opacity=.68*daylight;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
