@@ -15,7 +15,7 @@ import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
 import { getVehicleSteeringDelta, getVehicleCameraYaw } from './vehicleHandling.js';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction } from './heroMotion.js';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
@@ -4085,7 +4085,9 @@ function Game() {
       const moving=Math.abs(forward)+Math.abs(side)>.05;
       const equippedWeaponId=String(window.__artyHeroWeaponState?.weapon||'unarmed');
       const weaponIdleAction=getEquippedWeaponIdleAction(equippedWeaponId);
-      let locomotionAction=drivingRef.current?'ride':(heroCovering?(moving?'walkCrouched':'cover'):(window.__artyHeroAiming?'aim':(heroHeldChairRequested?(moving?'carry':'idle'):(weaponIdleAction&&!moving?weaponIdleAction:(!moving?'idle':(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk'))))));
+      const movementAction=moving?(keys.sprint||speedRef.current?(playerAnimation.actions.sprint?'sprint':'run'):'walk'):'idle';
+      const firearmLocomotion=getFirearmLocomotionAction({driving:drivingRef.current,covering:heroCovering,aiming:!!window.__artyHeroAiming,moving,movingAction:movementAction,idleAction:weaponIdleAction||'idle'});
+      let locomotionAction=firearmLocomotion||(heroHeldChairRequested?(moving?'carry':'idle'):(weaponIdleAction&&!moving?weaponIdleAction:movementAction));
       if(!drivingRef.current&&!window.__artyHeroAiming&&!heroHeldChairRequested&&!moving){
         if(idleVariationRemaining>0){idleVariationRemaining=Math.max(0,idleVariationRemaining-dt);if(idleVariationRemaining>0)locomotionAction=idleVariationCurrent;else idleVariationElapsed=0;}
         else{idleVariationElapsed+=dt;if(idleVariationElapsed>17){const variants=['idleRelaxed','idleFolded'].filter(key=>!!playerAnimation.actions[key]);if(variants.length){idleVariationCurrent=variants[idleVariationIndex++%variants.length];idleVariationRemaining=3.8;locomotionAction=idleVariationCurrent;}idleVariationElapsed=0;}}
