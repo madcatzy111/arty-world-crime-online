@@ -2924,3 +2924,38 @@ body:has(.game-panel.builder-panel) .gta-health-armor{
   border-color:rgba(102,211,255,.55)!important;
   background:linear-gradient(135deg,rgba(34,113,153,.35),rgba(25,58,83,.82))!important;
 }
+
+
+/* Full-city map is a separate navigation screen; the small gameplay minimap stays unchanged. */
+.city-map-overview-workspace{
+  display:grid!important;grid-template-columns:minmax(0,1fr) minmax(220px,290px)!important;
+  gap:14px!important;min-height:0!important;align-items:stretch!important;
+}
+.city-map-overview-canvas{
+  min-width:0;min-height:420px;height:min(70vh,760px);
+  display:grid;place-items:center;overflow:hidden;
+  border:1px solid rgba(132,185,211,.28);border-radius:16px;
+  background:radial-gradient(ellipse at center,rgba(49,72,83,.7),rgba(8,15,23,.98));
+}
+.district-map-overview{width:100%;height:100%;display:flex;align-items:center;justify-content:center;padding:8px}
+.district-map-overview .minimap-live-svg{width:100%;height:100%;max-height:100%;object-fit:contain}
+.city-map-overview-side{display:flex;flex-direction:column;gap:12px;min-width:0}
+.city-map-overview-side .info-card{display:flex;flex-direction:column;gap:8px;padding:16px}
+.city-map-overview-side .info-card strong{font-size:1.02rem;letter-spacing:.06em;color:#9ce7ff}
+.city-map-overview-side .info-card span,.city-map-overview-side .info-card small{color:#b9c9d4}
+.map-legend{display:flex;flex-direction:column;gap:12px;padding:16px;border:1px solid rgba(132,185,211,.22);border-radius:14px;background:rgba(14,27,39,.88)}
+.map-legend>b{margin-bottom:3px}
+.map-legend>span{display:flex;align-items:center;gap:10px;color:#d5e2e9;font-size:.9rem}
+.map-legend i{display:inline-block;width:24px;height:8px;border-radius:5px;background:#c4cbd0}
+.map-legend .map-legend-water{background:#858e94;height:5px}
+.map-legend .map-legend-player{width:12px;height:12px;border-radius:50%;background:#35d9ff;box-shadow:0 0 10px #35d9ff}
+.map-legend .map-legend-route{background:#a36cff}
+body:has(.game-panel.builder-panel) .gta-player-bars,
+body:has(.game-panel.builder-panel) .minimap,
+body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
+@media(max-width:760px){
+  .city-map-overview-workspace{grid-template-columns:minmax(0,1fr)!important;overflow:auto!important}
+  .city-map-overview-canvas{height:58vh;min-height:340px}
+  .city-map-overview-side{display:grid;grid-template-columns:1fr 1fr}
+  .city-map-overview-side .info-card{grid-column:1/-1}
+}
