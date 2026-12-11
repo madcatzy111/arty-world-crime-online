@@ -2483,15 +2483,20 @@ export function createFreshWorld(host) {
       punchRight:{hips:zero,spine:[[0,0,0],[0,-.08,0],[0,-.2,0],[0,-.1,0],[0,0,0],[0,0,0]],upperArmR:[[0,0,0],[-.2,0,-.12],[-.65,0,-.18],[-.25,0,-.08],[0,0,0],[0,0,0]],forearmR:[[0,0,0],[-.2,0,0],[-.05,0,0],[-.18,0,0],[0,0,0],[0,0,0]],upperArmL:[[0,0,0],[.08,0,.06],[.12,0,.08],[0,0,0],[0,0,0],[0,0,0]]},
       kickFront:{spine:[[0,0,0],[.05,0,0],[.12,0,0],[.06,0,0],[0,0,0],[0,0,0]],upperArmL:zero,upperArmR:zero,thighR:[[0,0,0],[-.3,0,0],[-1.05,0,0],[-.5,0,0],[0,0,0],[0,0,0]],calfR:[[0,0,0],[.2,0,0],[.05,0,0],[.5,0,0],[0,0,0],[0,0,0]],thighL:zero},
       kickRoundhouse:{hips:[[0,0,0],[0,-.12,0],[0,-.32,0],[0,-.16,0],[0,0,0],[0,0,0]],spine:[[0,0,0],[0,.1,0],[0,.22,0],[0,.1,0],[0,0,0],[0,0,0]],upperArmL:zero,upperArmR:zero,thighR:[[0,0,0],[-.2,.1,0],[-.7,.45,0],[-.4,.2,0],[0,0,0],[0,0,0]],calfR:[[0,0,0],[.2,0,0],[.45,0,0],[.5,0,0],[0,0,0],[0,0,0]]},
+      jump:{spine:[[0,0,0],[.08,0,0],[.12,0,0],[.04,0,0],[0,0,0],[0,0,0]],upperArmL:[[0,0,0],[-.35,0,.12],[-.55,0,.18],[-.35,0,.12],[0,0,0],[0,0,0]],upperArmR:[[0,0,0],[-.35,0,-.12],[-.55,0,-.18],[-.35,0,-.12],[0,0,0],[0,0,0]],thighL:[[0,0,0],[-.18,0,0],[-.42,0,0],[-.2,0,0],[0,0,0],[0,0,0]],thighR:[[0,0,0],[-.18,0,0],[-.42,0,0],[-.2,0,0],[0,0,0],[0,0,0]],calfL:[[0,0,0],[.12,0,0],[.35,0,0],[.12,0,0],[0,0,0],[0,0,0]],calfR:[[0,0,0],[.12,0,0],[.35,0,0],[.12,0,0],[0,0,0],[0,0,0]]},
+      land:{hips:[[0,0,0],[.05,0,0],[.12,0,0],[.06,0,0],[0,0,0],[0,0,0]],spine:[[0,0,0],[.08,0,0],[.14,0,0],[.06,0,0],[0,0,0],[0,0,0]],thighL:[[0,0,0],[.22,0,0],[.42,0,0],[.18,0,0],[0,0,0],[0,0,0]],thighR:[[0,0,0],[.22,0,0],[.42,0,0],[.18,0,0],[0,0,0],[0,0,0]],calfL:[[0,0,0],[-.12,0,0],[-.28,0,0],[-.10,0,0],[0,0,0],[0,0,0]],calfR:[[0,0,0],[-.12,0,0],[-.28,0,0],[-.10,0,0],[0,0,0],[0,0,0]]},
       hitReact:{spine:[[0,0,0],[.1,0,0],[.2,0,0],[.1,0,0],[0,0,0],[0,0,0]],chest:[[0,0,0],[.08,0,0],[.12,0,0],[.06,0,0],[0,0,0],[0,0,0]],head:zero,upperArmL:zero,upperArmR:zero},
       block:{spine:[[0,0,0],[.06,0,0],[.08,0,0],[.04,0,0],[0,0,0],[0,0,0]],upperArmL:[[0,0,0],[-.5,0,.2],[-.7,0,.25],[-.6,0,.2],[0,0,0],[0,0,0]],forearmL:[[0,0,0],[-.7,0,0],[-.85,0,0],[-.75,0,0],[0,0,0],[0,0,0]],upperArmR:[[0,0,0],[-.5,0,-.2],[-.7,0,-.25],[-.6,0,-.2],[0,0,0],[0,0,0]],forearmR:[[0,0,0],[-.7,0,0],[-.85,0,0],[-.75,0,0],[0,0,0],[0,0,0]]}
     };
     const available=[];
     for(const [name,pose] of Object.entries(poses)){const action=make(name,pose);if(action){action.clampWhenFinished=true;action.setEffectiveWeight(1);window.__artyCustomActions??={};window.__artyCustomActions[name]=action;available.push(name);}}
-    if(window.__artyCustomActions?.punchLeft)actionMap.punchLeft=window.__artyCustomActions.punchLeft;
+    if(window.__artyCustomActions?.punchLeft){actionMap.punchLeft=window.__artyCustomActions.punchLeft;actionMap.punch=window.__artyCustomActions.punchLeft;actionMap.punchBoxing=window.__artyCustomActions.punchLeft;}
     if(window.__artyCustomActions?.punchRight)actionMap.punchRight=window.__artyCustomActions.punchRight;
-    if(window.__artyCustomActions?.kickFront)actionMap.kick=window.__artyCustomActions.kickFront;
+    if(window.__artyCustomActions?.punchRight)actionMap.punchRight=window.__artyCustomActions.punchRight;
+    if(window.__artyCustomActions?.kickFront){actionMap.kick=window.__artyCustomActions.kickFront;actionMap.kickFront=window.__artyCustomActions.kickFront;}
     if(window.__artyCustomActions?.kickRoundhouse)actionMap.kickRoundhouse=window.__artyCustomActions.kickRoundhouse;
+    if(window.__artyCustomActions?.jump)actionMap.jump=window.__artyCustomActions.jump;
+    if(window.__artyCustomActions?.land)actionMap.jumpLand=window.__artyCustomActions.land;
     if(window.__artyCustomActions?.hitReact)actionMap.hitReact=window.__artyCustomActions.hitReact;
     if(window.__artyCustomActions?.block)actionMap.block=window.__artyCustomActions.block;
     window.__artySkeletonDiagnostics={...diag,proceduralCombatActions:available};
