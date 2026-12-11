@@ -454,4 +454,33 @@ jobs:
         id: deployment
         uses: actions/deploy-pages@v4
 
+
+  # Deploy PR previews through Wrangler instead of Cloudflare's Git clone/build pipeline.
+  # This is isolated to pull requests and uses the already-built artifact.
+  deploy-cloudflare-preview:
+    if: github.event_name == 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download verified web build
+        uses: actions/download-artifact@v4
+        with:
+          name: arty-world-crime-online-web
+          path: dist
+      - name: Deploy preview directly with Wrangler
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          set -euo pipefail
+          if [ -z "${CLOUDFLARE_API_TOKEN:-}" ] || [ -z "${CLOUDFLARE_ACCOUNT_ID:-}" ]; then
+            echo "::warning::Direct Pages preview skipped: configure CLOUDFLARE_API_TOKEN and CLOUDFLARE_ACCOUNT_ID repository Actions secrets."
+            exit 0
+          fi
+          npx --yes wrangler@4 pages deploy dist \
+            --project-name=arty-world-crime-online \
+            --branch=arty-retarget-preview \
+            --commit-hash="${{ github.event.pull_request.head.sha }}" \
+            --commit-message="PR #${{ github.event.pull_request.number }} direct preview"
+
 # Validate the limited 4/8 weapon inventory, pickup and throw gameplay pass.
