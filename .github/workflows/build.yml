@@ -354,6 +354,9 @@ jobs:
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
         run: node scripts/validate-arty-avatar.mjs
+      - name: Test combat animations on the uploaded Arty rig
+        working-directory: source
+        run: node scripts/test-arty-combat-animations.mjs
       - name: Validate staged Sam hero UV and PBR texture readiness
         working-directory: source
         run: node scripts/validate-arty-hero-hd.mjs
@@ -433,6 +436,19 @@ jobs:
         with:
           name: arty-world-crime-online-web
           path: source/dist
+      - name: Deploy isolated HD graphics preview to Cloudflare Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/hd-graphics-vega-on-5b1d4d2b-20261211'
+        working-directory: source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Cloudflare preview credentials are missing."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch=hd-graphics-vega-preview
       - name: Deploy e7da reference preview to Cloudflare Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/e7da-reference-mainline-preview-20261211'
         working-directory: source
