@@ -43,11 +43,12 @@ export function loadGltfWithRetry(loader, url, {
         loader.load(
           url,
           gltf => {
-            if (!finishAttempt()) return;
+            if (attemptFinished || settled) return;
             if (!gltf?.scene) {
               fail(new Error('GLB parsed without a scene root'));
               return;
             }
+            if (!finishAttempt()) return;
             settled = true;
             try {
               sanitizeGltfTextures(gltf.scene);
