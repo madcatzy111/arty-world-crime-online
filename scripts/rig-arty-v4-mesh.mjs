@@ -67,6 +67,52 @@ function worldPos(i){
   return world[i]=[q[0]+t[0],q[1]+t[1],q[2]+t[2]];
 }
 jointNodes.forEach(worldPos);
+
+// Calibrate the legacy animation skeleton to the uploaded Arty mesh proportions.
+// The uploaded hero GLB is static geometry; its companion GLB supplies the 24-joint
+// hierarchy and seven clips. Scale the skeleton's rest-pose translations to the
+// measured mesh bounds before calculating skin weights, then update inverse-bind
+// matrices so the original pose remains neutral instead of pre-deforming the mesh.
+const bounds=(points)=>({
+  min:[0,1,2].map(k=>Math.min(...points.map(v=>v[k]))),
+  max:[0,1,2].map(k=>Math.max(...points.map(v=>v[k])))
+});
+const meshBounds=bounds(p3);
+const rigBounds=bounds(jointNodes.map(worldPos));
+const meshSpan=meshBounds.max.map((v,k)=>v-meshBounds.min[k]);
+const rigSpan=rigBounds.max.map((v,k)=>v-rigBounds.min[k]);
+const proportionScale={
+  x:meshSpan[0]/Math.max(rigSpan[0],1e-6),
+  y:meshSpan[1]/Math.max(rigSpan[1],1e-6)
+};
+if(!Number.isFinite(proportionScale.x)||!Number.isFinite(proportionScale.y)||
+   proportionScale.x<0.25||proportionScale.x>1.5||
+   proportionScale.y<0.5||proportionScale.y>1.5){
+  throw new Error('Unsafe humanoid proportion calibration: '+JSON.stringify({meshSpan,rigSpan,proportionScale}));
+}
+for(const nodeIndex of jointNodes){
+  const t=nodes[nodeIndex].translation||[0,0,0];
+  nodes[nodeIndex].translation=[t[0]*proportionScale.x,t[1]*proportionScale.y,t[2]];
+}
+world.fill(undefined);
+jointNodes.forEach(worldPos);
+
+// Recompute inverse-bind matrices for the scaled rest pose. MAT4 accessors are
+// column-major; right-multiplying by inverse scale adjusts the three basis columns.
+const ibmIndex=skin.inverseBindMatrices;
+const ibmAccessor=g.accessors[ibmIndex];
+if(!ibmAccessor||ibmAccessor.componentType!==5126||ibmAccessor.type!=='MAT4'||
+   ibmAccessor.count!==jointNodes.length) throw new Error('Unexpected inverse-bind matrix accessor');
+const ibmView=g.bufferViews[ibmAccessor.bufferView];
+const ibmStride=ibmView.byteStride||64;
+const ibmBase=(ibmView.byteOffset||0)+(ibmAccessor.byteOffset||0);
+for(let i=0;i<ibmAccessor.count;i++){
+  const matrix=accessorArray(g,rig.bin,ibmIndex)[i];
+  for(let row=0;row<4;row++){
+    rig.bin.writeFloatLE(matrix[row]/proportionScale.x,ibmBase+i*ibmStride+row*4);
+    rig.bin.writeFloatLE(matrix[4+row]/proportionScale.y,ibmBase+i*ibmStride+16+row*4);
+  }
+}
 const jointIndex=new Map(jointNodes.map((node,i)=>[node,i]));
 const segments=jointNodes.map((node,i)=>{
   const p=parent.get(node);
@@ -152,6 +198,6 @@ g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
 const scene=g.scenes?.[g.scene||0];if(!scene)throw new Error('Rig GLB has no active scene');
 scene.nodes=(scene.nodes||[]).filter(i=>i!==meshNodeIndex);scene.nodes.push(meshNodeIndex);
 g.buffers[0].byteLength=bin.length;
-g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,animationClips:g.animations.map(a=>a.name)}};
+g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,proportionScale,meshBounds,rigBoundsBeforeCalibration:rigBounds,animationClips:g.animations.map(a=>a.name)}};
 writeGlb(outPath,g,bin);
 console.log(JSON.stringify({output:outPath,bytes:fs.statSync(outPath).size,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,clips:g.animations.map(a=>a.name),uvs:uvs.length,material:material.name},null,2));
