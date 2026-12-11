@@ -3960,7 +3960,7 @@ function Game() {
       // Apply a restrained additive shoulder/elbow layer after the mixer so it
       // complements the authored aim clip without replacing its hand/weapon pose.
       const crouchWalkRequested=heroCovering&&window.__artyHeroLocomotionState?.requested==='walkCrouched';
-      const crouchWalkPose=getCrouchedWalkPose(crouchWalkRequested,Math.min(1,Math.abs(forward||0)+Math.abs(side||0)));
+      const crouchWalkPose=getCrouchedWalkPose(crouchWalkRequested,0.65);
       if(heroCoverBones&&crouchWalkPose.active){
         const bend=(bone,angle)=>{if(bone)bone.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(angle,0,0,'XYZ')));};
         bend(heroCoverBones.hips,crouchWalkPose.hips);bend(heroCoverBones.leftThigh,crouchWalkPose.leftThigh);bend(heroCoverBones.rightThigh,crouchWalkPose.rightThigh);bend(heroCoverBones.leftShin,crouchWalkPose.leftShin);bend(heroCoverBones.rightShin,crouchWalkPose.rightShin);
