@@ -665,7 +665,9 @@ function Game() {
         host.appendChild(panel);
       }
       const message = String(reason || 'Unknown error').slice(0, 500);
-      const imageDiagnostics = window.__artyImageLoadDiagnostics || {};\n      const modelDiagnostics = window.__artyLastGLBLoad || {};\n      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'Last GLB: ' + JSON.stringify(modelDiagnostics).slice(0, 1800), 'Last image/texture: ' + JSON.stringify(imageDiagnostics).slice(0, 1800), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('\n');
+      const imageDiagnostics = window.__artyImageLoadDiagnostics || {};
+      const modelDiagnostics = window.__artyLastGLBLoad || {};
+      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'Last GLB: ' + JSON.stringify(modelDiagnostics).slice(0, 1800), 'Last image/texture: ' + JSON.stringify(imageDiagnostics).slice(0, 1800), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('\n');
       panel.replaceChildren();
       const heading = document.createElement('strong');
       heading.textContent = 'เกมเริ่มทำงานไม่สำเร็จ';
