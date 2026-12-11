@@ -2623,7 +2623,7 @@ function Game() {
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
       if(d.down===false){if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=false;return;}
-      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(['punch','punchleft','punchright','punchhookright','club','bat','knife'].includes(action))heroPunchMotion={active:true,elapsed:0,side:action==='punchleft'?'left':'right',hook:action==='punchhookright'||action==='club'||action==='bat'||action==='knife'};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
+      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(['punch','melee','punchleft','punchright','punchhookright','club','bat','knife'].includes(action))heroPunchMotion={active:true,elapsed:0,side:action==='punchleft'?'left':'right',hook:action==='punchhookright'||action==='club'||action==='bat'||action==='knife'};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
@@ -3958,7 +3958,7 @@ function Game() {
       // Apply a restrained additive shoulder/elbow layer after the mixer so it
       // complements the authored aim clip without replacing its hand/weapon pose.
       if(heroAimBones){
-        const aimPose=getTwoHandAimPose(!!window.__artyHeroAiming&&!heroThrowMotion.active&&!heroJamMotion.active);
+        const aimPose=getTwoHandAimPose(!!window.__artyHeroAiming&&!heroThrowMotion.active&&!heroJamMotion.active&&!heroPunchMotion.active&&!heroFireMotion.active);
         const applyAim=(bone,offset)=>{
           if(!aimPose.active)return;
           const delta=new THREE.Quaternion().setFromEuler(new THREE.Euler(offset.x,offset.y,offset.z,'XYZ'));
