@@ -2449,6 +2449,8 @@ export function createFreshWorld(host) {
     if(!sourceClip?.tracks?.length)return null;
     // Native GLB clips use the exact hero skeleton, but still must not scale bones
     // or translate individual joints. Gameplay owns root motion and avatar scale.
+    // Keep quaternion-only filtering here so native and retargeted clips share the
+    // same deformation-safety contract before they reach AnimationMixer.
     const tracks=sourceClip.tracks.filter(track=>/\.quaternion$/.test(track.name||'')).map(track=>track.clone());
     if(!tracks.length)return null;
     const safeClip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
