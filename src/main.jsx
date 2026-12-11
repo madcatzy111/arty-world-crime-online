@@ -2277,7 +2277,7 @@ function Game() {
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
-      talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
+      talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',
       swordAttack:'Sword_slash',death:'Death_fall_backwards'
     };
     const heroRetargetMirrorActions=new Set(['punchHookLeft']);
