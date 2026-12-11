@@ -2534,6 +2534,20 @@ export function createFreshWorld(host) {
   let playerCarryActive=false;
   const onPlayerCarryState=e=>{playerCarryActive=Boolean(e.detail?.active);};
   window.addEventListener('game-player-carry',onPlayerCarryState);
+  function addArtyLocomotionFootTracks(clip,avatar,kind='walk'){
+    if(!clip||!avatar||!clip.duration||clip.tracks?.some(track=>/leftfoot|rightfoot|lefttoe|righttoe/i.test(track.name)))return clip;
+    const bones=[];avatar.traverse(node=>{if(node.isBone)bones.push(node);});
+    const find=name=>bones.find(b=>normalizeBoneName(b.name)===name);
+    const duration=clip.duration,steps=8,times=Array.from({length:steps+1},(_,i)=>duration*i/steps);
+    const gait=kind==='run'?.16:.105,toe=kind==='run'?.09:.06,tracks=[];
+    for(const [role,phase] of [['leftfoot',0],['rightfoot',Math.PI],['lefttoe',0],['righttoe',Math.PI]]){
+      const bone=find(role);if(!bone)continue;
+      const isToe=role.includes('toe'),amplitude=isToe?toe:gait,base=bone.quaternion.clone().normalize(),values=[];
+      for(let i=0;i<=steps;i++){const angle=(i/steps)*Math.PI*2+phase;const pitch=isToe?Math.max(0,Math.sin(angle))*amplitude:Math.sin(angle)*amplitude;const q=base.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch,0,0,'XYZ'))).normalize();values.push(q.x,q.y,q.z,q.w);}
+      tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,values));
+    }
+    return tracks.length?new THREE.AnimationClip(clip.name,duration,[...clip.tracks,...tracks]):clip;
+  }
   async function loadPlayerAnimationSet(avatar){
     const token=++playerAnimationLoadToken;
     // Start the authored hero's own animation clips immediately. The optional CC0
@@ -2702,8 +2716,9 @@ export function createFreshWorld(host) {
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
       const bindNative=(key,pattern)=>{
-        const clip=nativeAction(pattern);
+        let clip=nativeAction(pattern);
         if(!clip)return actions[key]||null;
+        if(key==='walk'||key==='run')clip=addArtyLocomotionFootTracks(clip,avatar,key);
         actions[key]=mixer.clipAction(clip);
         libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
         return actions[key];
