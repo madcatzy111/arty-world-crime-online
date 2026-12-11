@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, resolveHeroBoneBindings, getPunchPose, getFirearmPose } from '../src/heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, resolveHeroBoneBindings, getPunchPose, getFirearmPose, getCrouchedWalkPose } from '../src/heroMotion.js';
 
 assert.equal(getLocomotionTimeScale('idle', 1), 1);
 assert.ok(getLocomotionTimeScale('walk', .8) > getLocomotionTimeScale('walk', .1));
@@ -90,3 +90,6 @@ const leftPunch=getPunchPose(.18,'left',true);assert.ok(leftPunch.leftUpper<0&&l
 const recoil=getFirearmPose('fire',.08);assert.equal(recoil.active,true);assert.ok(recoil.rightUpper<0);
 const reload=getFirearmPose('reload',.4);assert.equal(reload.active,true);assert.ok(reload.leftFore<0);assert.equal(getFirearmPose('reload',2).active,false);
 console.log('Arty procedural melee and firearm pose tests passed.');
+
+
+const coverWalk=getCrouchedWalkPose(true,.7);assert.equal(coverWalk.active,true);assert.ok(coverWalk.leftThigh<0&&coverWalk.rightThigh<0);assert.ok(coverWalk.leftShin>0&&coverWalk.rightShin>0);assert.equal(getCrouchedWalkPose(false).active,false);console.log('Crouched walking pose tests passed.');
