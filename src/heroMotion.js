@@ -112,3 +112,21 @@ export function resolveHeroBoneBindings(bones = []) {
     rightLowerLeg: pick('rightlowerleg', 'lowerlegright', 'lowerlegr', 'rightcalf')
   };
 }
+
+
+/** Short upper-body strike envelope layered over the active locomotion clip. */
+export function getPunchPose(elapsed, side = 'right', hook = false) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (t >= 0.52) return { active:false, leftUpper:0, leftFore:0, rightUpper:0, rightFore:0 };
+  const weight = t < 0.10 ? t / 0.10 : t < 0.24 ? 1 : Math.max(0, 1 - (t - 0.24) / 0.28);
+  const left = side === 'left', swing = hook ? 1.18 : 1;
+  return { active:true, leftUpper:left ? -0.42*weight : -0.08*weight, leftFore:left ? -0.72*weight : -0.12*weight, rightUpper:left ? -0.08*weight : -0.42*swing*weight, rightFore:left ? -0.12*weight : -0.72*swing*weight, leftShoulderZ:left ? 0.42*weight : 0.08*weight, rightShoulderZ:left ? -0.08*weight : -0.42*swing*weight };
+}
+
+/** Recoil and magazine-reach arm layers; locomotion remains independently active. */
+export function getFirearmPose(kind, elapsed) {
+  const t = Math.max(0, Number(elapsed) || 0);
+  if (kind === 'fire') { if (t >= 0.22) return { active:false, rightUpper:0, rightFore:0, leftUpper:0, leftFore:0 }; const w=Math.sin(Math.PI*Math.min(1,t/0.22)); return { active:true,rightUpper:-0.16*w,rightFore:0.12*w,leftUpper:-0.035*w,leftFore:0.02*w }; }
+  if (kind === 'reload') { if (t >= 1.05) return { active:false,rightUpper:0,rightFore:0,leftUpper:0,leftFore:0 }; const w=t<0.22?t/0.22:t<0.68?1:Math.max(0,1-(t-0.68)/0.37); return { active:true,rightUpper:-0.12*w,rightFore:0.10*w,leftUpper:-0.46*w,leftFore:-0.82*w }; }
+  return { active:false,rightUpper:0,rightFore:0,leftUpper:0,leftFore:0 };
+}
