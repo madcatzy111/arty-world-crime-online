@@ -2417,7 +2417,7 @@ export function createFreshWorld(host) {
     clearPlayerWounds();
     window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
   });
-  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/^(?:mixamorig|armature|skeleton|rig)[\\s:_-]*/,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   // Normalize common Mixamo / game-rig naming differences to the semantic names
   // used by the Arty hero. This avoids silently dropping arms and legs on retarget.
   const canonicalHumanoidBoneName=value=>{
@@ -2708,7 +2708,7 @@ export function createFreshWorld(host) {
       window.__artyAnimationLibrary=libraryEntries;
       window.__artyAnimationDiagnostics={
         avatarFile:activePlayerAvatarFile,
-        retargetMode:'native-active-hero-clips-plus-local-quaternion-retargeting',
+        retargetMode:'native-active-hero-clips-plus-bind-pose-corrected-humanoid-retargeting',
         importedClipCount:libraryEntries.length,
         clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
         availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
