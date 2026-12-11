@@ -2101,41 +2101,18 @@ export function createFreshWorld(host) {
     }
   };
   async function loadModel(file) {
-    // Android 10 Chrome has repeatedly stalled while decoding the three embedded
-    // 2048px JPEGs in this single city landmark GLB. The surrounding supermarket
-    // shell is already built procedurally, so keep that safe fallback on Android 10
-    // rather than letting one optional high-memory asset prevent the entire game boot.
-    // Android 10 Chrome's Three.js ImageLoader callback fails on embedded images in several optional city-prop GLBs.
-    // Keep every original GLB in the build; use the already-created procedural city foliage instead on this device.
-    // This deliberately excludes hero/player, pedestrian rigs and driveable vehicles from the compatibility fallback.
-    const android10OptionalNatureAsset=/^(?:mint\/palm-tree\.glb|quaternius\/(?:tree-\d+|bush-\d+)\.glb)$/i.test(file);
-    if (android10CompatibilityMode && android10OptionalNatureAsset) {
-      if (!modelCache.has(file)) modelCache.set(file, Promise.resolve(null));
-      console.warn('[ArtyWorld] Android 10 compatibility: retained procedural foliage; skipped optional embedded-texture GLB:',file);
-      return modelCache.get(file);
-    }
-    if (android10CompatibilityMode && file === 'mint/supermarket.glb') {
-      if (!modelCache.has(file)) modelCache.set(file, Promise.resolve(null));
-      console.warn('[ArtyWorld] Android 10 compatibility: using procedural supermarket fallback; skipped high-memory embedded-texture GLB.');
-      return modelCache.get(file);
-    }
+    // All platforms use the original GLB assets. Android 10 image decoding is
+    // handled centrally by the shared ImageBitmapLoader -> ImageLoader adapter.
     if (modelCache.has(file)) return modelCache.get(file);
     const promise=new Promise(resolve=>{
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
-        // Android 10 cannot reliably decode the embedded image payload in the uploaded
-        // Arty hero GLB. Use a build-generated textureless copy on that OS only. The
-        // copy preserves the exact mesh, node hierarchy, skin, inverse bind matrices,
-        // and animation clips; desktop and newer Android keep the original textured GLB.
-        const androidSafeHeroFile=android10CompatibilityMode&&file==='ArtyBentley_Hero_Complete_Animations.glb'
-          ? 'ArtyBentley_Hero_Complete_Animations.android10.glb'
-          : file;
-        const primaryUrl=modelRoot+androidSafeHeroFile;
+        // All devices load the same original GLB; Android 10 compatibility
+        // is handled by the centralized image decoder, not per-model variants.
+        const primaryUrl=modelRoot+file;
         const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
-          // Vite's relative BASE_URL can resolve under a nested game route on some mobile
-          // clients. Retry the same selected asset from the Pages origin before declaring it missing.
           if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
-            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(androidSafeHeroFile);
+            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
             return modelLoader.loadAsync(absoluteUrl);
           }
@@ -2547,36 +2524,9 @@ export function createFreshWorld(host) {
     });
   }
 
-  let android10ProceduralBuildingIndex=12000;
   function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
-    // Android 10 Chrome still throws inside Three.js' embedded-image onLoad callback
-    // for the Mint architecture GLBs (the failing file has moved between assets).
-    // These are optional city shells: replace them with the game's existing
-    // procedural building generator on Android 10, while keeping Arty's hero,
-    // vehicles, pedestrians and all assets on other devices unchanged.
-    const android10BuildingAsset=/^(?:mint\/(?:storefront-row|supermarket|apartment|thai-stilt-house)\.glb|quaternius\/building-large\.glb)$/i.test(file);
-    const android10NatureAsset=/^(?:mint\/palm-tree\.glb|quaternius\/(?:tree-\d+|bush-\d+)\.glb)$/i.test(file);
-    const android10StreetPropAsset=/^quaternius\/(?:traffic-light|streetlight-single)\.glb$/i.test(file);
-    // Android 10 Chrome's GLTF image callback also fails on the Tevy pedestrian
-    // GLBs (the failing asset can change between sessions). These are ambient
-    // city NPCs, not the playable Arty avatar; skip their embedded-texture files
-    // on Android 10 so the city and player can finish booting.
-    const android10AmbientNpcAsset=/^(?:tevy\/people\/|quaternius\/.*(?:pedestrian|character))/i.test(file);
-    if(android10CompatibilityMode&&android10AmbientNpcAsset){
-      console.warn('[ArtyWorld] Android 10 compatibility: skipped optional ambient NPC GLB; player character remains enabled:',file);
-      return Promise.resolve(null);
-    }
-    if(android10CompatibilityMode&&android10BuildingAsset){
-      const kind=/apartment/i.test(file)?'apartment':'shop';
-      makeBuilding(x,z,kind,android10ProceduralBuildingIndex++);
-      return Promise.resolve(null);
-    }
-    // Foliage and street props already have native/procedural equivalents in the city scene.
-    // Keep their source GLBs bundled, but do not pass their embedded images through Android 10 Chrome.
-    if(android10CompatibilityMode&&(android10NatureAsset||android10StreetPropAsset)){
-      console.warn('[ArtyWorld] Android 10 compatibility: using existing procedural city prop:',file);
-      return Promise.resolve(null);
-    }
+    // Load the original source model on every platform; all embedded textures
+    // use the shared Android 10-safe decoder when required.
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
