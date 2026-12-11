@@ -2419,22 +2419,30 @@ export function createFreshWorld(host) {
   });
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    const targetBones=new Map();
-    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
+    const sourceBones=new Map(),targetBones=new Map();
+    sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
+    targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     const tracks=[];
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
-      if(!match)continue;
-      const path=match[1],property=match[2];
-      const bracket=path.match(/\[([^\]]+)\]$/);
-      const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const targetName=targetBones.get(normalizeBoneName(sourceBone));
-      if(!targetName)continue;
-      // Retarget local rotations only. Source translations can overwrite the target rig's
-      // different bone offsets, and source scales can squash the target mesh. The game
-      // controller owns world motion, while Tevy keeps its own bind-pose bone positions.
-      if(property!=='quaternion')continue;
-      const cloned=track.clone();cloned.name=targetName+'.quaternion';tracks.push(cloned);
+      if(!match||match[2]!=='quaternion')continue;
+      const path=match[1],bracket=path.match(/\[([^\]]+)\]$/);
+      const sourceName=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
+      const boneKey=normalizeBoneName(sourceName);
+      const sourceBone=sourceBones.get(boneKey),targetBone=targetBones.get(boneKey);
+      if(!sourceBone||!targetBone)continue;
+      // Retarget the animated delta from the source bind pose onto the target bind pose.
+      // Absolute source quaternions alone twist limbs when the rigs have different rest angles.
+      const sourceRest=sourceBone.quaternion.clone().normalize();
+      const targetRest=targetBone.quaternion.clone().normalize();
+      const sourceRestInverse=sourceRest.clone().invert();
+      const values=track.values.slice();
+      for(let i=0;i+3<values.length;i+=4){
+        const animated=new THREE.Quaternion(values[i],values[i+1],values[i+2],values[i+3]).normalize();
+        const converted=targetRest.clone().multiply(sourceRestInverse).multiply(animated).normalize();
+        values[i]=converted.x;values[i+1]=converted.y;values[i+2]=converted.z;values[i+3]=converted.w;
+      }
+      const cloned=track.clone();cloned.name=targetBone.name+'.quaternion';cloned.values=values;tracks.push(cloned);
     }
     if(tracks.length<6){
       console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
