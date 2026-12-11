@@ -10,6 +10,7 @@ import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
 import { loadGltfWithRetry, inspectGltfScene } from './assetSafety.js';
 import { createArtyCombatAnimations } from './artyCombatAnimations.js';
+import { buildArtyRetargetCalibration } from './artyRigRetarget.js';
 import { loadSafeCanvasTexture } from './safeTextureLoader.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
@@ -2329,7 +2330,25 @@ function Game() {
           });
           sourceClip=new THREE.AnimationClip(sourceClip.name+'_Mirrored',sourceClip.duration,mirroredTracks,sourceClip.blendMode);
         }
-        const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{hip:'pelvis',useFirstFramePosition:true,scale:1});
+        // Explicitly pair the donor animation skeleton with Arty's own bones by
+        // anatomical role. The Arty GLB has no authored skeleton: its generated
+        // bind frames are calibrated with +Y along each limb and +X on the
+        // anatomical flexion plane. Never assume source and target bone labels
+        // or local axes are identical.
+        const rigCalibration=buildArtyRetargetCalibration(THREE,heroModel,sourceRig.scene);
+        if(!rigCalibration.ok){
+          throw new Error('Arty bone-axis calibration failed: '+JSON.stringify({
+            reason:rigCalibration.reason,missing:rigCalibration.missing,invalidAxes:rigCalibration.invalidAxes
+          }));
+        }
+        const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{
+          hip:rigCalibration.hip||'pelvis',
+          names:rigCalibration.names,
+          useFirstFramePosition:true,
+          preserveBoneMatrix:true,
+          preserveBonePositions:true,
+          scale:1
+        });
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
         // Validate every animation binding against the active hero rig before
         // creating an action. Drop only unresolved tracks to prevent broken
@@ -2390,7 +2409,7 @@ function Game() {
         heroRetargetReadyActions.add(action);
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,boneMap:rigCalibration.mapping,axisCalibration:rigCalibration.axes,sourceRigBones:rigCalibration.sourceBoneCount,targetRigBones:rigCalibration.targetBoneCount,validation:'anatomical-bone-map-local-axis-calibrated-finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
