@@ -13,7 +13,7 @@ function sideOf(name) {
 }
 
 function roleOf(name) {
-  const value = cleanName(name).replace(/^(?:arty|mixamorig)/, '');
+  const value = cleanName(name).replace(/^(?:arty|mixamorig)/, '').replace(/^(?:left|right)/, '');
   if (/pelvis|hips?$/.test(value)) return 'hips';
   if (/upperchest|chest|spine0?2|spine2/.test(value)) return 'chest';
   if (/spine0?1|spine1|^spine$/.test(value)) return 'spine';
