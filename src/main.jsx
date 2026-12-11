@@ -2064,7 +2064,7 @@ function Game() {
         result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
           if(!ok||requestId!==heroActionRequestId)return;
-          switchPlayerAnimation(action,{once:true,force:true});
+          switchPlayerAnimation(action,{once:!looping.includes(action),force:true});
           window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted',requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
         }).catch(error=>{
@@ -2274,7 +2274,7 @@ function Game() {
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
-      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',punchHookLeft:'Punch_hook_right_2',
+      walk:'Walk_forwards',run:'Run_jog_forwards',jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',punchHookLeft:'Punch_hook_right_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
@@ -2335,19 +2335,34 @@ function Game() {
         // bind frames are calibrated with +Y along each limb and +X on the
         // anatomical flexion plane. Never assume source and target bone labels
         // or local axes are identical.
+        // SkeletonUtils requires actual SkinnedMesh targets/skeletons. Passing
+        // GLTF scene Groups here silently breaks retargeting because Groups do
+        // not own a .skeleton. Resolve the exact Arty skin and donor skeleton.
+        let targetSkin=null,sourceSkin=null;
+        heroModel.traverse(node=>{if(!targetSkin&&node.isSkinnedMesh)targetSkin=node;});
+        sourceRig.scene.traverse(node=>{if(!sourceSkin&&node.isSkinnedMesh)sourceSkin=node;});
+        if(!targetSkin?.skeleton?.bones?.length)throw new Error('Arty target SkinnedMesh has no bound skeleton');
+        if(!sourceSkin?.skeleton?.bones?.length)throw new Error('CC0 source SkinnedMesh has no bound skeleton');
         const rigCalibration=buildArtyRetargetCalibration(THREE,heroModel,sourceRig.scene);
         if(!rigCalibration.ok){
           throw new Error('Arty bone-axis calibration failed: '+JSON.stringify({
             reason:rigCalibration.reason,missing:rigCalibration.missing,invalidAxes:rigCalibration.invalidAxes
           }));
         }
-        const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{
-          hip:rigCalibration.hip||'pelvis',
+        const retargeted=retargetClip(targetSkin,sourceSkin.skeleton,sourceClip,{
+          hip:rigCalibration.hip||'mixamorig:Hips',
           names:rigCalibration.names,
           useFirstFramePosition:true,
           preserveBoneMatrix:true,
           preserveBonePositions:true,
           scale:1
+        });
+        // SkeletonUtils emits tracks against SkinnedMesh.skeleton.bones. Rebind
+        // them to the same named Arty bones so the shared player mixer can
+        // blend procedural and retargeted actions without a second mixer.
+        retargeted.tracks.forEach(track=>{
+          const match=track.name.match(/^\\.bones\\[([^\\]]+)\\]\\.(quaternion|position)$/);
+          if(match)track.name=match[1]+'.'+match[2];
         });
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
         // Validate every animation binding against the active hero rig before
