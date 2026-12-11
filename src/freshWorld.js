@@ -2078,6 +2078,23 @@ export function createFreshWorld(host) {
   // HDRI/fallback lighting, physics controller and scene shader programs are ready.
   let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
+  // Match the main scene's Android 10 image-loader compatibility fallback.
+  if(/Android 10/.test(navigator.userAgent)&&typeof globalThis.createImageBitmap==='function'){
+    const parseGLTF=modelLoader.parse.bind(modelLoader);
+    modelLoader.parse=(data,path,onLoad,onError)=>{
+      const descriptor=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap');
+      try{
+        Object.defineProperty(globalThis,'createImageBitmap',{configurable:true,writable:true,value:undefined});
+        return parseGLTF(data,path,onLoad,onError);
+      }catch(error){
+        if(descriptor)try{Object.defineProperty(globalThis,'createImageBitmap',descriptor);}catch{}
+        return onError?.(error);
+      }finally{
+        if(descriptor)try{Object.defineProperty(globalThis,'createImageBitmap',descriptor);}catch{}
+        else try{delete globalThis.createImageBitmap;}catch{}
+      }
+    };
+  }
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
