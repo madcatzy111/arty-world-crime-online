@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { createArtyCombatAnimations } from '../src/artyCombatAnimations.js';
 
-const file=fs.readFileSync('public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb');
+const file=fs.readFileSync('public/assets/models/ArtyBentley_Hero_Complete_Animations.glb');
 assert.equal(file.toString('utf8',0,4),'glTF','Arty hero asset must be a GLB');
 const jsonLength=file.readUInt32LE(12);
 const gltf=JSON.parse(file.toString('utf8',20,20+jsonLength));
@@ -26,7 +26,7 @@ for(const [role,aliases] of Object.entries({
 })) assert.ok(hasAny(aliases),'uploaded Arty GLB missing compatible '+role+' bone');
 
 const result=createArtyCombatAnimations(THREE,root);
-for(const key of ['punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']){
+for(const key of ['idle','walk','run','jump','land','punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']){
   const clip=result.actions[key];
   assert.ok(clip,key+' clip should be generated');
   assert.ok(clip.tracks.length>=3,key+' should animate multiple body bones');
