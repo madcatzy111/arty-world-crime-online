@@ -154,6 +154,19 @@ export function createFreshWorld(host) {
   const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight,moonLight.target);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
+  // Soft procedural cloud albedo/alpha breaks up the smooth sphere silhouettes without remote textures.
+  const cloudNoiseCanvas=document.createElement('canvas');cloudNoiseCanvas.width=512;cloudNoiseCanvas.height=256;
+  const cloudNoiseContext=cloudNoiseCanvas.getContext('2d');
+  let cloudSeed=7319;const cloudRandom=()=>{cloudSeed=(cloudSeed*1664525+1013904223)>>>0;return cloudSeed/4294967296;};
+  for(let i=0;i<92;i++){
+    const x=cloudRandom()*512,y=cloudRandom()*256,rx=12+cloudRandom()*42,ry=7+cloudRandom()*22;
+    const gradient=cloudNoiseContext.createRadialGradient(x,y,0,x,y,Math.max(rx,ry));
+    gradient.addColorStop(0,'rgba(255,255,255,.92)');gradient.addColorStop(.42,'rgba(255,255,255,.58)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+    cloudNoiseContext.save();cloudNoiseContext.translate(x,y);cloudNoiseContext.scale(rx/Math.max(rx,ry),ry/Math.max(rx,ry));cloudNoiseContext.translate(-x,-y);
+    cloudNoiseContext.fillStyle=gradient;cloudNoiseContext.fillRect(x-rx,y-ry,rx*2,ry*2);cloudNoiseContext.restore();
+  }
+  const cloudNoiseTexture=new THREE.CanvasTexture(cloudNoiseCanvas);cloudNoiseTexture.colorSpace=THREE.SRGBColorSpace;cloudNoiseTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?2:6);
+  cloudMat.map=cloudNoiseTexture;cloudMat.alphaTest=.015;cloudMat.needsUpdate=true;
   const cloudGroups=[];
   const cloudGeo=new THREE.SphereGeometry(9,mobile?16:28,mobile?12:18);
   for(let i=0;i<(mobile?8:24);i++){
@@ -3258,6 +3271,10 @@ export function createFreshWorld(host) {
     for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
       trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
     }
+    // More authored bush models fill the canal banks, outer greenbelt and southern park edges.
+    for(const [i,[x,z]] of [[-790,220],[-790,400],[-790,580],[790,240],[790,420],[790,600],[-690,820],[-510,820],[-330,820],[-150,820],[150,820],[330,820],[510,820],[690,820],[-690,1400],[-510,1400],[510,1400],[690,1400]].entries()){
+      trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',x,z,i%3===0?2.5:1.9,(i%4)*Math.PI/2]);
+    }
     // Full-size palms and broadleaf trees make the southern neighborhood and stadium feel planted, not bare.
     for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
       trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
@@ -5706,7 +5723,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
-    waterTexture.dispose();waterNormalTexture.dispose();
+    waterTexture.dispose();waterNormalTexture.dispose();cloudNoiseTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();
