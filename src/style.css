@@ -3156,3 +3156,155 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
    Space is a brake only while driving and remains Jump on foot. */
 .gta-controls .floating-steering-pad{touch-action:none!important}
 .gta-controls .vehicle-pedal{touch-action:none!important;user-select:none!important;-webkit-user-select:none!important}
+
+
+/* 2026-12-11 pause menu rebuild: centered shell and independently scrollable pages. */
+.gta-pause-fullscreen{
+ position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;width:min(96vw,1240px)!important;height:min(92dvh,920px)!important;
+ max-width:96vw!important;max-height:92dvh!important;display:flex!important;flex-direction:column!important;
+ overflow:hidden!important;overscroll-behavior:contain!important;
+}
+.gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs){
+ flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+ overflow:auto!important;overflow-x:auto!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;touch-action:pan-x pan-y!important;-webkit-overflow-scrolling:touch!important;
+}
+.gta-pause-fullscreen .panel-content,.gta-pause-fullscreen .city-map-overview-workspace,.gta-pause-fullscreen .city-builder-workspace{
+ min-width:0!important;max-width:none!important;overflow-x:auto!important;overflow-y:auto!important;touch-action:pan-x pan-y!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs{overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x!important}
+.gps-coordinate-tools{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid #a7c9a866;background:#111d19;border-radius:5px}
+.gps-coordinate-tools label{font-size:11px;font-weight:900;color:#e6d9aa;letter-spacing:.8px}
+.gps-coordinate-tools>div{display:flex;flex-wrap:wrap;gap:7px}
+.gps-coordinate-tools input{flex:1 1 180px;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #93a99a;background:#0c1512;color:#fff;font:inherit;border-radius:3px}
+.gps-coordinate-tools button{min-height:38px;padding:7px 12px;border:1px solid #a8c3a4;background:#263c30;color:#f5f4e9;font-weight:800;border-radius:3px}
+.gps-coordinate-tools small{color:#b9c8bb;font-size:10px}
+.city-map-overview-canvas{min-height:520px!important;height:min(72vh,820px)!important}
+@media(max-width:760px){
+ .gta-pause-fullscreen{width:96vw!important;height:92dvh!important;max-width:96vw!important;max-height:92dvh!important}
+ .city-map-overview-canvas{min-height:360px!important;height:55dvh!important}
+ .gps-coordinate-tools>div{display:grid;grid-template-columns:1fr 1fr}
+ .gps-coordinate-tools input{grid-column:1/-1}
+}
+
+
+/* ARTY PAUSE MENU V2 — fixed action-game interface, replacing the legacy visual shell. */
+.arty-pause-v2{
+  --pause-accent:#b7ef4a;--pause-ink:#eef3f5;--pause-muted:#9aa9b3;
+  position:fixed!important;z-index:12000!important;
+  inset:50% auto auto 50%!important;transform:translate3d(-50%,-50%,0)!important;
+  width:min(94vw,1320px)!important;height:min(88dvh,860px)!important;
+  max-width:94vw!important;max-height:88dvh!important;min-height:0!important;
+  margin:0!important;padding:0!important;box-sizing:border-box!important;
+  display:grid!important;grid-template-columns:minmax(0,1fr)!important;
+  grid-template-rows:76px 66px 54px minmax(0,1fr)!important;
+  gap:0!important;overflow:hidden!important;isolation:isolate!important;
+  border:1px solid rgba(192,214,222,.35)!important;border-radius:8px!important;
+  color:var(--pause-ink)!important;
+  background:linear-gradient(145deg,rgba(15,24,32,.985),rgba(7,13,20,.99) 70%)!important;
+  box-shadow:0 34px 110px #000e,0 0 0 100vmax rgba(0,0,0,.58)!important;
+  animation:none!important;transition:none!important;
+}
+.arty-pause-v2 *{box-sizing:border-box}
+.arty-pause-v2>.pause-v2-header{
+  grid-row:1!important;position:relative!important;inset:auto!important;
+  min-width:0!important;min-height:0!important;height:76px!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:16px!important;padding:10px 22px!important;
+  background:linear-gradient(90deg,#253746,#172631 56%,#101a23)!important;
+  border:0!important;border-bottom:1px solid #9db2bd42!important;
+}
+.pause-v2-brand{display:flex;align-items:center;gap:14px;min-width:0}
+.pause-v2-emblem{width:44px;height:44px;display:grid;place-items:center;flex:0 0 auto;
+  border:1px solid #b7ef4a;border-radius:5px;color:#b7ef4a;font-weight:1000;letter-spacing:-1px;
+  background:linear-gradient(145deg,#30434a,#111b22);box-shadow:inset 0 0 18px #b7ef4a16}
+.pause-v2-brand small{display:block;color:#b7ef4a!important;font-size:9px!important;font-weight:900;letter-spacing:2.1px!important}
+.pause-v2-brand h2{margin:4px 0 0!important;color:#f3f6f4!important;font-size:clamp(18px,2.1vw,26px)!important;line-height:1.1!important;letter-spacing:.4px!important}
+.pause-v2-header-actions{display:flex;align-items:center;gap:16px;flex:0 0 auto}
+.pause-v2-header-actions>span{font-size:9px;font-weight:800;letter-spacing:1.4px;color:#9eafb8}
+.pause-v2-header-actions>button{display:flex;align-items:center;gap:12px;min-height:40px;padding:0 14px;
+  border:1px solid #b7ef4a!important;border-radius:4px!important;background:#b7ef4a!important;
+  color:#111a1e!important;font-size:11px;font-weight:1000;letter-spacing:1px}
+.pause-v2-header-actions>button b{font-size:20px;line-height:1}
+.arty-pause-v2>.pause-v2-profile{
+  grid-row:2!important;min-width:0!important;min-height:0!important;height:66px!important;
+  display:flex!important;align-items:center!important;gap:12px!important;padding:8px 22px!important;
+  border:0!important;border-bottom:1px solid #ffffff1c!important;border-radius:0!important;
+  background:linear-gradient(90deg,#111c25,#17232c 60%,#111b24)!important;color:#eef3f5!important;
+}
+.arty-pause-v2 .pause-avatar{width:40px!important;height:40px!important;border:1px solid #9cb4bd!important;
+  border-radius:4px!important;background:#273b45!important;color:#d9f5ff!important}
+.arty-pause-v2 .pause-v2-profile>div:nth-child(2){display:flex;flex-direction:column;gap:3px;min-width:0}
+.arty-pause-v2 .pause-v2-profile>div:nth-child(2)>b{font-size:12px;letter-spacing:.8px}
+.arty-pause-v2 .pause-v2-profile small{font-size:9px!important;color:#9fb0b9!important;letter-spacing:1px}
+.arty-pause-v2 .pause-v2-profile>strong{margin-left:auto;color:#b7ef4a!important;font-size:16px!important}
+.arty-pause-v2>.pause-v2-nav{
+  grid-row:3!important;position:relative!important;inset:auto!important;
+  min-width:0!important;min-height:0!important;height:54px!important;
+  display:flex!important;align-items:stretch!important;gap:2px!important;padding:0 12px!important;
+  overflow-x:auto!important;overflow-y:hidden!important;white-space:nowrap!important;
+  border:0!important;border-bottom:1px solid #ffffff26!important;border-radius:0!important;
+  background:#0b131a!important;scrollbar-width:thin;scrollbar-color:#6e8790 #0b131a;
+  touch-action:pan-x!important;overscroll-behavior-x:contain!important;
+}
+.arty-pause-v2 .pause-v2-nav button{
+  position:relative!important;flex:0 0 auto!important;min-width:88px!important;height:53px!important;
+  padding:0 15px!important;border:0!important;border-radius:0!important;
+  border-bottom:3px solid transparent!important;background:transparent!important;
+  color:#aab8bf!important;font-size:10px!important;font-weight:900!important;letter-spacing:1.1px!important;
+}
+.arty-pause-v2 .pause-v2-nav button.active{
+  color:#f4f8f3!important;background:linear-gradient(180deg,#b7ef4a12,transparent)!important;
+  border-bottom-color:#b7ef4a!important;box-shadow:none!important;
+}
+.arty-pause-v2> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs){
+  grid-row:4!important;justify-self:stretch!important;align-self:stretch!important;
+  width:100%!important;max-width:100%!important;min-width:0!important;min-height:0!important;
+  max-height:none!important;margin:0!important;padding:18px clamp(14px,2.2vw,28px) 22px!important;
+  overflow:auto!important;overflow-x:auto!important;overflow-y:auto!important;
+  overscroll-behavior:contain!important;touch-action:pan-x pan-y!important;
+  -webkit-overflow-scrolling:touch!important;scrollbar-width:thin;scrollbar-color:#526b76 #101a22;
+  background:radial-gradient(ellipse at 50% 0%,#263b461c,transparent 68%)!important;
+}
+.arty-pause-v2 .panel-content,.arty-pause-v2 .panel-grid,.arty-pause-v2 .city-map-overview-workspace{
+  width:min(100%,1160px)!important;margin-inline:auto!important;align-self:start!important;
+}
+.arty-pause-v2 .panel-grid{justify-content:center!important;justify-items:stretch!important}
+.arty-pause-v2 button{cursor:pointer!important;touch-action:manipulation}
+.arty-pause-v2 button:focus-visible,.arty-pause-v2 input:focus-visible,.arty-pause-v2 select:focus-visible{
+  outline:2px solid #b7ef4a!important;outline-offset:3px!important
+}
+.arty-pause-v2 .info-card,.arty-pause-v2 .active-task{
+  border:1px solid #8ea7b12c!important;border-radius:5px!important;
+  background:linear-gradient(145deg,#ffffff0c,#ffffff04)!important;
+}
+@media(max-width:760px){
+ .arty-pause-v2{
+  width:96vw!important;height:90dvh!important;max-width:96vw!important;max-height:90dvh!important;
+  grid-template-rows:64px 58px 50px minmax(0,1fr)!important;border-radius:6px!important;
+ }
+ .arty-pause-v2>.pause-v2-header{height:64px!important;padding:8px 12px!important;gap:8px!important}
+ .pause-v2-emblem{width:36px;height:36px;font-size:12px}
+ .pause-v2-brand{gap:9px}
+ .pause-v2-brand small{font-size:7px!important;letter-spacing:1.2px!important}
+ .pause-v2-brand h2{font-size:17px!important}
+ .pause-v2-header-actions{gap:5px}
+ .pause-v2-header-actions>span{display:none}
+ .pause-v2-header-actions>button{min-height:36px;padding:0 9px;font-size:9px;gap:5px}
+ .arty-pause-v2>.pause-v2-profile{height:58px!important;padding:6px 12px!important}
+ .arty-pause-v2 .pause-avatar{width:34px!important;height:34px!important}
+ .arty-pause-v2 .pause-v2-profile>div:nth-child(2)>b{font-size:10px}
+ .arty-pause-v2 .pause-v2-profile small{font-size:8px!important}
+ .arty-pause-v2 .pause-v2-profile>strong{font-size:13px!important}
+ .arty-pause-v2>.pause-v2-nav{height:50px!important;padding:0 5px!important}
+ .arty-pause-v2 .pause-v2-nav button{height:49px!important;min-width:76px!important;padding:0 10px!important;font-size:9px!important}
+ .arty-pause-v2> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs){padding:12px 10px 18px!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+ .arty-pause-v2{height:94dvh!important;max-height:94dvh!important;grid-template-rows:54px 48px 42px minmax(0,1fr)!important}
+ .arty-pause-v2>.pause-v2-header{height:54px!important}
+ .arty-pause-v2>.pause-v2-profile{height:48px!important}
+ .arty-pause-v2>.pause-v2-nav{height:42px!important}
+ .arty-pause-v2 .pause-v2-nav button{height:41px!important}
+}
