@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose } from '../src/heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, resolveHeroBoneBindings, getPunchPose, getFirearmPose, getCrouchedWalkPose } from '../src/heroMotion.js';
 
 assert.equal(getLocomotionTimeScale('idle', 1), 1);
 assert.ok(getLocomotionTimeScale('walk', .8) > getLocomotionTimeScale('walk', .1));
@@ -52,3 +52,44 @@ assert.equal(kickWind.active,true);
 assert.ok(kickStrike.thighX<0 && kickStrike.shinX>0);
 assert.equal(kickDone.active,false);
 console.log('Hero kick pose tests passed.');
+
+import { getTwoHandAimPose } from '../src/heroMotion.js';
+const relaxedAim=getTwoHandAimPose(false),activeAim=getTwoHandAimPose(true);
+assert.equal(relaxedAim.active,false);
+assert.equal(activeAim.active,true);
+assert.equal(activeAim.weight,1);
+assert.ok(activeAim.leftUpper.x<activeAim.rightUpper.x);
+assert.ok(activeAim.rightFore.x<0 && activeAim.leftFore.x<0);
+console.log('Two-hand firearm aim pose tests passed.');
+
+import { getFirearmLocomotionAction } from '../src/heroMotion.js';
+assert.equal(getFirearmLocomotionAction({aiming:true,moving:false,idleAction:'pistolIdle'}),'pistolIdle');
+assert.equal(getFirearmLocomotionAction({aiming:true,moving:true,movingAction:'walk'}),'walk');
+assert.equal(getFirearmLocomotionAction({aiming:true,moving:true,movingAction:'run'}),'run');
+assert.equal(getFirearmLocomotionAction({aiming:true,driving:true,moving:true,movingAction:'run'}),'ride');
+assert.equal(getFirearmLocomotionAction({aiming:true,covering:true,moving:true}),'walkCrouched');
+assert.equal(getFirearmLocomotionAction({aiming:false,moving:true}),null);
+console.log('Firearm locomotion separation tests passed.');
+
+
+const artyRigBones = ['Root','Hips','Spine','Chest','Neck','Head','LeftShoulder','LeftUpperArm','LeftForearm','LeftHand','RightShoulder','RightUpperArm','RightForearm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'].map(name=>({name}));
+const artyBindings = resolveHeroBoneBindings(artyRigBones);
+assert.equal(artyBindings.rightUpperArm.name,'RightUpperArm');
+assert.equal(artyBindings.rightForearm.name,'RightForearm');
+assert.equal(artyBindings.leftUpperArm.name,'LeftUpperArm');
+assert.equal(artyBindings.leftForearm.name,'LeftForearm');
+assert.equal(artyBindings.rightUpperLeg.name,'RightUpperLeg');
+assert.equal(artyBindings.rightLowerLeg.name,'RightLowerLeg');
+assert.equal(artyBindings.rightHand.name,'RightHand');
+console.log('Arty Bentley 24-joint bone binding tests passed.');
+
+
+const punch=getPunchPose(.18,'right');
+assert.equal(punch.active,true);assert.ok(punch.rightUpper<0&&punch.rightFore<0);assert.equal(getPunchPose(.8).active,false);
+const leftPunch=getPunchPose(.18,'left',true);assert.ok(leftPunch.leftUpper<0&&leftPunch.leftShoulderZ>0);
+const recoil=getFirearmPose('fire',.08);assert.equal(recoil.active,true);assert.ok(recoil.rightUpper<0);
+const reload=getFirearmPose('reload',.4);assert.equal(reload.active,true);assert.ok(reload.leftFore<0);assert.equal(getFirearmPose('reload',2).active,false);
+console.log('Arty procedural melee and firearm pose tests passed.');
+
+
+const coverWalk=getCrouchedWalkPose(true,.7);assert.equal(coverWalk.active,true);assert.ok(coverWalk.leftThigh<0&&coverWalk.rightThigh<0);assert.ok(coverWalk.leftShin>0&&coverWalk.rightShin>0);assert.equal(getCrouchedWalkPose(false).active,false);console.log('Crouched walking pose tests passed.');

@@ -1,0 +1,11 @@
+import assert from 'node:assert/strict';
+import { getVehicleSteeringDelta, getVehicleCameraYaw, getSteeringSpeedTarget } from '../src/vehicleHandling.js';
+assert.ok(getVehicleSteeringDelta(1, 7, 1/60) > getVehicleSteeringDelta(1, 1, 1/60));
+assert.ok(getVehicleSteeringDelta(-1, 7, 1/60) < 0);
+assert.equal(getVehicleSteeringDelta(1, 0, 1/60), 0);
+assert.equal(getSteeringSpeedTarget(12, 1), 12);
+const nearPi = getVehicleCameraYaw(Math.PI - .05, -Math.PI + .05, .05, 8);
+assert.ok(Math.abs(Math.abs(nearPi) - Math.PI) < .1, 'camera yaw should take shortest path across angle wrap');
+const straight = getVehicleCameraYaw(.4, .4, .016);
+assert.ok(Math.abs(straight - .4) < 1e-9);
+console.log('Vehicle handling and camera-follow tests passed.');

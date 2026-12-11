@@ -6,9 +6,9 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**', 'work/**', 'artyworld-hero-hd-surface-pass']
+    branches: [main, 'feature/**', 'feat/**', 'work/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
-    branches: [main, 'feature/e7da-reference-mainline-preview-20261211']
+    branches: [main, 'feature/e7da-reference-mainline-preview-20261211', 'feat/arty-diverse-motions-chair-throw-20261211']
 
 permissions:
   contents: read
@@ -214,6 +214,9 @@ jobs:
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
+      - name: Audit embedded GLB image formats for Android compatibility
+        run: |
+          python3 source/scripts/audit-glb-textures.py
       - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
         run: |
           set -euo pipefail
@@ -352,6 +355,21 @@ jobs:
       - name: Test hero interaction item and weapon stance routing
         working-directory: source
         run: node scripts/test-hero-interaction.mjs
+      - name: Test safe texture image validation and fallback guard
+        working-directory: source
+        run: node scripts/test-texture-image-guard.mjs
+      - name: Test smooth vehicle handling and chase camera
+        working-directory: source
+        run: node scripts/test-vehicle-handling.mjs
+      - name: Test ArtyGame Engine project and asset schema
+        working-directory: source
+        run: node scripts/test-arty-engine-schema.mjs
+      - name: Test vehicle handling and camera follow
+        working-directory: source
+        run: node scripts/test-vehicle-handling.mjs
+      - name: Test ArtyGame Engine project schema
+        working-directory: source
+        run: node scripts/test-arty-engine-schema.mjs
       - name: Download verified Poly Haven CC0 city detail props
         working-directory: source
         run: node scripts/download-polyhaven-city-props.mjs
@@ -468,17 +486,18 @@ jobs:
           echo "Bundled model size:"
           du -sh dist/assets/models
       - name: Deploy isolated city-props PR preview to Cloudflare Pages
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/arty-vehicle-feel-engine-foundation-20261211')
         working-directory: source
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+          PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number || '168' }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
             echo "::warning::Isolated preview skipped because CLOUDFLARE_API_TOKEN is not configured."
             exit 0
           fi
-          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch="preview-pr-${{ github.event.pull_request.number }}"
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch="preview-pr-${PREVIEW_PR_NUMBER}"
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:

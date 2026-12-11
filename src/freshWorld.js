@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { patchGLTFLoaderForAndroid10 } from './androidImageBitmapCompat.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
@@ -23,6 +24,7 @@ export function createFreshWorld(host) {
   // preview commonly reports a desktop user agent at 1152 px, despite using a
   // software renderer with far less headroom than a physical desktop GPU.
   let mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1280px)').matches || (host.clientWidth||window.innerWidth||0)<=1280;
+  const android10CompatibilityMode = /Android 10/i.test(navigator.userAgent);
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
   let mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
@@ -47,7 +49,7 @@ export function createFreshWorld(host) {
   if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
   // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
   // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
-  const reducedGpuMode=softwareRenderer||mobile;
+  const reducedGpuMode=softwareRenderer||(mobile&&mobilePerformanceTier);
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
     high:mobile?(mobilePerformanceTier?0.96:1.15):Math.min(window.devicePixelRatio||1,1.5),
@@ -101,7 +103,7 @@ export function createFreshWorld(host) {
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  const realtimeShadowsAllowed=!reducedGpuMode&&(!mobile||!mobilePerformanceTier);
+  const realtimeShadowsAllowed=!softwareRenderer&&(!mobile||!mobilePerformanceTier);
   renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
@@ -661,22 +663,33 @@ export function createFreshWorld(host) {
   };
   const loadPbrSurfaceMap=(asset,slot)=>{
     const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
-    surfaceTextureLoader.load(url,texture=>{
-      if(worldDisposed){texture.dispose();return;}
-      const surface=surfaceForAsset[asset];
-      if(!surface){texture.dispose();return;}
-      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
-      pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
-      const targets=surface==='concrete'?['concrete','facade']:[surface];
-      scene.traverse(object=>{
-        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
-        for(const material of materials){
-          const kind=material?.userData?.artySurface;
-          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+    try{
+      surfaceTextureLoader.load(url,texture=>{
+        const image=texture?.image;
+        const imageWidth=Number(image?.naturalWidth||image?.width||0);
+        const imageHeight=Number(image?.naturalHeight||image?.height||0);
+        if(worldDisposed||!image||imageWidth<=0||imageHeight<=0){
+          texture?.dispose?.();
+          if(!worldDisposed)console.warn('[ArtyWorld] Empty PBR image rejected; procedural material retained:',asset,slot);
+          return;
         }
-      });
-      console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
-    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+        const surface=surfaceForAsset[asset];
+        if(!surface){texture.dispose();return;}
+        const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
+        pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
+        const targets=surface==='concrete'?['concrete','facade']:[surface];
+        scene.traverse(object=>{
+          const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
+          for(const material of materials){
+            const kind=material?.userData?.artySurface;
+            if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+          }
+        });
+        console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
+      },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+    }catch(error){
+      console.warn('[ArtyWorld] Optional ambientCG map request failed synchronously; procedural fallback retained:',asset,slot,error);
+    }
   };
   for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
   asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
@@ -2078,6 +2091,8 @@ export function createFreshWorld(host) {
   // HDRI/fallback lighting, physics controller and scene shader programs are ready.
   let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
+  // Share the Android 10 image-loader fallback with the main scene's GLTF pipeline.
+  patchGLTFLoaderForAndroid10(modelLoader, THREE);
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
@@ -2089,7 +2104,7 @@ export function createFreshWorld(host) {
   // creates a burst of decoded geometry/materials that can reset mobile WebGL contexts.
   const modelLoadQueue=[];
   let activeModelLoadCount=0;
-  const maxConcurrentModelLoads=mobile?2:4;
+  const maxConcurrentModelLoads=android10CompatibilityMode?1:(mobile?2:4);
   const pumpModelLoadQueue=()=>{
     while(activeModelLoadCount<maxConcurrentModelLoads&&modelLoadQueue.length){
       const task=modelLoadQueue.shift();activeModelLoadCount++;
@@ -2097,14 +2112,16 @@ export function createFreshWorld(host) {
     }
   };
   async function loadModel(file) {
+    // All platforms use the original GLB assets. Android 10 image decoding is
+    // handled centrally by the shared ImageBitmapLoader -> ImageLoader adapter.
     if (modelCache.has(file)) return modelCache.get(file);
     const promise=new Promise(resolve=>{
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
+        // All devices load the same original GLB; Android 10 compatibility
+        // is handled by the centralized image decoder, not per-model variants.
         const primaryUrl=modelRoot+file;
         const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
-          // Vite's relative BASE_URL can resolve under a nested game route on some mobile
-          // clients. Retry the selected hero from the Pages origin before declaring it missing.
           if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
             const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
@@ -2519,6 +2536,8 @@ export function createFreshWorld(host) {
   }
 
   function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
+    // Load the original source model on every platform; all embedded textures
+    // use the shared Android 10-safe decoder when required.
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
