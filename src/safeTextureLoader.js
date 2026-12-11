@@ -1,3 +1,5 @@
+import * as THREE from 'three';
+
 /**
  * Safe optional texture pipeline for the world surface maps.
  *
@@ -47,7 +49,7 @@ export async function loadSafeCanvasTexture(url, { maxSize = 2048, timeoutMs = 1
       }
       context.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close?.();
-      const texture = new (await import('three')).CanvasTexture(canvas);
+      const texture = new THREE.CanvasTexture(canvas);
       texture.needsUpdate = true;
       texture.userData = { ...(texture.userData || {}), safeDecodedTexture: true, sourceUrl: String(url) };
       return texture;
