@@ -392,7 +392,8 @@ g.asset.extras={...(g.asset.extras||{}),artyV4CustomRig:{
   source:sourcePath,rigCreatedFromScratch:true,donorRigUsed:false,donorAnimationsUsed:false,
   boneCount:boneDefs.length,bones:boneDefs.map(def=>def[0]),
   rigCalibration:'body-centered mesh space; shoulder, elbow, wrist and hand landmarks aligned to the uploaded straight-arm bind pose',
-  skinWeighting:'nearest four anatomically constrained outgoing bone segments; each segment is weighted to its proximal controlling joint with smooth influence across shoulder, hip, elbow and knee seams',\n  skinWeightSegmentBindings:[...segmentBindings.map(([parent,child,group])=>({joint:parent,child,group})),...terminalBindings.map(([joint,parent,group])=>({joint,child:'terminal',group}))],
+  skinWeighting:'nearest four anatomically constrained outgoing bone segments; each segment is weighted to its proximal controlling joint with smooth influence across shoulder, hip, elbow and knee seams',
+  skinWeightSegmentBindings:[...segmentBindings.map(([parent,child,group])=>({joint:parent,child,group})),...terminalBindings.map(([joint,parent,group])=>({joint,child:'terminal',group}))],
   meshHeight:H,meshBounds,clips:g.animations.map(clip=>clip.name),animationTracks:g.animations.reduce((sum,clip)=>sum+clip.channels.length,0)
 }};
 writeGlb(outputPath,g,bin);
