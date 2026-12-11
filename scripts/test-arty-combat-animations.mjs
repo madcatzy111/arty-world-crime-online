@@ -28,18 +28,23 @@ const scene=gltf.scenes?.[gltf.scene||0];
 assert.ok(scene?.nodes?.includes(meshNodeIndex),'uploaded Arty mesh must be attached to the active scene');
 const calibrationIndex=(gltf.nodes||[]).findIndex(node=>node.name==='ArtyV4_ProportionCalibration');
 assert.ok(calibrationIndex>=0,'proportion calibration node must exist');
-const calibratedSkeletonRoot=gltf.nodes[calibrationIndex].children?.[0];
-assert.ok(Number.isInteger(calibratedSkeletonRoot)&&skin.joints.includes(calibratedSkeletonRoot),
-  'calibration node must directly contain the original humanoid skeleton root');
+const calibratedHierarchyRoot=gltf.nodes[calibrationIndex].children?.[0];
+assert.ok(Number.isInteger(calibratedHierarchyRoot),'calibration node must contain the top-level skeleton hierarchy root');
 assert.equal(gltf.nodes[calibrationIndex].children.length,1,
-  'calibration node must not contain unrelated scene objects');
+  'calibration node must contain only the top-level skeleton hierarchy');
 const parentOf=new Map();
 (gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
-const calibrationParent=parentOf.get(calibrationIndex);
-assert.ok(calibrationParent!==undefined||scene.nodes.includes(calibrationIndex),
-  'calibration node must be connected beneath its original parent or be an active scene root');
-assert.equal(parentOf.get(gltf.nodes[calibrationIndex].children[0]),calibrationIndex,
-  'original skeleton root must be parented under the calibration node');
+assert.equal(parentOf.get(calibratedHierarchyRoot),calibrationIndex,
+  'top-level skeleton hierarchy must be parented beneath the calibration node');
+assert.ok(!parentOf.has(calibrationIndex)&&scene.nodes.includes(calibrationIndex),
+  'calibration must wrap the skeleton at the active scene root so inverse-bind transforms share one space');
+const isDescendant=(ancestor,target)=>{
+  let current=target;
+  while(parentOf.has(current)){current=parentOf.get(current);if(current===ancestor)return true;}
+  return current===ancestor;
+};
+assert.ok(skin.joints.every(index=>isDescendant(calibratedHierarchyRoot,index)),
+  'all humanoid joints must remain inside the calibrated top-level hierarchy');
 const reachable=new Set();
 const visit=index=>{if(reachable.has(index))return;reachable.add(index);for(const child of gltf.nodes[index]?.children||[])visit(child);};
 for(const rootIndex of scene.nodes||[])visit(rootIndex);
