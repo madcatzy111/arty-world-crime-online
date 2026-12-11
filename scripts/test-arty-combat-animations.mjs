@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import * as THREE from 'three';
 import { createArtyCombatAnimations } from '../src/artyCombatAnimations.js';
 
-const file=fs.readFileSync('public/assets/models/ArtyBentley_Hero_Complete_Animations.glb');
+const file=fs.readFileSync('public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb');
 assert.equal(file.toString('utf8',0,4),'glTF','Arty hero asset must be a GLB');
 const jsonLength=file.readUInt32LE(12);
 const gltf=JSON.parse(file.toString('utf8',20,20+jsonLength));
