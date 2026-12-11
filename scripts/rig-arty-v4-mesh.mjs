@@ -101,15 +101,21 @@ if(oldRoot===undefined)throw new Error('Cannot identify humanoid skeleton root')
 // outside the calibration, while the inverse-bind correction assumes the
 // calibration is applied in world-root space. That mismatch can collapse the
 // skinned mesh to an invalid pose even though the GLB parses successfully.
-let skeletonHierarchyRoot=oldRoot;
-while(parent.has(skeletonHierarchyRoot))skeletonHierarchyRoot=parent.get(skeletonHierarchyRoot);
+const skeletonHierarchyRoots=[...new Set(jointNodes.map(joint=>{
+  let root=joint;
+  while(parent.has(root))root=parent.get(root);
+  return root;
+}))];
+const sceneRoots=originalScene.nodes||[];
+if(!skeletonHierarchyRoots.length||skeletonHierarchyRoots.some(root=>!sceneRoots.includes(root)))
+  throw new Error('Every humanoid skeleton root must be attached to the active scene');
 const calibrationNode=nodes.length;
-nodes.push({name:'ArtyV4_ProportionCalibration',translation:rigOffset,scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:[skeletonHierarchyRoot]});
-const rootSlot=(originalScene.nodes||[]).indexOf(skeletonHierarchyRoot);
-if(rootSlot<0)throw new Error('Top-level humanoid skeleton root is not reachable from the active scene');
-originalScene.nodes[rootSlot]=calibrationNode;
+nodes.push({name:'ArtyV4_ProportionCalibration',translation:rigOffset,scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:skeletonHierarchyRoots});
+const firstRootSlot=Math.min(...skeletonHierarchyRoots.map(root=>sceneRoots.indexOf(root)));
+originalScene.nodes=sceneRoots.filter(root=>!skeletonHierarchyRoots.includes(root));
+originalScene.nodes.splice(firstRootSlot,0,calibrationNode);
 parent.set(calibrationNode,undefined);
-parent.set(skeletonHierarchyRoot,calibrationNode);
+skeletonHierarchyRoots.forEach(root=>parent.set(root,calibrationNode));
 world.length=nodes.length;world.fill(undefined);
 jointNodes.forEach(worldPos);
 // Fail generation if the calibrated hierarchy is disconnected from the scene.
