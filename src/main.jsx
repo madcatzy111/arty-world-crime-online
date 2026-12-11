@@ -10,6 +10,7 @@ import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
 import { loadGltfWithRetry, inspectGltfScene } from './assetSafety.js';
 import { createArtyCombatAnimations } from './artyCombatAnimations.js';
+import { loadSafeCanvasTexture } from './safeTextureLoader.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
 function BuilderThumbnail({ type }) {
@@ -883,6 +884,47 @@ function Game() {
     const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.12 : 0.22,mobileQuality?.12:.22),roughness:1});
     const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.20 : 0.34,mobileQuality?.2:.34),roughness:0.98});
     const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.14 : 0.24,mobileQuality?.14:.24),roughness:0.96});
+    // Real CC0 ambientCG PBR maps are optional enhancements. Every surface keeps its procedural fallback if a map is missing.
+    let facadePbrMaps=null;
+    const facadeMaterials=[];
+    const applyPbrMaps=(material,maps,repeat)=>{
+      if(!material||!maps)return;
+      for(const texture of [maps.color,maps.normal,maps.roughness].filter(Boolean)){
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.repeat.set(repeat[0],repeat[1]);
+        texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?2:8);
+        texture.needsUpdate=true;
+      }
+      if(maps.color){maps.color.colorSpace=THREE.SRGBColorSpace;material.map=maps.color;}
+      if(maps.normal){maps.normal.colorSpace=THREE.NoColorSpace;material.normalMap=maps.normal;}
+      if(maps.roughness){maps.roughness.colorSpace=THREE.NoColorSpace;material.roughnessMap=maps.roughness;}
+      material.needsUpdate=true;
+    };
+    const createFacadeMaterial=normalScale=>{
+      const material=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeMap,normalMap:facadeNormal,normalScale,roughness:.94});
+      facadeMaterials.push(material);
+      if(facadePbrMaps)applyPbrMaps(material,facadePbrMaps,[1.2,2.4]);
+      return material;
+    };
+    const loadAmbientCgSet=async slug=>{
+      const root=modelAsset('assets/materials/ambientcg/'+slug+'-');
+      const [color,normal,roughness]=await Promise.all([
+        loadSafeCanvasTexture(root+'color.jpg',{maxSize:mobileQuality?(lowEndDevice?512:768):1024}),
+        loadSafeCanvasTexture(root+'normal.jpg',{maxSize:mobileQuality?(lowEndDevice?512:768):1024}),
+        loadSafeCanvasTexture(root+'roughness.jpg',{maxSize:mobileQuality?(lowEndDevice?512:768):1024})
+      ]);
+      return {color,normal,roughness};
+    };
+    Promise.all([loadAmbientCgSet('road015c'),loadAmbientCgSet('grass001'),loadAmbientCgSet('pavingstones036'),loadAmbientCgSet('concrete034')]).then(([roadPbr,grassPbr,pavingPbr,facadePbr])=>{
+      if(roadPbr.color)applyPbrMaps(roadMat,roadPbr,[5,35]);
+      if(grassPbr.color)applyPbrMaps(groundMat,grassPbr,[85,85]);
+      if(pavingPbr.color)applyPbrMaps(sidewalkMat,pavingPbr,[4,35]);
+      if(facadePbr.color){facadePbrMaps=facadePbr;facadeMaterials.forEach(material=>applyPbrMaps(material,facadePbr,[1.2,2.4]));}
+      const status={road:!!roadPbr.color&&!!roadPbr.normal,grass:!!grassPbr.color&&!!grassPbr.normal,sidewalk:!!pavingPbr.color&&!!pavingPbr.normal,building:!!facadePbr.color&&!!facadePbr.normal,source:'ambientCG CC0 1K JPG',fallback:'procedural-noise-materials'};
+      window.__artyWorldSurfacePbr=status;
+      window.dispatchEvent(new CustomEvent('game-surface-pbr-ready',{detail:status}));
+      console.info('[ArtyWorld] optional CC0 PBR surface maps ready',status);
+    }).catch(error=>{window.__artyWorldSurfacePbr={fallback:true,error:String(error?.message||error)};console.warn('[ArtyWorld] optional surface PBR maps unavailable; procedural materials remain active',error);});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
@@ -1088,7 +1130,7 @@ function Game() {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(compactScene){
-        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14),roughness:.94});
+        const wall=createFacadeMaterial(new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14));
         const cap=mat(roof,.88),trim=compactWindowFrameMaterial;
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,6,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
@@ -1101,7 +1143,7 @@ function Game() {
         box(Math.min(w+.4,6),.12,.22,mat(0xd1a052),x,Math.min(h-1,3.28),z-d/2-.19,false);
         return;
       }
-      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
+      const wall=createFacadeMaterial(new THREE.Vector2(.2,.2)), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
       const buildingShell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,10,.16),wall);buildingShell.position.set(x,h/2,z);buildingShell.castShadow=true;buildingShell.receiveShadow=true;scene.add(buildingShell);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
@@ -2736,9 +2778,11 @@ function Game() {
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
       player.children.forEach(child=>{child.visible=false;});heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
-      if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
-        const clips=gltf.animations;
+      {
+        // Always create a mixer and the fallback Arty/Vega-style motion set, even when the GLB has zero native clips.
+        // The old guard skipped the entire animation system on a rigged-but-unanimated GLB.
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=Array.isArray(gltf.animations)?gltf.animations:[];
+        const clips=playerAnimation.clips;
         // Keep the uploaded Arty mesh and skeleton; synthesize missing combat clips directly on its bones.
         const generatedCombat=createArtyCombatAnimations(THREE,heroModel);
         for(const [key,clip] of Object.entries(generatedCombat.actions)){
