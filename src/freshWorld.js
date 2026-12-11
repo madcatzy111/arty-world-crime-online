@@ -7,7 +7,6 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
-import { loadSafeCanvasTexture } from './safeTextureLoader.js';
 import { createArtyCombatAnimations } from './artyCombatAnimations.js';
 
 /**
@@ -637,59 +636,9 @@ export function createFreshWorld(host) {
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
-  // Local, bundled CC0 photogrammetry maps from ambientCG upgrade the procedural fallbacks.
-  // The game never depends on a third-party runtime host: missing maps simply keep the fallback.
-  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
-  const surfaceMapFiles=['color','normal','roughness'];
-  const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
-  const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
-    if(!texture?.isTexture)return null;
-    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-    texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
-    texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
-    texture.repeat.set(repeatX,repeatY);texture.needsUpdate=true;
-    return texture;
-  };
-  const applyPbrSurface=(material,surface)=>{
-    if(!material)return;
-    const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
-    if(!maps)return;
-    if(surface!=='facade'&&maps.color)material.map=maps.color;
-    if(maps.normal&&material.normalScale){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
-    if(maps.roughness)material.roughnessMap=maps.roughness;
-    material.needsUpdate=true;
-  };
-  // Optional PBR maps are decoded off the render loop. A missing, invalid, timed-out
-  // or unsupported image simply leaves the already-rendered procedural material intact.
-  const loadPbrSurfaceMap=async(asset,slot)=>{
-    const surface=surfaceForAsset[asset];
-    if(!surface)return;
-    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
-    try{
-      const decoded=await loadSafeCanvasTexture(url,{maxSize:mobile?1024:2048,timeoutMs:12000});
-      if(!decoded||worldDisposed){decoded?.dispose?.();return;}
-      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
-      const configured=configureSurfaceTexture(decoded,slot==='color',...repeat);
-      if(!configured){decoded.dispose?.();return;}
-      pbrSurfaceMaps[surface][slot]=configured;
-      const targets=surface==='concrete'?['concrete','facade']:[surface];
-      scene.traverse(object=>{
-        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
-        for(const material of materials){
-          const kind=material?.userData?.artySurface;
-          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
-        }
-      });
-      console.info('[ArtyWorld] Optional PBR surface map ready:',asset,slot);
-    }catch(error){
-      console.warn('[ArtyWorld] Optional PBR map skipped; procedural fallback retained:',asset,slot,error);
-    }
-  };
-  for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)void loadPbrSurfaceMap(asset,slot);
-  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
+  // External photogrammetry texture downloads are intentionally disabled.
+  // Keep the in-game procedural materials and locally generated canvas surfaces.
   asphalt.roughness=.94;concrete.roughness=.92;paving.roughness=.94;grass.roughness=1;
-  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(paving,'paving');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
 
   // Dense 3D grass blades use the standard Three.js material path.
   // Avoid custom shader uniforms that can desynchronize renderer uniform refresh on mobile WebGL.
@@ -1203,7 +1152,7 @@ export function createFreshWorld(host) {
     const floorHeight=3.15;
     const height=floors*floorHeight;
     const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.92,metalness:0.025});
-    facade.userData.artySurface='facade';applyPbrSurface(facade,'facade');
+    facade.userData.artySurface='facade';
     const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
@@ -1465,7 +1414,7 @@ export function createFreshWorld(host) {
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=paving;
   const arterialSidewalkMat=mat(0xc4c5bf,.93);
-  arterialSidewalkMat.userData.artySurface='paving';applyPbrSurface(arterialSidewalkMat,'paving');
+  arterialSidewalkMat.userData.artySurface='paving';
   // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
