@@ -11,7 +11,8 @@ This change set is based on the protected e7da reference commit. It is isolated 
 
 ## Surface textures
 - AmbientCG surface maps are optional upgrades over locally generated asphalt, concrete, paving and grass materials.
-- Each texture request has a bounded timeout and one retry. If the image cannot be decoded or fetched, the procedural material remains active.
+- Each texture request has a bounded timeout and one retry. The runtime rejects a decoded texture with no valid image dimensions; if the image cannot be decoded or fetched, the procedural material remains active.
+- CI bundles 1K JPG color, OpenGL normal and roughness maps for road, grass, concrete and paving from ambientCG (CC0) into the local Pages asset tree.
 - The runtime does not require a third-party texture host to render the city.
 
 ## Arty character and combat
