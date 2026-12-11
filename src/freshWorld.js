@@ -2788,8 +2788,12 @@ export function createFreshWorld(host) {
       const mixer=new THREE.AnimationMixer(avatar);
       buildArtyProceduralCombatActions(avatar,mixer,playerActions);
       const bindFallback=(key,pattern)=>{
-        const clip=nativeClips.find(item=>pattern.test(item.name||''));
-        if(clip)playerActions[key]=mixer.clipAction(clip);
+        let clip=nativeClips.find(item=>pattern.test(item.name||''));
+        if(!clip)return;
+        // Apply the same full-body locomotion enhancement even when the optional
+        // external animation library fails and the runtime enters native fallback.
+        if(key==='walk'||key==='run')clip=addArtyLocomotionFootTracks(clip,avatar,key);
+        playerActions[key]=mixer.clipAction(clip);
       };
       bindFallback('idle',/arty[_ -]?idle|idle/i);
       bindFallback('walk',/arty[_ -]?walk|walk/i);
