@@ -93,14 +93,14 @@ const boneDefs=[
   // The uploaded Arty bind pose has straight, laterally extended arms.
   // Keep shoulder/elbow/wrist landmarks on the measured arm line instead of
   // forcing a steep downward chain that makes punches shear the torso.
-  ['LeftShoulder',3,[-side*.42,H*.006,0]],
-  ['LeftUpperArm',8,[-side*.14,-H*.004,0]],
-  ['LeftForearm',9,[-side*.32,-H*.003,0]],
-  ['LeftHand',10,[-side*.10,-H*.002,H*.004]],
-  ['RightShoulder',3,[side*.42,H*.006,0]],
-  ['RightUpperArm',12,[side*.14,-H*.004,0]],
-  ['RightForearm',13,[side*.32,-H*.003,0]],
-  ['RightHand',14,[side*.10,-H*.002,H*.004]],
+  ['LeftShoulder',3,[-side*.30,H*.006,0]],
+  ['LeftUpperArm',8,[-side*.30,-H*.004,0]],
+  ['LeftForearm',9,[-side*.28,-H*.003,0]],
+  ['LeftHand',10,[-side*.12,-H*.002,H*.004]],
+  ['RightShoulder',3,[side*.30,H*.006,0]],
+  ['RightUpperArm',12,[side*.30,-H*.004,0]],
+  ['RightForearm',13,[side*.28,-H*.003,0]],
+  ['RightHand',14,[side*.12,-H*.002,H*.004]],
   ['LeftUpperLeg',1,[-side*.24,-H*.042,0]],
   ['LeftLowerLeg',16,[0,-H*.244,0]],
   ['LeftFoot',17,[0,-H*.202,H*.012]],
@@ -190,7 +190,7 @@ const segmentList=segmentBindings.map(([parentName,childName,group])=>{
   const joint=boneIndexByName.get(parentName),child=boneIndexByName.get(childName);
   if(joint===undefined||child===undefined)throw new Error('Missing skin segment joints: '+parentName+' -> '+childName);
   return {joint,a:worldPositions[joint],b:worldPositions[child],name:parentName+'->'+childName,group,
-    side:/^Left/.test(parentName)?'left':/^Right/.test(parentName)?'right':'center'};
+    side:/^Left/.test(parentName)||/^Left/.test(childName)?'left':/^Right/.test(parentName)||/^Right/.test(childName)?'right':'center'};
 });
 // Terminal bones also need influence at the hand/toe/head extremities. Extend
 // their final segment a short distance along the preceding anatomical axis.
