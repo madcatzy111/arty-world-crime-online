@@ -417,6 +417,17 @@ jobs:
           done
           test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
           test -s dist/assets/models/characters/ArtyBentley_V4_Rigged.glb
+          grep -Fq "modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb')" src/main.jsx
+          if grep -Fq "modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb')" src/main.jsx; then
+            echo "::error::Runtime must load the generated uploaded Arty V4 mesh, not the donor rig mesh."
+            exit 1
+          fi
+          for map in road015c grass001 concrete034 pavingstones036; do
+            for slot in color normal roughness; do
+              test -s "dist/assets/materials/ambientcg/${map}-${slot}.jpg"
+            done
+          done
+          test -s dist/assets/materials/ambientcg/CC0-LICENSE.txt
           test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
