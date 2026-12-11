@@ -2277,8 +2277,12 @@ export function createFreshWorld(host) {
   const updateRiggedWeaponPose=dt=>{
     if(!activePlayerAvatar||!weaponPoseBones.length||ragdollActive||ragdollRecover>0)return;
     const active=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload','draw'].includes(activePlayerActionName));
+    // Do not write the bind pose back over AnimationMixer output while the weapon
+    // is idle or the player is unarmed. That used to cancel natural arm swing,
+    // punches and parts of the walk cycle on every rendered frame.
+    if(!active)return;
     const dual=activeFireStyle==='dual';
-    const blend=active?(keys.ActionAim||activePlayerActionName==='aim'?1:.82):0;
+    const blend=keys.ActionAim||activePlayerActionName==='aim'?1:.82;
     const q=new THREE.Quaternion(),e=new THREE.Euler();
     for(const item of weaponPoseBones){
       let x=0,y=0,z=0;
@@ -4870,8 +4874,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
+      // Preserve the authored jump/fall/landing leg motion. Neutral-pose damping
+      // is only a safety net for unrelated airborne states, never for jump clips.
+      const playingAirAnimation=/jump|fall|land/i.test(activePlayerActionName||'');
+      if(!isGrounded&&activePlayerAvatar&&!playingAirAnimation){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.22);});}
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
