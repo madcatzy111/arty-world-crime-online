@@ -20,7 +20,7 @@ const hasNormalMap=(gltf.materials||[]).some(m=>!!m.normalTexture);
 const hasBaseColorMap=(gltf.materials||[]).some(m=>!!m.pbrMetallicRoughness?.baseColorTexture);
 const required=['idle','walk','run','jump','crouch','aim','ride'];
 const missing=required.filter(name=>!clips.some(c=>c.name.toLowerCase().includes(name)));
-const normalize=name=>String(name||'').toLowerCase().replace(/^(?:mixamorig|armature|skeleton|rig)[\\s:_-]*/,'').replace(/[^a-z0-9]/g,'');
+const normalize=name=>String(name||'').toLowerCase().replace(/^(?:mixamorig|armature|skeleton|rig)[\s:_-]*/,'').replace(/[^a-z0-9]/g,'');
 const jointNames=(gltf.skins||[]).flatMap(s=>(s.joints||[]).map(index=>normalize(gltf.nodes?.[index]?.name)));
 const requiredRigRoles=['hips','spine','chest','neck','head','leftupperarm','rightupperarm','leftforearm','rightforearm','lefthand','righthand','leftupperleg','rightupperleg','leftlowerleg','rightlowerleg','leftfoot','rightfoot'];
 const matchedRigRoles=requiredRigRoles.filter(role=>jointNames.includes(role));
