@@ -49,7 +49,19 @@ const meshNode=g.nodes.findIndex(node=>node.mesh===0);
 if(meshNode<0)throw new Error('Uploaded Arty mesh node is missing');
 const primitive=g.meshes[0].primitives?.[0];
 if(!primitive||primitive.attributes?.POSITION===undefined||primitive.attributes?.TEXCOORD_0===undefined)throw new Error('Uploaded Arty mesh must retain positions and UVs');
-const positions=readAccessor(g,originalBin,primitive.attributes.POSITION);
+// Bake the source mesh node's local TRS into vertex coordinates before
+// measuring the body and placing joints. The mesh and generated skeleton then
+// share one identical sourceRoot-local coordinate space.
+const sourceMeshNode=g.nodes[meshNode];
+const sourceMeshLocal=sourceMeshNode.matrix
+  ? new THREE.Matrix4().fromArray(sourceMeshNode.matrix)
+  : new THREE.Matrix4().compose(
+      new THREE.Vector3(...(sourceMeshNode.translation||[0,0,0])),
+      new THREE.Quaternion(...(sourceMeshNode.rotation||[0,0,0,1])),
+      new THREE.Vector3(...(sourceMeshNode.scale||[1,1,1]))
+    );
+const positions=readAccessor(g,originalBin,primitive.attributes.POSITION)
+  .map(([x,y,z])=>new THREE.Vector3(x,y,z).applyMatrix4(sourceMeshLocal).toArray());
 const indices=readAccessor(g,originalBin,primitive.indices).flat();
 const sourceBounds={min:[0,1,2].map(k=>Math.min(...positions.map(v=>v[k]))),max:[0,1,2].map(k=>Math.max(...positions.map(v=>v[k])))};
 const sourceHeight=sourceBounds.max[1]-sourceBounds.min[1];
@@ -177,24 +189,18 @@ const weightAccessor=addAccessor(weightView,5126,'VEC4',vertices.length);
 const normalAccessor=addAccessor(normalView,5126,'VEC3',vertices.length);
 primitive.attributes.POSITION=positionAccessor;primitive.attributes.JOINTS_0=jointAccessor;primitive.attributes.WEIGHTS_0=weightAccessor;primitive.attributes.NORMAL=normalAccessor;
 nodes[meshNode].name='ArtyBentley_V4_SkinnedMesh';nodes[meshNode].skin=0;
-// glTF inverse-bind matrices are expressed relative to the skinned mesh node.
- // The uploaded static GLB may place its mesh below a transformed parent and/or
- // give the mesh node its own TRS. Omitting that mesh-local transform makes the
- // skin collapse or disappear even though JOINTS_0/WEIGHTS_0 look valid.
- // Since the authored joints and mesh share sourceRoot as their parent, that
- // common parent transform cancels: IBM = inverse(jointLocal) * meshNodeLocal.
+// The source mesh TRS was baked into its positions above. Reset its node
+// transform so Three.js/glTF does not apply that transform a second time.
 const meshNodeDef=nodes[meshNode];
-const meshLocal=meshNodeDef.matrix
-  ? new THREE.Matrix4().fromArray(meshNodeDef.matrix)
-  : new THREE.Matrix4().compose(
-      new THREE.Vector3(...(meshNodeDef.translation||[0,0,0])),
-      new THREE.Quaternion(...(meshNodeDef.rotation||[0,0,0,1])),
-      new THREE.Vector3(...(meshNodeDef.scale||[1,1,1]))
-    );
+delete meshNodeDef.matrix;
+delete meshNodeDef.translation;
+delete meshNodeDef.rotation;
+delete meshNodeDef.scale;
+// Mesh and joints now share sourceRoot-local coordinates; inverse bind is
+// simply the inverse of each joint's rest-pose local/world translation.
 const inverseBind=boneDefs.flatMap((_,i)=>{
   const [x,y,z]=worldPositions[i];
-  const jointLocal=new THREE.Matrix4().makeTranslation(x,y,z);
-  return jointLocal.invert().multiply(meshLocal).toArray();
+  return new THREE.Matrix4().makeTranslation(x,y,z).invert().toArray();
 });
 const ibmView=appendBytes(floatBytes(inverseBind));
 const ibmAccessor=addAccessor(ibmView,5126,'MAT4',boneDefs.length);
