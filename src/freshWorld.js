@@ -2531,7 +2531,19 @@ export function createFreshWorld(host) {
     });
   }
 
+  let android10ProceduralBuildingIndex=12000;
   function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
+    // Android 10 Chrome still throws inside Three.js' embedded-image onLoad callback
+    // for the Mint architecture GLBs (the failing file has moved between assets).
+    // These are optional city shells: replace them with the game's existing
+    // procedural building generator on Android 10, while keeping Arty's hero,
+    // vehicles, pedestrians and all assets on other devices unchanged.
+    const android10BuildingAsset=/^(?:mint\/(?:storefront-row|supermarket|apartment|thai-stilt-house)\.glb|quaternius\/building-large\.glb)$/i.test(file);
+    if(android10CompatibilityMode&&android10BuildingAsset){
+      const kind=/apartment/i.test(file)?'apartment':'shop';
+      makeBuilding(x,z,kind,android10ProceduralBuildingIndex++);
+      return Promise.resolve(null);
+    }
     return loadModel(file).then(source => {
       if (!source || !modelLoadActive) return null;
       const model=fitModel(source,height,fitLongest);
