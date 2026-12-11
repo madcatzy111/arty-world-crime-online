@@ -15,7 +15,7 @@ import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
 import { getVehicleSteeringDelta, getVehicleCameraYaw } from './vehicleHandling.js';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction, resolveHeroBoneBindings } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction, resolveHeroBoneBindings, getPunchPose, getFirearmPose } from './heroMotion.js';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
@@ -2327,7 +2327,7 @@ function Game() {
     const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroBaseRotation={x:0,z:0},heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop',drivebyAim:'Pistol_Aim_Neutral',drivebyFire:'Pistol_Shoot'};
-    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null,heroAimBones=null;
+    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroPunchMotion={active:false,elapsed:0,side:'right',hook:false},heroFireMotion={active:false,elapsed:0,kind:'fire'},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null,heroAimBones=null;
     const makeFoldingChair=()=>{
       const object=new THREE.Group(),metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
       const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
@@ -2623,7 +2623,7 @@ function Game() {
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
       if(d.down===false){if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=false;return;}
-      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
+      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='kick')heroKickMotion={active:true,elapsed:0};if(['punch','punchleft','punchright','punchhookright','club','bat','knife'].includes(action))heroPunchMotion={active:true,elapsed:0,side:action==='punchleft'?'left':'right',hook:action==='punchhookright'||action==='club'||action==='bat'||action==='knife'};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
@@ -2908,9 +2908,10 @@ function Game() {
       const rightUpper=boneBindings.rightUpperArm,rightFore=boneBindings.rightForearm,leftUpper=boneBindings.leftUpperArm,leftFore=boneBindings.leftForearm;
       heroThrowBones=rightUpper&&rightFore?{upper:rightUpper,fore:rightFore,upperRest:rightUpper.quaternion.clone(),foreRest:rightFore.quaternion.clone()}:null;
       heroAimBones=rightUpper&&rightFore&&leftUpper&&leftFore?{rightUpper,rightFore,leftUpper,leftFore}:null;
+      heroPunchBones=heroAimBones;
       const rightThigh=boneBindings.rightUpperLeg,rightShin=boneBindings.rightLowerLeg;
       heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
-      window.__artyHeroBoneDiagnostics={...Object.fromEntries(Object.entries(boneBindings).map(([key,bone])=>[key,bone?.name||null])),throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones};
+      window.__artyHeroBoneDiagnostics={...Object.fromEntries(Object.entries(boneBindings).map(([key,bone])=>[key,bone?.name||null])),throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones,punchPoseReady:!!heroPunchBones};
       if(heroHeldChairRequested)syncHeroHeldChair(true);
       {
         // Always create a mixer for the uploaded rig. The hero GLB may contain
@@ -2922,7 +2923,7 @@ function Game() {
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
         // Keep a safe locomotion fallback if a future hero rig revision omits its run clip.
         if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
-        bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
+        bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);bind('cover',/crouch|squat|stealth/i);bind('walkCrouched',/walk|locomotion/i);
         // Keep firearm clips semantically isolated from generic combat clips.
         // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
         bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon|weapon[ _.-]?pull)/i);
@@ -3992,6 +3993,16 @@ function Game() {
           if(heroThrowBones){heroThrowBones.upper.quaternion.copy(heroThrowBones.upperRest);heroThrowBones.fore.quaternion.copy(heroThrowBones.foreRest);}
           heroJamMotion.active=false;
         }
+      }
+      if(heroPunchMotion.active){
+        heroPunchMotion.elapsed+=dt;const pose=getPunchPose(heroPunchMotion.elapsed,heroPunchMotion.side,heroPunchMotion.hook);
+        if(heroPunchBones&&pose.active){const apply=(bone,x,z=0)=>{bone.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,0,z,'XYZ')));};apply(heroPunchBones.leftUpper,pose.leftUpper,pose.leftShoulderZ||0);apply(heroPunchBones.leftFore,pose.leftFore);apply(heroPunchBones.rightUpper,pose.rightUpper,pose.rightShoulderZ||0);apply(heroPunchBones.rightFore,pose.rightFore);}
+        else if(!pose.active)heroPunchMotion.active=false;
+      }
+      if(heroFireMotion.active){
+        heroFireMotion.elapsed+=dt;const pose=getFirearmPose(heroFireMotion.kind,heroFireMotion.elapsed);
+        if(heroAimBones&&pose.active){const apply=(bone,x)=>bone.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(x,0,0,'XYZ')));apply(heroAimBones.rightUpper,pose.rightUpper);apply(heroAimBones.rightFore,pose.rightFore);apply(heroAimBones.leftUpper,pose.leftUpper);apply(heroAimBones.leftFore,pose.leftFore);}
+        else if(!pose.active)heroFireMotion.active=false;
       }
       if(heroKickMotion.active){
         heroKickMotion.elapsed+=dt;const pose=getKickPose(heroKickMotion.elapsed);
