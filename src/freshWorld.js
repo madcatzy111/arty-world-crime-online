@@ -47,7 +47,7 @@ export function createFreshWorld(host) {
   if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
   // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
   // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
-  const reducedGpuMode=softwareRenderer||mobile;
+  const reducedGpuMode=softwareRenderer||(mobile&&mobilePerformanceTier);
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
     high:mobile?(mobilePerformanceTier?0.96:1.15):Math.min(window.devicePixelRatio||1,1.5),
@@ -101,7 +101,7 @@ export function createFreshWorld(host) {
   // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
   // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
   // the cheaper contact/baked shading path to avoid WebGL memory resets.
-  const realtimeShadowsAllowed=!reducedGpuMode&&(!mobile||!mobilePerformanceTier);
+  const realtimeShadowsAllowed=!softwareRenderer&&(!mobile||!mobilePerformanceTier);
   renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
   host.appendChild(renderer.domElement);
