@@ -141,6 +141,27 @@ for(const index of scene.nodes||[]){
 }
 const boneObjects=skin.joints.map(index=>objects[index]);
 assert.ok(boneObjects.every(bone=>bone.isBone),'all skin joints must be represented by real THREE.Bone objects');
+
+// Regression test for the uploaded Arty straight-arm bind pose: each upper
+// arm/forearm must have its local bend axis perpendicular to the limb segment.
+// Without oriented local bone frames, rotating around local X only spins along
+// the straight upper arm and the elbow appears to move while the shoulder does not.
+root.updateMatrixWorld(true);
+const boneByName=new Map(boneObjects.map(bone=>[bone.name,bone]));
+for(const [parentName,childName] of [
+  ['LeftShoulder','LeftUpperArm'],['LeftUpperArm','LeftForearm'],['LeftForearm','LeftHand'],
+  ['RightShoulder','RightUpperArm'],['RightUpperArm','RightForearm'],['RightForearm','RightHand'],
+  ['LeftUpperLeg','LeftLowerLeg'],['RightUpperLeg','RightLowerLeg']
+]){
+  const parent=boneByName.get(parentName),child=boneByName.get(childName);
+  assert.ok(parent&&child,'oriented limb chain missing '+parentName+' -> '+childName);
+  const from=parent.getWorldPosition(new THREE.Vector3());
+  const to=child.getWorldPosition(new THREE.Vector3());
+  const segment=to.sub(from).normalize();
+  const localBendAxis=new THREE.Vector3(1,0,0).applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  assert.ok(Math.abs(localBendAxis.dot(segment))<.08,
+    parentName+' local bend axis must be perpendicular to the limb segment; otherwise the joint spins instead of bending');
+}
 const result=createArtyCombatAnimations(THREE,root);
 for(const key of ['idle','walk','run','jump','land','punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']){
   const clip=result.actions[key];
