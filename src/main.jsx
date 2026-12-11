@@ -4144,7 +4144,7 @@ function Game() {
         if(fuelEmpty||vehicleBroken){bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,8,dt);carVelocity=THREE.MathUtils.damp(carVelocity,0,8,dt);}
         if(activeVehicle==='bike'){
           bikeVelocity=THREE.MathUtils.damp(bikeVelocity,targetSpeed,keys.brake?10:2.1,dt);if(keys.brake)bikeVelocity=THREE.MathUtils.damp(bikeVelocity,0,12,dt);
-          bikeSteer=THREE.MathUtils.damp(bikeSteer,Math.abs(side)<.08?0:side,7.2,dt);const bikeSpeedFactor=THREE.MathUtils.clamp(Math.abs(bikeVelocity)/5,0,1);if(Math.abs(bikeVelocity)>.18)motorcycle.rotation.y+=bikeSteer*dt*(.22+bikeSpeedFactor*.62)*Math.sign(bikeVelocity);
+          bikeSteer=THREE.MathUtils.damp(bikeSteer,Math.abs(side)<.08?0:side,7.2,dt);if(Math.abs(bikeVelocity)>.18)motorcycle.rotation.y+=getVehicleSteeringDelta(bikeSteer,bikeVelocity,dt,{wheelbase:1.9,speedForFullSteer:16,lowSpeedAngle:.52,highSpeedAngle:.13,maxYawRate:1.55});
           const bx=motorcycle.position.x+Math.sin(motorcycle.rotation.y)*bikeVelocity*dt,bz=motorcycle.position.z+Math.cos(motorcycle.rotation.y)*bikeVelocity*dt;
           const bikeBounds={x:bx,z:bz,yaw:motorcycle.rotation.y,halfLength:1.18,halfWidth:.48};
           const hitWorld=blockers.some(box=>intersectsVehicleAabb(bikeBounds,box,.12));
