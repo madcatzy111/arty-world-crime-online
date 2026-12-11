@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 import fs from 'node:fs';
 import path from 'node:path';
+import * as THREE from 'three';
 
 const sourcePath='public/assets/models/ArtyBentley_Hero_Complete_Animations.glb';
 const outputPath='public/assets/models/characters/ArtyBentley_V4_Rigged.glb';
@@ -176,9 +177,24 @@ const weightAccessor=addAccessor(weightView,5126,'VEC4',vertices.length);
 const normalAccessor=addAccessor(normalView,5126,'VEC3',vertices.length);
 primitive.attributes.POSITION=positionAccessor;primitive.attributes.JOINTS_0=jointAccessor;primitive.attributes.WEIGHTS_0=weightAccessor;primitive.attributes.NORMAL=normalAccessor;
 nodes[meshNode].name='ArtyBentley_V4_SkinnedMesh';nodes[meshNode].skin=0;
+// glTF inverse-bind matrices are expressed relative to the skinned mesh node.
+ // The uploaded static GLB may place its mesh below a transformed parent and/or
+ // give the mesh node its own TRS. Omitting that mesh-local transform makes the
+ // skin collapse or disappear even though JOINTS_0/WEIGHTS_0 look valid.
+ // Since the authored joints and mesh share sourceRoot as their parent, that
+ // common parent transform cancels: IBM = inverse(jointLocal) * meshNodeLocal.
+const meshNodeDef=nodes[meshNode];
+const meshLocal=meshNodeDef.matrix
+  ? new THREE.Matrix4().fromArray(meshNodeDef.matrix)
+  : new THREE.Matrix4().compose(
+      new THREE.Vector3(...(meshNodeDef.translation||[0,0,0])),
+      new THREE.Quaternion(...(meshNodeDef.rotation||[0,0,0,1])),
+      new THREE.Vector3(...(meshNodeDef.scale||[1,1,1]))
+    );
 const inverseBind=boneDefs.flatMap((_,i)=>{
   const [x,y,z]=worldPositions[i];
-  return [1,0,0,0,0,1,0,0,0,0,1,0,-x,-y,-z,1];
+  const jointLocal=new THREE.Matrix4().makeTranslation(x,y,z);
+  return jointLocal.invert().multiply(meshLocal).toArray();
 });
 const ibmView=appendBytes(floatBytes(inverseBind));
 const ibmAccessor=addAccessor(ibmView,5126,'MAT4',boneDefs.length);
