@@ -37,24 +37,19 @@ jobs:
             magic="$(od -An -tx1 -N4 "$root/$dest" | tr -d ' \n')"
             test "$magic" = "676c5446"
           }
-          # Complete CC0 Kenney city exteriors, not placeholder box buildings.
           for name in a b c d e f g h i j; do
             download_cc0 "assets/buildings/k-city-commercial-building-$name.glb" "buildings/k-city-commercial-building-$name.glb"
           done
-          # Modular street sections and junctions.
           for name in road-straight road-crossroad road-crossing; do
             download_cc0 "assets/buildings/k-city-roads-$name.glb" "buildings/k-city-roads-$name.glb"
           done
-          # Tropical palms and detailed broadleaf trees.
           for name in k-nature-tree-palmdetailedtall k-nature-tree-detailed k-nature-tree-palm; do
             download_cc0 "assets/nature/$name.glb" "nature/$name.glb"
           done
-          # Player and pedestrian character models.
           download_cc0 "assets/characters/k-blocky-characters-character-a.glb" "characters/k-blocky-characters-character-a.glb"
           for name in k-mini-characters-character-male-a k-mini-characters-character-male-b k-mini-characters-character-male-c k-mini-characters-character-female-a k-mini-characters-character-female-b k-mini-characters-character-female-c; do
             download_cc0 "assets/characters/$name.glb" "characters/$name.glb"
           done
-          # City traffic: sedan, taxi, police, SUV and delivery van.
           for name in k-car-sedan k-car-taxi k-car-police k-car-suv k-car-delivery; do
             download_cc0 "assets/vehicles/$name.glb" "vehicles/$name.glb"
           done
@@ -210,7 +205,6 @@ jobs:
           download_mint "apartment" "https://cdn.mint.gg/owned-artifacts/7fb990653cda8d88b941cb30e03141b28e8fd1c90cceb10ab01399bfac90972a" 1800000
           download_mint "thai-stilt-house" "https://cdn.mint.gg/owned-artifacts/f58dc5f516c534e6c35a95eea79adf3d08de2b9933b3d565a313d250c7dc57f3" 1500000
           download_mint "palm-tree" "https://cdn.mint.gg/owned-artifacts/0a2d550bda23727dbfe230ea8859ae7fe8587d850e653f1fe4bcbc9f9b60f25f" 1800000
-          # Additional Thai street traffic and market props from the CC0 asset register.
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
@@ -227,7 +221,6 @@ jobs:
             test "$(od -An -tx1 -N4 "$file" | tr -d ' \n')" = "676c5446"
             echo "Verified Tevy $slug $lod: $(stat -c%s "$file") bytes"
           }
-          # Full-detail player outfits and reduced LODs for the pedestrian crowd.
           for slug in casual-walker hiker road-worker dog-walker cyclist pit-crew; do
             download_tevy "$slug" lod0 900000
             download_tevy "$slug" lod1 220000
@@ -248,8 +241,6 @@ jobs:
                   raise SystemExit(f"Character must be rigged and animated: {path}")
               print(f"{path.name}: {len(doc['skins'])} skin(s), {len(doc['animations'])} animation(s)")
           PY
-          # Give the styled player rig a stable, game-specific asset path.
-          # The runtime adds the mint hairstyle, jacket seams, backpack, tattoos and jewelry to this skinned GLB.
           cp "$root/casual-walker-lod0.glb" "$root/arty-hero-lod0.glb"
           test -s "$root/arty-hero-lod0.glb"
           cat > "$root/ASSET-SOURCES.txt" <<'EOF'
@@ -267,7 +258,6 @@ jobs:
           python3 - <<'PY'
           import json, re, struct
           from pathlib import Path
-
           def read_gltf(path):
               data=Path(path).read_bytes()
               if data[:4] != b"glTF" or struct.unpack_from("<I",data,4)[0] != 2:
@@ -276,11 +266,8 @@ jobs:
               if kind != b"JSON":
                   raise SystemExit(f"Missing JSON chunk: {path}")
               return json.loads(data[20:20+size].decode("utf-8").rstrip("\x00 "))
-
           def normalize(name):
               return re.sub(r"mixamorig|armature|skeleton|rig","",name.lower()).replace("upleg","upperleg").replace("loleg","lowerleg")
-              # Match the runtime normalizer exactly: remove punctuation after known prefixes.
-
           def skin_bones(doc):
               nodes=doc.get("nodes",[])
               names=set()
@@ -289,7 +276,6 @@ jobs:
                       if index < len(nodes) and nodes[index].get("name"):
                           names.add(nodes[index]["name"])
               return names
-
           sam=read_gltf("source/public/assets/models/innerscene/sam-locomotion.glb")
           tevy=read_gltf("source/public/assets/models/tevy/people/arty-hero-lod0.glb")
           sam_names=skin_bones(sam); tevy_names=skin_bones(tevy)
@@ -310,22 +296,8 @@ jobs:
                   properties[prop]=properties.get(prop,0)+1
                   if normalize(node_name) in tevy_norm:
                       matched.add((normalize(node_name),prop))
-              clip_reports.append({
-                  "clip":animation.get("name","unnamed"),
-                  "sourceChannels":total,
-                  "matchedBonePropertyTracks":len(matched),
-                  "matchedBones":len({bone for bone,_ in matched}),
-                  "properties":properties,
-                  "retargetMinimumMet":len(matched)>=6
-              })
-          print(json.dumps({
-              "samJointCount":len(sam_names),
-              "tevyJointCount":len(tevy_names),
-              "normalizedNameMatches":len(common),
-              "matchedJointNames":[tevy_norm[n] for n in common],
-              "clipTrackAudit":clip_reports,
-              "decision":"report-only; track counts do not validate hierarchy, bind pose, axes, scale, or deformation"
-          },indent=2))
+              clip_reports.append({"clip":animation.get("name","unnamed"),"sourceChannels":total,"matchedBonePropertyTracks":len(matched),"matchedBones":len({bone for bone,_ in matched}),"properties":properties,"retargetMinimumMet":len(matched)>=6})
+          print(json.dumps({"samJointCount":len(sam_names),"tevyJointCount":len(tevy_names),"normalizedNameMatches":len(common),"matchedJointNames":[tevy_norm[n] for n in common],"clipTrackAudit":clip_reports,"decision":"report-only; track counts do not validate hierarchy, bind pose, axes, scale, or deformation"},indent=2))
           PY
       - name: Setup Node
         uses: actions/setup-node@v4
@@ -484,3 +456,4 @@ jobs:
             --commit-message="PR #${{ github.event.pull_request.number }} direct preview"
 
 # Validate the limited 4/8 weapon inventory, pickup and throw gameplay pass.
+# Retry note: re-run the isolated PR preview after the Cloudflare account secret was added.
