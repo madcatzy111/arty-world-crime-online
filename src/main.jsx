@@ -1929,6 +1929,17 @@ function Game() {
     // Track every bundled GLB request so failures are visible in diagnostics.
     const assetLoadStats={requested:0,loaded:0,failed:0,active:0,errors:[]};
     const assetLoadLabel=path=>String(path).split('/').pop()||String(path);
+    // Capture only the known GLTF image callback failure while a model is loading.
+    // The request timeout/retry below then recovers without replacing Three.js' stock loader.
+    const onGltfImageDecodeError=event=>{
+      const message=String(event?.message||event?.error?.message||'');
+      if(assetLoadStats.active>0&&/reading ['"]image['"]/i.test(message)){
+        assetLoadStats.errors.push('GLTF image decode callback captured; retry/fallback scheduled: '+message);
+        assetLoadStats.errors=assetLoadStats.errors.slice(-40);
+        event.preventDefault?.();
+      }
+    };
+    window.addEventListener('error',onGltfImageDecodeError,true);
     const loadTrackedModel=(path,onLoaded,onError)=>{
       assetLoadStats.requested++;assetLoadStats.active++;
       loadGltfWithRetry(modelLoader,path,{
@@ -2479,7 +2490,7 @@ function Game() {
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',kickleft:'kickLeft',kickright:'kickRight',block:'block',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       const requested=punchAction||map[action];
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
       if(['punch','punchleft','punchright','punchhookright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
