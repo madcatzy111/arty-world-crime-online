@@ -196,6 +196,35 @@ const kickChanged=changedBy('kickRight',.3);
 assert.ok(kickChanged.some(name=>/Right(UpperLeg|LowerLeg|Foot)/.test(name)),
   'right kick must rotate the actual Arty hip/leg/foot chain');
 
+// Verify that the actual skinned surface deforms, not merely that detached bone
+// quaternions change. Earlier tests could pass while a bind-matrix mismatch left
+// the rendered Arty mesh visually frozen.
+const geometry=new THREE.BufferGeometry();
+geometry.setAttribute('position',new THREE.Float32BufferAttribute(positionRows.flat(),3));
+geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(jointRows.flat(),4));
+geometry.setAttribute('skinWeight',new THREE.Float32BufferAttribute(weightRows.flat(),4));
+if(primitive.indices!==undefined)geometry.setIndex(readAccessor(primitive.indices).flat());
+const skinnedMesh=new THREE.SkinnedMesh(geometry,new THREE.MeshBasicMaterial());
+objects[meshNodeIndex].add(skinnedMesh);
+root.updateMatrixWorld(true);
+const inverseBindMatrices=readAccessor(skin.inverseBindMatrices).map(row=>new THREE.Matrix4().fromArray(row));
+const skeleton=new THREE.Skeleton(boneObjects,inverseBindMatrices);
+skinnedMesh.bind(skeleton,skinnedMesh.matrixWorld.clone());
+root.updateMatrixWorld(true);
+skeleton.update();
+const beforeSurface=Array.from({length:positionRows.length},(_,i)=>skinnedMesh.getVertexPosition(i,new THREE.Vector3()).clone());
+mixer.stopAllAction();
+const surfaceWalk=mixer.clipAction(result.actions.walk).setLoop(THREE.LoopRepeat,Infinity).play();
+mixer.update(.24);
+root.updateMatrixWorld(true);
+skeleton.update();
+const deformedVertices=beforeSurface.reduce((count,before,i)=>{
+  const after=skinnedMesh.getVertexPosition(i,new THREE.Vector3());
+  return count+(before.distanceTo(after)>1e-5?1:0);
+},0);
+assert.ok(surfaceWalk.isRunning(),'walk action must remain active on the real skinned mesh');
+assert.ok(deformedVertices>Math.max(8,positionRows.length*.002),
+  'walk must visibly deform uploaded Arty mesh vertices; bone-only movement is not sufficient');
 console.log(JSON.stringify({
   result:'passed',
   visibleMesh:gltf.meshes[0].name,
