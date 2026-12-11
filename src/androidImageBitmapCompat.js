@@ -13,7 +13,7 @@ const patchedLoaders = new WeakSet();
 const patchedImageBitmapPrototypes = new WeakSet();
 const patchedImageLoaderPrototypes = new WeakSet();
 
-function isUsableImageSource(image) {
+export function isUsableImageSource(image) {
   const width = Number(image?.naturalWidth || image?.width || 0);
   const height = Number(image?.naturalHeight || image?.height || 0);
   return Boolean(image && width > 0 && height > 0);
