@@ -24,6 +24,7 @@ export function createFreshWorld(host) {
   // preview commonly reports a desktop user agent at 1152 px, despite using a
   // software renderer with far less headroom than a physical desktop GPU.
   let mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 1280px)').matches || (host.clientWidth||window.innerWidth||0)<=1280;
+  const android10CompatibilityMode = /Android 10/i.test(navigator.userAgent);
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
   let mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
@@ -2092,7 +2093,7 @@ export function createFreshWorld(host) {
   // creates a burst of decoded geometry/materials that can reset mobile WebGL contexts.
   const modelLoadQueue=[];
   let activeModelLoadCount=0;
-  const maxConcurrentModelLoads=mobile?2:4;
+  const maxConcurrentModelLoads=android10CompatibilityMode?1:(mobile?2:4);
   const pumpModelLoadQueue=()=>{
     while(activeModelLoadCount<maxConcurrentModelLoads&&modelLoadQueue.length){
       const task=modelLoadQueue.shift();activeModelLoadCount++;
@@ -2100,6 +2101,15 @@ export function createFreshWorld(host) {
     }
   };
   async function loadModel(file) {
+    // Android 10 Chrome has repeatedly stalled while decoding the three embedded
+    // 2048px JPEGs in this single city landmark GLB. The surrounding supermarket
+    // shell is already built procedurally, so keep that safe fallback on Android 10
+    // rather than letting one optional high-memory asset prevent the entire game boot.
+    if (android10CompatibilityMode && file === 'mint/supermarket.glb') {
+      if (!modelCache.has(file)) modelCache.set(file, Promise.resolve(null));
+      console.warn('[ArtyWorld] Android 10 compatibility: using procedural supermarket fallback; skipped high-memory embedded-texture GLB.');
+      return modelCache.get(file);
+    }
     if (modelCache.has(file)) return modelCache.get(file);
     const promise=new Promise(resolve=>{
       modelLoadQueue.push(()=>{
