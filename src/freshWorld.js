@@ -2446,12 +2446,13 @@ export function createFreshWorld(host) {
     return name;
   };
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    // Match bones by semantic name, then transfer source animation deltas relative to
-    // each rig's rest pose. Direct quaternion copying twists rigs with different local axes.
+    // Use semantic bone roles so Mixamo and other humanoid naming conventions map
+    // to the same Arty joints. Transfer pose deltas relative to each rig's rest pose;
+    // raw local quaternion copying can twist joints and visibly deform the mesh.
     const sourceBones=new Map(),targetBones=new Map();
     sourceRoot.updateMatrixWorld(true);targetRoot.updateMatrixWorld(true);
-    sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
-    targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
+    sourceRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!sourceBones.has(key))sourceBones.set(key,node);}});
+    targetRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!targetBones.has(key))targetBones.set(key,node);}});
     const tracks=[],matchedBones=new Set();
     const sourceRest=new THREE.Quaternion(),targetRest=new THREE.Quaternion();
     const inverseSourceRest=new THREE.Quaternion(),animatedSource=new THREE.Quaternion();
@@ -2461,34 +2462,40 @@ export function createFreshWorld(host) {
       if(!match||match[2]!=='quaternion')continue;
       const path=match[1],bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBoneName=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const boneKey=normalizeBoneName(sourceBoneName);
-      const sourceBone=sourceBones.get(boneKey),targetBone=targetBones.get(boneKey);
+      const semanticName=canonicalHumanoidBoneName(sourceBoneName);
+      const sourceBone=sourceBones.get(semanticName),targetBone=targetBones.get(semanticName);
       if(!sourceBone||!targetBone)continue;
       sourceRest.copy(sourceBone.quaternion).normalize();
       targetRest.copy(targetBone.quaternion).normalize();
       inverseSourceRest.copy(sourceRest).invert();
       const cloned=track.clone(),values=cloned.values;
-      let valid=true;
-      for(let i=0;i+3<values.length;i+=4){
-        animatedSource.set(values[i],values[i+1],values[i+2],values[i+3]);
+      let previous=null,valid=true;
+      for(let offset=0;offset+3<values.length;offset+=4){
+        animatedSource.set(values[offset],values[offset+1],values[offset+2],values[offset+3]);
         const lengthSq=animatedSource.lengthSq();
         if(!Number.isFinite(lengthSq)||lengthSq<1e-10){valid=false;break;}
         animatedSource.normalize();
-        deltaRotation.copy(inverseSourceRest).multiply(animatedSource);
+        deltaRotation.copy(inverseSourceRest).multiply(animatedSource).normalize();
         retargeted.copy(targetRest).multiply(deltaRotation).normalize();
-        values[i]=retargeted.x;values[i+1]=retargeted.y;values[i+2]=retargeted.z;values[i+3]=retargeted.w;
+        // Keep quaternion signs continuous so interpolation takes the shortest arc.
+        if(previous&&previous.dot(retargeted)<0)retargeted.set(-retargeted.x,-retargeted.y,-retargeted.z,-retargeted.w);
+        values[offset]=retargeted.x;values[offset+1]=retargeted.y;values[offset+2]=retargeted.z;values[offset+3]=retargeted.w;
+        previous.copy(retargeted);
+        if(!previous)previous=retargeted.clone();
       }
       if(!valid)continue;
       cloned.name=targetBone.name+'.quaternion';
-      tracks.push(cloned);matchedBones.add(boneKey);
+      tracks.push(cloned);matchedBones.add(semanticName);
     }
-    // Skip sparse/mismatched clips rather than risking a partial pose that collapses
-    // the skinned avatar. Native clips remain preferred for the hero's core movement.
-    if(tracks.length<6||matchedBones.size<6){
-      console.warn('[ArtyWorld] Animation skeleton mismatch; clip safely skipped:',actionName,'matched tracks',tracks.length,'bones',matchedBones.size);
+    // Combat clips can animate only the upper body. Keep a small semantic minimum,
+    // but reject empty/invalid tracks instead of applying a broken partial skeleton.
+    if(tracks.length<3||matchedBones.size<3){
+      console.warn('[ArtyWorld] Animation skeleton mismatch; clip safely skipped:',actionName,'matched semantic bones',Array.from(matchedBones));
       return null;
     }
-    return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    const clip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    clip.userData={retargetedBones:Array.from(matchedBones)};
+    return clip;
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return;
