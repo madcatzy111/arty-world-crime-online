@@ -2717,7 +2717,7 @@ export function createFreshWorld(host) {
       };
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
-      console.info('[ArtyWorld] Rigged Sam hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Rigged Arty hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
       if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
@@ -2743,13 +2743,13 @@ export function createFreshWorld(host) {
       playerMixer=mixer;playerMixerRoot=avatar;
       if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
       else setPlayerAction('idle',false,.12);
-      console.info('[ArtyWorld] Native Sam hero animation clips active:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Native Arty hero animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
   async function populateImportedModels() {
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
-    // Load the staged rigged Sam human hero as the default playable avatar.
+    // Load the bundled rigged Arty hero as the default playable avatar.
     const heroFile=window.__artyProfile?.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
@@ -4341,7 +4341,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     // Never use the block-built Roblox-like placeholder as the playable hero.
-    // Every wardrobe preset keeps the same weighted, textured Sam human rig.
+    // Every wardrobe preset keeps the same weighted Arty humanoid rig and authored material groups.
     if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
