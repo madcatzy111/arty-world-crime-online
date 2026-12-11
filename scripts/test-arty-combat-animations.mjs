@@ -47,6 +47,18 @@ const weightRows=readAccessor(primitive.attributes.WEIGHTS_0);
 const positionRows=readAccessor(primitive.attributes.POSITION);
 assert.equal(jointRows.length,weightRows.length,'every Arty vertex must have matching joint and weight rows');
 assert.equal(positionRows.length,jointRows.length,'every Arty vertex must remain in the skinned position buffer');
+const rigMeta=gltf.asset?.extras?.artyV4CustomRig;
+const segmentBindings=rigMeta?.skinWeightSegmentBindings||[];
+for(const [joint,child] of [
+  ['LeftShoulder','LeftUpperArm'],['LeftUpperArm','LeftForearm'],['LeftForearm','LeftHand'],
+  ['RightShoulder','RightUpperArm'],['RightUpperArm','RightForearm'],['RightForearm','RightHand'],
+  ['Hips','LeftUpperLeg'],['LeftUpperLeg','LeftLowerLeg'],['LeftLowerLeg','LeftFoot'],
+  ['Hips','RightUpperLeg'],['RightUpperLeg','RightLowerLeg'],['RightLowerLeg','RightFoot']
+]){
+  assert.ok(segmentBindings.some(binding=>binding.joint===joint&&binding.child===child),
+    'skin weights must follow the proximal controlling bone for segment '+joint+' -> '+child);
+}
+const influenceCounts=new Array(skin.joints.length).fill(0);
 for(let i=0;i<jointRows.length;i++){
   assert.equal(jointRows[i].length,4,'each vertex must use four bone influences');
   assert.ok(jointRows[i].every(index=>Number.isInteger(index)&&index>=0&&index<skin.joints.length),
@@ -55,6 +67,12 @@ for(let i=0;i<jointRows.length;i++){
     'vertex '+i+' has an invalid skin weight');
   assert.ok(Math.abs(weightRows[i].reduce((sum,weight)=>sum+weight,0)-1)<1e-4,
     'vertex '+i+' skin weights must sum to one');
+  jointRows[i].forEach((joint,slot)=>{if(weightRows[i][slot]>1e-5)influenceCounts[joint]++;});
+}
+for(const name of ['LeftShoulder','LeftUpperArm','LeftForearm','LeftHand','RightShoulder','RightUpperArm','RightForearm','RightHand','LeftUpperLeg','LeftLowerLeg','RightUpperLeg','RightLowerLeg']){
+  const index=jointNames?.indexOf(name) ?? -1;
+  assert.ok(index>=0,'critical weighted joint missing: '+name);
+  assert.ok(influenceCounts[index]>0,'critical joint must receive actual mesh vertex weights: '+name);
 }
 const positionBounds=[0,1,2].map(axis=>[
   Math.min(...positionRows.map(row=>row[axis])),
