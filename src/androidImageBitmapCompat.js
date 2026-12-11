@@ -23,20 +23,24 @@ function installTextureDiagnostics(THREE) {
   // GLTFParser receives the decoded image. Keep the original GLB untouched and
   // route only those embedded image blobs through data: URLs on this device.
   if (!android10ObjectUrlPatched && globalThis.URL?.createObjectURL) {
-    const originalCreateObjectURL = globalThis.URL.createObjectURL;
-    const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
-    globalThis.URL.createObjectURL = function (blob) {
-      const objectUrl = originalCreateObjectURL.call(this, blob);
-      if (/^image\//i.test(blob?.type || '')) imageBlobsByObjectUrl.set(objectUrl, blob);
-      return objectUrl;
-    };
-    if (originalRevokeObjectURL) {
-      globalThis.URL.revokeObjectURL = function (objectUrl) {
-        imageBlobsByObjectUrl.delete(String(objectUrl));
-        return originalRevokeObjectURL.call(this, objectUrl);
+    try {
+      const originalCreateObjectURL = globalThis.URL.createObjectURL;
+      const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
+      globalThis.URL.createObjectURL = function (blob) {
+        const objectUrl = originalCreateObjectURL.call(this, blob);
+        if (/^image\//i.test(blob?.type || '')) imageBlobsByObjectUrl.set(objectUrl, blob);
+        return objectUrl;
       };
+      if (originalRevokeObjectURL) {
+        globalThis.URL.revokeObjectURL = function (objectUrl) {
+          imageBlobsByObjectUrl.delete(String(objectUrl));
+          return originalRevokeObjectURL.call(this, objectUrl);
+        };
+      }
+      android10ObjectUrlPatched = true;
+    } catch (error) {
+      console.warn('[ArtyWorld] Android 10: could not install embedded-image URL fallback.', error);
     }
-    android10ObjectUrlPatched = true;
   }
   const wrapImageLoader = (name, prototype, getImage) => {
     if (!prototype || patchedTextureLoaderPrototypes.has(prototype)) return;
