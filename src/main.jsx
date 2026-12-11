@@ -3969,6 +3969,8 @@ function Game() {
       heroAdditiveBoneBase.forEach((base,bone)=>bone.quaternion.copy(base));
       heroAdditiveBoneBase.clear();
       modelMixers.forEach(mixer=>mixer.update(dt));
+      // Snapshot the mixer-authored pose; procedural combat/aim offsets are layered on top and restored next frame.
+      if(heroModel)heroModel.traverse(node=>{if(node.isBone)heroAdditiveBoneBase.set(node,node.quaternion.clone());});
       // Apply a restrained additive shoulder/elbow layer after the mixer so it
       // complements the authored aim clip without replacing its hand/weapon pose.
       const crouchWalkRequested=heroCovering&&window.__artyHeroLocomotionState?.requested==='walkCrouched';
