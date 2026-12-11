@@ -3,13 +3,14 @@ import * as THREE from 'three';
 import { createArtyCombatAnimations } from '../src/artyCombatAnimations.js';
 
 const root = new THREE.Group(), bones = {};
-for (const name of ['Root','Hips','Spine','Chest','Head','LeftUpperArm','LeftForearm','RightUpperArm','RightForearm','RightUpperLeg','RightLowerLeg']) {
+for (const name of ['Root','Hips','Spine','Chest','Head','LeftUpperArm','LeftForearm','RightUpperArm','RightForearm','LeftUpperLeg','LeftLowerLeg','RightUpperLeg','RightLowerLeg']) {
   bones[name] = new THREE.Bone(); bones[name].name = name;
 }
 root.add(bones.Root); bones.Root.add(bones.Hips); bones.Hips.add(bones.Spine);
 bones.Spine.add(bones.Chest); bones.Chest.add(bones.Head);
 bones.Chest.add(bones.LeftUpperArm); bones.LeftUpperArm.add(bones.LeftForearm);
 bones.Chest.add(bones.RightUpperArm); bones.RightUpperArm.add(bones.RightForearm);
+bones.Hips.add(bones.LeftUpperLeg); bones.LeftUpperLeg.add(bones.LeftLowerLeg);
 bones.Hips.add(bones.RightUpperLeg); bones.RightUpperLeg.add(bones.RightLowerLeg);
 const result = createArtyCombatAnimations(THREE, root);
 for (const key of ['punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']) {
