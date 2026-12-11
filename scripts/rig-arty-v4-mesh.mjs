@@ -338,7 +338,7 @@ const clips=[
     LeftUpperArm:pose([1,0,0],[-.52,.52,.22,-.42]),RightUpperArm:pose([1,0,0],[.52,-.52,-.22,.42]),
     Chest:pose([1,0,0],[-.08,-.16,-.08,0]),Hips:pose([0,1,0],[.045,-.045,-.03,.03])}},
   {name:'Arty_Jump',duration:.82,loop:false,poses:{
-    LeftUpperLeg:pose([1,0,0],[-.22,-.72,-.55,-.08]),RightUpperLeg:pose([1,0,0],[-.22,-.72,-.55,-.08]),
+    LeftUpperLeg:pose([1,0,0],[.22,.72,.55,.08]),RightUpperLeg:pose([1,0,0],[.22,.72,.55,.08]),
     LeftLowerLeg:pose([1,0,0],[.08,.42,.24,.04]),RightLowerLeg:pose([1,0,0],[.08,.42,.24,.04]),
     LeftUpperArm:pose([0,0,1],[-.72,-1.05,-.62,-.12]),RightUpperArm:pose([0,0,1],[.72,1.05,.62,.12]),
     Chest:pose([1,0,0],[-.06,-.18,-.1,0])}},
@@ -360,16 +360,16 @@ const clips=[
     LeftUpperLeg:pose([1,0,0],[-.62,-.7,-.66,-.62]),RightUpperLeg:pose([1,0,0],[-.62,-.7,-.66,-.62]),
     LeftLowerLeg:pose([1,0,0],[.72,.82,.78,.72]),RightLowerLeg:pose([1,0,0],[.72,.82,.78,.72])}},
   {name:'Arty_Punch_Left',duration:.72,loop:false,poses:{
-    LeftShoulder:pose([0,0,1],[-.22,-.42,-.12,-.08]),LeftUpperArm:pose([1,0,0],[-.45,-1.38,-.72,-.12]),
-    LeftForearm:pose([1,0,0],[-.22,-.88,-.38,-.08]),Chest:pose([0,1,0],[-.12,.24,.12,0]),Hips:pose([0,1,0],[-.06,.12,.04,0])}},
+    LeftShoulder:pose([0,0,1],[-.22,-.42,-.12,-.08]),LeftUpperArm:pose([1,0,0],[.35,1.12,.62,.08]),
+    LeftForearm:pose([1,0,0],[.18,.72,.28,.04]),Chest:pose([0,1,0],[-.12,.24,.12,0]),Hips:pose([0,1,0],[-.06,.12,.04,0])}},
   {name:'Arty_Punch_Right',duration:.72,loop:false,poses:{
-    RightShoulder:pose([0,0,1],[.22,.42,.12,.08]),RightUpperArm:pose([1,0,0],[-.45,-1.38,-.72,-.12]),
-    RightForearm:pose([1,0,0],[-.22,-.88,-.38,-.08]),Chest:pose([0,1,0],[.12,-.24,-.12,0]),Hips:pose([0,1,0],[.06,-.12,-.04,0])}},
+    RightShoulder:pose([0,0,1],[.22,.42,.12,.08]),RightUpperArm:pose([1,0,0],[.35,1.12,.62,.08]),
+    RightForearm:pose([1,0,0],[.18,.72,.28,.04]),Chest:pose([0,1,0],[.12,-.24,-.12,0]),Hips:pose([0,1,0],[.06,-.12,-.04,0])}},
   {name:'Arty_Kick_Left',duration:.82,loop:false,poses:{
-    LeftUpperLeg:pose([1,0,0],[-.18,-1.08,-.72,-.12]),LeftLowerLeg:pose([1,0,0],[.12,-.96,-.38,-.06]),
+    LeftUpperLeg:pose([1,0,0],[.18,.88,.58,.08]),LeftLowerLeg:pose([1,0,0],[.12,.72,.18,.02]),
     RightUpperLeg:pose([1,0,0],[.12,.22,.08,0]),Chest:pose([1,0,0],[.12,-.22,-.08,0])}},
   {name:'Arty_Kick_Right',duration:.82,loop:false,poses:{
-    RightUpperLeg:pose([1,0,0],[-.18,-1.08,-.72,-.12]),RightLowerLeg:pose([1,0,0],[.12,-.96,-.38,-.06]),
+    RightUpperLeg:pose([1,0,0],[.18,.88,.58,.08]),RightLowerLeg:pose([1,0,0],[.12,.72,.18,.02]),
     LeftUpperLeg:pose([1,0,0],[.12,.22,.08,0]),Chest:pose([1,0,0],[.12,-.22,-.08,0])}},
   {name:'Arty_Guard',duration:.56,loop:false,poses:{
     LeftUpperArm:pose([0,0,1],[-.7,-.9,-.9,-.7]),LeftForearm:pose([1,0,0],[-.32,-.72,-.72,-.62]),
