@@ -1990,6 +1990,7 @@ function Game() {
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
+        ['kickLeft',/^kick[ _-]?left(?:$|[ _-])/],['kickRight',/^kick[ _-]?right(?:$|[ _-])/],
         ['punchLeft',/^(?:punch|jab|melee)[ _-]?(?:left|l)(?:$|[ _-])/],
         ['punchRight',/^(?:punch|jab|melee)[ _-]?(?:right|r)(?:$|[ _-])/],['punchHookRight',/^(?:punch|hook)[ _-]?(?:hook[ _-]?)?right(?:$|[ _-])/],
         ['kick',/^(?:kick|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
