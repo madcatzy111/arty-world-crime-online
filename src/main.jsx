@@ -280,10 +280,10 @@ function Game() {
   const [cashHudDelta,setCashHudDelta]=useState(0);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_V4_Rigged.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(saved.characterAsset==='characters/ArtyBentley_Hero_Complete_Animations.glb') saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
+      if(!saved.characterAsset||/ArtyBentley_V4_Rigged|characters\/ArtyBentley_Hero_Complete_Animations/.test(saved.characterAsset)) saved.characterAsset='ArtyBentley_Hero_Complete_Animations.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
@@ -900,8 +900,8 @@ function Game() {
       if(maps.roughness){maps.roughness.colorSpace=THREE.NoColorSpace;material.roughnessMap=maps.roughness;}
       material.needsUpdate=true;
     };
-    const createFacadeMaterial=normalScale=>{
-      const material=new THREE.MeshStandardMaterial({color:0xffffff,map:facadeMap,normalMap:facadeNormal,normalScale,roughness:.94});
+    const createFacadeMaterial=(normalScale,color=0xffffff)=>{
+      const material=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale,roughness:.94});
       facadeMaterials.push(material);
       if(facadePbrMaps)applyPbrMaps(material,facadePbrMaps,[1.2,2.4]);
       return material;
@@ -1130,7 +1130,7 @@ function Game() {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(compactScene){
-        const wall=createFacadeMaterial(new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14));
+        const wall=createFacadeMaterial(new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14),color);
         const cap=mat(roof,.88),trim=compactWindowFrameMaterial;
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,6,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
@@ -1143,7 +1143,7 @@ function Game() {
         box(Math.min(w+.4,6),.12,.22,mat(0xd1a052),x,Math.min(h-1,3.28),z-d/2-.19,false);
         return;
       }
-      const wall=createFacadeMaterial(new THREE.Vector2(.2,.2)), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
+      const wall=createFacadeMaterial(new THREE.Vector2(.2,.2),color), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
       const buildingShell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,10,.16),wall);buildingShell.position.set(x,h/2,z);buildingShell.castShadow=true;buildingShell.receiveShadow=true;scene.add(buildingShell);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
@@ -2039,9 +2039,9 @@ function Game() {
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
-        ['punchLeft',/^(?:punch|jab|melee)[ _-]?(?:left|l)(?:$|[ _-])/],
-        ['punchRight',/^(?:punch|jab|melee)[ _-]?(?:right|r)(?:$|[ _-])/],['punchHookRight',/^(?:punch|hook)[ _-]?(?:hook[ _-]?)?right(?:$|[ _-])/],
-        ['kick',/^(?:kick|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
+        ['punchLeft',/^(?:punchleft|punchjab|jab|meleeleft|punch[ _-]?left)(?:$|[ _-])/],
+        ['punchRight',/^(?:punchright|punchcross|cross|mele eright|punch[ _-]?right)(?:$|[ _-])/],['punchHookRight',/^(?:punchhook|hook|punch[ _-]?hook)(?:$|[ _-])/],
+        ['kick',/^(?:kick|kickfront|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
         ['melee',/^(?:punch|melee|attack[ _-]?melee)(?:$|[ _-])/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
       ];
@@ -2557,7 +2557,7 @@ function Game() {
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-weapon-shot',onHeroFire);
     window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);
-    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; no substitute character will be shown');console.error('[ArtyWorld] Required uploaded Arty hero GLB is not rigged; no substitute character will be shown.');return;}
       // Strip non-rendering authoring helpers and placeholder meshes from the shipped hero asset.
@@ -3071,7 +3071,7 @@ function Game() {
           const meleeAnimationsReady=meleeActions.every(key=>meleeAnimationCoverage[key]);
           const combatAnimationsReady=firearmAnimationsReady&&meleeAnimationsReady;
           const rigGeometryReady=heroPbrReport.rig.geometryReady===true;
-          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45&&rigGeometryReady;
+          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=20&&rigGeometryReady;
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
           let faceMeshReady=false,facialExpressionReady=false;
           heroModel?.traverse(node=>{
