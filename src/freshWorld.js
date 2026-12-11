@@ -2782,6 +2782,17 @@ export function createFreshWorld(host) {
     }
     return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
   }
+  function attachArtyCombatActions(avatar,mixer,actions){
+    const combat=createArtyCombatAnimations(THREE,avatar);
+    const bind=(key,clipKey)=>{const clip=combat.actions[clipKey];if(clip)actions[key]=mixer.clipAction(clip);};
+    bind('punchJab','punchLeft');bind('punchCross','punchRight');bind('punchHook','punchHookRight');
+    bind('punch','punchLeft');bind('punchBoxing','punchLeft');
+    bind('kickFront','kickRight');bind('kickRoundhouse','kickLeft');bind('kick','kickRight');bind('taekwondoKick','kickLeft');
+    bind('cover','block');bind('hitReact','hit');
+    window.__artyFreshWorldCombatReport=combat.report;
+    window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:combat.report}));
+    return combat.report;
+  }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return false;
     const action=playerActions[name];
@@ -2984,27 +2995,7 @@ export function createFreshWorld(host) {
       actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
       actions.kick=findAction([/kick/i,/front.*kick/i]);
       actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
-      // Guaranteed combat layer for the exact uploaded Arty skeleton. The previous
-      // static root-level GLB had no skin, so all punch/kick actions were disabled.
-      // These clips are generated against the real Arty bones, not a donor avatar.
-      const artyCombat=createArtyCombatAnimations(THREE,avatar);
-      const bindArtyCombat=(key,clipKey)=>{
-        const clip=artyCombat.actions[clipKey];
-        if(clip)actions[key]=mixer.clipAction(clip);
-      };
-      bindArtyCombat('punchJab','punchLeft');
-      bindArtyCombat('punchCross','punchRight');
-      bindArtyCombat('punchHook','punchHookRight');
-      bindArtyCombat('punch','punchLeft');
-      bindArtyCombat('punchBoxing','punchLeft');
-      bindArtyCombat('kickFront','kickRight');
-      bindArtyCombat('kickRoundhouse','kickLeft');
-      bindArtyCombat('kick','kickRight');
-      bindArtyCombat('taekwondoKick','kickLeft');
-      bindArtyCombat('cover','block');
-      bindArtyCombat('hitReact','hit');
-      window.__artyFreshWorldCombatReport=artyCombat.report;
-      window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:artyCombat.report}));
+      attachArtyCombatActions(avatar,mixer,actions);
       actions.reload=actions.reloadPistol||actions.reloadRifle||findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i])||actions.reload;
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
@@ -3121,6 +3112,9 @@ export function createFreshWorld(host) {
       if(!playerActions.walk)playerActions.walk=playerActions.idle;
       if(!playerActions.run)playerActions.run=playerActions.walk;
       if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      // Combat clips are always attached to the real Arty rig, even when the
+      // optional downloaded CC0 animation manifest is unavailable.
+      attachArtyCombatActions(avatar,mixer,playerActions);
       if(!playerActions.jump)playerActions.jump=playerActions.idle;
       playerMixer=mixer;playerMixerRoot=avatar;
       if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
@@ -4730,7 +4724,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);
     // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
-    const file='ArtyBentley_Hero_Complete_Animations.glb';
+    const file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
