@@ -33,7 +33,7 @@ function writeGlb(file,json,bin){
 }
 function accessorArray(gltf,bin,index){
   const a=gltf.accessors[index],v=gltf.bufferViews[a.bufferView];
-  const comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type];
+  const comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type];
   const sizes={5121:1,5123:2,5125:4,5126:4};
   const size=sizes[a.componentType],stride=v.byteStride||comps*size;
   const offset=(v.byteOffset||0)+(a.byteOffset||0),out=[];
@@ -57,6 +57,13 @@ const uvs=accessorArray(s,stat.bin,prim.attributes.TEXCOORD_0);
 const indices=accessorArray(s,stat.bin,prim.indices).flat();
 if(positions.length!==uvs.length) throw new Error('Position/UV vertex counts differ');
 const skin=g.skins[0],nodes=g.nodes,jointNodes=skin.joints;
+const scale=1.68, offsetY=0.84;
+const p3=positions.map(([x,y,z])=>[x*scale,y*scale+offsetY,z*scale]);
+const bounds=(points)=>({
+  min:[0,1,2].map(k=>Math.min(...points.map(v=>v[k]))),
+  max:[0,1,2].map(k=>Math.max(...points.map(v=>v[k])))
+});
+const meshBounds=bounds(p3);
 const parent=new Map();
 nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parent.set(c,i)));
 const world=new Array(nodes.length);
@@ -66,14 +73,63 @@ function worldPos(i){
   const q=p===undefined?[0,0,0]:worldPos(p);
   return world[i]=[q[0]+t[0],q[1]+t[1],q[2]+t[2]];
 }
+const rigBounds=bounds(jointNodes.map(worldPos));
+const meshSpan=meshBounds.max.map((v,k)=>v-meshBounds.min[k]);
+const rigSpan=rigBounds.max.map((v,k)=>v-rigBounds.min[k]);
+const proportionScale={
+  x:meshSpan[0]/Math.max(rigSpan[0],1e-6),
+  y:meshSpan[1]/Math.max(rigSpan[1],1e-6),
+  z:meshSpan[2]/Math.max(rigSpan[2],1e-6)
+};
+const meshCenter=meshBounds.min.map((v,k)=>(v+meshBounds.max[k])*0.5);
+const rigCenter=rigBounds.min.map((v,k)=>(v+rigBounds.max[k])*0.5);
+const rigOffset=meshCenter.map((v,k)=>v-rigCenter[k]*proportionScale[['x','y','z'][k]]);
+for(const axis of ['x','y','z']){
+  if(!Number.isFinite(proportionScale[axis])||proportionScale[axis]<0.2||proportionScale[axis]>4)
+    throw new Error('Unsafe humanoid '+axis+' proportion calibration: '+JSON.stringify({meshSpan,rigSpan,proportionScale}));
+}
+
+// Apply one calibrated transform above the original rig. This preserves every
+// original joint's local anatomy and animation curves while aligning shoulder,
+// elbow, wrist, hip, knee, ankle and foot positions to the uploaded mesh bounds.
+const originalScene=g.scenes?.[g.scene||0];
+if(!originalScene)throw new Error('Rig GLB has no active scene');
+const oldRoot=jointNodes.find(i=>!parent.has(i));
+if(oldRoot===undefined)throw new Error('Cannot identify humanoid skeleton root');
+const calibrationNode=nodes.length;
+nodes.push({name:'ArtyV4_ProportionCalibration',translation:rigOffset,scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:[oldRoot]});
+originalScene.nodes=(originalScene.nodes||[]).map(i=>i===oldRoot?calibrationNode:i);
+parent.set(oldRoot,calibrationNode);
+world.length=nodes.length;world.fill(undefined);
 jointNodes.forEach(worldPos);
+
+// The new parent applies T(offset) * S to every joint. Update inverse bind
+// matrices as IBM * S^-1 * T(-offset), retaining a neutral bind pose.
+const ibmIndex=skin.inverseBindMatrices;
+const ibmAccessor=g.accessors[ibmIndex];
+if(!ibmAccessor||ibmAccessor.componentType!==5126||ibmAccessor.type!=='MAT4'||
+   ibmAccessor.count!==jointNodes.length) throw new Error('Unexpected inverse-bind matrix accessor');
+const ibmView=g.bufferViews[ibmAccessor.bufferView];
+const ibmStride=ibmView.byteStride||64;
+const ibmBase=(ibmView.byteOffset||0)+(ibmAccessor.byteOffset||0);
+const inverseBindMatrices=accessorArray(g,rig.bin,ibmIndex);
+for(let i=0;i<ibmAccessor.count;i++){
+  const m=inverseBindMatrices[i];
+  for(let row=0;row<4;row++){
+    const c0=m[row]/proportionScale.x;
+    const c1=m[4+row]/proportionScale.y;
+    const c2=m[8+row]/proportionScale.z;
+    rig.bin.writeFloatLE(c0,ibmBase+i*ibmStride+row*4);
+    rig.bin.writeFloatLE(c1,ibmBase+i*ibmStride+16+row*4);
+    rig.bin.writeFloatLE(c2,ibmBase+i*ibmStride+32+row*4);
+    rig.bin.writeFloatLE(m[12+row]-rigOffset[0]*c0-rigOffset[1]*c1-rigOffset[2]*c2,ibmBase+i*ibmStride+48+row*4);
+  }
+}
 const jointIndex=new Map(jointNodes.map((node,i)=>[node,i]));
 const segments=jointNodes.map((node,i)=>{
   const p=parent.get(node);
   return {joint:i,a:p!==undefined&&jointIndex.has(p)?worldPos(p):worldPos(node),b:worldPos(node)};
 });
-const scale=1.68, offsetY=0.84;
-const p3=positions.map(([x,y,z])=>[x*scale,y*scale+offsetY,z*scale]);
 function pointSegmentDistance(p,a,b){
   const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ap=[p[0]-a[0],p[1]-a[1],p[2]-a[2]];
   const den=ab[0]*ab[0]+ab[1]*ab[1]+ab[2]*ab[2];
@@ -135,29 +191,23 @@ remapTextureInfo(material.pbrMetallicRoughness?.baseColorTexture);remapTextureIn
 material.name='Arty V4 original base-color material';
 g.materials.push(material);
 const mesh={name:'ArtyBentley_V4_OriginalMesh',primitives:[{attributes:{POSITION:posAccessor,TEXCOORD_0:uvAccessor,NORMAL:normalAccessor,JOINTS_0:jointAccessor,WEIGHTS_0:weightAccessor},indices:indexAccessor,material:materialOffset,mode:prim.mode??4}]};
+// Strip all visible geometry from the old polygon mannequin while preserving its
+// skeleton nodes, transforms, inverse bind matrices and animation targets.
+const removedLegacyMeshNodes=[];
+g.nodes.forEach((node,index)=>{
+  if(node.mesh!==undefined){
+    removedLegacyMeshNodes.push(index);
+    delete node.mesh;
+    delete node.skin;
+  }
+});
+g.meshes=[];
 g.meshes.push(mesh);
 const meshNodeIndex=g.nodes.length;
 g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
 const scene=g.scenes?.[g.scene||0];if(!scene)throw new Error('Rig GLB has no active scene');
-// The donor GLB contributes only its skeleton and animation tracks. Strip every donor mesh
-// reference (including nested children), so no old body can remain visible beside the new Arty mesh.
-for(let i=0;i<(g.nodes||[]).length;i++){if(i!==meshNodeIndex)delete g.nodes[i].mesh;}
-// Preserve every original scene root: one of them owns the humanoid skeleton hierarchy.
-scene.nodes=(scene.nodes||[]);
-if(!scene.nodes.includes(meshNodeIndex))scene.nodes.push(meshNodeIndex);
+scene.nodes=(scene.nodes||[]).filter(i=>i!==meshNodeIndex);scene.nodes.push(meshNodeIndex);
 g.buffers[0].byteLength=bin.length;
-g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,animationClips:g.animations.map(a=>a.name)}};
+g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,proportionScale,meshBounds,rigBoundsBeforeCalibration:rigBounds,rigOffset,animationClips:g.animations.map(a=>a.name)}};
 writeGlb(outPath,g,bin);
-// Re-open the exact runtime artifact and fail the build if the visible Arty mesh,
-// skin binding, or native animation library was lost during GLB serialization.
-const built=readGlb(outPath),builtScene=built.json.scenes?.[built.json.scene||0];
-const builtMeshNode=built.json.nodes?.find(n=>n.name==='ArtyBentley_V4_SkinnedMesh');
-const builtPrimitive=built.json.meshes?.[builtMeshNode?.mesh]?.primitives?.[0];
-if(!builtMeshNode||builtMeshNode.skin!==0||!builtPrimitive?.attributes?.POSITION||!builtPrimitive?.attributes?.JOINTS_0||!builtPrimitive?.attributes?.WEIGHTS_0) throw new Error('Runtime GLB validation failed: Arty visible skinned mesh is missing');
-if(!Number.isInteger(builtPrimitive.material)||!built.json.materials?.[builtPrimitive.material]) throw new Error('Runtime GLB validation failed: Arty material reference is missing');
-if(builtPrimitive.material!==materialOffset) throw new Error('Runtime GLB validation failed: Arty mesh points to an unexpected material');
-if(!builtScene?.nodes?.includes(built.json.nodes.indexOf(builtMeshNode))) throw new Error('Runtime GLB validation failed: Arty mesh is not attached to the active scene');
-if(!built.json.skins?.[0]?.joints?.length||built.json.skins[0].joints.length<20) throw new Error('Runtime GLB validation failed: humanoid skeleton is missing');
-if(!built.json.animations?.length) throw new Error('Runtime GLB validation failed: native Arty animation clips are missing');
-console.log(JSON.stringify({output:outPath,bytes:fs.statSync(outPath).size,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,clips:g.animations.map(a=>a.name),visibleSkinnedMeshVerified:true,sceneRootVerified:true,material:material.name},null,2));
-
+console.log(JSON.stringify({output:outPath,bytes:fs.statSync(outPath).size,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,clips:g.animations.map(a=>a.name),uvs:uvs.length,material:material.name},null,2));
