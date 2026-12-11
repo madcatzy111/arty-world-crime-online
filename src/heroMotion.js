@@ -151,3 +151,12 @@ export function getCrouchedWalkPose(active, gait = 0) {
   const stride = Math.max(0, Math.min(1, Number(gait) || 0));
   return { active:true, hips:0.22, leftThigh:-0.30, rightThigh:-0.30, leftShin:0.58 + stride*0.08, rightShin:0.58 + stride*0.08 };
 }
+
+
+/** Exact vertical correction that places the live skinned bounds on the sampled terrain height. */
+export function getHeroGroundingCorrection(worldMinY, groundY = 0) {
+  const minY = Number(worldMinY);
+  const floorY = Number(groundY);
+  if (!Number.isFinite(minY) || !Number.isFinite(floorY)) return 0;
+  return floorY - minY;
+}
