@@ -2785,8 +2785,15 @@ function Game() {
         const clips=playerAnimation.clips;
         // Keep the uploaded Arty mesh and skeleton; synthesize missing combat clips directly on its bones.
         const generatedCombat=createArtyCombatAnimations(THREE,heroModel);
+        // Prefer the Vega-style full-body locomotion generated against the actual
+        // uploaded Arty bones. The seven embedded clips remain available for
+        // secondary authored actions, but must not silently override a visible
+        // walk/run/idle with sparse or incorrectly proportioned donor tracks.
+        const primaryArtyMotionKeys=['idle','walk','run','jump','land'];
         for(const [key,clip] of Object.entries(generatedCombat.actions)){
-          if(!playerAnimation.actions[key])playerAnimation.actions[key]=mixer.clipAction(clip);
+          const action=mixer.clipAction(clip);
+          if(primaryArtyMotionKeys.includes(key))playerAnimation.actions[key]=action;
+          else if(!playerAnimation.actions[key])playerAnimation.actions[key]=action;
         }
         if(!playerAnimation.actions.melee)playerAnimation.actions.melee=playerAnimation.actions.punchLeft||playerAnimation.actions.punchRight||null;
         if(!playerAnimation.actions.punch)playerAnimation.actions.punch=playerAnimation.actions.melee||null;
@@ -2795,10 +2802,11 @@ function Game() {
         window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:generatedCombat.report}));
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
-        bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
-        // Keep a safe locomotion fallback if a future hero rig revision omits its run clip.
+        // Preserve the original seven Arty clips as source assets and expose
+        // non-locomotion actions, while keeping Vega-style motion on Arty's own rig.
+        bind('carry',/walk.?carry|carry/i);
         if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
-        bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
+        bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
         // Keep firearm clips semantically isolated from generic combat clips.
         // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
         bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon|weapon[ _.-]?pull)/i);
