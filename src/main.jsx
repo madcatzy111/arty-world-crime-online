@@ -2070,7 +2070,7 @@ function Game() {
         }).catch(error=>{
           if(requestId!==heroActionRequestId)return;
           if(playerAnimation.actions[action]){
-            switchPlayerAnimation(action,{once:true,force:true});
+            switchPlayerAnimation(action,{once:!looping.includes(action),force:true});
             window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'procedural-Arty-fallback',retargetError:String(error?.message||error),requestId};
             window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
             return;
