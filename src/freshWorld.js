@@ -2714,7 +2714,7 @@ export function createFreshWorld(host) {
         avatarFile:activePlayerAvatarFile,
         retargetMode:'native-active-hero-clips-plus-bind-pose-corrected-humanoid-retargeting',
         importedClipCount:libraryEntries.length,
-        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
+        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks,retargetedBones})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null,retargetedBones:retargetedBones||[]})),
         availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
         nativeLocomotionActions:['idle','walk','walkBrisk','jog','walkCarry','run','sitStand'].filter(key=>Boolean(actions[key])&&libraryEntries.some(entry=>entry.key==='native_'+key)),
         missingCoreActions:['idle','walk','run','jump','crouch','aim','drive'].filter(key=>!actions[key])
