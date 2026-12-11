@@ -31,17 +31,25 @@ const limbCoverage=Object.fromEntries((gltf.animations||[]).map(clip=>{
 const missing=required.filter(name=>!clips.some(c=>c.name.toLowerCase().includes(name)));
 const walkCoverage=limbCoverage.Arty_Walk||{};
 const runCoverage=limbCoverage.Arty_Run||{};
+const motionClips=['Arty_Walk','Arty_Run','Arty_Jump','Arty_Crouch','Arty_Ride'];
+const fullBodyMotionCoverage=Object.fromEntries(motionClips.map(name=>{
+ const coverage=limbCoverage[name]||{};
+ return [name,['leftArm','rightArm','leftLeg','rightLeg'].every(role=>coverage[role]>0)];
+}));
+const aimCoverage=limbCoverage.Arty_Aim||{};
+const idleCoverage=limbCoverage.Arty_Idle||{};
 const nativeLocomotionReady=['leftArm','rightArm','leftLeg','rightLeg'].every(role=>walkCoverage[role]>0&&runCoverage[role]>0);
+const nativeActionCoverageReady=Object.values(fullBodyMotionCoverage).every(Boolean)&&aimCoverage.leftArm>0&&aimCoverage.rightArm>0&&idleCoverage.leftArm>0&&idleCoverage.rightArm>0;
 const report={
  file,bytes:data.length,glbVersion:version,meshes:gltf.meshes?.length||0,primitives:primitives.length,
  materials:gltf.materials?.length||0,skins,boneCount:Math.max(0,...skins.map(s=>s.joints)),
  weightedSkinnedPrimitives:primitives.filter(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined).length,
  uvMappedPrimitives:primitives.filter(p=>p.attributes.TEXCOORD_0!==undefined).length,
  hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
- missingNativeClips,limbCoverage,nativeLocomotionReady,
+ missingNativeClips,limbCoverage,nativeLocomotionReady,fullBodyMotionCoverage,nativeActionCoverageReady,
  runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
 };
 console.log(JSON.stringify(report,null,2));
-if(!report.runtimeRigReady || missingNativeClips.length || !nativeLocomotionReady) process.exitCode=1;
+if(!report.runtimeRigReady || missingNativeClips.length || !nativeLocomotionReady || !nativeActionCoverageReady) process.exitCode=1;
