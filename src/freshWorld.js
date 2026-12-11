@@ -3,6 +3,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { patchGLTFLoaderForAndroid10 } from './androidImageBitmapCompat.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
@@ -2078,23 +2079,8 @@ export function createFreshWorld(host) {
   // HDRI/fallback lighting, physics controller and scene shader programs are ready.
   let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
-  // Match the main scene's Android 10 image-loader compatibility fallback.
-  if(/Android 10/.test(navigator.userAgent)&&typeof globalThis.createImageBitmap==='function'){
-    const parseGLTF=modelLoader.parse.bind(modelLoader);
-    modelLoader.parse=(data,path,onLoad,onError)=>{
-      const descriptor=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap');
-      try{
-        Object.defineProperty(globalThis,'createImageBitmap',{configurable:true,writable:true,value:undefined});
-        return parseGLTF(data,path,onLoad,onError);
-      }catch(error){
-        if(descriptor)try{Object.defineProperty(globalThis,'createImageBitmap',descriptor);}catch{}
-        return onError?.(error);
-      }finally{
-        if(descriptor)try{Object.defineProperty(globalThis,'createImageBitmap',descriptor);}catch{}
-        else try{delete globalThis.createImageBitmap;}catch{}
-      }
-    };
-  }
+  // Share the Android 10 image-loader fallback with the main scene's GLTF pipeline.
+  patchGLTFLoaderForAndroid10(modelLoader);
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
