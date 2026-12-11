@@ -1662,6 +1662,49 @@ export function createFreshWorld(host) {
   const drainDummy=new THREE.Object3D();let drainCount=0;
   for(const x of districtRoadXs){for(const z of [95,295,495,695]){for(const side of [-1,1]){if(drainCount>=drainInstances.count)break;drainDummy.position.set(x+side*5.15,.012,z+4.2);drainDummy.rotation.set(0,0,0);drainDummy.updateMatrix();drainInstances.setMatrixAt(drainCount++,drainDummy.matrix);}}}
   drainInstances.count=drainCount;drainInstances.instanceMatrix.needsUpdate=true;drainInstances.receiveShadow=true;scene.add(drainInstances);
+  // Visible culvert outlets connect the roadside grates to the stormwater network.
+  // Kept on ordinary city streets/footpaths only; no Admin Building interiors are touched.
+  const culvertMetal=mat(0x59656a,.48,{metalness:.72});
+  const culvertDark=mat(0x11191d,.98,{metalness:.04});
+  const culvertCount=mobile?36:88;
+  const culvertPipes=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.16,1.35,14,1,true),culvertMetal,culvertCount);
+  const culvertMouths=new THREE.InstancedMesh(new THREE.CircleGeometry(.145,14),culvertDark,culvertCount);
+  const culvertDummy=new THREE.Object3D();let culvertIndex=0;
+  for(const x of districtRoadXs){
+    for(const z of [95,295,495,695]){
+      for(const side of [-1,1]){
+        if(culvertIndex>=culvertCount)break;
+        culvertDummy.position.set(x+side*5.55,.19,z+4.2);culvertDummy.rotation.set(0,0,Math.PI/2);culvertDummy.scale.set(1,1,1);culvertDummy.updateMatrix();
+        culvertPipes.setMatrixAt(culvertIndex,culvertDummy.matrix);
+        culvertDummy.position.x=x+side*6.23;culvertDummy.rotation.set(0,Math.PI/2,Math.PI/2);culvertDummy.updateMatrix();
+        culvertMouths.setMatrixAt(culvertIndex,culvertDummy.matrix);
+        culvertIndex++;
+      }
+    }
+  }
+  culvertPipes.count=culvertIndex;culvertPipes.instanceMatrix.needsUpdate=true;culvertPipes.castShadow=!mobile;culvertPipes.receiveShadow=true;culvertPipes.name='Roadside stormwater culvert pipes';scene.add(culvertPipes);
+  culvertMouths.count=culvertIndex;culvertMouths.instanceMatrix.needsUpdate=true;culvertMouths.name='Stormwater culvert dark outlets';scene.add(culvertMouths);
+  // Small reflective safety bollards and utility cabinets add scale cues to street edges.
+  const bollardMetal=mat(0x59666b,.42,{metalness:.66});
+  const bollardCap=mat(0xd9e0df,.38,{metalness:.42});
+  const bollardCount=mobile?28:64;
+  const bollards=new THREE.InstancedMesh(new THREE.CylinderGeometry(.095,.12,.82,10),bollardMetal,bollardCount);
+  const bollardCaps=new THREE.InstancedMesh(new THREE.CylinderGeometry(.098,.098,.09,10),bollardCap,bollardCount);
+  let bollardIndex=0;
+  for(const x of districtRoadXs){
+    for(const z of [145,345,545,745]){
+      if(bollardIndex>=bollardCount)break;
+      for(const side of [-1,1]){
+        if(bollardIndex>=bollardCount)break;
+        culvertDummy.position.set(x+side*7.0,.41,z);culvertDummy.rotation.set(0,0,0);culvertDummy.scale.set(1,1,1);culvertDummy.updateMatrix();
+        bollards.setMatrixAt(bollardIndex,culvertDummy.matrix);
+        culvertDummy.position.y=.84;culvertDummy.updateMatrix();bollardCaps.setMatrixAt(bollardIndex,culvertDummy.matrix);
+        bollardIndex++;
+      }
+    }
+  }
+  bollards.count=bollardIndex;bollards.instanceMatrix.needsUpdate=true;bollards.castShadow=!mobile;bollards.receiveShadow=true;scene.add(bollards);
+  bollardCaps.count=bollardIndex;bollardCaps.instanceMatrix.needsUpdate=true;scene.add(bollardCaps);
   const manholeMat=mat(0x555d60,.76,{metalness:.58});
   const manholeGeo=new THREE.CylinderGeometry(.58,.58,.055,20);
   const manholeCount=mobile?18:44,manholes=new THREE.InstancedMesh(manholeGeo,manholeMat,manholeCount);manholes.name='Sewer inspection covers';
