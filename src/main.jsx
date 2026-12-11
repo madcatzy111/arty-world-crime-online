@@ -2618,7 +2618,7 @@ function Game() {
       window.__artyHeroFaceRigReport=faceAccessoryReport;
     };
     const onAvatarCustomize=e=>applyHeroLook(e.detail||{});window.addEventListener('game-avatar-customize',onAvatarCustomize);
-    const onHeroAction=e=>{const d=e.detail||{};playHeroAction(d.key||d.action||d.name,d.once!==false);};
+    const onHeroAction=e=>{const d=e.detail||{};const key=String(d.key||d.action||d.name||'').toLowerCase();if(key==='reload'||key==='fire')heroFireMotion={active:true,elapsed:0,kind:key};playHeroAction(key,d.once!==false);};
     let punchComboIndex=0;
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
