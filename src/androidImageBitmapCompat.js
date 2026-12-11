@@ -13,22 +13,38 @@ const patchedLoaders = new WeakSet();
 const patchedImageBitmapPrototypes = new WeakSet();
 const patchedImageLoaderPrototypes = new WeakSet();
 
-function installAndroid10ImagePipeline(THREE) {
-  try {
-    Object.defineProperty(globalThis, 'createImageBitmap', { configurable: true, writable: true, value: undefined });
-  } catch {
-    try { globalThis.createImageBitmap = undefined; } catch {}
+function isUsableImageSource(image) {
+  const width = Number(image?.naturalWidth || image?.width || 0);
+  const height = Number(image?.naturalHeight || image?.height || 0);
+  return Boolean(image && width > 0 && height > 0);
+}
+
+/**
+ * GLTFLoader normally chooses ImageBitmapLoader when createImageBitmap exists.
+ * Some mobile/browser decoders can reject or resolve with an empty image. Keep
+ * the native fast path, but retry that URL through HTMLImageElement decoding
+ * before the failure can reach GLTFParser/THREE.Texture.
+ */
+function installSafeImageBitmapPipeline(THREE, forceHtmlImage = false) {
+  if (forceHtmlImage) {
+    try {
+      Object.defineProperty(globalThis, 'createImageBitmap', {
+        configurable: true, writable: true, value: undefined
+      });
+    } catch {
+      try { globalThis.createImageBitmap = undefined; } catch {}
+    }
   }
 
   const imageLoader = THREE?.ImageLoader;
   const bitmapLoader = THREE?.ImageBitmapLoader;
   if (!imageLoader?.prototype || !bitmapLoader?.prototype) {
-    console.warn('[ArtyWorld] Android 10: Three.js image loaders unavailable; native GLTF pipeline retained.');
+    console.warn('[ArtyWorld] Safe texture pipeline unavailable; native GLTF image decoding retained.');
     return;
   }
 
   const imagePrototype = imageLoader.prototype;
-  if (!patchedImageLoaderPrototypes.has(imagePrototype)) {
+  if (forceHtmlImage && !patchedImageLoaderPrototypes.has(imagePrototype)) {
     patchedImageLoaderPrototypes.add(imagePrototype);
     const originalLoad = imagePrototype.load;
     imagePrototype.load = function (url, onLoad, onProgress, onError) {
@@ -38,14 +54,18 @@ function installAndroid10ImagePipeline(THREE) {
       history.push(state);
       if (history.length > 20) history.splice(0, history.length - 20);
       const loaded = image => {
-        if (!image) {
-          const error = new Error('Android 10 ImageLoader returned an empty image.');
+        if (!isUsableImageSource(image)) {
+          const error = new Error('Texture decoder returned an empty image.');
           state.status = 'empty-image'; state.error = error.message;
           globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
           onError?.(error); return;
         }
-        Object.assign(state, { status: 'loaded', imageType: image.constructor?.name || null,
-          width: image.naturalWidth || image.width || 0, height: image.naturalHeight || image.height || 0 });
+        Object.assign(state, {
+          status: 'loaded',
+          imageType: image.constructor?.name || null,
+          width: image.naturalWidth || image.width || 0,
+          height: image.naturalHeight || image.height || 0
+        });
         onLoad?.(image);
       };
       const failed = error => {
@@ -59,20 +79,59 @@ function installAndroid10ImagePipeline(THREE) {
     };
   }
 
-  // GLTFParser still recognizes this as ImageBitmapLoader and wraps the
-  // callback in THREE.Texture(image). HTMLImageElement is fully supported there.
   const bitmapPrototype = bitmapLoader.prototype;
-  if (!patchedImageBitmapPrototypes.has(bitmapPrototype)) {
-    patchedImageBitmapPrototypes.add(bitmapPrototype);
-    bitmapPrototype.load = function (url, onLoad, onProgress, onError) {
-      return imageLoader.prototype.load.call(this, url, onLoad, onProgress, onError);
+  if (patchedImageBitmapPrototypes.has(bitmapPrototype)) return;
+  patchedImageBitmapPrototypes.add(bitmapPrototype);
+  const originalBitmapLoad = bitmapPrototype.load;
+
+  bitmapPrototype.load = function (url, onLoad, onProgress, onError) {
+    let settled = false;
+    let fallbackStarted = false;
+    const fallback = cause => {
+      if (settled || fallbackStarted) return;
+      fallbackStarted = true;
+      try {
+        return imagePrototype.load.call(this, url, image => {
+          if (settled) return;
+          if (!isUsableImageSource(image)) {
+            settled = true;
+            onError?.(new Error('HTML image fallback returned an empty texture image.'));
+            return;
+          }
+          settled = true;
+          onLoad?.(image);
+        }, onProgress, error => {
+          if (settled) return;
+          settled = true;
+          onError?.(error || cause || new Error('Texture image fallback failed.'));
+        });
+      } catch (error) {
+        if (!settled) {
+          settled = true;
+          onError?.(error || cause);
+        }
+        return undefined;
+      }
     };
-  }
+
+    if (forceHtmlImage) return fallback();
+    try {
+      return originalBitmapLoad.call(this, url, image => {
+        if (settled) return;
+        if (!isUsableImageSource(image)) { fallback(new Error('ImageBitmap decoder returned an empty image.')); return; }
+        settled = true;
+        onLoad?.(image);
+      }, onProgress, error => fallback(error));
+    } catch (error) {
+      return fallback(error);
+    }
+  };
 }
 
 export function patchGLTFLoaderForAndroid10(loader, THREE) {
-  if (!/Android 10/i.test(globalThis.navigator?.userAgent || '')) return loader;
-  installAndroid10ImagePipeline(THREE);
+  const android10 = /Android 10/i.test(globalThis.navigator?.userAgent || '');
+  installSafeImageBitmapPipeline(THREE, android10);
+  if (!android10) return loader;
   if (loader && !patchedLoaders.has(loader)) {
     patchedLoaders.add(loader);
     const originalLoad = loader.load;
