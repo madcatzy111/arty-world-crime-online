@@ -217,6 +217,40 @@ const changedBy=(key,seconds)=>{
 };
 const walkChanged=changedBy('walk',.24);
 assert.ok(walkChanged.some(name=>/UpperLeg|LowerLeg/.test(name)),'walk must move the actual Arty legs');
+// Confirm mirrored arm frames create opposite world-space swing, not both
+// arms sweeping in the same direction (a previous sign error caused this).
+const armSwingSign=(name)=>{
+  mixer.stopAllAction();
+  const arm=boneByName.get(name);
+  const beforeLocal=arm.quaternion.clone();
+  const beforeWorld=arm.getWorldQuaternion(new THREE.Quaternion());
+  mixer.clipAction(result.actions.walk).play();
+  mixer.update(.24);
+  const delta=beforeLocal.clone().invert().multiply(arm.quaternion).normalize();
+  const angle=2*Math.acos(Math.max(-1,Math.min(1,delta.w)));
+  const axis=new THREE.Vector3(delta.x,delta.y,delta.z).normalize().applyQuaternion(beforeWorld);
+  return Math.sign(angle*axis.y);
+};
+const leftArmSwing=armSwingSign('LeftUpperArm');
+const rightArmSwing=armSwingSign('RightUpperArm');
+assert.ok(leftArmSwing!==0&&rightArmSwing!==0&&leftArmSwing===-rightArmSwing,
+  'walk must swing Arty left/right arms in opposite world-space directions');
+const jumpArmLift=(name)=>{
+  mixer.stopAllAction();
+  const arm=boneByName.get(name);
+  const beforeLocal=arm.quaternion.clone();
+  const beforeWorld=arm.getWorldQuaternion(new THREE.Quaternion());
+  mixer.clipAction(result.actions.jump).play();
+  mixer.update(.27);
+  const delta=beforeLocal.clone().invert().multiply(arm.quaternion).normalize();
+  const angle=2*Math.acos(Math.max(-1,Math.min(1,delta.w)));
+  const axis=new THREE.Vector3(delta.x,delta.y,delta.z).normalize().applyQuaternion(beforeWorld);
+  return Math.sign(angle*axis.z);
+};
+const leftJumpArm=jumpArmLift('LeftUpperArm');
+const rightJumpArm=jumpArmLift('RightUpperArm');
+assert.ok(leftJumpArm!==0&&rightJumpArm!==0&&leftJumpArm===-rightJumpArm,
+  'jump must raise both Arty arms symmetrically using mirrored local rotations');
 const punchChanged=changedBy('punchLeft',.3);
 assert.ok(punchChanged.some(name=>/Left(Shoulder|UpperArm|Forearm|Hand)/.test(name)),
   'left punch must rotate the actual Arty shoulder/arm/forearm/hand chain');
