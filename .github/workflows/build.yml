@@ -379,6 +379,9 @@ jobs:
       - name: Test Arty combat animation clips and mixer playback
         working-directory: source
         run: node scripts/test-arty-combat-animations.mjs
+      - name: Test Arty source-to-target bone-axis calibration
+        working-directory: source
+        run: node scripts/test-arty-rig-retarget-calibration.mjs
       - name: Test sidewalk surface sampling and Rapier capsule alignment
         working-directory: source
         run: node scripts/test-walkable-surface-physics.mjs
