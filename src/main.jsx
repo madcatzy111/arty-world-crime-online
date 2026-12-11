@@ -666,8 +666,10 @@ function Game() {
       }
       const message = String(reason || 'Unknown error').slice(0, 500);
       const imageDiagnostics = window.__artyImageLoadDiagnostics || {};
+      const imageFailure = window.__artyImageLoadFailure || {};
+      const imageHistory = Array.isArray(window.__artyImageLoadHistory) ? window.__artyImageLoadHistory.slice(-10) : [];
       const modelDiagnostics = window.__artyLastGLBLoad || {};
-      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'Last GLB: ' + JSON.stringify(modelDiagnostics).slice(0, 1800), 'Last image/texture: ' + JSON.stringify(imageDiagnostics).slice(0, 1800), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('\n');
+      const diagnostic = ['Arty World Crime Online startup error', message, String(stack || '').slice(0, 3500), 'Last GLB: ' + JSON.stringify(modelDiagnostics).slice(0, 1800), 'Last image/texture: ' + JSON.stringify(imageDiagnostics).slice(0, 1800), 'Image failure: ' + JSON.stringify(imageFailure).slice(0, 2200), 'Recent image loads: ' + JSON.stringify(imageHistory).slice(0, 4200), 'User agent: ' + navigator.userAgent, 'Viewport: ' + window.innerWidth + 'x' + window.innerHeight].filter(Boolean).join('\n');
       panel.replaceChildren();
       const heading = document.createElement('strong');
       heading.textContent = 'เกมเริ่มทำงานไม่สำเร็จ';
