@@ -12,9 +12,84 @@
  */
 let android10FallbackApplied = false;
 
-export function patchGLTFLoaderForAndroid10(loader) {
+const patchedLoaders = new WeakSet();
+const patchedTextureLoaderPrototypes = new WeakSet();
+
+function installTextureDiagnostics(THREE) {
+  const prototype = THREE?.TextureLoader?.prototype;
+  if (!prototype || patchedTextureLoaderPrototypes.has(prototype)) return;
+  patchedTextureLoaderPrototypes.add(prototype);
+  const originalLoad = prototype.load;
+  prototype.load = function (url, onLoad, onProgress, onError) {
+    const state = {
+      loader: 'TextureLoader',
+      url: String(url || ''),
+      status: 'loading',
+      startedAt: Date.now()
+    };
+    globalThis.__artyImageLoadDiagnostics = state;
+    const wrappedOnLoad = texture => {
+      const image = texture?.image;
+      Object.assign(state, {
+        status: image ? 'loaded' : 'loaded-without-image',
+        imageType: image?.constructor?.name || null,
+        width: image?.naturalWidth || image?.videoWidth || image?.width || 0,
+        height: image?.naturalHeight || image?.videoHeight || image?.height || 0,
+        complete: typeof image?.complete === 'boolean' ? image.complete : null
+      });
+      try {
+        return onLoad?.(texture);
+      } catch (error) {
+        state.status = 'callback-error';
+        state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+        throw error;
+      }
+    };
+    const wrappedOnError = error => {
+      state.status = 'load-error';
+      state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+      return onError?.(error);
+    };
+    try {
+      return originalLoad.call(this, url, wrappedOnLoad, onProgress, wrappedOnError);
+    } catch (error) {
+      state.status = 'loader-threw';
+      state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+      throw error;
+    }
+  };
+}
+
+export function patchGLTFLoaderForAndroid10(loader, THREE) {
   const isAndroid10 = /Android 10/i.test(globalThis.navigator?.userAgent || '');
   if (!isAndroid10) return loader;
+
+  installTextureDiagnostics(THREE);
+  if (loader && !patchedLoaders.has(loader)) {
+    patchedLoaders.add(loader);
+    const originalLoad = loader.load;
+    loader.load = function (url, onLoad, onProgress, onError) {
+      const state = {
+        url: String(url || ''),
+        status: 'loading-glb',
+        startedAt: Date.now()
+      };
+      globalThis.__artyLastGLBLoad = state;
+      const wrappedOnLoad = gltf => {
+        state.status = 'loaded-glb';
+        state.sceneName = gltf?.scene?.name || null;
+        state.scenes = gltf?.scenes?.length || 0;
+        state.animations = gltf?.animations?.length || 0;
+        return onLoad?.(gltf);
+      };
+      const wrappedOnError = error => {
+        state.status = 'glb-error';
+        state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+        return onError?.(error);
+      };
+      return originalLoad.call(this, url, wrappedOnLoad, onProgress, wrappedOnError);
+    };
+  }
 
   if (!android10FallbackApplied) {
     try {
