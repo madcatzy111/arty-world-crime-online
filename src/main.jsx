@@ -2027,6 +2027,25 @@ function Game() {
 
     // Required player GLB pipeline. The uploaded Arty mesh is the sole player appearance.
     const modelLoader=new GLTFLoader();
+    // Android 10 WebView/Chrome builds can mis-handle GLTFLoader's ImageBitmap
+    // texture onLoad path. Force the standard HTMLImageElement TextureLoader only
+    // while GLTFParser is constructed; restore the native API immediately after.
+    if(/Android 10/.test(navigator.userAgent)&&typeof globalThis.createImageBitmap==='function'){
+      const parseGLTF=modelLoader.parse.bind(modelLoader);
+      modelLoader.parse=(data,path,onLoad,onError)=>{
+        const descriptor=Object.getOwnPropertyDescriptor(globalThis,'createImageBitmap');
+        try{
+          Object.defineProperty(globalThis,'createImageBitmap',{configurable:true,writable:true,value:undefined});
+          return parseGLTF(data,path,onLoad,onError);
+        }catch(error){
+          if(descriptor)try{Object.defineProperty(globalThis,'createImageBitmap',descriptor);}catch{}
+          return onError?.(error);
+        }finally{
+          if(descriptor)try{Object.defineProperty(globalThis,'createImageBitmap',descriptor);}catch{}
+          else try{delete globalThis.createImageBitmap;}catch{}
+        }
+      };
+    }
     // GLTFLoader can create MeshPhysicalMaterial from KHR_materials_* extensions.
     // Normalize imported GLB materials before they can enter the live render scene.
     const physicalFallbacks=new WeakMap();
