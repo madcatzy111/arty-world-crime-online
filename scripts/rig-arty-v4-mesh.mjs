@@ -145,10 +145,13 @@ function addAccessor(view,componentType,type,count,min,max){
   if(min)accessor.min=min;if(max)accessor.max=max;g.accessors.push(accessor);return index;
 }
 const jointView=appendBytes(u16Bytes(joints)),weightView=appendBytes(floatBytes(weights)),normalView=appendBytes(floatBytes(normals));
+const positionMin=[0,1,2].map(k=>Math.min(...vertices.map(v=>v[k]))),positionMax=[0,1,2].map(k=>Math.max(...vertices.map(v=>v[k])));
+const positionView=appendBytes(floatBytes(vertices.flat()));
+const positionAccessor=addAccessor(positionView,5126,'VEC3',vertices.length,positionMin,positionMax);
 const jointAccessor=addAccessor(jointView,5123,'VEC4',vertices.length);
 const weightAccessor=addAccessor(weightView,5126,'VEC4',vertices.length);
 const normalAccessor=addAccessor(normalView,5126,'VEC3',vertices.length);
-primitive.attributes.JOINTS_0=jointAccessor;primitive.attributes.WEIGHTS_0=weightAccessor;primitive.attributes.NORMAL=normalAccessor;
+primitive.attributes.POSITION=positionAccessor;primitive.attributes.JOINTS_0=jointAccessor;primitive.attributes.WEIGHTS_0=weightAccessor;primitive.attributes.NORMAL=normalAccessor;
 nodes[meshNode].name='ArtyBentley_V4_SkinnedMesh';nodes[meshNode].skin=0;
 const inverseBind=boneDefs.flatMap((_,i)=>{
   const [x,y,z]=worldPositions[i];
