@@ -2571,10 +2571,25 @@ function Game() {
         }
       });
       const model=prepareModel(gltf.scene,{height:1.75});
-      // Normalize Arty Bentley to a realistic 1.75 m human game-world height.
-      // prepareModel applies one uniform root scale, preserving the complete
-      // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
+      // Validate the deformed skinned bounds before replacing the visible fallback.
+      // A GLB can parse and contain joints while an inverse-bind mismatch leaves
+      // its rendered body collapsed or outside the playable world.
       model.updateMatrixWorld(true);
+      let skinnedBodyCount=0;
+      model.traverse(node=>{
+        if(!node.isSkinnedMesh)return;
+        skinnedBodyCount++;
+        node.skeleton?.update();
+        node.computeBoundingBox?.();
+        node.computeBoundingSphere?.();
+      });
+      const heroBounds=new THREE.Box3().setFromObject(model);
+      const heroSize=heroBounds.getSize(new THREE.Vector3());
+      if(!skinnedBodyCount||heroBounds.isEmpty()||
+        ![heroSize.x,heroSize.y,heroSize.z].every(Number.isFinite)||
+        heroSize.y<0.5||heroSize.y>4||heroSize.x<0.05||heroSize.z<0.05){
+        throw new Error('Arty skinned hero has invalid visible bounds; keeping the existing visible fallback instead of hiding it');
+      }
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
       heroPbrReport.opaqueMeshCount=0;
@@ -2777,7 +2792,7 @@ function Game() {
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
-      player.children.forEach(child=>{child.visible=false;});heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      heroModel=model;heroModel.visible=true;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       {
         // Always create a mixer and the fallback Arty/Vega-style motion set, even when the GLB has zero native clips.
         // The old guard skipped the entire animation system on a rigged-but-unanimated GLB.
