@@ -2054,7 +2054,7 @@ function Game() {
       // Cycle generic punch input through distinct CC0 retargeted strikes rather
       // than replaying the same jab on every button press.
       if(action==='melee'&&/^(punch|melee|unarmed|attack melee)$/.test(raw.replace(/[ _-]+/g,' ').trim())){
-        const variants=['punchLeft','punchRight','punchHookRight'];
+        const variants=['punchLeft','punchRight','punchHookLeft','punchHookRight','punchDouble'];
         action=variants[heroPunchVariantIndex++%variants.length];
       }
       const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle','combat'];
