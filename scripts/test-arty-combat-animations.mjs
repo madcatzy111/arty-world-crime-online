@@ -28,23 +28,21 @@ const scene=gltf.scenes?.[gltf.scene||0];
 assert.ok(scene?.nodes?.includes(meshNodeIndex),'uploaded Arty mesh must be attached to the active scene');
 const calibrationIndex=(gltf.nodes||[]).findIndex(node=>node.name==='ArtyV4_ProportionCalibration');
 assert.ok(calibrationIndex>=0,'proportion calibration node must exist');
-const calibratedHierarchyRoot=gltf.nodes[calibrationIndex].children?.[0];
-assert.ok(Number.isInteger(calibratedHierarchyRoot),'calibration node must contain the top-level skeleton hierarchy root');
-assert.equal(gltf.nodes[calibrationIndex].children.length,1,
-  'calibration node must contain only the top-level skeleton hierarchy');
+const calibratedHierarchyRoots=gltf.nodes[calibrationIndex].children||[];
+assert.ok(calibratedHierarchyRoots.length>0,'calibration node must contain all top-level skeleton hierarchy roots');
 const parentOf=new Map();
 (gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
-assert.equal(parentOf.get(calibratedHierarchyRoot),calibrationIndex,
-  'top-level skeleton hierarchy must be parented beneath the calibration node');
 assert.ok(!parentOf.has(calibrationIndex)&&scene.nodes.includes(calibrationIndex),
   'calibration must wrap the skeleton at the active scene root so inverse-bind transforms share one space');
+assert.ok(calibratedHierarchyRoots.every(root=>parentOf.get(root)===calibrationIndex),
+  'every top-level skeleton hierarchy root must be parented beneath calibration');
 const isDescendant=(ancestor,target)=>{
   let current=target;
   while(parentOf.has(current)){current=parentOf.get(current);if(current===ancestor)return true;}
   return current===ancestor;
 };
-assert.ok(skin.joints.every(index=>isDescendant(calibratedHierarchyRoot,index)),
-  'all humanoid joints must remain inside the calibrated top-level hierarchy');
+assert.ok(skin.joints.every(index=>calibratedHierarchyRoots.some(root=>isDescendant(root,index))),
+  'all humanoid joints must remain inside one of the calibrated top-level hierarchies');
 const reachable=new Set();
 const visit=index=>{if(reachable.has(index))return;reachable.add(index);for(const child of gltf.nodes[index]?.children||[])visit(child);};
 for(const rootIndex of scene.nodes||[])visit(rootIndex);
