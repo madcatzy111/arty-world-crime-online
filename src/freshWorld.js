@@ -2574,8 +2574,13 @@ export function createFreshWorld(host) {
     const bootstrapMixer=new THREE.AnimationMixer(avatar);
     const bootstrapActions=Object.create(null);
     const bindBootstrap=(key,pattern)=>{
-      const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
-      if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
+      let clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
+      if(clip&&clip.duration>0&&clip.tracks?.length){
+        // The first playable mixer runs while the optional CC0 library downloads.
+        // Give this bootstrap path the same native foot/toe gait tracks as the final mixer.
+        if(key==='walk'||key==='run')clip=addArtyLocomotionFootTracks(clip,avatar,key);
+        bootstrapActions[key]=bootstrapMixer.clipAction(clip);
+      }
     };
     bindBootstrap('idle',/^arty[_ -]?idle$/i);
     bindBootstrap('walk',/^arty[_ -]?walk$/i);
