@@ -2557,6 +2557,15 @@ export function createFreshWorld(host) {
     const android10BuildingAsset=/^(?:mint\/(?:storefront-row|supermarket|apartment|thai-stilt-house)\.glb|quaternius\/building-large\.glb)$/i.test(file);
     const android10NatureAsset=/^(?:mint\/palm-tree\.glb|quaternius\/(?:tree-\d+|bush-\d+)\.glb)$/i.test(file);
     const android10StreetPropAsset=/^quaternius\/(?:traffic-light|streetlight-single)\.glb$/i.test(file);
+    // Android 10 Chrome's GLTF image callback also fails on the Tevy pedestrian
+    // GLBs (the failing asset can change between sessions). These are ambient
+    // city NPCs, not the playable Arty avatar; skip their embedded-texture files
+    // on Android 10 so the city and player can finish booting.
+    const android10AmbientNpcAsset=/^(?:tevy\/people\/|quaternius\/.*(?:pedestrian|character))/i.test(file);
+    if(android10CompatibilityMode&&android10AmbientNpcAsset){
+      console.warn('[ArtyWorld] Android 10 compatibility: skipped optional ambient NPC GLB; player character remains enabled:',file);
+      return Promise.resolve(null);
+    }
     if(android10CompatibilityMode&&android10BuildingAsset){
       const kind=/apartment/i.test(file)?'apartment':'shop';
       makeBuilding(x,z,kind,android10ProceduralBuildingIndex++);
