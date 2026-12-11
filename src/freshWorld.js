@@ -659,6 +659,12 @@ export function createFreshWorld(host) {
   const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
   const surfaceMapFiles=['color','normal','roughness'];
   const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
+  const surfaceTextureReport={status:'loading',requested:[],loaded:[],failed:[],updatedMaterials:0};
+  window.__artySurfaceTextureReport=surfaceTextureReport;
+  const publishSurfaceTextureReport=()=>{
+    surfaceTextureReport.status=surfaceTextureReport.loaded.length===12?'ready':surfaceTextureReport.loaded.length?'partial':'loading';
+    window.dispatchEvent(new CustomEvent('game-surface-textures-progress',{detail:{...surfaceTextureReport}}));
+  };
   const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
     if(!texture?.isTexture)return null;
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
@@ -669,38 +675,56 @@ export function createFreshWorld(host) {
     return texture;
   };
   const applyPbrSurface=(material,surface)=>{
-    if(!material)return;
+    if(!material)return false;
     const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
-    if(!maps)return;
-    if(surface!=='facade'&&maps.color)material.map=maps.color;
-    if(maps.normal&&material.normalScale){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
-    if(maps.roughness)material.roughnessMap=maps.roughness;
-    material.needsUpdate=true;
+    if(!maps)return false;
+    let changed=false;
+    if(surface!=='facade'&&maps.color){material.map=maps.color;changed=true;}
+    if(maps.normal&&material.normalScale){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);changed=true;}
+    if(maps.roughness){material.roughnessMap=maps.roughness;changed=true;}
+    if(changed)material.needsUpdate=true;
+    return changed;
   };
-  // Optional PBR maps are decoded off the render loop. A missing, invalid, timed-out
-  // or unsupported image simply leaves the already-rendered procedural material intact.
+  // Optional maps load independently from local build assets. The procedural
+  // CanvasTextures already render immediately and remain active on any failure.
   const loadPbrSurfaceMap=async(asset,slot)=>{
+    const key=asset+'-'+slot;
     const surface=surfaceForAsset[asset];
     if(!surface)return;
-    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
+    surfaceTextureReport.requested.push(key);
+    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+key+'.jpg';
     try{
       const decoded=await loadSafeCanvasTexture(url,{maxSize:mobile?1024:2048,timeoutMs:12000});
-      if(!decoded||worldDisposed){decoded?.dispose?.();return;}
+      if(!decoded||worldDisposed){
+        decoded?.dispose?.();
+        surfaceTextureReport.failed.push({map:key,reason:worldDisposed?'world-disposed':'decode-or-fetch-failed',url});
+        publishSurfaceTextureReport();
+        return;
+      }
       const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
       const configured=configureSurfaceTexture(decoded,slot==='color',...repeat);
-      if(!configured){decoded.dispose?.();return;}
+      if(!configured){
+        decoded.dispose?.();
+        surfaceTextureReport.failed.push({map:key,reason:'texture-configuration-failed',url});
+        publishSurfaceTextureReport();
+        return;
+      }
       pbrSurfaceMaps[surface][slot]=configured;
       const targets=surface==='concrete'?['concrete','facade']:[surface];
       scene.traverse(object=>{
         const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
         for(const material of materials){
           const kind=material?.userData?.artySurface;
-          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+          if(kind&&targets.includes(kind)&&applyPbrSurface(material,kind))surfaceTextureReport.updatedMaterials++;
         }
       });
-      console.info('[ArtyWorld] Optional PBR surface map ready:',asset,slot);
+      surfaceTextureReport.loaded.push(key);
+      publishSurfaceTextureReport();
+      console.info('[ArtyWorld] PBR surface texture applied:',key,{updatedMaterials:surfaceTextureReport.updatedMaterials});
     }catch(error){
-      console.warn('[ArtyWorld] Optional PBR map skipped; procedural fallback retained:',asset,slot,error);
+      surfaceTextureReport.failed.push({map:key,reason:String(error?.message||error||'load-failed'),url});
+      publishSurfaceTextureReport();
+      console.warn('[ArtyWorld] Optional PBR map failed; procedural surface retained:',key,error);
     }
   };
   for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)void loadPbrSurfaceMap(asset,slot);
