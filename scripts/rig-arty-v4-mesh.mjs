@@ -33,7 +33,7 @@ function writeGlb(file,json,bin){
 }
 function accessorArray(gltf,bin,index){
   const a=gltf.accessors[index],v=gltf.bufferViews[a.bufferView];
-  const comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4}[a.type];
+  const comps={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[a.type];
   const sizes={5121:1,5123:2,5125:4,5126:4};
   const size=sizes[a.componentType],stride=v.byteStride||comps*size;
   const offset=(v.byteOffset||0)+(a.byteOffset||0),out=[];
@@ -106,8 +106,9 @@ if(!ibmAccessor||ibmAccessor.componentType!==5126||ibmAccessor.type!=='MAT4'||
 const ibmView=g.bufferViews[ibmAccessor.bufferView];
 const ibmStride=ibmView.byteStride||64;
 const ibmBase=(ibmView.byteOffset||0)+(ibmAccessor.byteOffset||0);
+const inverseBindMatrices=accessorArray(g,rig.bin,ibmIndex);
 for(let i=0;i<ibmAccessor.count;i++){
-  const matrix=accessorArray(g,rig.bin,ibmIndex)[i];
+  const matrix=inverseBindMatrices[i];
   for(let row=0;row<4;row++){
     rig.bin.writeFloatLE(matrix[row]/proportionScale.x,ibmBase+i*ibmStride+row*4);
     rig.bin.writeFloatLE(matrix[4+row]/proportionScale.y,ibmBase+i*ibmStride+16+row*4);
