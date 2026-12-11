@@ -310,6 +310,8 @@ assert.ok(leftWalkKnee.z*rightWalkKnee.z<0,
 // Verify that the actual skinned surface deforms, not merely that detached bone
 // quaternions change. Earlier tests could pass while a bind-matrix mismatch left
 // the rendered Arty mesh visually frozen.
+restoreBindPose();
+root.updateMatrixWorld(true);
 const geometry=new THREE.BufferGeometry();
 geometry.setAttribute('position',new THREE.Float32BufferAttribute(positionRows.flat(),3));
 geometry.setAttribute('skinIndex',new THREE.Uint16BufferAttribute(jointRows.flat(),4));
