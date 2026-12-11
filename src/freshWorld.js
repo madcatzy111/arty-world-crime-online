@@ -1073,7 +1073,9 @@ export function createFreshWorld(host) {
     for(const item of worldCollisionBoxes){
       const b=item.bounds;
       const sx=(b.max.x-b.min.x)/2,sy=(b.max.y-b.min.y)/2,sz=(b.max.z-b.min.z)/2;
-      if(sx<0.08||sy<0.08||sz<0.08||sx>90||sy>45||sz>90)continue;
+      if(sx<0.08||sy<0.04||sz<0.08||sy>45)continue;
+      // Long, explicit sidewalk slabs are intentional static surfaces; only skip oversized imported objects.
+      if(item.object&&(sx>90||sz>90))continue;
       const body=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(sx,sy,sz).setFriction(0.82),body);
       rapierStaticBodies.push(body);
@@ -1550,7 +1552,7 @@ export function createFreshWorld(host) {
     ));
   }
   // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
-  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.10; // Low curb is below Rapier's .24 m autostep limit, so pedestrians can step onto the path.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Outer curb prevents walking off the pavement; the road-facing edge remains open for autostep.
   for(const segment of verticalWalkSegments){
     const side=Math.sign(segment.x)||1;
     const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
