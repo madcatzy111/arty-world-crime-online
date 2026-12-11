@@ -4,13 +4,13 @@
   "runtime": "Three.js GLTFLoader",
   "assets": {
     "player": {
-      "path": "/assets/models/ArtyBentley_Hero_Complete_Animations.glb",
+      "path": "/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb",
       "runtimeId": "arty-bentley-custom-hero-complete-animations",
       "format": "glTF 2.0 binary",
       "status": "Authored Arty Bentley hero GLB selected for the playable character; verified weighted SkinnedMesh with 24 joints and 7 native clips",
       "targetHeightMeters": 1.84,
       "appearance": "Mint swept hair, black jacket, white shirt, pants, shoes, skin, eyes and gold accessory material groups are authored in the GLB; runtime PBR enhancement preserves the model materials",
-      "source": "Bundled ArtyBentley_Hero_Complete_Animations.glb",
+      "source": "Bundled characters/ArtyBentley_Hero_Complete_Animations.glb",
       "required": "SkinnedMesh with 24-joint humanoid skeleton, skinIndex/skinWeight and native locomotion clips; runtime validates weighted skeleton",
       "animations": [
         "Arty_Idle",
