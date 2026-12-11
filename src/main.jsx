@@ -2925,7 +2925,8 @@ function Game() {
         // Keep a safe locomotion fallback if a future hero rig revision omits its run clip.
         if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
         bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);bind('cover',/crouch|squat|stealth/i);bind('walkCrouched',/walk|locomotion/i);
-        // Keep firearm clips semantically isolated from generic combat clips.
+        bind('pistolIdle',/aim/i);
+         // Keep firearm clips semantically isolated from generic combat clips.
         // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
         bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon|weapon[ _.-]?pull)/i);
         bind('aim',/(?:aim(?:ing)?[ _.-]?(?:weapon|gun)?|weapon[ _.-]?aim|gun[ _.-]?aim|target[ _.-]?weapon|holding[ _.-]?weapon)/i);
