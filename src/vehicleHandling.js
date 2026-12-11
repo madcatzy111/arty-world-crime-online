@@ -1,16 +1,23 @@
-/** Smooth arcade-simulation vehicle handling shared by cars and bikes. */
+/** GTA-inspired arcade/simulation steering: speed-sensitive steering lock and wheelbase yaw. */
 export function getVehicleSteeringDelta(steer, speed, dt, options = {}) {
   const input = Math.max(-1, Math.min(1, Number(steer) || 0));
   const velocity = Number(speed) || 0;
   const delta = Math.max(0, Math.min(0.05, Number(dt) || 0));
-  const maxRate = Number.isFinite(options.maxRate) ? options.maxRate : 0.76;
-  const lowSpeedRate = Number.isFinite(options.lowSpeedRate) ? options.lowSpeedRate : 0.18;
-  const speedFactor = Math.max(0, Math.min(1, Math.abs(velocity) / (options.speedForFullSteer || 7)));
-  if (Math.abs(velocity) < 0.2 || !input || !delta) return 0;
-  return input * delta * (lowSpeedRate + speedFactor * (maxRate - lowSpeedRate)) * Math.sign(velocity);
+  const speedAbs = Math.abs(velocity);
+  if (speedAbs < 0.15 || Math.abs(input) < 0.001 || delta === 0) return 0;
+  const wheelbase = Math.max(1.8, Number(options.wheelbase) || 2.65);
+  const fullSteerSpeed = Math.max(8, Number(options.speedForFullSteer) || 24);
+  const speedFactor = Math.max(0, Math.min(1, speedAbs / fullSteerSpeed));
+  const smooth = speedFactor * speedFactor * (3 - 2 * speedFactor);
+  const lowSpeedAngle = Number(options.lowSpeedAngle) || 0.58;
+  const highSpeedAngle = Number(options.highSpeedAngle) || 0.16;
+  const steerAngle = lowSpeedAngle + (highSpeedAngle - lowSpeedAngle) * smooth;
+  const yawRate = (speedAbs / wheelbase) * Math.tan(steerAngle) * input * Math.sign(velocity);
+  const maxYawRate = Number(options.maxYawRate) || 1.35;
+  return Math.max(-maxYawRate * delta, Math.min(maxYawRate * delta, yawRate * delta));
 }
 
-/** Camera follows vehicle heading using shortest-angle interpolation, avoiding snap at +/-PI. */
+/** Smooth camera follow with shortest-angle interpolation, preventing heading snaps. */
 export function getVehicleCameraYaw(currentYaw, vehicleYaw, dt, response = 4.2) {
   const current = Number(currentYaw) || 0;
   const target = Number(vehicleYaw) || 0;
@@ -19,7 +26,7 @@ export function getVehicleCameraYaw(currentYaw, vehicleYaw, dt, response = 4.2) 
   return current + delta * alpha;
 }
 
-/** Steering alone must not reduce throttle/speed; braking remains an explicit input. */
+/** Steering never steals throttle; speed changes only through explicit throttle/brake physics. */
 export function getSteeringSpeedTarget(throttleTarget, steer) {
   return Number(throttleTarget) || 0;
 }
