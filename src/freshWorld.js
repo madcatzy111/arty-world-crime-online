@@ -663,22 +663,33 @@ export function createFreshWorld(host) {
   };
   const loadPbrSurfaceMap=(asset,slot)=>{
     const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
-    surfaceTextureLoader.load(url,texture=>{
-      if(worldDisposed){texture.dispose();return;}
-      const surface=surfaceForAsset[asset];
-      if(!surface){texture.dispose();return;}
-      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
-      pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
-      const targets=surface==='concrete'?['concrete','facade']:[surface];
-      scene.traverse(object=>{
-        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
-        for(const material of materials){
-          const kind=material?.userData?.artySurface;
-          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+    try{
+      surfaceTextureLoader.load(url,texture=>{
+        const image=texture?.image;
+        const imageWidth=Number(image?.naturalWidth||image?.width||0);
+        const imageHeight=Number(image?.naturalHeight||image?.height||0);
+        if(worldDisposed||!image||imageWidth<=0||imageHeight<=0){
+          texture?.dispose?.();
+          if(!worldDisposed)console.warn('[ArtyWorld] Empty PBR image rejected; procedural material retained:',asset,slot);
+          return;
         }
-      });
-      console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
-    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+        const surface=surfaceForAsset[asset];
+        if(!surface){texture.dispose();return;}
+        const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
+        pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
+        const targets=surface==='concrete'?['concrete','facade']:[surface];
+        scene.traverse(object=>{
+          const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
+          for(const material of materials){
+            const kind=material?.userData?.artySurface;
+            if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+          }
+        });
+        console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
+      },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+    }catch(error){
+      console.warn('[ArtyWorld] Optional ambientCG map request failed synchronously; procedural fallback retained:',asset,slot,error);
+    }
   };
   for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
   asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
