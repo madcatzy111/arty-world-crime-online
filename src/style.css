@@ -3156,3 +3156,34 @@ body:has(.game-panel.builder-panel) .stamina-hud{display:none!important}
    Space is a brake only while driving and remains Jump on foot. */
 .gta-controls .floating-steering-pad{touch-action:none!important}
 .gta-controls .vehicle-pedal{touch-action:none!important;user-select:none!important;-webkit-user-select:none!important}
+
+
+/* 2026-12-11 pause menu rebuild: centered shell and independently scrollable pages. */
+.gta-pause-fullscreen{
+ position:fixed!important;left:50%!important;top:50%!important;right:auto!important;bottom:auto!important;
+ transform:translate(-50%,-50%)!important;width:min(96vw,1240px)!important;height:min(92dvh,920px)!important;
+ max-width:96vw!important;max-height:92dvh!important;display:flex!important;flex-direction:column!important;
+ overflow:hidden!important;overscroll-behavior:contain!important;
+}
+.gta-pause-fullscreen> :not(header):not(.pause-profile-strip):not(.pause-menu-tabs){
+ flex:1 1 auto!important;min-height:0!important;max-height:none!important;
+ overflow:auto!important;overflow-x:auto!important;overflow-y:auto!important;
+ overscroll-behavior:contain!important;touch-action:pan-x pan-y!important;-webkit-overflow-scrolling:touch!important;
+}
+.gta-pause-fullscreen .panel-content,.gta-pause-fullscreen .city-map-overview-workspace,.gta-pause-fullscreen .city-builder-workspace{
+ min-width:0!important;max-width:none!important;overflow-x:auto!important;overflow-y:auto!important;touch-action:pan-x pan-y!important;
+}
+.gta-pause-fullscreen .pause-menu-tabs{overflow-x:auto!important;overflow-y:hidden!important;touch-action:pan-x!important}
+.gps-coordinate-tools{display:flex;flex-direction:column;gap:7px;padding:10px;border:1px solid #a7c9a866;background:#111d19;border-radius:5px}
+.gps-coordinate-tools label{font-size:11px;font-weight:900;color:#e6d9aa;letter-spacing:.8px}
+.gps-coordinate-tools>div{display:flex;flex-wrap:wrap;gap:7px}
+.gps-coordinate-tools input{flex:1 1 180px;min-width:0;min-height:38px;padding:8px 10px;border:1px solid #93a99a;background:#0c1512;color:#fff;font:inherit;border-radius:3px}
+.gps-coordinate-tools button{min-height:38px;padding:7px 12px;border:1px solid #a8c3a4;background:#263c30;color:#f5f4e9;font-weight:800;border-radius:3px}
+.gps-coordinate-tools small{color:#b9c8bb;font-size:10px}
+.city-map-overview-canvas{min-height:520px!important;height:min(72vh,820px)!important}
+@media(max-width:760px){
+ .gta-pause-fullscreen{width:96vw!important;height:92dvh!important;max-width:96vw!important;max-height:92dvh!important}
+ .city-map-overview-canvas{min-height:360px!important;height:55dvh!important}
+ .gps-coordinate-tools>div{display:grid;grid-template-columns:1fr 1fr}
+ .gps-coordinate-tools input{grid-column:1/-1}
+}
