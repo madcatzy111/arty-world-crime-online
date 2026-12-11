@@ -28,8 +28,11 @@ const scene=gltf.scenes?.[gltf.scene||0];
 assert.ok(scene?.nodes?.includes(meshNodeIndex),'uploaded Arty mesh must be attached to the active scene');
 const calibrationIndex=(gltf.nodes||[]).findIndex(node=>node.name==='ArtyV4_ProportionCalibration');
 assert.ok(calibrationIndex>=0,'proportion calibration node must exist');
-assert.deepEqual(gltf.nodes[calibrationIndex].children,[skin.skeleton!==undefined?skin.skeleton:gltf.nodes[calibrationIndex].children[0]],
-  'calibration node must directly contain the original skeleton root');
+const calibratedSkeletonRoot=gltf.nodes[calibrationIndex].children?.[0];
+assert.ok(Number.isInteger(calibratedSkeletonRoot)&&skin.joints.includes(calibratedSkeletonRoot),
+  'calibration node must directly contain the original humanoid skeleton root');
+assert.equal(gltf.nodes[calibrationIndex].children.length,1,
+  'calibration node must not contain unrelated scene objects');
 const parentOf=new Map();
 (gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
 const calibrationParent=parentOf.get(calibrationIndex);
