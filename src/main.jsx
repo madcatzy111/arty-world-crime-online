@@ -802,7 +802,7 @@ function Game() {
     const detectedGraphicsTier = (memoryGB <= 2 || cpuCores <= 2) ? 'low' : ((memoryGB >= 6 && cpuCores >= 6) ? 'high' : 'balanced');
     const graphicsProfiles = {
       low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.9 : 1.12) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.7, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.7, shadows: !lowEndDevice, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
       // Typical phones render above native CSS resolution; only genuinely low-memory/low-core devices stay below 1x.
       high: {pixelRatio: mobileQuality ? (lowEndDevice ? 1.0 : 1.4) : 2.0, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
@@ -4713,7 +4713,7 @@ try{
         <div className="gps-coordinate-tools">
           <label htmlFor="arty-gps-coordinate">GPS • ปักหมุดพิกัด X,Z</label>
           <div><input id="arty-gps-coordinate" value={gpsCoordinate} onChange={e=>setGpsCoordinate(e.target.value)} placeholder="ตัวอย่าง -120, 340" inputMode="decimal"/>
-          <button onClick={()=>{const values=gpsCoordinate.split(/[;,\\s]+/).filter(Boolean).map(Number);if(values.length!==2||!values.every(Number.isFinite)){setNotice('กรุณากรอกพิกัด X,Z เช่น -120, 340');return;}setMissionRoute({x:values[0],z:values[1]});setNotice('ปักหมุด GPS ที่ X '+values[0]+' • Z '+values[1]+' แล้ว');}}>ปักหมุด GPS</button>
+          <button onClick={()=>{const values=gpsCoordinate.split(/[;,\s]+/).filter(Boolean).map(Number);if(values.length!==2||!values.every(Number.isFinite)){setNotice('กรุณากรอกพิกัด X,Z เช่น -120, 340');return;}setMissionRoute({x:values[0],z:values[1]});setNotice('ปักหมุด GPS ที่ X '+values[0]+' • Z '+values[1]+' แล้ว');}}>ปักหมุด GPS</button>
           <button onClick={()=>{setMissionRoute(null);setGpsCoordinate('');setNotice('ลบหมุด GPS แล้ว');}}>ลบหมุด</button></div>
           <small>กำหนดพิกัดโลกในเกมได้โดยตรง • หมุดจะแสดงบนแผนที่</small>
         </div>
