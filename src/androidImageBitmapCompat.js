@@ -28,6 +28,9 @@ function installTextureDiagnostics(THREE) {
         startedAt: Date.now()
       };
       globalThis.__artyImageLoadDiagnostics = state;
+      const history = globalThis.__artyImageLoadHistory || (globalThis.__artyImageLoadHistory = []);
+      history.push(state);
+      if (history.length > 16) history.splice(0, history.length - 16);
       const wrappedOnLoad = value => {
         const image = getImage(value);
         Object.assign(state, {
@@ -43,12 +46,14 @@ function installTextureDiagnostics(THREE) {
         } catch (error) {
           state.status = 'callback-error';
           state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+          globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
           throw error;
         }
       };
       const wrappedOnError = error => {
         state.status = 'load-error';
         state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+        globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
         return onError?.(error);
       };
       try {
@@ -56,6 +61,7 @@ function installTextureDiagnostics(THREE) {
       } catch (error) {
         state.status = 'loader-threw';
         state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+        globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
         throw error;
       }
     };
