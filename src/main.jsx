@@ -1952,7 +1952,7 @@ function Game() {
       const requestedAvailable=!!playerAnimation.actions[requested];
       const resolved=requestedAvailable?requested:(requested==='idle'?null:(playerAnimation.actions.idle?'idle':null));
       const next=resolved?playerAnimation.actions[resolved]:null;
-      if(next)next.timeScale=requested==='run'&&playerAnimation.actions.run===playerAnimation.actions.walk?1.38:1;
+      if(next){const gaitScale=requested==='walk'?1.42:requested==='run'?1.68:1;next.timeScale=gaitScale;}
       const diagnostic={requested,actual:resolved||null,available:requestedAvailable,fallback:!!resolved&&resolved!==requested,blocked:!!(!force&&playerAnimation.oneShot),timestamp:performance.now()};
       const previous=window.__artyHeroLocomotionState;
       window.__artyHeroLocomotionState=diagnostic;
