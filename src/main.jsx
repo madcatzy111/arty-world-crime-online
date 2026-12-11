@@ -2040,7 +2040,7 @@ function Game() {
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
         ['punchLeft',/^(?:punchleft|punchjab|jab|meleeleft|punch[ _-]?left)(?:$|[ _-])/],
-        ['punchRight',/^(?:punchright|punchcross|cross|mele eright|punch[ _-]?right)(?:$|[ _-])/],['punchHookRight',/^(?:punchhook|hook|punch[ _-]?hook)(?:$|[ _-])/],
+        ['punchRight',/^(?:punchright|punchcross|cross|meleeright|punch[ _-]?right)(?:$|[ _-])/],['punchHookRight',/^(?:punchhook|hook|punch[ _-]?hook)(?:$|[ _-])/],
         ['kick',/^(?:kick|kickfront|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
         ['melee',/^(?:punch|melee|attack[ _-]?melee)(?:$|[ _-])/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
