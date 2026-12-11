@@ -2480,8 +2480,7 @@ export function createFreshWorld(host) {
         // Keep quaternion signs continuous so interpolation takes the shortest arc.
         if(previous&&previous.dot(retargeted)<0)retargeted.set(-retargeted.x,-retargeted.y,-retargeted.z,-retargeted.w);
         values[offset]=retargeted.x;values[offset+1]=retargeted.y;values[offset+2]=retargeted.z;values[offset+3]=retargeted.w;
-        previous.copy(retargeted);
-        if(!previous)previous=retargeted.clone();
+        previous=retargeted.clone();
       }
       if(!valid)continue;
       cloned.name=targetBone.name+'.quaternion';
