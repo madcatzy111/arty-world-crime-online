@@ -280,10 +280,10 @@ function Game() {
   const [cashHudDelta,setCashHudDelta]=useState(0);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'ArtyBentley_Hero_Complete_Animations.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(!saved.characterAsset||/ArtyBentley_V4_Rigged|characters\/ArtyBentley_Hero_Complete_Animations/.test(saved.characterAsset)) saved.characterAsset='ArtyBentley_Hero_Complete_Animations.glb';
+      if(!saved.characterAsset||/ArtyBentley_V4_Rigged|characters\/ArtyBentley_Hero_Complete_Animations/.test(saved.characterAsset)) saved.characterAsset='characters/ArtyBentley_Hero_Complete_Animations.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
