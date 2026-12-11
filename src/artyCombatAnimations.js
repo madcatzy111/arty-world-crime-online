@@ -66,8 +66,11 @@ export function createArtyCombatAnimations(THREE_NS = THREE, heroRoot) {
     RightUpperLeg:{axis:[1,0,0],angles:[-.42,.42,.18,-.35]},
     LeftLowerLeg:{axis:[1,0,0],angles:[.08,.56,.12,.04]},
     RightLowerLeg:{axis:[1,0,0],angles:[.56,.08,.04,.12]},
+    // The Arty left/right arm bone frames have opposite local-X directions.
+    // Matching local angle phases therefore produce opposite world-space arm
+    // swings, keeping the arms counter-synchronized with the legs.
     LeftUpperArm:{axis:[1,0,0],angles:[-.28,.28,.12,-.24]},
-    RightUpperArm:{axis:[1,0,0],angles:[.28,-.28,-.12,.24]},
+    RightUpperArm:{axis:[1,0,0],angles:[-.28,.28,.12,-.24]},
     Chest:{axis:[0,1,0],angles:[-.035,.035,.025,-.025]},
     Hips:{axis:[0,1,0],angles:[.025,-.025,-.02,.02]}
   },.92);
@@ -77,7 +80,7 @@ export function createArtyCombatAnimations(THREE_NS = THREE, heroRoot) {
     LeftLowerLeg:{axis:[1,0,0],angles:[.18,.82,.16,.08]},
     RightLowerLeg:{axis:[1,0,0],angles:[.82,.18,.08,.16]},
     LeftUpperArm:{axis:[1,0,0],angles:[-.52,.52,.22,-.42]},
-    RightUpperArm:{axis:[1,0,0],angles:[.52,-.52,-.22,.42]},
+    RightUpperArm:{axis:[1,0,0],angles:[-.52,.52,.22,-.42]},
     Chest:{axis:[1,0,0],angles:[-.08,-.16,-.08,0]},
     Hips:{axis:[0,1,0],angles:[.045,-.045,-.03,.03]}
   },.68);
@@ -86,8 +89,10 @@ export function createArtyCombatAnimations(THREE_NS = THREE, heroRoot) {
     RightUpperLeg:{axis:[1,0,0],angles:[-.22,-.72,-.55,-.08]},
     LeftLowerLeg:{angles:[.08,.42,.24,.04]},
     RightLowerLeg:{angles:[.08,.42,.24,.04]},
-    LeftUpperArm:{axis:[1,0,0],angles:[-.22,-.85,-.62,-.12]},
-    RightUpperArm:{axis:[1,0,0],angles:[-.22,-.85,-.62,-.12]},
+    // Lift both arms symmetrically in the character's sagittal plane.
+    // Opposite local-Z rotations compensate for mirrored left/right arm frames.
+    LeftUpperArm:{axis:[0,0,1],angles:[.18,.72,.52,.08]},
+    RightUpperArm:{axis:[0,0,1],angles:[-.18,-.72,-.52,-.08]},
     Chest:{axis:[1,0,0],angles:[-.06,-.18,-.1,0]}
   },.82);
   addClip('land','Arty_VegaStyle_Land',{
