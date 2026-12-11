@@ -5380,7 +5380,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if(punchCooldown>0&&/^(?:punch|melee)/i.test(activePlayerActionName)){}
+        else if((punchCooldown>0||kickCooldown>0)&&/^(?:punch|melee|kick|taekwondo)/i.test(activePlayerActionName)){}
         else if(reloadCooldown>0&&/^reload/i.test(activePlayerActionName)){}
         else if(fireCooldown>0&&/^shoot/i.test(activePlayerActionName)){}
         else if(keys.ActionAim&&(playerActions.aimRifle||playerActions.aimPistol||playerActions.aim)){
