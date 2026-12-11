@@ -31,22 +31,30 @@ function addTargetChain(parentName, childName, start, end, parentBone=null) {
   return parent;
 }
 
-const hips = addBone(target,'Hips',[0,1,0],[0,1.1,0]);
-addBone(target,'Chest',[0,1.35,0],[0,1.5,0]);
-addTargetChain('LeftShoulder','LeftUpperArm',[0,1.48,0],[-.12,1.48,0]);
-addTargetChain('LeftUpperArm','LeftForearm',[-.12,1.48,0],[-.42,1.48,0]);
-addTargetChain('LeftForearm','LeftHand',[-.42,1.48,0],[-.58,1.48,0]);
-addTargetChain('RightShoulder','RightUpperArm',[0,1.48,0],[.12,1.48,0]);
-addTargetChain('RightUpperArm','RightForearm',[.12,1.48,0],[.42,1.48,0]);
-addTargetChain('RightForearm','RightHand',[.42,1.48,0],[.58,1.48,0]);
-addTargetChain('LeftUpperLeg','LeftLowerLeg',[-.1,1,0],[-.1,.55,0]);
-addTargetChain('LeftLowerLeg','LeftFoot',[-.1,.55,0],[-.1,.1,.02]);
-addTargetChain('RightUpperLeg','RightLowerLeg',[.1,1,0],[.1,.55,0]);
-addTargetChain('RightLowerLeg','RightFoot',[.1,.55,0],[.1,.1,.02]);
+// Build an Arty bind-pose rig whose bone-local +Y follows each segment.
+[
+  ['Hips',[0,1,0],[0,1.1,0]],['Spine',[0,1.1,0],[0,1.35,0]],
+  ['Chest',[0,1.35,0],[0,1.48,0]],['Neck',[0,1.48,0],[0,1.6,0]],
+  ['Head',[0,1.6,0],[0,1.72,0]],
+  ['LeftShoulder',[0,1.48,0],[-.12,1.48,0]],
+  ['LeftUpperArm',[-.12,1.48,0],[-.42,1.48,0]],
+  ['LeftForearm',[-.42,1.48,0],[-.58,1.48,0]],
+  ['LeftHand',[-.58,1.48,0],[-.64,1.48,0]],
+  ['RightShoulder',[0,1.48,0],[.12,1.48,0]],
+  ['RightUpperArm',[.12,1.48,0],[.42,1.48,0]],
+  ['RightForearm',[.42,1.48,0],[.58,1.48,0]],
+  ['RightHand',[.58,1.48,0],[.64,1.48,0]],
+  ['LeftUpperLeg',[-.1,1,0],[-.1,.55,0]],
+  ['LeftLowerLeg',[-.1,.55,0],[-.1,.1,.02]],
+  ['LeftFoot',[-.1,.1,.02],[-.1,.08,.12]],
+  ['RightUpperLeg',[.1,1,0],[.1,.55,0]],
+  ['RightLowerLeg',[.1,.55,0],[.1,.1,.02]],
+  ['RightFoot',[.1,.1,.02],[.1,.08,.12]]
+].forEach(([name,start,end])=>addBone(target,name,start,end));
 
 function sourceBone(name) { const bone=new THREE.Bone();bone.name=name;source.add(bone); }
 [
-  'mixamorig:Hips','mixamorig:Spine','mixamorig:Spine2','mixamorig:LeftShoulder',
+  'mixamorig:Hips','mixamorig:Spine','mixamorig:Spine2','mixamorig:Neck','mixamorig:Head','mixamorig:LeftShoulder',
   'mixamorig:LeftArm','mixamorig:LeftForeArm','mixamorig:LeftHand',
   'mixamorig:RightShoulder','mixamorig:RightArm','mixamorig:RightForeArm','mixamorig:RightHand',
   'mixamorig:LeftUpLeg','mixamorig:LeftLeg','mixamorig:LeftFoot',
