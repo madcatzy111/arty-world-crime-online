@@ -150,13 +150,26 @@ const directionChildNames={
   LeftFoot:'LeftToe',RightFoot:'RightToe'
 };
 const boneIndexByName=new Map(boneDefs.map((def,i)=>[def[0],i]));
+// Build a complete anatomical frame instead of rotating only local +Y onto
+// the limb. The old fromUnitVectors() frame left local +X pointing vertically
+// on the horizontal arms, so the "elbow bend" axis was not the forward/back
+// flexion axis. Keep local +Z facing the character's front and derive local
+// +X from the limb direction; this gives arms a near-vertical elbow axis and
+// legs a lateral knee axis, consistently on both sides.
+const characterForward=new THREE.Vector3(0,0,1);
 for(const [name,childName] of Object.entries(directionChildNames)){
   const i=boneIndexByName.get(name),child=boneIndexByName.get(childName);
   if(i===undefined||child===undefined)continue;
   const from=new THREE.Vector3(...worldPositions[i]);
   const to=new THREE.Vector3(...worldPositions[child]);
-  const direction=to.sub(from).normalize();
-  if(direction.lengthSq()>1e-8)worldRotations[i].setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
+  const localY=to.sub(from).normalize();
+  if(localY.lengthSq()<1e-8)continue;
+  const localZ=characterForward.clone().addScaledVector(localY,-characterForward.dot(localY)).normalize();
+  if(localZ.lengthSq()<1e-8)localZ.set(0,1,0).addScaledVector(localY,-localY.y).normalize();
+  const localX=new THREE.Vector3().crossVectors(localY,localZ).normalize();
+  localZ.crossVectors(localX,localY).normalize();
+  const frame=new THREE.Matrix4().makeBasis(localX,localY,localZ);
+  worldRotations[i].setFromRotationMatrix(frame).normalize();
 }
 const boneLocalRotations=[];
 boneDefs.forEach(([,parent],i)=>{
@@ -391,7 +404,7 @@ g.buffers[0].byteLength=bin.length;
 g.asset.extras={...(g.asset.extras||{}),artyV4CustomRig:{
   source:sourcePath,rigCreatedFromScratch:true,donorRigUsed:false,donorAnimationsUsed:false,
   boneCount:boneDefs.length,bones:boneDefs.map(def=>def[0]),
-  rigCalibration:'body-centered mesh space; shoulder, elbow, wrist and hand landmarks aligned to the uploaded straight-arm bind pose',
+  rigCalibration:'body-centered mesh space; anatomically oriented bone frames keep local +Z facing character-forward and local +X aligned to the limb flexion plane',
   skinWeighting:'nearest four anatomically constrained outgoing bone segments; each segment is weighted to its proximal controlling joint with smooth influence across shoulder, hip, elbow and knee seams',
   skinWeightSegmentBindings:[...segmentBindings.map(([parent,child,group])=>({joint:parent,child,group})),...terminalBindings.map(([joint,parent,group])=>({joint,child:'terminal',group}))],
   meshHeight:H,meshBounds,clips:g.animations.map(clip=>clip.name),animationTracks:g.animations.reduce((sum,clip)=>sum+clip.channels.length,0)
