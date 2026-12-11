@@ -2805,10 +2805,8 @@ function Game() {
         const clips=playerAnimation.clips;
         // Keep the uploaded Arty mesh and skeleton; synthesize missing combat clips directly on its bones.
         const generatedCombat=createArtyCombatAnimations(THREE,heroModel);
-        // Prefer the Vega-style full-body locomotion generated against the actual
-        // uploaded Arty bones. The seven embedded clips remain available for
-        // secondary authored actions, but must not silently override a visible
-        // walk/run/idle with sparse or incorrectly proportioned donor tracks.
+        // Build procedural fallback actions on the uploaded Arty bones. The custom
+        // GLB clips authored by rig-arty-v4-mesh.mjs are preferred immediately below.
         const primaryArtyMotionKeys=['idle','walk','run','jump','land'];
         for(const [key,clip] of Object.entries(generatedCombat.actions)){
           const action=mixer.clipAction(clip);
@@ -2833,6 +2831,9 @@ function Game() {
         if(!playerAnimation.actions.punchRight)playerAnimation.actions.punchRight=generatedCombat.actions.punchRight;
         if(!playerAnimation.actions.kickLeft)playerAnimation.actions.kickLeft=generatedCombat.actions.kickLeft;
         if(!playerAnimation.actions.kickRight)playerAnimation.actions.kickRight=generatedCombat.actions.kickRight;
+        playerAnimation.actions.melee=playerAnimation.actions.punchLeft||playerAnimation.actions.punchRight||generatedCombat.actions.melee;
+        playerAnimation.actions.punch=playerAnimation.actions.melee||generatedCombat.actions.punch;
+        playerAnimation.actions.kick=playerAnimation.actions.kickRight||generatedCombat.actions.kick;
         // Preserve the custom GLB clips as the source assets and expose
         // non-locomotion actions, while keeping Vega-style motion on Arty's own rig.
         bind('carry',/walk.?carry|carry/i);
