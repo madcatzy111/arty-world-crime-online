@@ -2535,17 +2535,34 @@ export function createFreshWorld(host) {
   const onPlayerCarryState=e=>{playerCarryActive=Boolean(e.detail?.active);};
   window.addEventListener('game-player-carry',onPlayerCarryState);
   function addArtyLocomotionFootTracks(clip,avatar,kind='walk'){
-    if(!clip||!avatar||!clip.duration||clip.tracks?.some(track=>/leftfoot|rightfoot|lefttoe|righttoe/i.test(track.name)))return clip;
+    if(!clip||!avatar||!clip.duration)return clip;
     const bones=[];avatar.traverse(node=>{if(node.isBone)bones.push(node);});
     const find=name=>bones.find(b=>normalizeBoneName(b.name)===name);
-    const duration=clip.duration,steps=8,times=Array.from({length:steps+1},(_,i)=>duration*i/steps);
-    const gait=kind==='run'?.16:.105,toe=kind==='run'?.09:.06,tracks=[];
-    for(const [role,phase] of [['leftfoot',0],['rightfoot',Math.PI],['lefttoe',0],['righttoe',Math.PI]]){
-      const bone=find(role);if(!bone)continue;
-      const isToe=role.includes('toe'),amplitude=isToe?toe:gait,base=bone.quaternion.clone().normalize(),values=[];
-      for(let i=0;i<=steps;i++){const angle=(i/steps)*Math.PI*2+phase;const pitch=isToe?Math.max(0,Math.sin(angle))*amplitude:Math.sin(angle)*amplitude;const q=base.clone().multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(pitch,0,0,'XYZ'))).normalize();values.push(q.x,q.y,q.z,q.w);}
+    const duration=clip.duration,steps=12,times=Array.from({length:steps+1},(_,i)=>duration*i/steps);
+    const gait=kind==='run'?.19:.13,toe=kind==='run'?.12:.085,tracks=[];
+    const has=(bone,property='quaternion')=>clip.tracks.some(track=>normalizeBoneName(track.name.replace(/\.(quaternion|position|scale)$/,''))===bone&&track.name.endsWith('.'+property));
+    const addRotation=(role,phase,amplitude,axis='x',wave='sin')=>{
+      const bone=find(role);if(!bone||has(role))return;
+      const base=bone.quaternion.clone().normalize(),values=[];
+      for(let i=0;i<=steps;i++){
+        const angle=(i/steps)*Math.PI*2+phase;
+        const amount=(wave==='positive'?Math.max(0,Math.sin(angle)):Math.sin(angle))*amplitude;
+        const euler=axis==='x'?new THREE.Euler(amount,0,0,'XYZ'):axis==='y'?new THREE.Euler(0,amount,0,'XYZ'):new THREE.Euler(0,0,amount,'XYZ');
+        const q=base.clone().multiply(new THREE.Quaternion().setFromEuler(euler)).normalize();
+        values.push(q.x,q.y,q.z,q.w);
+      }
       tracks.push(new THREE.QuaternionKeyframeTrack(bone.name+'.quaternion',times,values));
+    };
+    for(const [role,phase] of [['leftfoot',0],['rightfoot',Math.PI],['lefttoe',0],['righttoe',Math.PI]]){
+      const isToe=role.includes('toe');
+      addRotation(role,phase,isToe?toe:gait,'x',isToe?'positive':'sin');
     }
+    // Add a visible, coordinated upper-body counter-sway when the authored clip
+    // contains no track for these joints. Keep native channels untouched.
+    const sway=kind==='run'?.075:.052;
+    addRotation('hips',0,sway,'z');
+    addRotation('spine',Math.PI,sway*.72,'z');
+    addRotation('chest',0,sway*.42,'y');
     return tracks.length?new THREE.AnimationClip(clip.name,duration,[...clip.tracks,...tracks]):clip;
   }
   async function loadPlayerAnimationSet(avatar){
