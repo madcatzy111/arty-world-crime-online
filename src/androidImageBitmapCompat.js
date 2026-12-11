@@ -16,48 +16,55 @@ const patchedLoaders = new WeakSet();
 const patchedTextureLoaderPrototypes = new WeakSet();
 
 function installTextureDiagnostics(THREE) {
-  const prototype = THREE?.TextureLoader?.prototype;
-  if (!prototype || patchedTextureLoaderPrototypes.has(prototype)) return;
-  patchedTextureLoaderPrototypes.add(prototype);
-  const originalLoad = prototype.load;
-  prototype.load = function (url, onLoad, onProgress, onError) {
-    const state = {
-      loader: 'TextureLoader',
-      url: String(url || ''),
-      status: 'loading',
-      startedAt: Date.now()
-    };
-    globalThis.__artyImageLoadDiagnostics = state;
-    const wrappedOnLoad = texture => {
-      const image = texture?.image;
-      Object.assign(state, {
-        status: image ? 'loaded' : 'loaded-without-image',
-        imageType: image?.constructor?.name || null,
-        width: image?.naturalWidth || image?.videoWidth || image?.width || 0,
-        height: image?.naturalHeight || image?.videoHeight || image?.height || 0,
-        complete: typeof image?.complete === 'boolean' ? image.complete : null
-      });
+  const wrapImageLoader = (name, prototype, getImage) => {
+    if (!prototype || patchedTextureLoaderPrototypes.has(prototype)) return;
+    patchedTextureLoaderPrototypes.add(prototype);
+    const originalLoad = prototype.load;
+    prototype.load = function (url, onLoad, onProgress, onError) {
+      const state = {
+        loader: name,
+        url: String(url || ''),
+        status: 'loading',
+        startedAt: Date.now()
+      };
+      globalThis.__artyImageLoadDiagnostics = state;
+      const wrappedOnLoad = value => {
+        const image = getImage(value);
+        Object.assign(state, {
+          status: image ? 'loaded' : 'loaded-without-image',
+          imageType: image?.constructor?.name || null,
+          src: image?.currentSrc || image?.src || null,
+          width: image?.naturalWidth || image?.videoWidth || image?.width || 0,
+          height: image?.naturalHeight || image?.videoHeight || image?.height || 0,
+          complete: typeof image?.complete === 'boolean' ? image.complete : null
+        });
+        try {
+          return onLoad?.(value);
+        } catch (error) {
+          state.status = 'callback-error';
+          state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+          throw error;
+        }
+      };
+      const wrappedOnError = error => {
+        state.status = 'load-error';
+        state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+        return onError?.(error);
+      };
       try {
-        return onLoad?.(texture);
+        return originalLoad.call(this, url, wrappedOnLoad, onProgress, wrappedOnError);
       } catch (error) {
-        state.status = 'callback-error';
+        state.status = 'loader-threw';
         state.error = String(error?.stack || error?.message || error).slice(0, 1800);
         throw error;
       }
     };
-    const wrappedOnError = error => {
-      state.status = 'load-error';
-      state.error = String(error?.stack || error?.message || error).slice(0, 1800);
-      return onError?.(error);
-    };
-    try {
-      return originalLoad.call(this, url, wrappedOnLoad, onProgress, wrappedOnError);
-    } catch (error) {
-      state.status = 'loader-threw';
-      state.error = String(error?.stack || error?.message || error).slice(0, 1800);
-      throw error;
-    }
   };
+
+  // GLTFLoader's Android fallback path decodes embedded GLB images through
+  // ImageLoader, while standalone materials may use TextureLoader directly.
+  wrapImageLoader('ImageLoader', THREE?.ImageLoader?.prototype, image => image);
+  wrapImageLoader('TextureLoader', THREE?.TextureLoader?.prototype, texture => texture?.image);
 }
 
 export function patchGLTFLoaderForAndroid10(loader, THREE) {
