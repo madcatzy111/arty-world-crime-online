@@ -97,11 +97,37 @@ if(!originalScene)throw new Error('Rig GLB has no active scene');
 const oldRoot=jointNodes.find(i=>!parent.has(i));
 if(oldRoot===undefined)throw new Error('Cannot identify humanoid skeleton root');
 const calibrationNode=nodes.length;
+const oldRootParent=parent.get(oldRoot);
 nodes.push({name:'ArtyV4_ProportionCalibration',translation:rigOffset,scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:[oldRoot]});
-originalScene.nodes=(originalScene.nodes||[]).map(i=>i===oldRoot?calibrationNode:i);
+// Insert the calibration node into the real GLTF hierarchy. Replacing only a
+// scene root silently orphaned this node whenever the skeleton root lived
+// below an Armature/container node; the inverse-bind matrices would then expect
+// a transform that the live skeleton never received, making the hero vanish.
+if(oldRootParent!==undefined){
+  const parentChildren=nodes[oldRootParent]?.children||[];
+  const childSlot=parentChildren.indexOf(oldRoot);
+  if(childSlot<0)throw new Error('Humanoid root parent does not reference its child');
+  parentChildren[childSlot]=calibrationNode;
+}else{
+  const rootSlot=(originalScene.nodes||[]).indexOf(oldRoot);
+  if(rootSlot<0)throw new Error('Humanoid root is not reachable from the active scene');
+  originalScene.nodes[rootSlot]=calibrationNode;
+}
+parent.set(calibrationNode,oldRootParent);
 parent.set(oldRoot,calibrationNode);
 world.length=nodes.length;world.fill(undefined);
 jointNodes.forEach(worldPos);
+// Fail generation if the calibrated hierarchy is disconnected from the scene.
+const reachable=new Set();
+const visit=nodeIndex=>{
+  if(reachable.has(nodeIndex))return;
+  reachable.add(nodeIndex);
+  for(const child of nodes[nodeIndex]?.children||[])visit(child);
+};
+for(const rootIndex of originalScene.nodes||[])visit(rootIndex);
+if(!reachable.has(calibrationNode)||!reachable.has(oldRoot)||jointNodes.some(index=>!reachable.has(index))){
+  throw new Error('Calibrated Arty skeleton is not fully connected to the active scene');
+}
 
 // The new parent applies T(offset) * S to every joint. Update inverse bind
 // matrices as IBM * S^-1 * T(-offset), retaining a neutral bind pose.
