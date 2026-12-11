@@ -12,7 +12,7 @@ bones.Chest.add(bones.LeftUpperArm); bones.LeftUpperArm.add(bones.LeftForearm);
 bones.Chest.add(bones.RightUpperArm); bones.RightUpperArm.add(bones.RightForearm);
 bones.Hips.add(bones.RightUpperLeg); bones.RightUpperLeg.add(bones.RightLowerLeg);
 const result = createArtyCombatAnimations(THREE, root);
-for (const key of ['punchLeft','punchRight','punchHookRight','kick','block','hit']) {
+for (const key of ['punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']) {
   assert.ok(result.actions[key], key + ' clip should be generated');
   assert.ok(result.actions[key].tracks.length >= 2, key + ' should animate multiple bones');
   for (const track of result.actions[key].tracks) {
@@ -24,4 +24,4 @@ const mixer = new THREE.AnimationMixer(root);
 mixer.clipAction(result.actions.punchLeft).setLoop(THREE.LoopOnce, 1).play();
 mixer.update(0.2);
 assert.ok(Math.abs(bones.LeftUpperArm.quaternion.length() - 1) < 1e-5);
-console.log('Arty combat animation tests passed (6 clips, rig-bound tracks, mixer playback).');
+console.log('Arty combat animation tests passed (7 generated clips, rig-bound tracks, mixer playback).');
