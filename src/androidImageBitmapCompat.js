@@ -27,7 +27,7 @@ function installTextureDiagnostics(THREE) {
     const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
     globalThis.URL.createObjectURL = function (blob) {
       const objectUrl = originalCreateObjectURL.call(this, blob);
-      if (/^image\\//i.test(blob?.type || '')) imageBlobsByObjectUrl.set(objectUrl, blob);
+      if (/^image\//i.test(blob?.type || '')) imageBlobsByObjectUrl.set(objectUrl, blob);
       return objectUrl;
     };
     if (originalRevokeObjectURL) {
