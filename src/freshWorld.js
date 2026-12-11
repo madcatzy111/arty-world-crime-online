@@ -2452,7 +2452,7 @@ export function createFreshWorld(host) {
   }
   // Author bespoke combat/reaction clips on the active weighted hero rig.
   // Existing mesh vertices/skin weights stay untouched; only matched bones rotate.
-  function buildArtyProceduralCombatActions(avatar,mixer){
+  function buildArtyProceduralCombatActions(avatar,mixer,actionMap=playerActions){
     const bones=[];let skinnedMeshes=0,weightedMeshes=0;
     avatar.traverse(n=>{if(n.isSkinnedMesh){skinnedMeshes++;if(n.geometry?.getAttribute('skinIndex')&&n.geometry?.getAttribute('skinWeight'))weightedMeshes++;}if(n.isBone)bones.push(n);});
     const key=n=>normalizeBoneName(n.name);
@@ -2488,12 +2488,12 @@ export function createFreshWorld(host) {
     };
     const available=[];
     for(const [name,pose] of Object.entries(poses)){const action=make(name,pose);if(action){action.clampWhenFinished=true;action.setEffectiveWeight(1);window.__artyCustomActions??={};window.__artyCustomActions[name]=action;available.push(name);}}
-    if(window.__artyCustomActions?.punchLeft)playerActions.punchLeft=window.__artyCustomActions.punchLeft;
-    if(window.__artyCustomActions?.punchRight)playerActions.punchRight=window.__artyCustomActions.punchRight;
-    if(window.__artyCustomActions?.kickFront)playerActions.kick=window.__artyCustomActions.kickFront;
-    if(window.__artyCustomActions?.kickRoundhouse)playerActions.kickRoundhouse=window.__artyCustomActions.kickRoundhouse;
-    if(window.__artyCustomActions?.hitReact)playerActions.hitReact=window.__artyCustomActions.hitReact;
-    if(window.__artyCustomActions?.block)playerActions.block=window.__artyCustomActions.block;
+    if(window.__artyCustomActions?.punchLeft)actionMap.punchLeft=window.__artyCustomActions.punchLeft;
+    if(window.__artyCustomActions?.punchRight)actionMap.punchRight=window.__artyCustomActions.punchRight;
+    if(window.__artyCustomActions?.kickFront)actionMap.kick=window.__artyCustomActions.kickFront;
+    if(window.__artyCustomActions?.kickRoundhouse)actionMap.kickRoundhouse=window.__artyCustomActions.kickRoundhouse;
+    if(window.__artyCustomActions?.hitReact)actionMap.hitReact=window.__artyCustomActions.hitReact;
+    if(window.__artyCustomActions?.block)actionMap.block=window.__artyCustomActions.block;
     window.__artySkeletonDiagnostics={...diag,proceduralCombatActions:available};
     return {available,diagnostics:window.__artySkeletonDiagnostics};
   }
@@ -2687,7 +2687,7 @@ export function createFreshWorld(host) {
       // Prefer animations embedded in the active hero GLB for its core locomotion.
       // These clips share the exact skeleton and avoid retarget drift; external CC0
       // clips remain available to fill combat and traversal actions not shipped natively.
-      buildArtyProceduralCombatActions(avatar,mixer);
+      buildArtyProceduralCombatActions(avatar,mixer,actions);
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
       const bindNative=(key,pattern)=>{
@@ -2740,7 +2740,7 @@ export function createFreshWorld(host) {
       console.warn('[ArtyWorld] CC0 animation set unavailable; using native Sam hero clips:',error);
       const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
       const mixer=new THREE.AnimationMixer(avatar);
-      buildArtyProceduralCombatActions(avatar,mixer);
+      buildArtyProceduralCombatActions(avatar,mixer,playerActions);
       const bindFallback=(key,pattern)=>{
         const clip=nativeClips.find(item=>pattern.test(item.name||''));
         if(clip)playerActions[key]=mixer.clipAction(clip);
