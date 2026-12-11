@@ -14,8 +14,30 @@ let android10FallbackApplied = false;
 
 const patchedLoaders = new WeakSet();
 const patchedTextureLoaderPrototypes = new WeakSet();
+const imageBlobsByObjectUrl = new Map();
+let android10ObjectUrlPatched = false;
 
 function installTextureDiagnostics(THREE) {
+  // GLTFLoader normally turns embedded GLB images into blob: URLs. On some
+  // Android 10 Chrome builds, ImageLoader's blob-image callback can fail before
+  // GLTFParser receives the decoded image. Keep the original GLB untouched and
+  // route only those embedded image blobs through data: URLs on this device.
+  if (!android10ObjectUrlPatched && globalThis.URL?.createObjectURL) {
+    const originalCreateObjectURL = globalThis.URL.createObjectURL;
+    const originalRevokeObjectURL = globalThis.URL.revokeObjectURL;
+    globalThis.URL.createObjectURL = function (blob) {
+      const objectUrl = originalCreateObjectURL.call(this, blob);
+      if (/^image\\//i.test(blob?.type || '')) imageBlobsByObjectUrl.set(objectUrl, blob);
+      return objectUrl;
+    };
+    if (originalRevokeObjectURL) {
+      globalThis.URL.revokeObjectURL = function (objectUrl) {
+        imageBlobsByObjectUrl.delete(String(objectUrl));
+        return originalRevokeObjectURL.call(this, objectUrl);
+      };
+    }
+    android10ObjectUrlPatched = true;
+  }
   const wrapImageLoader = (name, prototype, getImage) => {
     if (!prototype || patchedTextureLoaderPrototypes.has(prototype)) return;
     patchedTextureLoaderPrototypes.add(prototype);
@@ -56,6 +78,32 @@ function installTextureDiagnostics(THREE) {
         globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
         return onError?.(error);
       };
+      // For embedded GLB images, decode the stored Blob through FileReader and
+      // give Three.js a data: URL instead of the fragile Android 10 blob: URL.
+      const embeddedBlob = name === 'ImageLoader' ? imageBlobsByObjectUrl.get(String(url || '')) : null;
+      if (embeddedBlob && typeof FileReader !== 'undefined') {
+        const reader = new FileReader();
+        reader.onload = () => {
+          imageBlobsByObjectUrl.delete(String(url || ''));
+          try {
+            originalLoad.call(this, String(reader.result || ''), wrappedOnLoad, onProgress, wrappedOnError);
+          } catch (error) {
+            state.status = 'loader-threw';
+            state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+            globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
+            wrappedOnError(error);
+          }
+        };
+        reader.onerror = () => {
+          const error = reader.error || new Error('Android 10 embedded GLB image could not be converted to a data URL.');
+          state.status = 'blob-to-data-url-error';
+          state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+          globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
+          wrappedOnError(error);
+        };
+        reader.readAsDataURL(embeddedBlob);
+        return undefined;
+      }
       try {
         return originalLoad.call(this, url, wrappedOnLoad, onProgress, wrappedOnError);
       } catch (error) {
