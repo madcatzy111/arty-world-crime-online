@@ -84,6 +84,28 @@ function installTextureDiagnostics(THREE) {
         globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
         return onError?.(error);
       };
+      // Android 10 fallback: resolve blob: URLs directly at load time. This
+      // does not depend on URL.createObjectURL being patchable or Blob.type being
+      // correctly populated by the browser/GLTFLoader.
+      if (name === 'ImageLoader' && /^blob:/i.test(String(url || '')) && typeof fetch === 'function' && typeof FileReader !== 'undefined') {
+        fetch(String(url)).then(response => {
+          if (!response.ok) throw new Error('Embedded GLB image blob fetch failed: ' + response.status);
+          return response.blob();
+        }).then(blob => new Promise((resolve, reject) => {
+          const reader = new FileReader();
+          reader.onload = () => resolve(String(reader.result || ''));
+          reader.onerror = () => reject(reader.error || new Error('Embedded GLB image FileReader failed.'));
+          reader.readAsDataURL(blob);
+        })).then(dataUrl => {
+          originalLoad.call(this, dataUrl, wrappedOnLoad, onProgress, wrappedOnError);
+        }).catch(error => {
+          state.status = 'blob-fetch-failed';
+          state.error = String(error?.stack || error?.message || error).slice(0, 1800);
+          globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
+          wrappedOnError(error);
+        });
+        return undefined;
+      }
       // For embedded GLB images, decode the stored Blob through FileReader and
       // give Three.js a data: URL instead of the fragile Android 10 blob: URL.
       const embeddedBlob = name === 'ImageLoader' ? imageBlobsByObjectUrl.get(String(url || '')) : null;
