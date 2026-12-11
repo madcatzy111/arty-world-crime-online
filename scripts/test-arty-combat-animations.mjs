@@ -273,6 +273,40 @@ const kickChanged=changedBy('kickRight',.3);
 assert.ok(kickChanged.some(name=>/Right(UpperLeg|LowerLeg|Foot)/.test(name)),
   'right kick must rotate the actual Arty hip/leg/foot chain');
 
+// Directional checks: movement of the actual child joints must match Arty's
+// forward (+Z) and upward (+Y) axes. Previous tests only checked that joints
+// rotated, so a backwards punch or backward-bending jump still passed.
+const childDelta=(actionKey,parentName,childName,time)=>{
+  mixer.stopAllAction();
+  restoreBindPose();
+  root.updateMatrixWorld(true);
+  const child=boneByName.get(childName);
+  const before=child.getWorldPosition(new THREE.Vector3());
+  const action=mixer.clipAction(result.actions[actionKey]).setLoop(THREE.LoopOnce,1).play();
+  mixer.update(time);
+  root.updateMatrixWorld(true);
+  const after=child.getWorldPosition(new THREE.Vector3());
+  assert.ok(action.isRunning(),actionKey+' directional sample must be active');
+  return after.sub(before);
+};
+for(const [side] of [['Left'],['Right']]){
+  const kneeDelta=childDelta('jump',side+'UpperLeg',side+'LowerLeg',.27);
+  assert.ok(kneeDelta.z>0.015,side+' jump knee must bend forward, not backward');
+  const armDelta=childDelta('jump',side+'UpperArm',side+'Forearm',.27);
+  assert.ok(armDelta.y>0.015,side+' jump arm must lift upward');
+  const punchDelta=childDelta(side==='Left'?'punchLeft':'punchRight',
+    side+'UpperArm',side+'Forearm',.27);
+  assert.ok(punchDelta.z>0.015,side+' straight punch must drive the forearm forward (+Z)');
+  const kickDelta=childDelta(side==='Left'?'kickLeft':'kickRight',
+    side+'UpperLeg',side+'LowerLeg',.27);
+  assert.ok(kickDelta.z>0.015,side+' front kick must drive the knee forward (+Z)');
+}
+const leftWalkKnee=childDelta('walk','LeftUpperLeg','LeftLowerLeg',.24);
+const rightWalkKnee=childDelta('walk','RightUpperLeg','RightLowerLeg',.24);
+assert.ok(leftWalkKnee.z*rightWalkKnee.z<0,
+  'walk must alternate forward/back leg swing rather than moving both legs together');
+
+
 // Verify that the actual skinned surface deforms, not merely that detached bone
 // quaternions change. Earlier tests could pass while a bind-matrix mismatch left
 // the rendered Arty mesh visually frozen.
