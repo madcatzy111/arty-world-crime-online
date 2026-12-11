@@ -170,29 +170,56 @@ boneDefs.forEach(([,parent],i)=>{
   node.rotation=[localRotation.x,localRotation.y,localRotation.z,localRotation.w];
   boneLocalRotations[i]=localRotation;
 });
-const segmentList=boneDefs.map(([name,parent],i)=>({
-  joint:i,a:parent===null?worldPositions[i]:worldPositions[parent],b:worldPositions[i],name,
-  group:/Shoulder|UpperArm|Forearm|Hand/.test(name)?'arm':
-    /UpperLeg|LowerLeg|Foot|Toe/.test(name)?'leg':
-    /Neck|Head|Jaw|Hair/.test(name)?'head':'torso'
-})).filter(x=>x.joint!==0);
+// Skin weights belong to the bone at the START of each anatomical segment.
+// The previous implementation attached each segment to its child joint (one
+// joint too far down the chain), so upper-arm vertices followed the elbow and
+// thigh vertices followed the knee. Build explicit outgoing segments instead.
+const segmentBindings=[
+  ['Hips','Spine','torso'],['Spine','Chest','torso'],['Chest','Neck','torso'],
+  ['Neck','Head','head'],['Head','Jaw','head'],['Head','HairRoot','head'],
+  ['Chest','LeftShoulder','arm'],['LeftShoulder','LeftUpperArm','arm'],
+  ['LeftUpperArm','LeftForearm','arm'],['LeftForearm','LeftHand','arm'],
+  ['Chest','RightShoulder','arm'],['RightShoulder','RightUpperArm','arm'],
+  ['RightUpperArm','RightForearm','arm'],['RightForearm','RightHand','arm'],
+  ['Hips','LeftUpperLeg','leg'],['LeftUpperLeg','LeftLowerLeg','leg'],
+  ['LeftLowerLeg','LeftFoot','leg'],['LeftFoot','LeftToe','leg'],
+  ['Hips','RightUpperLeg','leg'],['RightUpperLeg','RightLowerLeg','leg'],
+  ['RightLowerLeg','RightFoot','leg'],['RightFoot','RightToe','leg']
+];
+const segmentList=segmentBindings.map(([parentName,childName,group])=>{
+  const joint=boneIndexByName.get(parentName),child=boneIndexByName.get(childName);
+  if(joint===undefined||child===undefined)throw new Error('Missing skin segment joints: '+parentName+' -> '+childName);
+  return {joint,a:worldPositions[joint],b:worldPositions[child],name:parentName+'->'+childName,group,
+    side:/^Left/.test(parentName)?'left':/^Right/.test(parentName)?'right':'center'};
+});
 function vertexRegion([x,y]){
-  if(y>H*.78)return 'head';
-  if(y<H*.54)return 'leg';
-  if(Math.abs(x)>side*.42&&y>H*.42&&y<H*.9)return 'arm';
+  if(y>H*.81)return 'head';
+  if(y<H*.52)return 'leg';
+  if(Math.abs(x)>side*.42&&y>H*.49&&y<H*.91)return 'arm';
   return 'torso';
 }
 function regionSegments(vertex){
-  const region=vertexRegion(vertex);
+  const [x,y]=vertex,region=vertexRegion(vertex),absX=Math.abs(x);
   let candidates=segmentList.filter(segment=>segment.group===region);
-  if(region==='arm'||region==='leg'){
-    if(Math.abs(vertex[0])>side*.08){
-      const sign=Math.sign(vertex[0]);
-      const sameSide=candidates.filter(segment=>segment.name.startsWith(sign<0?'Left':'Right'));
-      if(sameSide.length)candidates=sameSide;
-    }
+  // Blend influences across anatomical seams rather than cutting them at a
+  // single Y/X threshold: pelvis/hip, shoulder/torso and neck/head transitions.
+  if(region==='leg'&&y>H*.44)candidates.push(...segmentList.filter(segment=>segment.group==='torso'));
+  if(region==='torso'&&y<H*.59)candidates.push(...segmentList.filter(segment=>segment.group==='leg'));
+  if(region==='arm'&&absX<side*.62)candidates.push(...segmentList.filter(segment=>segment.group==='torso'));
+  if(region==='torso'&&absX>side*.30&&y>H*.50&&y<H*.90)candidates.push(...segmentList.filter(segment=>segment.group==='arm'));
+  if(region==='head'&&y<H*.86)candidates.push(...segmentList.filter(segment=>segment.group==='torso'));
+  if(region==='torso'&&y>H*.75)candidates.push(...segmentList.filter(segment=>segment.group==='head'));
+  if(region==='arm'||(region==='torso'&&absX>side*.30&&y>H*.50&&y<H*.90)){
+    const sideName=x<0?'left':'right';
+    const sameSide=candidates.filter(segment=>segment.group!=='arm'||segment.side===sideName);
+    if(sameSide.length)candidates=sameSide;
   }
-  return candidates.length?candidates:segmentList;
+  if(region==='leg'||(region==='torso'&&y<H*.59)){
+    const sideName=x<0?'left':'right';
+    const sameSide=candidates.filter(segment=>segment.group!=='leg'||segment.side===sideName);
+    if(sameSide.length)candidates=sameSide;
+  }
+  return [...new Map(candidates.map(segment=>[segment.name,segment])).values()];
 }
 function segmentDistance(point,a,b){
   const ab=b.map((v,k)=>v-a[k]),ap=point.map((v,k)=>v-a[k]),den=ab.reduce((s,v)=>s+v*v,0);
@@ -350,7 +377,7 @@ g.asset.extras={...(g.asset.extras||{}),artyV4CustomRig:{
   source:sourcePath,rigCreatedFromScratch:true,donorRigUsed:false,donorAnimationsUsed:false,
   boneCount:boneDefs.length,bones:boneDefs.map(def=>def[0]),
   rigCalibration:'body-centered mesh space; shoulder, elbow, wrist and hand landmarks aligned to the uploaded straight-arm bind pose',
-  skinWeighting:'anatomical region constrained nearest four authored bone segments with inverse-square distance',
+  skinWeighting:'nearest four anatomically constrained outgoing bone segments; each segment is weighted to its proximal controlling joint with smooth influence across shoulder, hip, elbow and knee seams',\n  skinWeightSegmentBindings:segmentBindings.map(([parent,child,group])=>({joint:parent,child,group})),
   meshHeight:H,meshBounds,clips:g.animations.map(clip=>clip.name),animationTracks:g.animations.reduce((sum,clip)=>sum+clip.channels.length,0)
 }};
 writeGlb(outputPath,g,bin);
