@@ -2,7 +2,7 @@
 
 Place licensed glTF 2.0 binary models (.glb) in this folder using these exact names:
 
-- `player.glb` — optional override only. The current default player is `procedural-arty-hero`, an articulated Three.js character built at runtime to match the Arty reference outfit. It has procedural idle breathing, walk/run, crouch and combat poses; no `player.glb` file is currently bundled.
+- `characters/ArtyBentley_Hero_Complete_Animations.glb` — default playable Arty hero. It contains a weighted 24-joint humanoid rig and seven native clips. The root-level file with the same basename is a static, unrigged mesh and must not be used as the player.
 - `sedan.glb` — sedan or pickup vehicle, forward direction should be local +Z or -Z; the runtime normalizes its horizontal length to about 4.45 m.
 - `motorcycle.glb` — motorcycle, runtime normalizes its horizontal length to about 2.25 m.
 - `pickup.glb` — Thai-style pickup truck, runtime normalizes its horizontal length to about 5.25 m.
@@ -36,7 +36,7 @@ See `asset-manifest.json` for target dimensions and quality profiles.
 
 ## Custom Arty Bentley hero GLB (manual asset install)
 
-The runtime accepts a custom rigged player GLB at this path:
+The runtime loads the default rigged Arty hero from this path:
 
 `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`
 
@@ -48,9 +48,9 @@ Set `characterAsset` in the saved `arty-world-profile` object (or the in-game pr
 
 Requirements: GLB 2.0, at least one weighted `SkinnedMesh`, `skinIndex` and `skinWeight` attributes, and a skeleton with at least 20 bones. Native animation clip names recognized by the Arty player are `Arty_Idle`, `Arty_Walk`, `Arty_Run`, `Arty_Jump`, `Arty_Crouch`, `Arty_Aim`, and `Arty_Ride`.
 
-The file is not bundled in this repository yet. The procedural hero remains the startup fallback until the binary GLB is added to this exact path and the game is rebuilt.
+The GLB is bundled in the repository at this exact path. If loading or rig validation fails, the game keeps its procedural fallback visible rather than switching to the unrigged root-level model.
 
 
 ## Default Arty Bentley player
 
-The game branch includes `characters/ArtyBentley_Hero_Complete_Animations.glb` as the default player asset. The file is stored at `public/assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb`. The saved profile defaults `characterAsset` to this path relative to `public/assets/models/`. The loader accepts only a weighted `SkinnedMesh` with `skinIndex`, `skinWeight`, and a skeleton containing at least 20 bones; if validation or loading fails, the procedural fallback remains visible.
+The saved profile defaults `characterAsset` to `characters/ArtyBentley_Hero_Complete_Animations.glb` relative to `public/assets/models/`. The loader validates a weighted `SkinnedMesh`, humanoid joint coverage and non-zero vertex skin weights before activation. The hero has seven native locomotion/pose clips. It currently has no UV coordinates or embedded texture maps, so the character uses its authored PBR material factors; UV unwrapping and character texture authoring remain a separate asset-export task. The world already uses generated asphalt, grass, concrete and facade textures, plus locally bundled PBR environment models.
