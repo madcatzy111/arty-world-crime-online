@@ -2105,11 +2105,13 @@ export function createFreshWorld(host) {
     // 2048px JPEGs in this single city landmark GLB. The surrounding supermarket
     // shell is already built procedurally, so keep that safe fallback on Android 10
     // rather than letting one optional high-memory asset prevent the entire game boot.
-    // Keep palm-tree GLB assets in the project, but avoid their embedded image callback on Android 10.
-    // The city already has procedural tree batches; retain those as the visual fallback on this device.
-    if (android10CompatibilityMode && file === 'mint/palm-tree.glb') {
+    // Android 10 Chrome's Three.js ImageLoader callback fails on embedded images in several optional city-prop GLBs.
+    // Keep every original GLB in the build; use the already-created procedural city foliage instead on this device.
+    // This deliberately excludes hero/player, pedestrian rigs and driveable vehicles from the compatibility fallback.
+    const android10OptionalNatureAsset=/^(?:mint\/palm-tree\.glb|quaternius\/(?:tree-\d+|bush-\d+)\.glb)$/i.test(file);
+    if (android10CompatibilityMode && android10OptionalNatureAsset) {
       if (!modelCache.has(file)) modelCache.set(file, Promise.resolve(null));
-      console.warn('[ArtyWorld] Android 10 compatibility: keeping procedural palm/tree fallback; skipped problematic palm-tree GLB.');
+      console.warn('[ArtyWorld] Android 10 compatibility: retained procedural foliage; skipped optional embedded-texture GLB:',file);
       return modelCache.get(file);
     }
     if (android10CompatibilityMode && file === 'mint/supermarket.glb') {
@@ -2546,9 +2548,17 @@ export function createFreshWorld(host) {
     // procedural building generator on Android 10, while keeping Arty's hero,
     // vehicles, pedestrians and all assets on other devices unchanged.
     const android10BuildingAsset=/^(?:mint\/(?:storefront-row|supermarket|apartment|thai-stilt-house)\.glb|quaternius\/building-large\.glb)$/i.test(file);
+    const android10NatureAsset=/^(?:mint\/palm-tree\.glb|quaternius\/(?:tree-\d+|bush-\d+)\.glb)$/i.test(file);
+    const android10StreetPropAsset=/^quaternius\/(?:traffic-light|streetlight-single)\.glb$/i.test(file);
     if(android10CompatibilityMode&&android10BuildingAsset){
       const kind=/apartment/i.test(file)?'apartment':'shop';
       makeBuilding(x,z,kind,android10ProceduralBuildingIndex++);
+      return Promise.resolve(null);
+    }
+    // Foliage and street props already have native/procedural equivalents in the city scene.
+    // Keep their source GLBs bundled, but do not pass their embedded images through Android 10 Chrome.
+    if(android10CompatibilityMode&&(android10NatureAsset||android10StreetPropAsset)){
+      console.warn('[ArtyWorld] Android 10 compatibility: using existing procedural city prop:',file);
       return Promise.resolve(null);
     }
     return loadModel(file).then(source => {
