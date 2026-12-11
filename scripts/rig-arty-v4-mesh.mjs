@@ -43,7 +43,7 @@ function readAccessor(g,bin,index){
   return out;
 }
 const {json:g,bin:originalBin}=readGlb(sourcePath);
-if(g.meshes?.length!==1||g.nodes?.length<2)throw new Error('Expected the uploaded static Arty hero GLB with one authored mesh');
+if(g.meshes?.length!==1||g.meshes[0]?.primitives?.length!==1||g.nodes?.length<2)throw new Error('Expected the uploaded static Arty hero GLB with one mesh and one complete primitive; refusing to skin only part of a multi-primitive character');
 const meshNode=g.nodes.findIndex(node=>node.mesh===0);
 if(meshNode<0)throw new Error('Uploaded Arty mesh node is missing');
 const primitive=g.meshes[0].primitives?.[0];
@@ -112,7 +112,28 @@ function worldJoint(i){
   return worldPositions[i]=[p[0]+local[0],p[1]+local[1],p[2]+local[2]];
 }
 boneDefs.forEach((_,i)=>worldJoint(i));
-const segmentList=boneDefs.map(([name,parent],i)=>({joint:i,a:parent===null?worldPositions[i]:worldPositions[parent],b:worldPositions[i],name})).filter(x=>x.joint!==0);
+const segmentList=boneDefs.map(([name,parent],i)=>({
+  joint:i,a:parent===null?worldPositions[i]:worldPositions[parent],b:worldPositions[i],name,
+  group:/Shoulder|UpperArm|Forearm|Hand/.test(name)?'arm':
+    /UpperLeg|LowerLeg|Foot|Toe/.test(name)?'leg':
+    /Neck|Head|Jaw|Hair/.test(name)?'head':'torso'
+})).filter(x=>x.joint!==0);
+function vertexRegion([x,y]){
+  if(y>H*.78)return 'head';
+  if(y<H*.54)return 'leg';
+  if(Math.abs(x)>side*.42&&y>H*.42&&y<H*.9)return 'arm';
+  return 'torso';
+}
+function regionSegments(vertex){
+  const region=vertexRegion(vertex);
+  let candidates=segmentList.filter(segment=>segment.group===region);
+  if(region==='arm'||region==='leg'){
+    const sign=Math.sign(vertex[0]);
+    const sameSide=candidates.filter(segment=>segment.name.startsWith(sign<0?'Left':'Right'));
+    if(sameSide.length)candidates=sameSide;
+  }
+  return candidates.length?candidates:segmentList;
+}
 function segmentDistance(point,a,b){
   const ab=b.map((v,k)=>v-a[k]),ap=point.map((v,k)=>v-a[k]),den=ab.reduce((s,v)=>s+v*v,0);
   const t=den>1e-10?Math.max(0,Math.min(1,ap.reduce((s,v,k)=>s+v*ab[k],0)/den)):0;
@@ -120,7 +141,7 @@ function segmentDistance(point,a,b){
 }
 const joints=new Uint16Array(vertices.length*4),weights=new Float32Array(vertices.length*4);
 for(let i=0;i<vertices.length;i++){
-  const ranked=segmentList.map(segment=>({joint:segment.joint,d:segmentDistance(vertices[i],segment.a,segment.b)})).sort((a,b)=>a.d-b.d).slice(0,4);
+  const ranked=regionSegments(vertices[i]).map(segment=>({joint:segment.joint,d:segmentDistance(vertices[i],segment.a,segment.b)})).sort((a,b)=>a.d-b.d).slice(0,4);
   const inverse=ranked.map(item=>1/Math.max(0.0008,item.d*item.d)),sum=inverse.reduce((a,b)=>a+b,0);
   ranked.forEach((item,k)=>{joints[i*4+k]=item.joint;weights[i*4+k]=inverse[k]/sum;});
 }
