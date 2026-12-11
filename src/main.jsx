@@ -2243,8 +2243,10 @@ function Game() {
       entries.forEach(entry=>attachStaticVehicleAsset(entry.mesh,gltf.scene,'Mint CC0 police car'));
       window.__artyPoliceCarAssetStatus={loaded:true,instances:entries.length,source:'Mint CC0'};
     });
-    // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
-    player.children.forEach(child=>{child.visible=false;});
+    // Keep the already-created player fallback visible until the uploaded Arty GLB
+    // has loaded, passed rig/bounds validation and has been attached successfully.
+    // Hiding all player children before an asynchronous request completes leaves
+    // the player invisible on slow networks, failed requests or invalid GLBs.
     const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
@@ -2791,8 +2793,11 @@ function Game() {
       console.info('[ArtyWorld] hero geometry audit',geometryAuditSummary);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
-      // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
-      heroModel=model;heroModel.visible=true;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
+      // Swap to the authored Arty body only after it is fully loaded and validated.
+      // Keep gameplay/root children intact; hide only the previous visual fallback.
+      heroModel=model;heroModel.visible=true;player.add(heroModel);
+      player.children.forEach(child=>{if(child!==heroModel)child.visible=false;});
+      applyHeroLook(window.__artyProfile?.avatarParts||{});
       {
         // Always create a mixer and the fallback Arty/Vega-style motion set, even when the GLB has zero native clips.
         // The old guard skipped the entire animation system on a rigged-but-unanimated GLB.
