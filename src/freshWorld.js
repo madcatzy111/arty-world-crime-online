@@ -4688,13 +4688,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    const isOriginalArtyBentley=file==='ArtyBentley_Hero_Complete_Animations.glb';
+    const isOriginalArtyBentley=file.endsWith('/ArtyBentley_Hero_Complete_Animations.glb')||file==='ArtyBentley_Hero_Complete_Animations.glb';
     if(!isOriginalArtyBentley)styleImportedModel(avatar,file);
     if(isOriginalArtyBentley){
-      // Exact root-level GLB supplied by the user. Keep all original mesh groups,
-      // materials, hair, clothing and proportions. No rig donor or generated overlays.
+      // Exact Arty Bentley GLB supplied by the user. Keep all original mesh groups,
+      // materials, hair, clothing, proportions and its own skin rig. No donor skeleton.
       avatar.userData.preserveOriginalArtyMaterials=true;
-      avatar.userData.staticSourceAvatar=true;
+      avatar.userData.staticSourceAvatar=false;
       // Restore neutral albedo on the supplied GLB while preserving all embedded PBR maps.
       // This prevents the authored material from rendering as a near-black silhouette outdoors.
       avatar.traverse(node=>{
@@ -4713,7 +4713,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           material.needsUpdate=true;
         }
       });
-      console.info('[ArtyWorld] Exact supplied static Arty GLB active; original appearance preserved; legacy polygon avatar and overlays disabled.');
+      console.info('[ArtyWorld] Exact supplied skinned Arty Bentley GLB active; original appearance and skin rig preserved.');
     }else{
       applyImportedAvatarProfile(avatar,profile);
       applyRiggedAvatarDetails(avatar);
@@ -5435,9 +5435,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
-    // The exact supplied Arty Bentley GLB is a static mesh (no weighted skin).
-    // Until its matching skinned source is approved, add restrained, state-driven
-    // full-body acting without replacing the model or introducing a donor character.
+    // Legacy fallback only: keep restrained state-driven acting for a static hero asset.
+    // The selected characters/ Arty Bentley GLB is skinned and uses its bound animation clips.
     // These layered poses cover idle variation, walk/run anticipation, crouch,
     // aiming, jumping and landing; sole alignment runs immediately afterwards.
     if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
