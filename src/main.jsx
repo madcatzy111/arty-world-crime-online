@@ -200,13 +200,13 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},destination=
     <rect x="0" y="0" width="1000" height="1200" fill="#252b30"/>
     <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#394147" stroke="#6c767d" strokeWidth="2"/>
     {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#10171c" strokeWidth="11" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#aeb5b9" strokeWidth="6" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#10171c" strokeWidth="17" fill="none"/>
+      <path d={'M0 '+y(z)+'H1000'} stroke="#aeb5b9" strokeWidth="11" fill="none"/>
       <path d={'M0 '+y(z)+'H1000'} stroke="#d7dcdf" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
     </g>)}
     {vertical.map((v,i)=><g key={'mv'+i}>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#10171c" strokeWidth="10" fill="none"/>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#aeb5b9" strokeWidth="5.5" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#10171c" strokeWidth="16" fill="none"/>
+      <path d={'M'+x(v)+' 0V1200'} stroke="#aeb5b9" strokeWidth="10" fill="none"/>
     </g>)}
     <path d={'M0 '+y(-78)+'H1000'} stroke="#161d22" strokeWidth="20" fill="none"/>
     <path d={'M0 '+y(-78)+'H1000'} stroke="#e0e3e4" strokeWidth="14" fill="none"/>
@@ -308,6 +308,7 @@ function Game() {
   const [rainMode, setRainMode] = useState(false);
   const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
   const [missionRoute,setMissionRoute]=useState(null);
+  const [gpsCoordinate,setGpsCoordinate]=useState('');
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
   const [nearbyVehicle,setNearbyVehicle]=useState(null);
   const [armor,setArmor]=useState(0);
@@ -4709,6 +4710,13 @@ try{
         <button className={panel==='weather'?'active':''} onClick={()=>setPanel('weather')}>🌦 TIME / WEATHER</button>
       </nav>
       {panel==='map' && <div className="panel-content city-map-overview-workspace">
+        <div className="gps-coordinate-tools">
+          <label htmlFor="arty-gps-coordinate">GPS • ปักหมุดพิกัด X,Z</label>
+          <div><input id="arty-gps-coordinate" value={gpsCoordinate} onChange={e=>setGpsCoordinate(e.target.value)} placeholder="ตัวอย่าง -120, 340" inputMode="decimal"/>
+          <button onClick={()=>{const values=gpsCoordinate.split(/[;,\\s]+/).filter(Boolean).map(Number);if(values.length!==2||!values.every(Number.isFinite)){setNotice('กรุณากรอกพิกัด X,Z เช่น -120, 340');return;}setMissionRoute({x:values[0],z:values[1]});setNotice('ปักหมุด GPS ที่ X '+values[0]+' • Z '+values[1]+' แล้ว');}}>ปักหมุด GPS</button>
+          <button onClick={()=>{setMissionRoute(null);setGpsCoordinate('');setNotice('ลบหมุด GPS แล้ว');}}>ลบหมุด</button></div>
+          <small>กำหนดพิกัดโลกในเกมได้โดยตรง • หมุดจะแสดงบนแผนที่</small>
+        </div>
         <div className="city-map-overview-canvas"><DistrictMiniMap position={playerMapPosition} wantedState={wantedState} destination={missionRoute} className="district-map-overview" overview={true}/></div>
         <aside className="city-map-overview-side">
           <div className="info-card"><b>ตำแหน่งปัจจุบัน</b><strong>KHĀHA BANGPHLI CITY</strong><span>พิกัด X: {Math.round(playerMapPosition.x)} • Z: {Math.round(playerMapPosition.z)}</span><small>ตำแหน่งผู้เล่นแสดงด้วยลูกศรสีฟ้าบนแผนที่</small></div>
