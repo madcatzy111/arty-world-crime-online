@@ -175,7 +175,7 @@ const retargeted=retargetClip(generatedArty.skinMesh,sourceRig.skeleton,sourceCl
 });
 assert.ok(retargeted.tracks.length>=2,'SkeletonUtils must emit retargeted Arty bone tracks');
 const normalizedTracks=retargeted.tracks.map(track=>{
-  const match=track.name.match(/^\\.bones\\[([^\\]]+)\\]\\.(quaternion|position)$/);
+  const match=track.name.match(/^\.bones\[([^\]]+)\]\.(quaternion|position)$/);
   if(match)track.name=match[1]+'.'+match[2];
   return track;
 });
