@@ -645,6 +645,7 @@ export function createFreshWorld(host) {
   const surfaceMapFiles=['color','normal','roughness'];
   const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
   const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
+    if(!texture?.isTexture||!texture.image)return null;
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
     texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
     texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
@@ -664,6 +665,11 @@ export function createFreshWorld(host) {
   const loadPbrSurfaceMap=(asset,slot)=>{
     const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
     surfaceTextureLoader.load(url,texture=>{
+      if(!texture?.isTexture||!texture.image){
+        texture?.dispose?.();
+        console.warn('[ArtyWorld] Optional PBR texture decoded without image; procedural fallback retained:',asset,slot);
+        return;
+      }
       if(worldDisposed){texture.dispose();return;}
       const surface=surfaceForAsset[asset];
       if(!surface){texture.dispose();return;}
@@ -2119,7 +2125,12 @@ export function createFreshWorld(host) {
           throw primaryError;
         });
         loadPrimary.then(gltf=>{
-          if(gltf?.scene)gltf.scene.visible=true;
+          if(!gltf?.scene){
+            console.error('[ArtyWorld] GLB completed without a scene:',file);
+            resolve(null);
+            return;
+          }
+          gltf.scene.visible=true;
           modelAnimations.set(file,gltf.animations||[]);
           resolve(gltf.scene);
         }).catch(error=>{
