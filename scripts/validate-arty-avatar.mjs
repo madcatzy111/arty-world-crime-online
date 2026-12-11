@@ -51,6 +51,45 @@ if(activeScene){
 }
 const onlyUploadedHeroMeshVisible=!isV4||(activeMeshNodeNames.length===1&&activeMeshNodeNames[0]==='ArtyBentley_V4_SkinnedMesh');
 const v4MeshAligned=!isV4||(!!v4Bounds&&v4Bounds.max[1]-v4Bounds.min[1]>1.4&&v4Bounds.min[1]>-0.15&&v4Bounds.max[1]<2.1);
+
+// Independently verify the actual world-space skeleton landmarks against the
+// uploaded mesh bounds. This catches a rig that merely has a valid skin but is
+// shifted upward, too wide, or proportioned differently from the visible hero.
+const parentOf=new Map();
+(gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
+const rotateVector=(q,v)=>{
+ const [x,y,z,w]=q,tx=2*(y*v[2]-z*v[1]),ty=2*(z*v[0]-x*v[2]),tz=2*(x*v[1]-y*v[0]);
+ return [v[0]+w*tx+(y*tz-z*ty),v[1]+w*ty+(z*tx-x*tz),v[2]+w*tz+(x*ty-y*tx)];
+};
+const worldCache=new Map();
+function worldPosition(index){
+ if(worldCache.has(index))return worldCache.get(index);
+ const node=gltf.nodes[index]||{},t=node.translation||[0,0,0],s=node.scale||[1,1,1],q=node.rotation||[0,0,0,1],parent=parentOf.get(index);
+ if(parent===undefined){const result={p:[...t],s:[...s],q:[...q]};worldCache.set(index,result);return result;}
+ const pw=worldPosition(parent),scaled=t.map((v,k)=>v*pw.s[k]),rotated=rotateVector(pw.q,scaled);
+ const result={p:pw.p.map((v,k)=>v+rotated[k]),s:s.map((v,k)=>v*pw.s[k]),q:[
+  pw.q[3]*q[0]+pw.q[0]*q[3]+pw.q[1]*q[2]-pw.q[2]*q[1],
+  pw.q[3]*q[1]-pw.q[0]*q[2]+pw.q[1]*q[3]+pw.q[2]*q[0],
+  pw.q[3]*q[2]+pw.q[0]*q[1]-pw.q[1]*q[0]+pw.q[2]*q[3],
+  pw.q[3]*q[3]-pw.q[0]*q[0]-pw.q[1]*q[1]-pw.q[2]*q[2]
+ ]};
+ worldCache.set(index,result);return result;
+}
+const heroSkin=(gltf.skins||[]).find(s=>s.joints?.length>=20);
+const rigJointPositions=heroSkin?heroSkin.joints.map(index=>worldPosition(index).p):[];
+const rigBounds=rigJointPositions.length?{
+ min:[0,1,2].map(k=>Math.min(...rigJointPositions.map(p=>p[k]))),
+ max:[0,1,2].map(k=>Math.max(...rigJointPositions.map(p=>p[k])))
+}:null;
+const rigProportionAligned=!isV4||(!!rigBounds&&!!v4Bounds&&[0,1,2].every(k=>{
+ const meshSpan=v4Bounds.max[k]-v4Bounds.min[k],rigSpan=rigBounds.max[k]-rigBounds.min[k];
+ const meshCenter=(v4Bounds.max[k]+v4Bounds.min[k])*0.5,rigCenter=(rigBounds.max[k]+rigBounds.min[k])*0.5;
+ return meshSpan>0&&rigSpan/meshSpan>0.88&&rigSpan/meshSpan<1.12&&Math.abs(rigCenter-meshCenter)<0.06;
+}));
+const jointNames=heroSkin?(heroSkin.joints||[]).map(i=>gltf.nodes?.[i]?.name||''):[];
+const requiredAnatomy=['LeftUpperArm','LeftForearm','LeftHand','RightUpperArm','RightForearm','RightHand','LeftUpperLeg','LeftLowerLeg','LeftFoot','RightUpperLeg','RightLowerLeg','RightFoot'];
+const missingAnatomyJoints=requiredAnatomy.filter(name=>!jointNames.includes(name));
+
 const required=['idle','walk','run','jump','crouch','aim','ride'];
 const missing=required.filter(name=>!clips.some(c=>c.name.toLowerCase().includes(name)));
 const report={
@@ -61,9 +100,9 @@ const report={
  hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
  runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights&&onlyUploadedHeroMesh&&missing.length===0,
  onlyUploadedHeroMesh,onlyUploadedHeroMeshVisible,renderMeshNodeCount,
- v4MeshBounds:v4Bounds,v4MeshAligned,
+ v4MeshBounds:v4Bounds,v4MeshAligned,rigWorldBounds:rigBounds,rigProportionAligned,missingAnatomyJoints,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
 };
 console.log(JSON.stringify(report,null,2));
-if(!report.runtimeRigReady||!report.v4MeshAligned||!report.onlyUploadedHeroMeshVisible||report.missingCoreClips.length) process.exitCode=1;
+if(!report.runtimeRigReady||!report.v4MeshAligned||!report.rigProportionAligned||report.missingAnatomyJoints.length||!report.onlyUploadedHeroMeshVisible||report.missingCoreClips.length) process.exitCode=1;
