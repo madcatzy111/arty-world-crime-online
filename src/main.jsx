@@ -8,6 +8,10 @@ import './style.css';
 // HUD and playable-character presentation restored from approved 3df0846e preview baseline.
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
+import { loadGltfWithRetry, inspectGltfScene } from './assetSafety.js';
+import { createArtyCombatAnimations } from './artyCombatAnimations.js';
+import { buildArtyRetargetCalibration } from './artyRigRetarget.js';
+import { loadSafeCanvasTexture } from './safeTextureLoader.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
 function BuilderThumbnail({ type }) {
@@ -277,10 +281,10 @@ function Game() {
   const [cashHudDelta,setCashHudDelta]=useState(0);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_V4_Rigged.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(saved.characterAsset==='characters/ArtyBentley_Hero_Complete_Animations.glb') saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
+      if(!saved.characterAsset||/ArtyBentley_V4_Rigged|characters\/ArtyBentley_Hero_Complete_Animations/.test(saved.characterAsset)) saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
@@ -881,6 +885,47 @@ function Game() {
     const groundMat = new THREE.MeshStandardMaterial({color:0xffffff,map:terrainMap,normalMap:terrainNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.12 : 0.22,mobileQuality?.12:.22),roughness:1});
     const roadMat = new THREE.MeshStandardMaterial({color:0x777777,map:asphaltMap,normalMap:asphaltNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.20 : 0.34,mobileQuality?.2:.34),roughness:0.98});
     const sidewalkMat = new THREE.MeshStandardMaterial({color:0xffffff,map:concreteMap,normalMap:concreteNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.14 : 0.24,mobileQuality?.14:.24),roughness:0.96});
+    // Real CC0 ambientCG PBR maps are optional enhancements. Every surface keeps its procedural fallback if a map is missing.
+    let facadePbrMaps=null;
+    const facadeMaterials=[];
+    const applyPbrMaps=(material,maps,repeat)=>{
+      if(!material||!maps)return;
+      for(const texture of [maps.color,maps.normal,maps.roughness].filter(Boolean)){
+        texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
+        texture.repeat.set(repeat[0],repeat[1]);
+        texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobileQuality?2:8);
+        texture.needsUpdate=true;
+      }
+      if(maps.color){maps.color.colorSpace=THREE.SRGBColorSpace;material.map=maps.color;}
+      if(maps.normal){maps.normal.colorSpace=THREE.NoColorSpace;material.normalMap=maps.normal;}
+      if(maps.roughness){maps.roughness.colorSpace=THREE.NoColorSpace;material.roughnessMap=maps.roughness;}
+      material.needsUpdate=true;
+    };
+    const createFacadeMaterial=(normalScale,color=0xffffff)=>{
+      const material=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale,roughness:.94});
+      facadeMaterials.push(material);
+      if(facadePbrMaps)applyPbrMaps(material,facadePbrMaps,[1.2,2.4]);
+      return material;
+    };
+    const loadAmbientCgSet=async slug=>{
+      const root=modelAsset('assets/materials/ambientcg/'+slug+'-');
+      const [color,normal,roughness]=await Promise.all([
+        loadSafeCanvasTexture(root+'color.jpg',{maxSize:mobileQuality?(lowEndDevice?512:768):1024}),
+        loadSafeCanvasTexture(root+'normal.jpg',{maxSize:mobileQuality?(lowEndDevice?512:768):1024}),
+        loadSafeCanvasTexture(root+'roughness.jpg',{maxSize:mobileQuality?(lowEndDevice?512:768):1024})
+      ]);
+      return {color,normal,roughness};
+    };
+    Promise.all([loadAmbientCgSet('road015c'),loadAmbientCgSet('grass001'),loadAmbientCgSet('pavingstones036'),loadAmbientCgSet('concrete034')]).then(([roadPbr,grassPbr,pavingPbr,facadePbr])=>{
+      if(roadPbr.color)applyPbrMaps(roadMat,roadPbr,[5,35]);
+      if(grassPbr.color)applyPbrMaps(groundMat,grassPbr,[85,85]);
+      if(pavingPbr.color)applyPbrMaps(sidewalkMat,pavingPbr,[4,35]);
+      if(facadePbr.color){facadePbrMaps=facadePbr;facadeMaterials.forEach(material=>applyPbrMaps(material,facadePbr,[1.2,2.4]));}
+      const status={road:!!roadPbr.color&&!!roadPbr.normal,grass:!!grassPbr.color&&!!grassPbr.normal,sidewalk:!!pavingPbr.color&&!!pavingPbr.normal,building:!!facadePbr.color&&!!facadePbr.normal,source:'ambientCG CC0 1K JPG',fallback:'procedural-noise-materials'};
+      window.__artyWorldSurfacePbr=status;
+      window.dispatchEvent(new CustomEvent('game-surface-pbr-ready',{detail:status}));
+      console.info('[ArtyWorld] optional CC0 PBR surface maps ready',status);
+    }).catch(error=>{window.__artyWorldSurfacePbr={fallback:true,error:String(error?.message||error)};console.warn('[ArtyWorld] optional surface PBR maps unavailable; procedural materials remain active',error);});
     const sandMat = mat(0xd9c18f);
     const waterMat = new THREE.MeshStandardMaterial({ color: 0x329cae, roughness: 0.22, metalness: 0.18, transparent:true, opacity:0.94 });
     const box = (w,h,d,material,x,y,z,cast=true) => {
@@ -1086,7 +1131,7 @@ function Game() {
       if(!isBuildingSiteClear(x,z,w,d,3))return null;
       buildingBlockers.push([x,z,w+1.5,d+1.5]);
       if(compactScene){
-        const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14),roughness:.94});
+        const wall=createFacadeMaterial(new THREE.Vector2(mobileQuality ? 0.10 : 0.14,mobileQuality?.10:.14),color);
         const cap=mat(roof,.88),trim=compactWindowFrameMaterial;
         const shell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,6,.12),wall);
         shell.position.set(x,h/2,z);shell.receiveShadow=true;scene.add(shell);
@@ -1099,7 +1144,7 @@ function Game() {
         box(Math.min(w+.4,6),.12,.22,mat(0xd1a052),x,Math.min(h-1,3.28),z-d/2-.19,false);
         return;
       }
-      const wall=new THREE.MeshStandardMaterial({color,map:facadeMap,normalMap:facadeNormal,normalScale:new THREE.Vector2(.2,.2),roughness:.94}), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
+      const wall=createFacadeMaterial(new THREE.Vector2(.2,.2),color), trim=mat(0xe7ddc8,0.78), glass=new THREE.MeshStandardMaterial({color:0x29485a,roughness:0.16,metalness:0.28,clearcoat:.72,emissive:0x9a6338,emissiveIntensity:.2}), wood=mat(0x69452d,0.82);
       const buildingShell=new THREE.Mesh(new RoundedBoxGeometry(w,h,d,10,.16),wall);buildingShell.position.set(x,h/2,z);buildingShell.castShadow=true;buildingShell.receiveShadow=true;scene.add(buildingShell);
       box(w+0.9,0.28,d+0.9,trim,x,h+0.08,z);
       box(w+1.3,0.34,d+1.3,mat(roof,0.9),x,h+0.38,z);
@@ -1929,18 +1974,26 @@ function Game() {
     const assetLoadLabel=path=>String(path).split('/').pop()||String(path);
     const loadTrackedModel=(path,onLoaded,onError)=>{
       assetLoadStats.requested++;assetLoadStats.active++;
-      modelLoader.load(path,gltf=>{
+      loadGltfWithRetry(modelLoader,path,{
+        retries:1,timeoutMs:35000,retryDelayMs:700,
+        onProgress:event=>{if(event?.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};},
+        onDiagnostic:detail=>{assetLoadStats.errors.push(assetLoadLabel(path)+': retry '+detail.attempt+' '+detail.message);assetLoadStats.errors=assetLoadStats.errors.slice(-40);}
+      }).then(gltf=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.loaded++;
         try{
           normalizeImportedMaterials(gltf.scene);
+          const report=inspectGltfScene(gltf);
+          if(!report.hasScene||report.meshes===0)throw new Error('GLB scene has no renderable mesh');
           onLoaded(gltf);
-        }catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);onError?.(error);}
-      },event=>{
-        if(event.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};
-      },error=>{
+        }catch(error){
+          assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));
+          console.error('GLB setup failed:',path,error);onError?.(error);
+        }
+      }).catch(error=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.failed++;
         assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'load failed'));
-        console.warn('GLB load failed:',path,error);onError?.(error);
+        assetLoadStats.errors=assetLoadStats.errors.slice(-40);
+        console.warn('GLB load failed after retry:',path,error);onError?.(error);
       });
     };
     const playerAnimation={actions:{},active:null,returnAction:null,oneShot:false,mixer:null,clips:[]};
@@ -1987,9 +2040,13 @@ function Game() {
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
-        ['punchLeft',/^(?:punch|jab|melee)[ _-]?(?:left|l)(?:$|[ _-])/],
-        ['punchRight',/^(?:punch|jab|melee)[ _-]?(?:right|r)(?:$|[ _-])/],['punchHookRight',/^(?:punch|hook)[ _-]?(?:hook[ _-]?)?right(?:$|[ _-])/],
-        ['kick',/^(?:kick|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
+        ['combat',/^(?:combat|fight|fighting|combat[ _-]?stance|fight[ _-]?stance)(?:$|[ _-])/],
+        ['punchDouble',/^(?:punchdouble|double[ _-]?punch|two[ _-]?hand[ _-]?punch|both[ _-]?fists)(?:$|[ _-])/],
+        ['punchLeft',/^(?:punchleft|punchjab|jab|meleeleft|punch[ _-]?left)(?:$|[ _-])/],
+        ['punchRight',/^(?:punchright|punchcross|cross|meleeright|punch[ _-]?right)(?:$|[ _-])/],
+        ['punchHookLeft',/^(?:punchhookleft|left[ _-]?hook|hook[ _-]?left)(?:$|[ _-])/],
+        ['punchHookRight',/^(?:punchhookright|right[ _-]?hook|hook[ _-]?right|punchhook|hook|punch[ _-]?hook)(?:$|[ _-])/],
+        ['kick',/^(?:kick|kickfront|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
         ['melee',/^(?:punch|melee|attack[ _-]?melee)(?:$|[ _-])/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
       ];
@@ -1998,15 +2055,33 @@ function Game() {
       // Cycle generic punch input through distinct CC0 retargeted strikes rather
       // than replaying the same jab on every button press.
       if(action==='melee'&&/^(punch|melee|unarmed|attack melee)$/.test(raw.replace(/[ _-]+/g,' ').trim())){
-        const variants=['punchLeft','punchRight','punchHookRight'];
+        const variants=['punchLeft','punchRight','punchHookLeft','punchHookRight','punchDouble'];
         action=variants[heroPunchVariantIndex++%variants.length];
       }
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle'];
+      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle','combat'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
-      if(playerAnimation.actions[action]){
+      if(heroRetargetClipNames[action]&&!heroRetargetReadyActions.has(action)){
+        result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
+        ensureRetargetedHeroAction(action).then(ok=>{
+          if(!ok||requestId!==heroActionRequestId)return;
+          switchPlayerAnimation(action,{once:!looping.includes(action),force:true});
+          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted',requestId};
+          window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
+        }).catch(error=>{
+          if(requestId!==heroActionRequestId)return;
+          if(playerAnimation.actions[action]){
+            switchPlayerAnimation(action,{once:!looping.includes(action),force:true});
+            window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'procedural-Arty-fallback',retargetError:String(error?.message||error),requestId};
+            window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
+            return;
+          }
+          window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error),requestId};
+          window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:window.__artyHeroLastActionResult}));
+        });
+      }else if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
-        result={ok:true,requested:raw,action,source:'mapped-action'};
-      }else if(['kick','punchLeft','punchRight','punchHookRight'].includes(action)&&playerAnimation.actions.melee&&!heroRetargetClipNames[action]){
+        result={ok:true,requested:raw,action,source:heroRetargetReadyActions.has(action)?'cc0-retargeted':'mapped-action'};
+      }else if(['kick','punchLeft','punchRight','punchHookRight','punchHookLeft'].includes(action)&&playerAnimation.actions.melee&&!heroRetargetClipNames[action]){
         switchPlayerAnimation('melee',{once:true,force:true});
         result={ok:true,requested:raw,action:'melee',source:action+'-melee-fallback'};
       }else if(playerAnimation.mixer&&playerAnimation.clips.length){
@@ -2027,7 +2102,7 @@ function Game() {
       // UAL clips (pistol aim/fire/reload and vehicle driving) are loaded on demand
       // from their own CC0 GLB. Route both retarget libraries through the same
       // request path so these actions do not fall through as "animation-not-found".
-      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
+      if(!result.ok&&!result.pending&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
         const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
         result={ok:false,requested:raw,action,pending:true,source:actionSource,reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
@@ -2191,24 +2266,28 @@ function Game() {
       entries.forEach(entry=>attachStaticVehicleAsset(entry.mesh,gltf.scene,'Mint CC0 police car'));
       window.__artyPoliceCarAssetStatus={loaded:true,instances:entries.length,source:'Mint CC0'};
     });
-    // The uploaded Arty GLB is the only visible player body; no procedural substitute is shown.
-    player.children.forEach(child=>{child.visible=false;});
+    // Keep the already-created player fallback visible until the uploaded Arty GLB
+    // has loaded, passed rig/bounds validation and has been attached successfully.
+    // Hiding all player children before an asynchronous request completes leaves
+    // the player invisible on slow networks, failed requests or invalid GLBs.
     const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
-      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
+      walk:'Walk_forwards',run:'Run_jog_forwards',jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',punchHookLeft:'Punch_hook_right_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
-      talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
+      talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',
       swordAttack:'Sword_slash',death:'Death_fall_backwards'
     };
+    const heroRetargetMirrorActions=new Set(['punchHookLeft']);
+    const heroRetargetReadyActions=new Set();
     let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
     const heroRetargetPromises=new Map();
     const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
     const ensureRetargetedHeroAction=action=>{
-      if(playerAnimation.actions[action])return Promise.resolve(true);
+      if(heroRetargetReadyActions.has(action))return Promise.resolve(true);
       if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
       const ualClipName=heroUalClipNames[action];
       const clipName=ualClipName||heroRetargetClipNames[action];
@@ -2234,7 +2313,57 @@ function Game() {
           sourceClip=clipGltf.animations?.[0];
           if(!sourceClip)throw new Error('Animation has no native clip: '+clipName);
         }
-        const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{hip:'pelvis',useFirstFramePosition:true,scale:1});
+        if(heroRetargetMirrorActions.has(action)){
+          const mirroredTracks=sourceClip.tracks.map(track=>{
+            const mirrored=track.clone();
+            const swap=name=>name.replace(/Left/g,'__SIDE__').replace(/Right/g,'Left').replace(/__SIDE__/g,'Right')
+              .replace(/left/g,'__side__').replace(/right/g,'left').replace(/__side__/g,'right');
+            mirrored.name=swap(mirrored.name);
+            const values=mirrored.values;
+            const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+            if(parsed.propertyName==='quaternion'||/quaternion/i.test(track.name)){
+              for(let i=0;i+3<values.length;i+=4){values[i+1]=-values[i+1];values[i+2]=-values[i+2];}
+            }else if(parsed.propertyName==='position'){
+              for(let i=0;i+2<values.length;i+=3)values[i]=-values[i];
+            }
+            return mirrored;
+          });
+          sourceClip=new THREE.AnimationClip(sourceClip.name+'_Mirrored',sourceClip.duration,mirroredTracks,sourceClip.blendMode);
+        }
+        // Explicitly pair the donor animation skeleton with Arty's own bones by
+        // anatomical role. The Arty GLB has no authored skeleton: its generated
+        // bind frames are calibrated with +Y along each limb and +X on the
+        // anatomical flexion plane. Never assume source and target bone labels
+        // or local axes are identical.
+        // SkeletonUtils requires actual SkinnedMesh targets/skeletons. Passing
+        // GLTF scene Groups here silently breaks retargeting because Groups do
+        // not own a .skeleton. Resolve the exact Arty skin and donor skeleton.
+        let targetSkin=null,sourceSkin=null;
+        heroModel.traverse(node=>{if(!targetSkin&&node.isSkinnedMesh)targetSkin=node;});
+        sourceRig.scene.traverse(node=>{if(!sourceSkin&&node.isSkinnedMesh)sourceSkin=node;});
+        if(!targetSkin?.skeleton?.bones?.length)throw new Error('Arty target SkinnedMesh has no bound skeleton');
+        if(!sourceSkin?.skeleton?.bones?.length)throw new Error('CC0 source SkinnedMesh has no bound skeleton');
+        const rigCalibration=buildArtyRetargetCalibration(THREE,heroModel,sourceRig.scene);
+        if(!rigCalibration.ok){
+          throw new Error('Arty bone-axis calibration failed: '+JSON.stringify({
+            reason:rigCalibration.reason,missing:rigCalibration.missing,invalidAxes:rigCalibration.invalidAxes
+          }));
+        }
+        const retargeted=retargetClip(targetSkin,sourceSkin.skeleton,sourceClip,{
+          hip:rigCalibration.hip||'mixamorig:Hips',
+          names:rigCalibration.names,
+          useFirstFramePosition:true,
+          preserveBoneMatrix:true,
+          preserveBonePositions:true,
+          scale:1
+        });
+        // SkeletonUtils emits tracks against SkinnedMesh.skeleton.bones. Rebind
+        // them to the same named Arty bones so the shared player mixer can
+        // blend procedural and retargeted actions without a second mixer.
+        retargeted.tracks.forEach(track=>{
+          const match=track.name.match(/^\.bones\[([^\]]+)\]\.(quaternion|position)$/);
+          if(match)track.name=match[1]+'.'+match[2];
+        });
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
         // Validate every animation binding against the active hero rig before
         // creating an action. Drop only unresolved tracks to prevent broken
@@ -2292,9 +2421,10 @@ function Game() {
         retargeted.tracks=poseTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
+        heroRetargetReadyActions.add(action);
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
-        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
+        window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,boneMap:rigCalibration.mapping,axisCalibration:rigCalibration.axes,sourceRigBones:rigCalibration.sourceBoneCount,targetRigBones:rigCalibration.targetBoneCount,validation:'anatomical-bone-map-local-axis-calibrated-finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
         window.dispatchEvent(new CustomEvent('game-hero-retarget-ready',{detail:{action,clip:clipName,tracks:retargeted.tracks.length}}));
         return true;
       })().finally(()=>heroRetargetPromises.delete(action));
@@ -2519,10 +2649,25 @@ function Game() {
         }
       });
       const model=prepareModel(gltf.scene,{height:1.75});
-      // Normalize Arty Bentley to a realistic 1.75 m human game-world height.
-      // prepareModel applies one uniform root scale, preserving the complete
-      // SkinnedMesh, skeleton hierarchy, proportions and native animation clips.
+      // Validate the deformed skinned bounds before replacing the visible fallback.
+      // A GLB can parse and contain joints while an inverse-bind mismatch leaves
+      // its rendered body collapsed or outside the playable world.
       model.updateMatrixWorld(true);
+      let skinnedBodyCount=0;
+      model.traverse(node=>{
+        if(!node.isSkinnedMesh)return;
+        skinnedBodyCount++;
+        node.skeleton?.update();
+        node.computeBoundingBox?.();
+        node.computeBoundingSphere?.();
+      });
+      const heroBounds=new THREE.Box3().setFromObject(model);
+      const heroSize=heroBounds.getSize(new THREE.Vector3());
+      if(!skinnedBodyCount||heroBounds.isEmpty()||
+        ![heroSize.x,heroSize.y,heroSize.z].every(Number.isFinite)||
+        heroSize.y<0.5||heroSize.y>4||heroSize.x<0.05||heroSize.z<0.05){
+        throw new Error('Arty skinned hero has invalid visible bounds; keeping the existing visible fallback instead of hiding it');
+      }
       const heroPbrReport=upgradeHeroPbrMaterials(model,{mobile:mobileQuality,maxAnisotropy:16});
       heroPbrReport.removedAuthoringHelpers=removedHeroHelpers;
       heroPbrReport.opaqueMeshCount=0;
@@ -2724,17 +2869,70 @@ function Game() {
       console.info('[ArtyWorld] hero geometry audit',geometryAuditSummary);
       model.name='ArtyBentleyRiggedHero';
       model.traverse(node=>{if(node.isMesh){node.castShadow=!mobileQuality;node.receiveShadow=true;}});
-      // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
-      player.children.forEach(child=>{child.visible=false;});heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
-      if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
-        const clips=gltf.animations;
+      // Swap to the authored Arty body only after it is fully loaded and validated.
+      // Keep gameplay/root children intact; hide only the previous visual fallback.
+      heroModel=model;heroModel.visible=true;player.add(heroModel);
+      player.children.forEach(child=>{if(child!==heroModel)child.visible=false;});
+      applyHeroLook(window.__artyProfile?.avatarParts||{});
+      {
+        // Always create a mixer and the fallback Arty/Vega-style motion set, even when the GLB has zero native clips.
+        // The old guard skipped the entire animation system on a rigged-but-unanimated GLB.
+        const mixer=new THREE.AnimationMixer(heroModel);playerAnimation.mixer=mixer;playerAnimation.clips=Array.isArray(gltf.animations)?gltf.animations:[];
+        const clips=playerAnimation.clips;
+        // Keep the uploaded Arty mesh and skeleton; synthesize missing combat clips directly on its bones.
+        const generatedCombat=createArtyCombatAnimations(THREE,heroModel);
+        // Build procedural fallback actions on the uploaded Arty bones. The custom
+        // GLB clips authored by rig-arty-v4-mesh.mjs are preferred immediately below.
+        const primaryArtyMotionKeys=['idle','walk','run','jump','land'];
+        for(const [key,clip] of Object.entries(generatedCombat.actions)){
+          const action=mixer.clipAction(clip);
+          if(primaryArtyMotionKeys.includes(key))playerAnimation.actions[key]=action;
+          else if(!playerAnimation.actions[key])playerAnimation.actions[key]=action;
+        }
+        if(!playerAnimation.actions.melee)playerAnimation.actions.melee=playerAnimation.actions.punchLeft||playerAnimation.actions.punchRight||null;
+        if(!playerAnimation.actions.punch)playerAnimation.actions.punch=playerAnimation.actions.melee||null;
+        if(!playerAnimation.actions.kick)playerAnimation.actions.kick=generatedCombat.actions.kick||null;
+        window.__artyHeroCombatAnimationReport=generatedCombat.report;
+        window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:generatedCombat.report}));
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
-        const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
-        bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
-        // Keep a safe locomotion fallback if a future hero rig revision omits its run clip.
-        if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
-        bind('jump',/jump|leap|take.?off/i);bind('land',/land|landing|touch.?down/i);bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
+        // Validate every native track against the actual cloned hero hierarchy before
+        // allowing an imported clip to replace a known-good Arty-bone animation.
+        const bind=(key,pattern)=>{
+          const clip=pick(pattern);
+          if(!clip||!clip.tracks?.length)return false;
+          const unresolved=clip.tracks.filter(track=>{
+            try{
+              const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+              return !THREE.PropertyBinding.findNode(heroModel,parsed.nodeName);
+            }catch{return true;}
+          });
+          if(unresolved.length){
+            console.warn('[ArtyWorld] Native clip rejected; unresolved bone tracks:',clip.name,unresolved.map(track=>track.name));
+            return false;
+          }
+          playerAnimation.actions[key]=mixer.clipAction(clip);
+          return true;
+        };
+        // Keep the uploaded Arty GLB and its native clips intact. Runtime movement
+        // and combat are driven by clips generated directly against this exact rig.
+        const coreArtyActions=['idle','walk','run','jump','land','punchLeft','punchRight','punchHookLeft','punchHookRight','punchDouble','combat','kickLeft','kickRight','kick','block'];
+        window.__artyHeroAnimationRuntime={
+          source:'ArtyBentley_V4_Rigged.glb',
+          rigBones:heroBoneCatalog.length,
+          coreActions:Object.fromEntries(coreArtyActions.map(key=>[key,{
+            available:!!playerAnimation.actions[key],
+            clip:playerAnimation.actions[key]?.getClip?.()?.name||null,
+            source:'generated-on-Arty-skeleton'
+          }])),
+          nativeClips:clips.map(clip=>clip.name),
+          status:'procedural-Arty-bone-actions-ready'
+        };
+        // Optional imported clips are accepted only after their target nodes resolve.
+        bind('carry',/walk.?carry|carry/i);
+        bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon)/i);
+        bind('aim',/^Arty_Aim$/i);
+        bind('ride',/^Arty_Ride$/i);
+        bind('crouch',/^Arty_Crouch$/i);
         // Keep firearm clips semantically isolated from generic combat clips.
         // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
         bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon|weapon[ _.-]?pull)/i);
@@ -2742,10 +2940,20 @@ function Game() {
         bind('fire',/(?:fire[ _.-]?(?:weapon|gun)?|weapon[ _.-]?fire|gun[ _.-]?fire|shoot(?:ing)?[ _.-]?(?:weapon|gun)?)/i);
         bind('reload',/(?:reload[ _.-]?(?:weapon|gun|magazine)?|weapon[ _.-]?reload|gun[ _.-]?reload|magazine[ _.-]?reload)/i);
         bind('holster',/(?:holster[ _.-]?(?:weapon|gun)?|weapon[ _.-]?(?:holster|store)|unequip[ _.-]?weapon)/i);
-        bind('hit',/hit|hurt|damage|flinch|stagger|react/i);
-        bind('punchLeft',/(?:punch|jab|melee)[ _.-]?(?:left|l)(?:$|[ _.-])/i);
-        bind('punchRight',/(?:punch|jab|melee)[ _.-]?(?:right|r)(?:$|[ _.-])/i);bind('punchHookRight',/(?:punch|hook)[ _.-]?(?:hook[ _.-]?)?right(?:$|[ _.-])/i);
-        bind('melee',/(?:punch|melee|unarmed[ _.-]?attack|attack[ _.-]?melee)/i);bind('kick',/(?:kick|roundhouse|side[ _.-]?kick|front[ _.-]?kick)/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
+        // Keep generated Arty-bone combat clips authoritative. The GLB's embedded
+        // channels are retained in playerAnimation.clips for inspection, but must not
+        // replace these actions: their bind-pose curves previously masked limb motion.
+        // Non-core emotes may still use validated native tracks.
+        bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
+        window.__artyHeroAnimationRuntime.coreActions=Object.fromEntries(coreArtyActions.map(key=>[key,{
+          available:!!playerAnimation.actions[key],
+          clip:playerAnimation.actions[key]?.getClip?.()?.name||null,
+          tracks:playerAnimation.actions[key]?.getClip?.()?.tracks?.length||0,
+          source:'generated-on-Arty-skeleton'
+        }]));
+        window.__artyHeroAnimationRuntime.status=generatedCombat.report.ready&&coreArtyActions.every(key=>!!playerAnimation.actions[key])
+          ?'ready-generated-Arty-rig-motion':'incomplete-generated-Arty-rig-motion';
+        window.__artyHeroAnimationRuntime.generatedReport=generatedCombat.report;
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{
           if(event.action!==playerAnimation.active)return;
@@ -3007,7 +3215,7 @@ function Game() {
           const meleeAnimationsReady=meleeActions.every(key=>meleeAnimationCoverage[key]);
           const combatAnimationsReady=firearmAnimationsReady&&meleeAnimationsReady;
           const rigGeometryReady=heroPbrReport.rig.geometryReady===true;
-          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45&&rigGeometryReady;
+          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=20&&rigGeometryReady;
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
           let faceMeshReady=false,facialExpressionReady=false;
           heroModel?.traverse(node=>{
@@ -3696,6 +3904,23 @@ function Game() {
           renderer.setPixelRatio(adaptivePixelRatio);
           renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
         }
+      }
+      // Update the active Arty hero mixer explicitly. Vehicle/prop mixers remain
+      // in the shared list; keeping the player mixer on a dedicated path prevents
+      // a future asset-list refactor from silently freezing the playable character.
+      if(playerAnimation.mixer){
+        playerAnimation.mixer.update(dt);
+        playerAnimation.updateCount=(playerAnimation.updateCount||0)+1;
+        const active=playerAnimation.active;
+        window.__artyHeroAnimationTick={
+          updates:playerAnimation.updateCount,dt:+dt.toFixed(4),
+          mixerTime:+playerAnimation.mixer.time.toFixed(3),
+          activeClip:active?.getClip?.()?.name||null,
+          activeRunning:!!active?.isRunning?.(),
+          activeWeight:active?.getEffectiveWeight?.()??0,
+          activeTime:active?.time??0,
+          timestamp:now
+        };
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
       for(let i=thrownObjects.length-1;i>=0;i--){

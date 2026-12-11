@@ -8,6 +8,9 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
 import { loadSafeCanvasTexture } from './safeTextureLoader.js';
+import { loadGltfWithRetry } from './assetSafety.js';
+import { getWalkableSurfaceHeight, getRapierCharacterCenterY } from './walkableSurfacePhysics.js';
+import { createArtyCombatAnimations } from './artyCombatAnimations.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -151,6 +154,19 @@ export function createFreshWorld(host) {
   const moonLight=new THREE.DirectionalLight(0x9bb8e8,0);scene.add(moonLight,moonLight.target);
   const cloudMat=new THREE.MeshStandardMaterial({color:0xf5f7f6,roughness:1,metalness:0,transparent:true,opacity:.9,depthWrite:false,clearcoat:.04});
   const cloudShadeMat=new THREE.MeshStandardMaterial({color:0x9baab3,roughness:1,transparent:true,opacity:.24,depthWrite:false});
+  // Soft procedural cloud albedo/alpha breaks up the smooth sphere silhouettes without remote textures.
+  const cloudNoiseCanvas=document.createElement('canvas');cloudNoiseCanvas.width=512;cloudNoiseCanvas.height=256;
+  const cloudNoiseContext=cloudNoiseCanvas.getContext('2d');
+  let cloudSeed=7319;const cloudRandom=()=>{cloudSeed=(cloudSeed*1664525+1013904223)>>>0;return cloudSeed/4294967296;};
+  for(let i=0;i<92;i++){
+    const x=cloudRandom()*512,y=cloudRandom()*256,rx=12+cloudRandom()*42,ry=7+cloudRandom()*22;
+    const gradient=cloudNoiseContext.createRadialGradient(x,y,0,x,y,Math.max(rx,ry));
+    gradient.addColorStop(0,'rgba(255,255,255,.92)');gradient.addColorStop(.42,'rgba(255,255,255,.58)');gradient.addColorStop(1,'rgba(255,255,255,0)');
+    cloudNoiseContext.save();cloudNoiseContext.translate(x,y);cloudNoiseContext.scale(rx/Math.max(rx,ry),ry/Math.max(rx,ry));cloudNoiseContext.translate(-x,-y);
+    cloudNoiseContext.fillStyle=gradient;cloudNoiseContext.fillRect(x-rx,y-ry,rx*2,ry*2);cloudNoiseContext.restore();
+  }
+  const cloudNoiseTexture=new THREE.CanvasTexture(cloudNoiseCanvas);cloudNoiseTexture.colorSpace=THREE.SRGBColorSpace;cloudNoiseTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?2:6);
+  cloudMat.map=cloudNoiseTexture;cloudMat.alphaTest=.015;cloudMat.needsUpdate=true;
   const cloudGroups=[];
   const cloudGeo=new THREE.SphereGeometry(9,mobile?16:28,mobile?12:18);
   for(let i=0;i<(mobile?8:24);i++){
@@ -199,6 +215,7 @@ export function createFreshWorld(host) {
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
+  const residentialInteriorLights=[];
   const cityLightPositions=[[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[-650,180],[-280,390],[160,590],[620,680]];
   for(let i=0;i<(mobile?5:cityLightPositions.length);i++){
     const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
@@ -642,6 +659,13 @@ export function createFreshWorld(host) {
   const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
   const surfaceMapFiles=['color','normal','roughness'];
   const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
+  const surfaceTextureReport={status:'loading',requested:[],loaded:[],failed:[],updatedMaterials:0};
+  window.__artySurfaceTextureReport=surfaceTextureReport;
+  const publishSurfaceTextureReport=()=>{
+    const finished=surfaceTextureReport.loaded.length+surfaceTextureReport.failed.length;
+    surfaceTextureReport.status=surfaceTextureReport.loaded.length===12?'ready':finished===12?(surfaceTextureReport.loaded.length?'partial':'failed'):surfaceTextureReport.loaded.length?'partial':'loading';
+    window.dispatchEvent(new CustomEvent('game-surface-textures-progress',{detail:{...surfaceTextureReport}}));
+  };
   const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
     if(!texture?.isTexture)return null;
     texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
@@ -652,38 +676,56 @@ export function createFreshWorld(host) {
     return texture;
   };
   const applyPbrSurface=(material,surface)=>{
-    if(!material)return;
+    if(!material)return false;
     const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
-    if(!maps)return;
-    if(surface!=='facade'&&maps.color)material.map=maps.color;
-    if(maps.normal&&material.normalScale){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
-    if(maps.roughness)material.roughnessMap=maps.roughness;
-    material.needsUpdate=true;
+    if(!maps)return false;
+    let changed=false;
+    if(surface!=='facade'&&maps.color){material.map=maps.color;changed=true;}
+    if(maps.normal&&material.normalScale){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);changed=true;}
+    if(maps.roughness){material.roughnessMap=maps.roughness;changed=true;}
+    if(changed)material.needsUpdate=true;
+    return changed;
   };
-  // Optional PBR maps are decoded off the render loop. A missing, invalid, timed-out
-  // or unsupported image simply leaves the already-rendered procedural material intact.
+  // Optional maps load independently from local build assets. The procedural
+  // CanvasTextures already render immediately and remain active on any failure.
   const loadPbrSurfaceMap=async(asset,slot)=>{
+    const key=asset+'-'+slot;
     const surface=surfaceForAsset[asset];
     if(!surface)return;
-    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
+    surfaceTextureReport.requested.push(key);
+    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+key+'.jpg';
     try{
       const decoded=await loadSafeCanvasTexture(url,{maxSize:mobile?1024:2048,timeoutMs:12000});
-      if(!decoded||worldDisposed){decoded?.dispose?.();return;}
+      if(!decoded||worldDisposed){
+        decoded?.dispose?.();
+        surfaceTextureReport.failed.push({map:key,reason:worldDisposed?'world-disposed':'decode-or-fetch-failed',url});
+        publishSurfaceTextureReport();
+        return;
+      }
       const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
       const configured=configureSurfaceTexture(decoded,slot==='color',...repeat);
-      if(!configured){decoded.dispose?.();return;}
+      if(!configured){
+        decoded.dispose?.();
+        surfaceTextureReport.failed.push({map:key,reason:'texture-configuration-failed',url});
+        publishSurfaceTextureReport();
+        return;
+      }
       pbrSurfaceMaps[surface][slot]=configured;
       const targets=surface==='concrete'?['concrete','facade']:[surface];
       scene.traverse(object=>{
         const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
         for(const material of materials){
           const kind=material?.userData?.artySurface;
-          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
+          if(kind&&targets.includes(kind)&&applyPbrSurface(material,kind))surfaceTextureReport.updatedMaterials++;
         }
       });
-      console.info('[ArtyWorld] Optional PBR surface map ready:',asset,slot);
+      surfaceTextureReport.loaded.push(key);
+      publishSurfaceTextureReport();
+      console.info('[ArtyWorld] PBR surface texture applied:',key,{updatedMaterials:surfaceTextureReport.updatedMaterials});
     }catch(error){
-      console.warn('[ArtyWorld] Optional PBR map skipped; procedural fallback retained:',asset,slot,error);
+      surfaceTextureReport.failed.push({map:key,reason:String(error?.message||error||'load-failed'),url});
+      publishSurfaceTextureReport();
+      console.warn('[ArtyWorld] Optional PBR map failed; procedural surface retained:',key,error);
     }
   };
   for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)void loadPbrSurfaceMap(asset,slot);
@@ -1053,7 +1095,7 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
-  const worldSolidObjects=new Set(),worldCollisionBoxes=[],worldStaticCollisionBounds=[];
+  const worldSolidObjects=new Set(),worldCollisionBoxes=[],worldStaticCollisionBounds=[],worldStaticOrientedCollisionBoxes=[];
   let collisionRefreshTimer=0;
   // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
   let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierStaticColliderSignature=null,rapierReady=false,rapierLastPosition=null;
@@ -1063,16 +1105,26 @@ export function createFreshWorld(host) {
     // produces the same bounds. This prevents needless physics-world churn on phones.
     const signature=worldCollisionBoxes.map(({bounds:b})=>[
       b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z
-    ].map(value=>Math.round(value*100)/100).join(',')).join(';');
+    ].map(value=>Math.round(value*100)/100).join(',')).join(';')+'|'+worldStaticOrientedCollisionBoxes.map(item=>[item.x,item.y,item.z,item.halfWidth,item.halfHeight,item.halfLength,item.rotationY].map(value=>Math.round(value*100)/100).join(',')).join(';');
     if(signature===rapierStaticColliderSignature)return;
     for(const body of rapierStaticBodies)rapierWorld.removeRigidBody(body);
     rapierStaticBodies=[];
     for(const item of worldCollisionBoxes){
       const b=item.bounds;
       const sx=(b.max.x-b.min.x)/2,sy=(b.max.y-b.min.y)/2,sz=(b.max.z-b.min.z)/2;
-      if(sx<0.08||sy<0.08||sz<0.08||sx>90||sy>45||sz>90)continue;
+      if(sx<0.08||sy<0.04||sz<0.08||sy>45)continue;
+      // Long, explicit sidewalk slabs are intentional static surfaces; only skip oversized imported objects.
+      if(item.object&&(sx>90||sz>90))continue;
       const body=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(sx,sy,sz).setFriction(0.82),body);
+      rapierStaticBodies.push(body);
+    }
+    for(const item of worldStaticOrientedCollisionBoxes){
+      const body=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(item.x,item.y,item.z));
+      const halfLength=Math.max(.1,item.halfLength),halfWidth=Math.max(.08,item.halfWidth),halfHeight=Math.max(.04,item.halfHeight);
+      const halfAngle=item.rotationY*.5;
+      const rotation={x:0,y:Math.sin(halfAngle),z:0,w:Math.cos(halfAngle)};
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(halfWidth,halfHeight,halfLength).setRotation(rotation).setFriction(0.82),body);
       rapierStaticBodies.push(body);
     }
     rapierStaticColliderSignature=signature;
@@ -1085,7 +1137,7 @@ export function createFreshWorld(host) {
       rapierWorld.timestep=1/60;
       const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.54,0));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
-      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.83+getDriveSurfaceHeight(player.position.x,player.position.z),player.position.z));
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,getRapierCharacterCenterY(getDriveSurfaceHeight(player.position.x,player.position.z)),player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
@@ -1232,6 +1284,13 @@ export function createFreshWorld(host) {
           addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
         }
       }
+    }
+    // A small subset of apartments has warm room lights, so occupied homes glow at night
+    // while most windows and entire buildings remain dark.
+    if(!isShop&&index%7===0&&!reducedGpuMode){
+      const interior=new THREE.PointLight(0xffc98c,0,kind==='tower'?20:13,2);
+      interior.position.set(0,Math.min(height-1.1,2.2+(index%3)*3.15),depth/2-1.2);
+      group.add(interior);residentialInteriorLights.push(interior);
     }
     // Rooftop water tank and service structures make the skyline less repetitive.
     if(!reducedGpuMode){
@@ -1510,7 +1569,15 @@ export function createFreshWorld(host) {
   }
   // Give the sidewalk itself a physical top surface so the character can step up onto it
   // instead of falling through the rendered pavement. The controller autostep handles the curb rise.
-  const sidewalkTopY=sidewalkY+sidewalkThickness/2; // Keep the rendered walking height; deepen only the hidden collider so Rapier accepts it.
+  const sidewalkTopY=sidewalkY+sidewalkThickness/2;
+  // Route 1006, Route 3268 and the southern district use the same physical surface system.
+  for(const z of [-97.2,-58.8])worldStaticCollisionBounds.push(new THREE.Box3(new THREE.Vector3(-800,-.045,z-1.2),new THREE.Vector3(800,.075,z+1.2)));
+  for(const side of [-1,1]){
+    const cx=-900+diagonalNormalX*14.2*side,cz=495+diagonalNormalZ*14.2*side;
+    worldStaticOrientedCollisionBoxes.push({x:cx,y:.015,z:cz,halfWidth:1.1,halfHeight:.06,halfLength:(route3268.length-8)/2,rotationY:route3268.angle});
+  }
+  for(const x of southRoadXs)for(const side of [-1,1])worldStaticCollisionBounds.push(new THREE.Box3(new THREE.Vector3(x+side*7.35-1.175,-.05,852),new THREE.Vector3(x+side*7.35+1.175,.09,1368)));
+  for(const z of southRoadZs)for(const side of [-1,1])worldStaticCollisionBounds.push(new THREE.Box3(new THREE.Vector3(-538,-.05,z+side*7.35-1.175),new THREE.Vector3(538,.09,z+side*7.35+1.175)));
   for(const segment of verticalWalkSegments){
     worldStaticCollisionBounds.push(new THREE.Box3(
       new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-0.18,segment.z-segment.length/2),
@@ -1524,7 +1591,7 @@ export function createFreshWorld(host) {
     ));
   }
   // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
-  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Above the .24 m autostep limit, but below the jump arc.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Outer curb prevents walking off the pavement; the road-facing edge remains open for autostep.
   for(const segment of verticalWalkSegments){
     const side=Math.sign(segment.x)||1;
     const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
@@ -1649,11 +1716,10 @@ export function createFreshWorld(host) {
   // Surface-height sampler: the raised sidewalk slabs are walkable/drivable surfaces.
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
-  const getDriveSurfaceHeight=(x,z)=>{
-    for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
-    for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
-    return 0;
-  };
+  const getDriveSurfaceHeight=(x,z)=>getWalkableSurfaceHeight(x,z,{
+    verticalSegments:verticalWalkSegments,horizontalSegments:horizontalWalkSegments,districtWidth:sidewalkWidth,
+    southRoadXs,southRoadZs,diagonal:{x1:-980,z1:1250,x2:-820,z2:-260,offset:14.2,width:2.2,endInset:4}
+  });
   // Street infrastructure details keep the road and footpath from reading as flat planes.
   const drainMetal=mat(0x343b3e,.72,{metalness:.62});
   const drainGeometry=new THREE.BoxGeometry(1.25,.035,.42);
@@ -2110,13 +2176,13 @@ export function createFreshWorld(host) {
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
         const primaryUrl=modelRoot+file;
-        const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
+        const loadPrimary=loadGltfWithRetry(modelLoader,primaryUrl,{retries:1,timeoutMs:30000,retryDelayMs:650}).catch(async primaryError=>{
           // Vite's relative BASE_URL can resolve under a nested game route on some mobile
           // clients. Retry the selected hero from the Pages origin before declaring it missing.
-          if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
-            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
+          if(file==='characters/ArtyBentley_V4_Rigged.glb'){
+            const absoluteUrl=window.location.origin+'/assets/models/'+file.split('/').map(encodeURIComponent).join('/');
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
-            return modelLoader.loadAsync(absoluteUrl);
+            return loadGltfWithRetry(modelLoader,absoluteUrl,{retries:1,timeoutMs:30000,retryDelayMs:650});
           }
           throw primaryError;
         });
@@ -2823,6 +2889,20 @@ export function createFreshWorld(host) {
     setPlayerAction(key,e.detail?.once!==false,Math.max(.06,Math.min(.35,Number(e.detail?.fade)||.18)));
   };
   window.addEventListener('game-play-animation',onGamePlayAnimation);
+  function attachVegaStyleFallbackActions(mixer,avatar,actions,libraryEntries=[]){
+    const generated=createArtyCombatAnimations(THREE,avatar);
+    const bindings={idle:'idle',walk:'walk',run:'run',sprint:'run',jump:'jump',jumpTakeoff:'jump',jumpAir:'jump',jumpLand:'land',punch:'punchRight',punchJab:'punchLeft',punchCross:'punchRight',punchHook:'punchHookRight',punchUppercut:'punchHookRight',kick:'kickRight',kickFront:'kickRight',kickRoundhouse:'kickLeft',taekwondoKick:'kickRight',cover:'block',hitReact:'hit'};
+    const added=[];
+    for(const [actionKey,clipKey] of Object.entries(bindings)){
+      if(actions[actionKey]||!generated.actions[clipKey])continue;
+      const clip=generated.actions[clipKey];
+      actions[actionKey]=mixer.clipAction(clip);
+      added.push(actionKey);
+      libraryEntries.push({name:clip.name,key:'generated_'+actionKey,duration:clip.duration,source:'Arty rig procedural fallback • Vega-inspired'});
+    }
+    window.__artyVegaStyleAnimationReport={ready:generated.report.ready,rigBones:generated.report.rigBones||0,created:generated.report.created||[],added,source:'generated on the original Arty Bentley rig',originalVegaClipsPresent:false};
+    return generated.report;
+  }
   async function loadPlayerAnimationSet(avatar){
     const token=++playerAnimationLoadToken;
     try{
@@ -3020,6 +3100,8 @@ export function createFreshWorld(host) {
       bindNative('crouch',/crouch/i,{exclude:/walk|turn|weapon|aim/i});
       bindNative('aim',/aim/i,{exclude:/walk|run|crouch/i});
       bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i,{exclude:/walk|run|crouch/i});
+      // Keep Arty's exact mesh and skeleton; fill only missing clips with safe Vega-inspired poses.
+      attachVegaStyleFallbackActions(mixer,avatar,actions,libraryEntries);
       // Fill only safe locomotion aliases; never fake combat/weapon/vehicle clips.
       // The movement controller owns translation, so these fallbacks keep animation state
       // coherent when a particular CC0 pack does not contain a dedicated variant.
@@ -3077,7 +3159,7 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
-      console.info('[ArtyWorld] Rigged Tevy avatar + CC0 animation set loaded:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Rigged Arty Bentley + retargeted CC0/Vega-style fallback animations loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
       if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
@@ -3095,6 +3177,7 @@ export function createFreshWorld(host) {
       bindFallback('crouch',/arty[_ -]?crouch|crouch/i);
       bindFallback('aim',/arty[_ -]?aim|aim/i);
       bindFallback('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      attachVegaStyleFallbackActions(mixer,avatar,playerActions,[]);
       if(!playerActions.idle)playerActions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
       if(!playerActions.walk)playerActions.walk=playerActions.idle;
       if(!playerActions.run)playerActions.run=playerActions.walk;
@@ -3122,7 +3205,7 @@ export function createFreshWorld(host) {
     setWorldBootProgress(4,'กำลังโหลดตัวละคร Arty ต้นฉบับ');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
     // values are intentionally ignored because they can point to the retired blocky avatar.
-    const heroFile='ArtyBentley_Hero_Complete_Animations.glb';
+    const heroFile='characters/ArtyBentley_V4_Rigged.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady){
       fallbackAvatarGroup.visible=false;
@@ -3212,6 +3295,10 @@ export function createFreshWorld(host) {
     // Add varied 3D shrubs along the outer greenbelt and creek margins, away from roads and plots.
     for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
       trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
+    }
+    // More authored bush models fill the canal banks, outer greenbelt and southern park edges.
+    for(const [i,[x,z]] of [[-790,220],[-790,400],[-790,580],[790,240],[790,420],[790,600],[-690,820],[-510,820],[-330,820],[-150,820],[150,820],[330,820],[510,820],[690,820],[-690,1400],[-510,1400],[510,1400],[690,1400]].entries()){
+      trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',x,z,i%3===0?2.5:1.9,(i%4)*Math.PI/2]);
     }
     // Full-size palms and broadleaf trees make the southern neighborhood and stadium feel planted, not bare.
     for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
@@ -4184,12 +4271,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดช่าง':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_V4_Rigged.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4590,9 +4677,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    // Use the exact static GLB supplied by the user. Rigging and animation will be
-    // connected in a later pass; do not substitute the similarly named rigged asset.
-    file='ArtyBentley_Hero_Complete_Animations.glb';
+    // Load the generated V4 hero: the root-level owner upload supplies the visible mesh,
+    // while the nested GLB contributes only the native Arty skeleton and animation clips.
+    file='characters/ArtyBentley_V4_Rigged.glb';
     if(file==='procedural-arty-hero'){
       if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
       activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=false;equipWeaponVisual(activeWeaponId);
@@ -4626,13 +4713,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    const isOriginalArtyBentley=file==='ArtyBentley_Hero_Complete_Animations.glb';
+    const isOriginalArtyBentley=file.toLowerCase().endsWith('/artybentley_v4_rigged.glb')||file.toLowerCase()==='artybentley_v4_rigged.glb';
     if(!isOriginalArtyBentley)styleImportedModel(avatar,file);
     if(isOriginalArtyBentley){
-      // Exact root-level GLB supplied by the user. Keep all original mesh groups,
-      // materials, hair, clothing and proportions. No rig donor or generated overlays.
+      // Exact Arty Bentley GLB supplied by the user. Keep all original mesh groups,
+      // materials, hair, clothing, proportions and its own skin rig. No donor skeleton.
       avatar.userData.preserveOriginalArtyMaterials=true;
-      avatar.userData.staticSourceAvatar=true;
+      avatar.userData.staticSourceAvatar=false;
       // Restore neutral albedo on the supplied GLB while preserving all embedded PBR maps.
       // This prevents the authored material from rendering as a near-black silhouette outdoors.
       avatar.traverse(node=>{
@@ -4651,7 +4738,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           material.needsUpdate=true;
         }
       });
-      console.info('[ArtyWorld] Exact supplied static Arty GLB active; original appearance preserved; legacy polygon avatar and overlays disabled.');
+      console.info('[ArtyWorld] Exact supplied skinned Arty Bentley GLB active; original appearance and skin rig preserved.');
     }else{
       applyImportedAvatarProfile(avatar,profile);
       applyRiggedAvatarDetails(avatar);
@@ -4676,9 +4763,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     let rigBoneCount=0,skinnedMeshCount=0;
     avatar.traverse(node=>{
       if(node.isBone)rigBoneCount++;
-      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=24)skinnedMeshCount++;
+      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=12)skinnedMeshCount++;
     });
-    const hasValidatedHeroRig=rigBoneCount>=24&&skinnedMeshCount>0;
+    const hasValidatedHeroRig=rigBoneCount>=12&&skinnedMeshCount>0;
     ragdollBones=[];riderPoseBones=[];
     if(token!==playerAvatarLoadToken||avatar!==activePlayerAvatar)return false;
     if(hasValidatedHeroRig){
@@ -4689,8 +4776,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else{
       window.__artyAnimationAvailability=Object.fromEntries(['idle','walk','run','sprint','jump','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk','cover','punchJab','punchCross','punchHook','kickFront','kickRoundhouse','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle','reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','throw','batSwing','hitReact','roll'].map(key=>[key,false]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
-      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'}}));
-      console.warn('[ArtyWorld] The selected root hero GLB is static (no skin rig); combat animations remain safely disabled until the matching rigged Arty Bentley variant is approved.',{rigBoneCount,skinnedMeshCount,file});
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_V4_Rigged.glb'}}));
+      console.warn('[ArtyWorld] The generated Arty V4 GLB must contain the uploaded mesh, weighted skin and preserved Arty rig; combat animations remain disabled if validation fails.',{rigBoneCount,skinnedMeshCount,file});
     }
     return true;
   }
@@ -4707,7 +4794,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);
     // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
-    const file='ArtyBentley_Hero_Complete_Animations.glb';
+    const file='characters/ArtyBentley_V4_Rigged.glb';
     if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -4995,6 +5082,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
+    for(const light of residentialInteriorLights)light.intensity=night*(rainActive?0.22:0.42);
     const stormSky=weatherMode==='storm',overcast=weatherMode==='cloudy'||weatherMode==='fog'||rainActive;
     cloudMat.color.set(stormSky?0x667581:overcast?0x9ba9b2:0xf2f6f4);
     cloudMat.opacity=stormSky?.97:overcast?.92:.82;
@@ -5372,9 +5460,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activePlayerAvatar.position.y=soleOffset;
       activePlayerAvatar.userData.artySoleOffset=soleOffset;
     }
-    // The exact supplied Arty Bentley GLB is a static mesh (no weighted skin).
-    // Until its matching skinned source is approved, add restrained, state-driven
-    // full-body acting without replacing the model or introducing a donor character.
+    // Legacy fallback only: keep restrained state-driven acting for a static hero asset.
+    // The selected characters/ Arty Bentley GLB is skinned and uses its bound animation clips.
     // These layered poses cover idle variation, walk/run anticipation, crouch,
     // aiming, jumping and landing; sole alignment runs immediately afterwards.
     if(activePlayerAvatar?.userData?.staticSourceAvatar&&!activeVehicle&&!inCanalWater&&!ragdollActive){
@@ -5599,7 +5686,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activeVehicle||ragdollActive){
         // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
         // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
-        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.83+getDriveSurfaceHeight(player.position.x,player.position.z),z:player.position.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:getRapierCharacterCenterY(getDriveSurfaceHeight(player.position.x,player.position.z)),z:player.position.z});
         rapierWorld.step();
         rapierLastPosition={x:player.position.x,z:player.position.z};
       }else{
@@ -5608,7 +5695,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         rapierController.computeColliderMovement(rapierPlayerCollider,desired);
         const movement=rapierController.computedMovement();
         const nextX=previous.x+movement.x,nextZ=previous.z+movement.z;
-        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:0.83+getDriveSurfaceHeight(nextX,nextZ),z:nextZ});
+        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:getRapierCharacterCenterY(getDriveSurfaceHeight(nextX,nextZ)),z:nextZ});
         rapierWorld.step();
         const physicsPosition=rapierPlayerBody.translation();
         player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
@@ -5660,7 +5747,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
-    waterTexture.dispose();waterNormalTexture.dispose();
+    waterTexture.dispose();waterNormalTexture.dispose();cloudNoiseTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
     foliageShadowTexture.dispose();

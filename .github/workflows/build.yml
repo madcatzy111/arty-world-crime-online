@@ -8,7 +8,7 @@ on:
   push:
     branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
   pull_request:
-    branches: [main]
+    branches: [main, 'fix/reference-texture-loader-rebuild-20261211']
 
 permissions:
   contents: read
@@ -24,6 +24,34 @@ jobs:
           mkdir source
           curl -fL "https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/$GITHUB_SHA" -o source.tar.gz
           tar -xzf source.tar.gz --strip-components=1 -C source
+      - name: Download CC0 ambientCG PBR road, grass, concrete and paving maps
+        run: |
+          set -euo pipefail
+          root="source/public/assets/materials/ambientcg"
+          mkdir -p "$root"
+          fetch_material() {
+            asset="$1"; slug="$2"
+            archive="/tmp/${asset}_1K-JPG.zip"
+            extract="/tmp/ambientcg-${asset}"
+            curl -fL --retry 3 --retry-delay 2 "https://ambientcg.com/get?file=${asset}_1K-JPG.zip" -o "$archive"
+            mkdir -p "$extract"
+            unzip -q "$archive" -d "$extract"
+            for map in Color NormalGL Roughness; do
+              source_file="$(find "$extract" -type f -iname "*_1K-JPG_${map}.jpg" -print -quit)"
+              if [[ -z "$source_file" ]]; then source_file="$(find "$extract" -type f -iname "*_${map}.jpg" | grep -i '1K' | head -n 1 || true)"; fi
+              if [[ -z "$source_file" || ! -s "$source_file" ]]; then echo "Missing ambientCG map: $asset $map"; exit 1; fi
+              case "$map" in Color) suffix="color";; NormalGL) suffix="normal";; Roughness) suffix="roughness";; esac
+              cp "$source_file" "$root/${slug}-${suffix}.jpg"
+              test "$(od -An -tx1 -N3 "$root/${slug}-${suffix}.jpg" | tr -d '[:space:]')" = "ffd8ff"
+            done
+            rm -rf "$extract" "$archive"
+          }
+          fetch_material Road015C road015c
+          fetch_material Grass001 grass001
+          fetch_material Concrete034 concrete034
+          fetch_material PavingStones036 pavingstones036
+          curl -fL --retry 3 "https://ambientcg.com/license" -o "$root/CC0-LICENSE.txt"
+          echo "Verified 12 bundled ambientCG CC0 PBR maps."
       - name: Download verified CC0 Kenney city, road, nature, character and vehicle models
         run: |
           set -euo pipefail
@@ -345,6 +373,18 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Generate uploaded Arty V4 mesh on the native Arty rig
+        working-directory: source
+        run: node scripts/rig-arty-v4-mesh.mjs
+      - name: Test Arty combat animation clips and mixer playback
+        working-directory: source
+        run: node scripts/test-arty-combat-animations.mjs
+      - name: Test Arty source-to-target bone-axis calibration
+        working-directory: source
+        run: node scripts/test-arty-rig-retarget-calibration.mjs
+      - name: Test sidewalk surface sampling and Rapier capsule alignment
+        working-directory: source
+        run: node scripts/test-walkable-surface-physics.mjs
       - name: Build
         working-directory: source
         run: npm run build
@@ -354,6 +394,9 @@ jobs:
       - name: Validate Arty Bentley humanoid GLB rig and HD readiness
         working-directory: source
         run: node scripts/validate-arty-avatar.mjs
+      - name: Validate generated Arty V4 player mesh and preserved animation rig
+        working-directory: source
+        run: node scripts/validate-arty-avatar.mjs public/assets/models/characters/ArtyBentley_V4_Rigged.glb
       - name: Validate staged Sam hero UV and PBR texture readiness
         working-directory: source
         run: node scripts/validate-arty-hero-hd.mjs
@@ -376,6 +419,18 @@ jobs:
             test -s "dist/assets/models/tevy/people/$slug-lod1.glb"
           done
           test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
+          test -s dist/assets/models/characters/ArtyBentley_V4_Rigged.glb
+          grep -Fq "modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb')" src/main.jsx
+          if grep -Fq "modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb')" src/main.jsx; then
+            echo "::error::Runtime must load the generated uploaded Arty V4 mesh, not the donor rig mesh."
+            exit 1
+          fi
+          for map in road015c grass001 concrete034 pavingstones036; do
+            for slot in color normal roughness; do
+              test -s "dist/assets/materials/ambientcg/${map}-${slot}.jpg"
+            done
+          done
+          test -s dist/assets/materials/ambientcg/CC0-LICENSE.txt
           test -s dist/assets/models/tevy/people/ASSET-SOURCES.txt
           test -s dist/assets/models/mint/sedan.glb
           test -s dist/assets/models/mint/storefront-row.glb
@@ -433,6 +488,19 @@ jobs:
         with:
           name: arty-world-crime-online-web
           path: source/dist
+      - name: Deploy isolated HD graphics preview to Cloudflare Pages
+        if: (github.event_name == 'push' && github.ref == 'refs/heads/feature/hd-graphics-vega-on-5b1d4d2b-20261211') || (github.event_name == 'pull_request' && github.head_ref == 'feature/hd-graphics-vega-on-5b1d4d2b-20261211')
+        working-directory: source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Cloudflare preview credentials are missing."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch=hd-graphics-vega-5b1d4d2b
       - name: Deploy e7da reference preview to Cloudflare Pages
         if: github.event_name == 'push' && github.ref == 'refs/heads/feature/e7da-reference-mainline-preview-20261211'
         working-directory: source
