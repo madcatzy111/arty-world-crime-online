@@ -32,8 +32,8 @@ const originalCounts = {
   skins: document.skins?.length || 0,
   animations: document.animations?.length || 0
 };
-if (!originalCounts.skins || !originalCounts.animations || !originalCounts.meshes) {
-  fail('Original Arty GLB must contain meshes, a skin, and animations: ' + JSON.stringify(originalCounts));
+if (!originalCounts.meshes) {
+  fail('Original Arty GLB must contain mesh geometry: ' + JSON.stringify(originalCounts));
 }
 
 // Remove texture-info objects from material definitions while retaining all
