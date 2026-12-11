@@ -2154,7 +2154,7 @@ export function createFreshWorld(host) {
         const loadPrimary=loadGltfWithRetry(modelLoader,primaryUrl,{retries:1,timeoutMs:30000,retryDelayMs:650}).catch(async primaryError=>{
           // Vite's relative BASE_URL can resolve under a nested game route on some mobile
           // clients. Retry the selected hero from the Pages origin before declaring it missing.
-          if(file==='characters/ArtyBentley_Hero_Complete_Animations.glb'){
+          if(file==='characters/ArtyBentley_V4_Rigged.glb'){
             const absoluteUrl=window.location.origin+'/assets/models/'+file.split('/').map(encodeURIComponent).join('/');
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
             return loadGltfWithRetry(modelLoader,absoluteUrl,{retries:1,timeoutMs:30000,retryDelayMs:650});
@@ -3180,7 +3180,7 @@ export function createFreshWorld(host) {
     setWorldBootProgress(4,'กำลังโหลดตัวละคร Arty ต้นฉบับ');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
     // values are intentionally ignored because they can point to the retired blocky avatar.
-    const heroFile='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    const heroFile='characters/ArtyBentley_V4_Rigged.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady){
       fallbackAvatarGroup.visible=false;
@@ -4246,12 +4246,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'characters/ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'characters/ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดช่าง':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_V4_Rigged.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_V4_Rigged.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4652,9 +4652,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    // Load the verified skinned Arty Bentley GLB. The root-level duplicate is static;
-    // this characters/ asset contains the compatible skeleton and native clips.
-    file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    // Load the generated V4 hero: the root-level owner upload supplies the visible mesh,
+    // while the nested GLB contributes only the native Arty skeleton and animation clips.
+    file='characters/ArtyBentley_V4_Rigged.glb';
     if(file==='procedural-arty-hero'){
       if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
       activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=false;equipWeaponVisual(activeWeaponId);
@@ -4688,7 +4688,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    const isOriginalArtyBentley=file.endsWith('/ArtyBentley_Hero_Complete_Animations.glb')||file==='ArtyBentley_Hero_Complete_Animations.glb';
+    const isOriginalArtyBentley=file.toLowerCase().endsWith('/artybentley_v4_rigged.glb')||file.toLowerCase()==='artybentley_v4_rigged.glb';
     if(!isOriginalArtyBentley)styleImportedModel(avatar,file);
     if(isOriginalArtyBentley){
       // Exact Arty Bentley GLB supplied by the user. Keep all original mesh groups,
@@ -4751,8 +4751,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else{
       window.__artyAnimationAvailability=Object.fromEntries(['idle','walk','run','sprint','jump','jumpTakeoff','jumpAir','jumpLand','crouch','crouchWalk','cover','punchJab','punchCross','punchHook','kickFront','kickRoundhouse','aim','aimPistol','aimRifle','shoot','shootPistol','shootRifle','reload','reloadPistol','reloadRifle','draw','drawRifle','weaponReadyPistol','weaponReadyRifle','weaponReadyMelee','throw','batSwing','hitReact','roll'].map(key=>[key,false]));
       window.dispatchEvent(new CustomEvent('game-animation-availability',{detail:window.__artyAnimationAvailability}));
-      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'}}));
-      console.warn('[ArtyWorld] The selected root hero GLB is static (no skin rig); combat animations remain safely disabled until the matching rigged Arty Bentley variant is approved.',{rigBoneCount,skinnedMeshCount,file});
+      window.dispatchEvent(new CustomEvent('game-avatar-rig-missing',{detail:{file,rigBoneCount,skinnedMeshCount,requiredRiggedAsset:'assets/models/characters/ArtyBentley_V4_Rigged.glb'}}));
+      console.warn('[ArtyWorld] The generated Arty V4 GLB must contain the uploaded mesh, weighted skin and preserved Arty rig; combat animations remain disabled if validation fails.',{rigBoneCount,skinnedMeshCount,file});
     }
     return true;
   }
@@ -4769,7 +4769,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);
     // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
-    const file='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    const file='characters/ArtyBentley_V4_Rigged.glb';
     if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
