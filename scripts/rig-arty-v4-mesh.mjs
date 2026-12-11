@@ -64,10 +64,15 @@ const positions=readAccessor(g,originalBin,primitive.attributes.POSITION)
   .map(([x,y,z])=>new THREE.Vector3(x,y,z).applyMatrix4(sourceMeshLocal).toArray());
 const indices=readAccessor(g,originalBin,primitive.indices).flat();
 const sourceBounds={min:[0,1,2].map(k=>Math.min(...positions.map(v=>v[k]))),max:[0,1,2].map(k=>Math.max(...positions.map(v=>v[k])))};
+// The mesh may have an artist-authored pivot away from the body center. Move
+// the geometry into a body-centered rig space so the pelvis and spine do not
+// inherit an arbitrary mesh-origin offset. Preserve vertical ground alignment.
+const sourceCenterX=(sourceBounds.min[0]+sourceBounds.max[0])*0.5;
+const sourceCenterZ=(sourceBounds.min[2]+sourceBounds.max[2])*0.5;
 const sourceHeight=sourceBounds.max[1]-sourceBounds.min[1];
 if(!Number.isFinite(sourceHeight)||sourceHeight<0.25)throw new Error('Uploaded Arty source geometry has invalid height');
 const targetHeight=1.68,scale=targetHeight/sourceHeight,offsetY=-sourceBounds.min[1]*scale;
-const vertices=positions.map(([x,y,z])=>[x*scale,y*scale+offsetY,z*scale]);
+const vertices=positions.map(([x,y,z])=>[(x-sourceCenterX)*scale,y*scale+offsetY,(z-sourceCenterZ)*scale]);
 const meshBounds={min:[0,1,2].map(k=>Math.min(...vertices.map(v=>v[k]))),max:[0,1,2].map(k=>Math.max(...vertices.map(v=>v[k])))};
 const span=meshBounds.max.map((v,k)=>v-meshBounds.min[k]);
 if(span[0]<0.15||span[0]>1.4||span[2]<0.08||span[2]>1.0)throw new Error('Uploaded Arty geometry proportions are outside safe humanoid bounds: '+JSON.stringify(span));
@@ -85,14 +90,17 @@ const boneDefs=[
   ['Head',4,[0,H*.089,0]],
   ['Jaw',5,[0,-H*.042,H*.033]],
   ['HairRoot',5,[0,H*.060,0]],
-  ['LeftShoulder',3,[-side*.44,H*.036,0]],
-  ['LeftUpperArm',8,[-side*.24,-H*.048,0]],
-  ['LeftForearm',9,[-side*.28,-H*.155,0]],
-  ['LeftHand',10,[-side*.04,-H*.089,H*.009]],
-  ['RightShoulder',3,[side*.44,H*.036,0]],
-  ['RightUpperArm',12,[side*.24,-H*.048,0]],
-  ['RightForearm',13,[side*.28,-H*.155,0]],
-  ['RightHand',14,[side*.04,-H*.089,H*.009]],
+  // The uploaded Arty bind pose has straight, laterally extended arms.
+  // Keep shoulder/elbow/wrist landmarks on the measured arm line instead of
+  // forcing a steep downward chain that makes punches shear the torso.
+  ['LeftShoulder',3,[-side*.42,H*.006,0]],
+  ['LeftUpperArm',8,[-side*.14,-H*.004,0]],
+  ['LeftForearm',9,[-side*.32,-H*.003,0]],
+  ['LeftHand',10,[-side*.10,-H*.002,H*.004]],
+  ['RightShoulder',3,[side*.42,H*.006,0]],
+  ['RightUpperArm',12,[side*.14,-H*.004,0]],
+  ['RightForearm',13,[side*.32,-H*.003,0]],
+  ['RightHand',14,[side*.10,-H*.002,H*.004]],
   ['LeftUpperLeg',1,[-side*.24,-H*.042,0]],
   ['LeftLowerLeg',16,[0,-H*.244,0]],
   ['LeftFoot',17,[0,-H*.202,H*.012]],
@@ -340,7 +348,9 @@ for(const clip of clips){
 g.buffers[0].byteLength=bin.length;
 g.asset.extras={...(g.asset.extras||{}),artyV4CustomRig:{
   source:sourcePath,rigCreatedFromScratch:true,donorRigUsed:false,donorAnimationsUsed:false,
-  boneCount:boneDefs.length,bones:boneDefs.map(def=>def[0]),skinWeighting:'nearest four authored bone segments with inverse-square distance',
+  boneCount:boneDefs.length,bones:boneDefs.map(def=>def[0]),
+  rigCalibration:'body-centered mesh space; shoulder, elbow, wrist and hand landmarks aligned to the uploaded straight-arm bind pose',
+  skinWeighting:'anatomical region constrained nearest four authored bone segments with inverse-square distance',
   meshHeight:H,meshBounds,clips:g.animations.map(clip=>clip.name),animationTracks:g.animations.reduce((sum,clip)=>sum+clip.channels.length,0)
 }};
 writeGlb(outputPath,g,bin);
