@@ -283,7 +283,7 @@ function Game() {
     const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(!saved.characterAsset||/ArtyBentley_V4_Rigged|characters\/ArtyBentley_Hero_Complete_Animations/.test(saved.characterAsset)) saved.characterAsset='characters/ArtyBentley_Hero_Complete_Animations.glb';
+      if(!saved.characterAsset||/ArtyBentley_V4_Rigged|characters\/ArtyBentley_Hero_Complete_Animations/.test(saved.characterAsset)) saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
@@ -2819,26 +2819,44 @@ function Game() {
         window.__artyHeroCombatAnimationReport=generatedCombat.report;
         window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:generatedCombat.report}));
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
-        const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
-        // Prefer the newly authored animation tracks embedded in the custom Arty GLB.
-        // Procedural THREE clips remain a runtime fallback, not the primary motion source.
-        bind('idle',/^Arty_Idle$/i);bind('walk',/^Arty_Walk$/i);bind('run',/^Arty_Run$/i);
-        bind('jump',/^Arty_Jump$/i);bind('land',/^Arty_Land$/i);
-        bind('crouch',/^Arty_Crouch$/i);bind('aim',/^Arty_Aim$/i);bind('ride',/^Arty_Ride$/i);
-        bind('punchLeft',/^Arty_Punch_Left$/i);bind('punchRight',/^Arty_Punch_Right$/i);
-        bind('kickLeft',/^Arty_Kick_Left$/i);bind('kickRight',/^Arty_Kick_Right$/i);bind('block',/^Arty_Guard$/i);
-        if(!playerAnimation.actions.punchLeft)playerAnimation.actions.punchLeft=generatedCombat.actions.punchLeft;
-        if(!playerAnimation.actions.punchRight)playerAnimation.actions.punchRight=generatedCombat.actions.punchRight;
-        if(!playerAnimation.actions.kickLeft)playerAnimation.actions.kickLeft=generatedCombat.actions.kickLeft;
-        if(!playerAnimation.actions.kickRight)playerAnimation.actions.kickRight=generatedCombat.actions.kickRight;
-        playerAnimation.actions.melee=playerAnimation.actions.punchLeft||playerAnimation.actions.punchRight||generatedCombat.actions.melee;
-        playerAnimation.actions.punch=playerAnimation.actions.melee||generatedCombat.actions.punch;
-        playerAnimation.actions.kick=playerAnimation.actions.kickRight||generatedCombat.actions.kick;
-        // Preserve the custom GLB clips as the source assets and expose
-        // non-locomotion actions, while keeping Vega-style motion on Arty's own rig.
+        // Validate every native track against the actual cloned hero hierarchy before
+        // allowing an imported clip to replace a known-good Arty-bone animation.
+        const bind=(key,pattern)=>{
+          const clip=pick(pattern);
+          if(!clip||!clip.tracks?.length)return false;
+          const unresolved=clip.tracks.filter(track=>{
+            try{
+              const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+              return !THREE.PropertyBinding.findNode(heroModel,parsed.nodeName);
+            }catch{return true;}
+          });
+          if(unresolved.length){
+            console.warn('[ArtyWorld] Native clip rejected; unresolved bone tracks:',clip.name,unresolved.map(track=>track.name));
+            return false;
+          }
+          playerAnimation.actions[key]=mixer.clipAction(clip);
+          return true;
+        };
+        // Keep the uploaded Arty GLB and its native clips intact. Runtime movement
+        // and combat are driven by clips generated directly against this exact rig.
+        const coreArtyActions=['idle','walk','run','jump','land','punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block'];
+        window.__artyHeroAnimationRuntime={
+          source:'ArtyBentley_V4_Rigged.glb',
+          rigBones:heroBoneCatalog.length,
+          coreActions:Object.fromEntries(coreArtyActions.map(key=>[key,{
+            available:!!playerAnimation.actions[key],
+            clip:playerAnimation.actions[key]?.getClip?.()?.name||null,
+            source:'generated-on-Arty-skeleton'
+          }])),
+          nativeClips:clips.map(clip=>clip.name),
+          status:'procedural-Arty-bone-actions-ready'
+        };
+        // Optional imported clips are accepted only after their target nodes resolve.
         bind('carry',/walk.?carry|carry/i);
-        if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
-        bind('ride',/ride|motorcycle|drive|riding/i);bind('crouch',/crouch|squat|stealth/i);
+        bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon)/i);
+        bind('aim',/^Arty_Aim$/i);
+        bind('ride',/^Arty_Ride$/i);
+        bind('crouch',/^Arty_Crouch$/i);
         // Keep firearm clips semantically isolated from generic combat clips.
         // A clip named "Combat Idle" or "Attack" must never become draw/fire/reload.
         bind('draw',/(?:draw[ _.-]?weapon|weapon[ _.-]?draw|unholster|equip[ _.-]?weapon|weapon[ _.-]?pull)/i);
