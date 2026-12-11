@@ -2864,10 +2864,20 @@ function Game() {
         bind('fire',/(?:fire[ _.-]?(?:weapon|gun)?|weapon[ _.-]?fire|gun[ _.-]?fire|shoot(?:ing)?[ _.-]?(?:weapon|gun)?)/i);
         bind('reload',/(?:reload[ _.-]?(?:weapon|gun|magazine)?|weapon[ _.-]?reload|gun[ _.-]?reload|magazine[ _.-]?reload)/i);
         bind('holster',/(?:holster[ _.-]?(?:weapon|gun)?|weapon[ _.-]?(?:holster|store)|unequip[ _.-]?weapon)/i);
-        bind('hit',/hit|hurt|damage|flinch|stagger|react/i);
-        bind('punchLeft',/(?:punch|jab|melee)[ _.-]?(?:left|l)(?:$|[ _.-])/i);
-        bind('punchRight',/(?:punch|jab|melee)[ _.-]?(?:right|r)(?:$|[ _.-])/i);bind('punchHookRight',/(?:punch|hook)[ _.-]?(?:hook[ _.-]?)?right(?:$|[ _.-])/i);
-        bind('melee',/(?:punch|melee|unarmed[ _.-]?attack|attack[ _.-]?melee)/i);bind('kick',/(?:kick|roundhouse|side[ _.-]?kick|front[ _.-]?kick)/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
+        // Keep generated Arty-bone combat clips authoritative. The GLB's embedded
+        // channels are retained in playerAnimation.clips for inspection, but must not
+        // replace these actions: their bind-pose curves previously masked limb motion.
+        // Non-core emotes may still use validated native tracks.
+        bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);
+        window.__artyHeroAnimationRuntime.coreActions=Object.fromEntries(coreArtyActions.map(key=>[key,{
+          available:!!playerAnimation.actions[key],
+          clip:playerAnimation.actions[key]?.getClip?.()?.name||null,
+          tracks:playerAnimation.actions[key]?.getClip?.()?.tracks?.length||0,
+          source:'generated-on-Arty-skeleton'
+        }]));
+        window.__artyHeroAnimationRuntime.status=generatedCombat.report.ready&&coreArtyActions.every(key=>!!playerAnimation.actions[key])
+          ?'ready-generated-Arty-rig-motion':'incomplete-generated-Arty-rig-motion';
+        window.__artyHeroAnimationRuntime.generatedReport=generatedCombat.report;
         if(!playerAnimation.actions.idle&&clips[0])playerAnimation.actions.idle=mixer.clipAction(clips[0]);
         mixer.addEventListener('finished',event=>{
           if(event.action!==playerAnimation.active)return;
