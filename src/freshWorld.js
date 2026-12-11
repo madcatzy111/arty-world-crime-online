@@ -660,6 +660,12 @@ export function createFreshWorld(host) {
     if(maps.roughness)material.roughnessMap=maps.roughness;
     material.needsUpdate=true;
   };
+  let activeSurfaceTextureRequests=0;
+  const onSurfaceTextureDecodeError=event=>{
+    const message=String(event?.message||event?.error?.message||'');
+    if(!worldDisposed&&activeSurfaceTextureRequests>0&&/reading ['"]image['"]/i.test(message))event.preventDefault?.();
+  };
+  window.addEventListener('error',onSurfaceTextureDecodeError,true);
   const loadTextureSafely=(url,onLoaded,onFailed)=>{
     let attempt=0,complete=false;
     const run=()=>{
@@ -668,7 +674,7 @@ export function createFreshWorld(host) {
       let attemptFinished=false;
       const finish=()=>{
         if(attemptFinished||complete)return false;
-        attemptFinished=true;clearTimeout(timer);return true;
+        attemptFinished=true;activeSurfaceTextureRequests=Math.max(0,activeSurfaceTextureRequests-1);clearTimeout(timer);return true;
       };
       const fail=error=>{
         if(!finish())return;
@@ -676,9 +682,16 @@ export function createFreshWorld(host) {
         complete=true;onFailed?.(error instanceof Error?error:new Error(String(error||'texture load failed')));
       };
       const timer=setTimeout(()=>fail(new Error('texture load timeout after 12 seconds')),12000);
+      activeSurfaceTextureRequests++;
       try{
         surfaceTextureLoader.load(url,texture=>{
           if(attemptFinished||complete||worldDisposed){texture.dispose();return;}
+          const image=texture?.image;
+          if(!image||!(image.width||image.videoWidth)||!(image.height||image.videoHeight)){
+            texture?.dispose?.();
+            fail(new Error('decoded texture has no valid image'));
+            return;
+          }
           if(!finish())return;
           try{onLoaded(texture);complete=true;}
           catch(error){texture.dispose();complete=true;onFailed?.(error);}
