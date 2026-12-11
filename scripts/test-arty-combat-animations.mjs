@@ -191,7 +191,7 @@ for(const [parentName,childName] of [
   }
 }
 const result=createArtyCombatAnimations(THREE,root);
-for(const key of ['idle','walk','run','jump','land','punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']){
+for(const key of ['idle','walk','run','jump','land','punchLeft','punchRight','punchHookLeft','punchHookRight','punchDouble','combat','kickLeft','kickRight','kick','block','hit']){
   const clip=result.actions[key];
   assert.ok(clip,key+' clip should be generated on the uploaded Arty rig');
   assert.ok(clip.tracks.length>=3,key+' should animate multiple body bones');
@@ -261,6 +261,14 @@ assert.ok(leftJumpArm!==0&&rightJumpArm!==0&&leftJumpArm===-rightJumpArm,
 const punchChanged=changedBy('punchLeft',.3);
 assert.ok(punchChanged.some(name=>/Left(Shoulder|UpperArm|Forearm|Hand)/.test(name)),
   'left punch must rotate the actual Arty shoulder/arm/forearm/hand chain');
+const doublePunchChanged=changedBy('punchDouble',.3);
+assert.ok(doublePunchChanged.some(name=>/Left(UpperArm|Forearm)/.test(name))&&
+  doublePunchChanged.some(name=>/Right(UpperArm|Forearm)/.test(name)),
+  'double punch must move both Arty arm and elbow chains');
+const combatChanged=changedBy('combat',.3);
+assert.ok(combatChanged.some(name=>/Left(UpperArm|Forearm)/.test(name))&&
+  combatChanged.some(name=>/Right(UpperArm|Forearm)/.test(name)),
+  'unarmed combat guard must raise both Arty arms and bend both elbows');
 const kickChanged=changedBy('kickRight',.3);
 assert.ok(kickChanged.some(name=>/Right(UpperLeg|LowerLeg|Foot)/.test(name)),
   'right kick must rotate the actual Arty hip/leg/foot chain');
