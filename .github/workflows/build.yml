@@ -480,17 +480,18 @@ jobs:
           echo "Bundled model size:"
           du -sh dist/assets/models
       - name: Deploy isolated city-props PR preview to Cloudflare Pages
-        if: github.event_name == 'pull_request'
+        if: github.event_name == 'pull_request' || (github.event_name == 'push' && github.ref == 'refs/heads/feat/arty-vehicle-feel-engine-foundation-20261211')
         working-directory: source
         env:
           CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
           CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+          PREVIEW_PR_NUMBER: ${{ github.event.pull_request.number || '168' }}
         run: |
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
             echo "::warning::Isolated preview skipped because CLOUDFLARE_API_TOKEN is not configured."
             exit 0
           fi
-          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch="preview-pr-${{ github.event.pull_request.number }}"
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch="preview-pr-${PREVIEW_PR_NUMBER}"
       - name: Upload web build
         uses: actions/upload-artifact@v4
         with:
