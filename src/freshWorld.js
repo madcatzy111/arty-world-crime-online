@@ -2461,8 +2461,12 @@ export function createFreshWorld(host) {
       hips:find(/hips|pelvis/),spine:find(/spine1|spine/),chest:find(/chest|spine2|upperchest/),head:find(/head/),
       upperArmL:find(/leftarm|leftupperarm|upperarmleft/,'left'),upperArmR:find(/rightarm|rightupperarm|upperarmright/,'right'),
       forearmL:find(/leftforearm|lowerarmleft/,'left'),forearmR:find(/rightforearm|lowerarmright/,'right'),
-      thighL:find(/leftupleg|leftthigh|upperlegleft/,'left'),thighR:find(/rightupleg|rightthigh|upperlegright/,'right'),
-      calfL:find(/leftcalf|leftshin|lowerlegleft/,'left'),calfR:find(/rightcalf|rightshin|lowerlegright/,'right')
+      // normalizeBoneName converts "LeftUpLeg" to "leftupperleg" and
+      // common Mixamo "LeftLeg" to "leftleg"; match both naming families.
+      thighL:find(/leftupperleg|leftupleg|leftthigh|upperlegleft|thighleft/,'left'),
+      thighR:find(/rightupperleg|rightupleg|rightthigh|upperlegright|thighright/,'right'),
+      calfL:find(/leftlowerleg|leftleg|leftcalf|leftshin|lowerlegleft|calfleft/,'left'),
+      calfR:find(/rightlowerleg|rightleg|rightcalf|rightshin|lowerlegright|calfright/,'right')
     };
     const roles=Object.entries(rig).filter(([,b])=>b);
     const diag={skinnedMeshes,weightedMeshes,boneCount:bones.length,matchedRoles:roles.map(([role,bone])=>({role,bone:bone.name})),status:skinnedMeshes&&weightedMeshes&&bones.length>=12?'weighted-rig-ready':'static-or-incomplete-mesh'};
