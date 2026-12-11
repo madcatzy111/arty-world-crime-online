@@ -799,7 +799,7 @@ function Game() {
     sun.shadow.bias = -0.00018; sun.shadow.normalBias = 0.025;
     sun.shadow.radius = 3; scene.add(sun); scene.add(sun.target);
 
-    const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
+    const detectedGraphicsTier = (memoryGB <= 2 || cpuCores <= 2) ? 'low' : ((memoryGB >= 6 && cpuCores >= 6) ? 'high' : 'balanced');
     const graphicsProfiles = {
       low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.9 : 1.12) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
       balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.7, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
@@ -810,9 +810,9 @@ function Game() {
     const applyGraphicsMode = mode => {
       let tier = mode === 'auto' ? detectedGraphicsTier : mode;
       // A manual setting cannot force unsafe high quality on very constrained phones.
-      if ((memoryGB <= 2 || cpuCores <= 2 || narrowRenderTarget) && tier !== 'low') tier = 'low';
-      else if (mobileQuality && tier === 'high') tier = 'balanced';
+      if (memoryGB <= 2 || cpuCores <= 2) tier = 'low';
       else if (memoryGB <= 4 && tier === 'high') tier = 'balanced';
+      else if (mobileQuality && tier === 'high' && (memoryGB < 6 || cpuCores < 6)) tier = 'balanced';
       const profile = graphicsProfiles[tier] || graphicsProfiles[detectedGraphicsTier];
       activeGraphicsTier = tier;
       renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, profile.pixelRatio));
