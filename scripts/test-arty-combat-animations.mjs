@@ -25,28 +25,18 @@ for(const attribute of ['JOINTS_0','WEIGHTS_0','NORMAL','TEXCOORD_0']){
   assert.ok(primitive.attributes?.[attribute]!==undefined,'uploaded Arty mesh missing '+attribute);
 }
 const scene=gltf.scenes?.[gltf.scene||0];
-assert.ok(scene?.nodes?.includes(meshNodeIndex),'uploaded Arty mesh must be attached to the active scene');
-const calibrationIndex=(gltf.nodes||[]).findIndex(node=>node.name==='ArtyV4_ProportionCalibration');
-assert.ok(calibrationIndex>=0,'proportion calibration node must exist');
-const calibratedHierarchyRoots=gltf.nodes[calibrationIndex].children||[];
-assert.ok(calibratedHierarchyRoots.length>0,'calibration node must contain all top-level skeleton hierarchy roots');
 const parentOf=new Map();
 (gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
-assert.ok(!parentOf.has(calibrationIndex)&&scene.nodes.includes(calibrationIndex),
-  'calibration must wrap the skeleton at the active scene root so inverse-bind transforms share one space');
-assert.ok(calibratedHierarchyRoots.every(root=>parentOf.get(root)===calibrationIndex),
-  'every top-level skeleton hierarchy root must be parented beneath calibration');
-const reachableSceneNodes=new Set();
-const visitSceneNode=index=>{if(reachableSceneNodes.has(index))return;reachableSceneNodes.add(index);for(const child of gltf.nodes[index]?.children||[])visitSceneNode(child);};
-for(const rootIndex of scene.nodes||[])visitSceneNode(rootIndex);
-assert.ok(reachableSceneNodes.has(calibrationIndex),'calibration node must be reachable from the active scene');
-assert.ok(skin.joints.every(index=>reachableSceneNodes.has(index)),
-  'all humanoid joints must remain reachable from the active scene after calibration');
 const reachable=new Set();
 const visit=index=>{if(reachable.has(index))return;reachable.add(index);for(const child of gltf.nodes[index]?.children||[])visit(child);};
-for(const rootIndex of scene.nodes||[])visit(rootIndex);
-assert.ok(reachable.has(calibrationIndex),'calibration node must be reachable from active scene');
-assert.ok(skin.joints.every(index=>reachable.has(index)),'every skinned joint must be reachable from active scene');
+for(const rootIndex of scene?.nodes||[])visit(rootIndex);
+assert.ok(reachable.has(meshNodeIndex),'uploaded Arty mesh must be attached to the active scene');
+assert.ok(skin.joints.every(index=>reachable.has(index)),'every custom Arty joint must be reachable from the active scene');
+assert.ok(Number.isInteger(skin.skeleton)&&reachable.has(skin.skeleton),'custom rig root must be reachable from the active scene');
+assert.equal(gltf.nodes[skin.skeleton]?.name,'Arty_Root','the new custom rig must have its own Arty root bone');
+assert.equal(gltf.asset?.extras?.artyV4CustomRig?.rigCreatedFromScratch,true,'the output must be authored with a new rig, not donor skeleton transfer');
+assert.equal(gltf.asset?.extras?.artyV4CustomRig?.donorRigUsed,false,'no legacy donor rig may be embedded');
+assert.equal(gltf.asset?.extras?.artyV4CustomRig?.donorAnimationsUsed,false,'no donor animation curves may be embedded');
 
 const jointNames=skin.joints.map(index=>gltf.nodes?.[index]?.name||'');
 for(const name of [
@@ -58,6 +48,17 @@ for(const name of [
   assert.ok(jointNames.includes(name),'uploaded Arty rig missing anatomical joint '+name);
 }
 const nativeNames=(gltf.animations||[]).map(clip=>clip.name||'');
+assert.ok(nativeNames.length>=12,'custom Arty GLB must contain original locomotion and combat clips');
+for(const clip of gltf.animations||[]){
+  assert.ok(clip.channels?.length>=2,'custom Arty clip must animate multiple bones: '+clip.name);
+  for(const channel of clip.channels){
+    assert.ok(skin.joints.includes(channel.target?.node),'custom Arty animation must target a bone in the new skeleton: '+clip.name);
+    assert.equal(channel.target?.path,'rotation','custom Arty animation should rotate anatomical joints');
+    const sampler=clip.samplers?.[channel.sampler];
+    assert.ok(sampler&&gltf.accessors[sampler.input]?.count>=6&&gltf.accessors[sampler.output]?.type==='VEC4',
+      'custom Arty animation sampler must contain quaternion keyframes: '+clip.name);
+  }
+}
 for(const name of ['Arty_Idle','Arty_Walk','Arty_Run','Arty_Jump','Arty_Crouch','Arty_Aim','Arty_Ride']){
   assert.ok(nativeNames.includes(name),'native Arty animation clip missing: '+name);
 }
