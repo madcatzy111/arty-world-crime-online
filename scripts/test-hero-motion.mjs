@@ -93,3 +93,11 @@ console.log('Arty procedural melee and firearm pose tests passed.');
 
 
 const coverWalk=getCrouchedWalkPose(true,.7);assert.equal(coverWalk.active,true);assert.ok(coverWalk.leftThigh<0&&coverWalk.rightThigh<0);assert.ok(coverWalk.leftShin>0&&coverWalk.rightShin>0);assert.equal(getCrouchedWalkPose(false).active,false);console.log('Crouched walking pose tests passed.');
+
+
+import { getHeroGroundingCorrection } from '../src/heroMotion.js';
+assert.equal(getHeroGroundingCorrection(0.42, 0.02), -0.4);
+assert.equal(getHeroGroundingCorrection(-0.08, 0.02), 0.1);
+assert.equal(getHeroGroundingCorrection(Number.NaN, 0.02), 0);
+assert.equal(getHeroGroundingCorrection(0.4, Number.POSITIVE_INFINITY), 0);
+console.log('Arty live-skin ground contact tests passed.');
