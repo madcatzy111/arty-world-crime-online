@@ -2361,7 +2361,7 @@ function Game() {
         // them to the same named Arty bones so the shared player mixer can
         // blend procedural and retargeted actions without a second mixer.
         retargeted.tracks.forEach(track=>{
-          const match=track.name.match(/^\\.bones\\[([^\\]]+)\\]\\.(quaternion|position)$/);
+          const match=track.name.match(/^\.bones\[([^\]]+)\]\.(quaternion|position)$/);
           if(match)track.name=match[1]+'.'+match[2];
         });
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
