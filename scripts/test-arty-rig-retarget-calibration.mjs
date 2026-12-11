@@ -63,4 +63,5 @@ assert.equal(result.names.RightForearm,'mixamorig:RightForeArm','right forearm m
 assert.equal(result.names.LeftUpperLeg,'mixamorig:LeftUpLeg','left thigh must map by anatomy');
 assert.ok(result.axes.every(axis=>axis.segmentAlignment>=.92),'local +Y must follow each limb segment');
 assert.ok(result.axes.every(axis=>axis.flexAxisAlignment>=.72),'local +X must match the intended flexion plane');
+assert.ok(result.axes.every(axis=>axis.forwardAlignment>=.85),'local +Z must face Arty forward');
 console.log(JSON.stringify({ok:result.ok,mappedBones:result.mapping.length,validatedAxes:result.axes.length,hip:result.hip},null,2));
