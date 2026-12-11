@@ -81,6 +81,9 @@ const proportionScale={
   y:meshSpan[1]/Math.max(rigSpan[1],1e-6),
   z:meshSpan[2]/Math.max(rigSpan[2],1e-6)
 };
+const meshCenter=meshBounds.min.map((v,k)=>(v+meshBounds.max[k])*0.5);
+const rigCenter=rigBounds.min.map((v,k)=>(v+rigBounds.max[k])*0.5);
+const rigOffset=meshCenter.map((v,k)=>v-rigCenter[k]*proportionScale[['x','y','z'][k]]);
 for(const axis of ['x','y','z']){
   if(!Number.isFinite(proportionScale[axis])||proportionScale[axis]<0.2||proportionScale[axis]>4)
     throw new Error('Unsafe humanoid '+axis+' proportion calibration: '+JSON.stringify({meshSpan,rigSpan,proportionScale}));
@@ -94,7 +97,7 @@ if(!originalScene)throw new Error('Rig GLB has no active scene');
 const oldRoot=jointNodes.find(i=>!parent.has(i));
 if(oldRoot===undefined)throw new Error('Cannot identify humanoid skeleton root');
 const calibrationNode=nodes.length;
-nodes.push({name:'ArtyV4_ProportionCalibration',translation:[0,offsetY,0],scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:[oldRoot]});
+nodes.push({name:'ArtyV4_ProportionCalibration',translation:rigOffset,scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:[oldRoot]});
 originalScene.nodes=(originalScene.nodes||[]).map(i=>i===oldRoot?calibrationNode:i);
 parent.set(oldRoot,calibrationNode);
 world.length=nodes.length;world.fill(undefined);
@@ -119,7 +122,7 @@ for(let i=0;i<ibmAccessor.count;i++){
     rig.bin.writeFloatLE(c0,ibmBase+i*ibmStride+row*4);
     rig.bin.writeFloatLE(c1,ibmBase+i*ibmStride+16+row*4);
     rig.bin.writeFloatLE(c2,ibmBase+i*ibmStride+32+row*4);
-    rig.bin.writeFloatLE(m[12+row]-offsetY*c1,ibmBase+i*ibmStride+48+row*4);
+    rig.bin.writeFloatLE(m[12+row]-rigOffset[0]*c0-rigOffset[1]*c1-rigOffset[2]*c2,ibmBase+i*ibmStride+48+row*4);
   }
 }
 const jointIndex=new Map(jointNodes.map((node,i)=>[node,i]));
@@ -205,6 +208,6 @@ g.nodes.push({name:'ArtyBentley_V4_SkinnedMesh',mesh:g.meshes.length-1,skin:0});
 const scene=g.scenes?.[g.scene||0];if(!scene)throw new Error('Rig GLB has no active scene');
 scene.nodes=(scene.nodes||[]).filter(i=>i!==meshNodeIndex);scene.nodes.push(meshNodeIndex);
 g.buffers[0].byteLength=bin.length;
-g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,proportionScale,meshBounds,rigBoundsBeforeCalibration:rigBounds,animationClips:g.animations.map(a=>a.name)}};
+g.asset.extras={...(g.asset.extras||{}),artyV4RigTransfer:{source:staticPath,rig:rigPath,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,weighting:'nearest four humanoid bone segments with inverse-square distance',meshScale:scale,meshYOffset:offsetY,proportionScale,meshBounds,rigBoundsBeforeCalibration:rigBounds,rigOffset,animationClips:g.animations.map(a=>a.name)}};
 writeGlb(outPath,g,bin);
 console.log(JSON.stringify({output:outPath,bytes:fs.statSync(outPath).size,vertices:p3.length,triangles:indices.length/3,joints:jointNodes.length,clips:g.animations.map(a=>a.name),uvs:uvs.length,material:material.name},null,2));
