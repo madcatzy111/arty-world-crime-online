@@ -130,3 +130,11 @@ export function getFirearmPose(kind, elapsed) {
   if (kind === 'reload') { if (t >= 1.05) return { active:false,rightUpper:0,rightFore:0,leftUpper:0,leftFore:0 }; const w=t<0.22?t/0.22:t<0.68?1:Math.max(0,1-(t-0.68)/0.37); return { active:true,rightUpper:-0.12*w,rightFore:0.10*w,leftUpper:-0.46*w,leftFore:-0.82*w }; }
   return { active:false,rightUpper:0,rightFore:0,leftUpper:0,leftFore:0 };
 }
+
+
+/** Additive lower-body crouch layer for walking while the cover stance is active. */
+export function getCrouchedWalkPose(active, gait = 0) {
+  if (!active) return { active:false, hips:0, leftThigh:0, rightThigh:0, leftShin:0, rightShin:0 };
+  const stride = Math.max(0, Math.min(1, Number(gait) || 0));
+  return { active:true, hips:0.22, leftThigh:-0.30, rightThigh:-0.30, leftShin:0.58 + stride*0.08, rightShin:0.58 + stride*0.08 };
+}
