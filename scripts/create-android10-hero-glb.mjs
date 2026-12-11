@@ -25,7 +25,7 @@ while (offset < input.length) {
 }
 const jsonChunk = chunks.find(chunk => chunk.type === 0x4e4f534a);
 if (!jsonChunk) fail('GLB JSON chunk is missing.');
-const document = JSON.parse(jsonChunk.data.toString('utf8').replace(/\\s+$/, ''));
+const document = JSON.parse(jsonChunk.data.toString('utf8'));
 const originalCounts = {
   nodes: document.nodes?.length || 0,
   meshes: document.meshes?.length || 0,
@@ -80,7 +80,7 @@ fs.mkdirSync(path.dirname(output), { recursive: true });
 fs.writeFileSync(output, result);
 
 // Re-open the output and enforce the Android safety invariant before Vite bundles it.
-const jsonOut = JSON.parse(rebuiltChunks.find(chunk => chunk.type === 0x4e4f534a).data.toString('utf8').replace(/\\s+$/, ''));
+const jsonOut = JSON.parse(rebuiltChunks.find(chunk => chunk.type === 0x4e4f534a).data.toString('utf8'));
 if ((jsonOut.images || []).length || (jsonOut.textures || []).length) fail('Android-safe GLB still references embedded images/textures.');
 const outputCounts = {
   nodes: jsonOut.nodes?.length || 0,
