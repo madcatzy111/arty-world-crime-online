@@ -179,6 +179,16 @@ for(const [parentName,childName] of [
   const localBendAxis=new THREE.Vector3(1,0,0).applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize();
   assert.ok(Math.abs(localBendAxis.dot(segment))<.08,
     parentName+' local bend axis must be perpendicular to the limb segment; otherwise the joint spins instead of bending');
+  const forwardAxis=new THREE.Vector3(0,0,1).applyQuaternion(parent.getWorldQuaternion(new THREE.Quaternion())).normalize();
+  assert.ok(forwardAxis.z>.90,
+    parentName+' local forward axis must remain aligned with the character front so elbow/knee flexion stays in the anatomical plane');
+  if(/Shoulder|UpperArm|Forearm/.test(parentName)){
+    assert.ok(Math.abs(localBendAxis.y)>.90,
+      parentName+' arm flexion axis must be near vertical, not world-up/down misaligned along the arm');
+  }else{
+    assert.ok(Math.abs(localBendAxis.x)>.90,
+      parentName+' leg flexion axis must be lateral so the knee bends in the forward/back plane');
+  }
 }
 const result=createArtyCombatAnimations(THREE,root);
 for(const key of ['idle','walk','run','jump','land','punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block','hit']){
