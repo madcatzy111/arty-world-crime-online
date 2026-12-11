@@ -662,7 +662,8 @@ export function createFreshWorld(host) {
   const surfaceTextureReport={status:'loading',requested:[],loaded:[],failed:[],updatedMaterials:0};
   window.__artySurfaceTextureReport=surfaceTextureReport;
   const publishSurfaceTextureReport=()=>{
-    surfaceTextureReport.status=surfaceTextureReport.loaded.length===12?'ready':surfaceTextureReport.loaded.length?'partial':'loading';
+    const finished=surfaceTextureReport.loaded.length+surfaceTextureReport.failed.length;
+    surfaceTextureReport.status=surfaceTextureReport.loaded.length===12?'ready':finished===12?(surfaceTextureReport.loaded.length?'partial':'failed'):surfaceTextureReport.loaded.length?'partial':'loading';
     window.dispatchEvent(new CustomEvent('game-surface-textures-progress',{detail:{...surfaceTextureReport}}));
   };
   const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
