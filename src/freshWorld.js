@@ -49,7 +49,7 @@ export function createFreshWorld(host) {
   if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
   // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
   // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
-  const reducedGpuMode=softwareRenderer||mobile;
+  const reducedGpuMode=softwareRenderer||(mobile&&mobilePerformanceTier);
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
     high:mobile?(mobilePerformanceTier?0.96:1.15):Math.min(window.devicePixelRatio||1,1.5),
@@ -74,8 +74,8 @@ export function createFreshWorld(host) {
   const hdriReadyPromise=new Promise(resolve=>{resolveHdriReady=resolve;});
   let worldDisposed=false;
   const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
-  // SwiftShader's PMREM shader compilation can exhaust software WebGL contexts.
-  // Preserve the procedural sky and PBR fallback there; hardware GPUs keep full HDRI.
+  // SwiftShader and entry-level phones use the safe procedural fallback. Capable
+  // mobile GPUs keep the same HDRI reflections and sun shadows as the desktop path.
   scene.environmentIntensity=softwareRenderer?0.28:(reducedGpuMode?0.42:(mobile?0.68:1.0));
   if(!reducedGpuMode){
     pmremGenerator=new THREE.PMREMGenerator(renderer);
@@ -100,9 +100,8 @@ export function createFreshWorld(host) {
     console.warn('[ArtyWorld] Reduced GPU mode detected; using compact low-resolution city mode without PMREM/HDRI.',gpuRendererName);
     resolveHdriReady();
   }
-  // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
-  // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
-  // the cheaper contact/baked shading path to avoid WebGL memory resets.
+  // High-quality desktop shadows and compact 1K shadows on capable phones;
+  // entry-level devices and software renderers retain contact/baked shading.
   const realtimeShadowsAllowed=!reducedGpuMode&&(!mobile||!mobilePerformanceTier);
   renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
