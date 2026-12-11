@@ -345,6 +345,9 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Test safe texture loader failure and success paths
+        working-directory: source
+        run: node scripts/test-safe-texture-loader.mjs
       - name: Build
         working-directory: source
         run: npm run build
