@@ -116,11 +116,37 @@ export function createArtyCombatAnimations(THREE_NS = THREE, heroRoot) {
     RightForearm:{angles:[-.22,-.88,-.38,-.08]}, RightHand:{angles:[.08,.18,.08,0]},
     Chest:{axis:[0,1,0],angles:[.12,-.24,-.12,0]}, Hips:{axis:[0,1,0],angles:[.06,-.12,-.04,0]}
   });
+  addClip('punchHookLeft','Arty_Combat_Hook_Left',{
+    LeftShoulder:{axis:[0,0,1],angles:[-.35,-.7,-.28,-.05]},
+    LeftUpperArm:{axis:[0,1,0],secondaryAxis:[0,0,1],angles:[-.52,.86,.32,-.08],secondaryAngles:[-.12,-.52,-.2,0]},
+    LeftForearm:{angles:[-.38,-.92,-.42,-.08]}, Chest:{axis:[0,1,0],angles:[.22,-.42,-.18,0]}, Hips:{axis:[0,1,0],angles:[.12,-.22,-.08,0]}
+  });
   addClip('punchHookRight','Arty_Combat_Hook_Right',{
     RightShoulder:{axis:[0,0,1],angles:[.35,.7,.28,.05]},
     RightUpperArm:{axis:[0,1,0],secondaryAxis:[0,0,1],angles:[-.52,.86,.32,-.08],secondaryAngles:[.12,.52,.2,0]},
     RightForearm:{angles:[-.38,-.92,-.42,-.08]}, Chest:{axis:[0,1,0],angles:[-.22,.42,.18,0]}, Hips:{axis:[0,1,0],angles:[-.12,.22,.08,0]}
   });
+  addClip('punchDouble','Arty_Combat_Double_Punch',{
+    LeftShoulder:{axis:[0,0,1],angles:[-.18,-.34,-.1,0]},
+    RightShoulder:{axis:[0,0,1],angles:[.18,.34,.1,0]},
+    LeftUpperArm:{axis:[1,0,0],angles:[-.22,-1.12,-.62,-.08]},
+    RightUpperArm:{axis:[1,0,0],angles:[-.22,-1.12,-.62,-.08]},
+    LeftForearm:{axis:[1,0,0],angles:[-.18,-.68,-.32,-.04]},
+    RightForearm:{axis:[1,0,0],angles:[-.18,-.68,-.32,-.04]},
+    LeftHand:{angles:[.08,.16,.06,0]},RightHand:{angles:[.08,.16,.06,0]},
+    Chest:{axis:[0,1,0],angles:[-.06,.08,.03,0]},Hips:{axis:[0,1,0],angles:[-.04,.06,.02,0]}
+  },.78);
+  addClip('combat','Arty_Combat_Unarmed_Guard',{
+    LeftShoulder:{axis:[0,0,1],angles:[-.42,-.48,-.42,-.42]},
+    RightShoulder:{axis:[0,0,1],angles:[.42,.48,.42,.42]},
+    LeftUpperArm:{axis:[1,0,0],angles:[-.62,-.68,-.62,-.62]},
+    RightUpperArm:{axis:[1,0,0],angles:[-.62,-.68,-.62,-.62]},
+    LeftForearm:{axis:[1,0,0],angles:[-.92,-.98,-.92,-.92]},
+    RightForearm:{axis:[1,0,0],angles:[-.92,-.98,-.92,-.92]},
+    LeftHand:{angles:[.08,.1,.08,.08]},RightHand:{angles:[.08,.1,.08,.08]},
+    Chest:{axis:[1,0,0],angles:[-.035,-.045,-.035,-.035]},
+    Hips:{axis:[0,1,0],angles:[-.025,.025,-.025,-.025]}
+  },1.15);
   addClip('kickLeft','Arty_Combat_Kick_Left',{
     LeftUpperLeg:{axis:[1,0,0],angles:[-.18,-1.08,-.72,-.12]}, LeftLowerLeg:{angles:[.12,-.96,-.38,-.06]},
     LeftFoot:{angles:[-.08,.18,.08,0]}, RightUpperLeg:{angles:[.12,.22,.08,0]},
