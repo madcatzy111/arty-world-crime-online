@@ -32,7 +32,7 @@ The runtime now applies device-aware asset handling when these GLBs are present:
 
 See `asset-manifest.json` for target dimensions and quality profiles.
 
-**Important:** the model slots are still empty until licensed GLB files are supplied. The runtime optimizations make those assets phone-friendly; they do not manufacture photorealistic source models or replace missing GLBs. Keep mobile models lightweight (ideally under 8 MB each, 20–60k triangles for vehicles, 15–35k for characters, and 1–2K textures on desktop source files).
+**Important:** the build workflow downloads the licensed environment GLBs and animation library into the deployment artifact. The custom Arty hero GLB is already tracked in this repository. The runtime optimizations make these assets phone-friendly; they do not manufacture missing source models. Keep mobile models lightweight (ideally under 8 MB each, 20–60k triangles for vehicles, 15–35k for characters, and 1–2K textures on desktop source files).
 
 ## Custom Arty Bentley hero GLB (manual asset install)
 
