@@ -60,11 +60,12 @@ export function getWeaponJamPose(elapsed) {
 }
 
 /** Compact lower-body kick envelope, normalized over a single strike. */
-export function getKickPose(elapsed) {
+export function getKickPose(elapsed, side = 'right') {
   const t = Math.max(0, Number(elapsed) || 0);
-  if (t >= 0.62) return { active: false, thighX: 0, shinX: 0 };
+  if (t >= 0.62) return { active: false, thighX: 0, shinX: 0, side };
   const rise = t < 0.18 ? t / 0.18 : t < 0.34 ? 1 : Math.max(0, 1 - (t - 0.34) / 0.28);
-  return { active: true, thighX: -0.92 * rise, shinX: 1.08 * rise };
+  const direction = side === 'left' ? -1 : 1;
+  return { active: true, thighX: -0.92 * rise * direction, shinX: 1.08 * rise * direction, side };
 }
 
 /** Release an object only after the wind-up reaches the hand-release beat. */
