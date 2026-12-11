@@ -2449,7 +2449,7 @@ export function createFreshWorld(host) {
     if(!sourceClip?.tracks?.length)return null;
     // Native GLB clips use the exact hero skeleton, but still must not scale bones
     // or translate individual joints. Gameplay owns root motion and avatar scale.
-    const tracks=sourceClip.tracks.filter(track=>/\\.quaternion$/.test(track.name||'')).map(track=>track.clone());
+    const tracks=sourceClip.tracks.filter(track=>/\.quaternion$/.test(track.name||'')).map(track=>track.clone());
     if(!tracks.length)return null;
     const safeClip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
     safeClip.userData={rotationOnly:true,nativeRig:true,sourceClip:sourceClip.name||''};
