@@ -24,6 +24,34 @@ jobs:
           mkdir source
           curl -fL "https://codeload.github.com/madcatzy111/arty-world-crime-online/tar.gz/$GITHUB_SHA" -o source.tar.gz
           tar -xzf source.tar.gz --strip-components=1 -C source
+      - name: Download CC0 ambientCG PBR road, grass, concrete and paving maps
+        run: |
+          set -euo pipefail
+          root="source/public/assets/materials/ambientcg"
+          mkdir -p "$root"
+          fetch_material() {
+            asset="$1"; slug="$2"
+            archive="/tmp/${asset}_1K-JPG.zip"
+            extract="/tmp/ambientcg-${asset}"
+            curl -fL --retry 3 --retry-delay 2 "https://ambientcg.com/get?file=${asset}_1K-JPG.zip" -o "$archive"
+            mkdir -p "$extract"
+            unzip -q "$archive" -d "$extract"
+            for map in Color NormalGL Roughness; do
+              source_file="$(find "$extract" -type f -iname "*_1K-JPG_${map}.jpg" -print -quit)"
+              if [[ -z "$source_file" ]]; then source_file="$(find "$extract" -type f -iname "*_${map}.jpg" | grep -i '1K' | head -n 1 || true)"; fi
+              if [[ -z "$source_file" || ! -s "$source_file" ]]; then echo "Missing ambientCG map: $asset $map"; exit 1; fi
+              case "$map" in Color) suffix="color";; NormalGL) suffix="normal";; Roughness) suffix="roughness";; esac
+              cp "$source_file" "$root/${slug}-${suffix}.jpg"
+              test "$(od -An -tx1 -N3 "$root/${slug}-${suffix}.jpg" | tr -d '[:space:]')" = "ffd8ff"
+            done
+            rm -rf "$extract" "$archive"
+          }
+          fetch_material Road015C road015c
+          fetch_material Grass001 grass001
+          fetch_material Concrete034 concrete034
+          fetch_material PavingStones036 pavingstones036
+          curl -fL --retry 3 "https://ambientcg.com/license" -o "$root/CC0-LICENSE.txt"
+          echo "Verified 12 bundled ambientCG CC0 PBR maps."
       - name: Download verified CC0 Kenney city, road, nature, character and vehicle models
         run: |
           set -euo pipefail
@@ -345,6 +373,9 @@ jobs:
       - name: Install dependencies
         working-directory: source
         run: npm install
+      - name: Test Arty combat animation clips and mixer playback
+        working-directory: source
+        run: node scripts/test-arty-combat-animations.mjs
       - name: Build
         working-directory: source
         run: npm run build
@@ -462,6 +493,19 @@ jobs:
             exit 1
           fi
           npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch=e7da-reference-preview
+      - name: Deploy isolated 5b1d4d2b HD preview to Cloudflare Pages
+        if: github.event_name == 'push' && github.ref == 'refs/heads/feature/hd-graphics-vega-on-5b1d4d2b-20261211'
+        working-directory: source
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 95bbd6690acbf252ce8760c7116067d9
+        run: |
+          set -euo pipefail
+          if [[ -z "$CLOUDFLARE_API_TOKEN" || -z "$CLOUDFLARE_ACCOUNT_ID" ]]; then
+            echo "::error::Cloudflare preview credentials are missing."
+            exit 1
+          fi
+          npx --yes wrangler@4 pages deploy dist --project-name=arty-world-crime-online --branch=hd-graphics-vega-5b1d4d2b
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
