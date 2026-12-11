@@ -84,7 +84,7 @@ function loadRigScene(file) {
   const jsonLength=data.readUInt32LE(12);
   const gltf=JSON.parse(data.toString('utf8',20,20+jsonLength).replace(/\\0+$/g,'').trim());
   const binHeader=20+jsonLength;
-  assert.equal(data.toString('utf8',binHeader+4,binHeader+8),'BIN\\0','GLB binary chunk must exist');
+  assert.equal(data.toString('hex',binHeader+4,binHeader+8),'42494e00','GLB binary chunk must exist');
   const binStart=binHeader+8;
   const readAccessor=index=>{
     const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView];
