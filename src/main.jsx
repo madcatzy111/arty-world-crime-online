@@ -8,7 +8,6 @@ import './style.css';
 // HUD and playable-character presentation restored from approved 3df0846e preview baseline.
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
-import { patchGLTFLoaderForAndroid } from './gltfImageCompat.js';
 import { createArtyCombatAnimations } from './artyCombatAnimations.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
@@ -1900,7 +1899,6 @@ function Game() {
 
     // Required player GLB pipeline. The uploaded Arty mesh is the sole player appearance.
     const modelLoader=new GLTFLoader();
-    patchGLTFLoaderForAndroid(modelLoader,THREE);
     // GLTFLoader can create MeshPhysicalMaterial from KHR_materials_* extensions.
     // Normalize imported GLB materials before they can enter the live render scene.
     const physicalFallbacks=new WeakMap();
