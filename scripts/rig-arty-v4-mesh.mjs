@@ -192,6 +192,21 @@ const segmentList=segmentBindings.map(([parentName,childName,group])=>{
   return {joint,a:worldPositions[joint],b:worldPositions[child],name:parentName+'->'+childName,group,
     side:/^Left/.test(parentName)?'left':/^Right/.test(parentName)?'right':'center'};
 });
+// Terminal bones also need influence at the hand/toe/head extremities. Extend
+// their final segment a short distance along the preceding anatomical axis.
+const terminalBindings=[
+  ['LeftHand','LeftForearm','arm',H*.055],['RightHand','RightForearm','arm',H*.055],
+  ['LeftToe','LeftFoot','leg',H*.025],['RightToe','RightFoot','leg',H*.025],
+  ['Jaw','Head','head',H*.025],['HairRoot','Head','head',H*.035]
+];
+for(const [name,parentName,group,length] of terminalBindings){
+  const joint=boneIndexByName.get(name),parent=boneIndexByName.get(parentName);
+  const a=new THREE.Vector3(...worldPositions[joint]);
+  const direction=a.clone().sub(new THREE.Vector3(...worldPositions[parent])).normalize();
+  if(direction.lengthSq()<1e-8)direction.set(0,1,0);
+  const b=a.clone().addScaledVector(direction,length).toArray();
+  segmentList.push({joint,a:a.toArray(),b,name:name+'->terminal',group,side:/^Left/.test(name)?'left':/^Right/.test(name)?'right':'center'});
+}
 function vertexRegion([x,y]){
   if(y>H*.81)return 'head';
   if(y<H*.52)return 'leg';
@@ -377,7 +392,7 @@ g.asset.extras={...(g.asset.extras||{}),artyV4CustomRig:{
   source:sourcePath,rigCreatedFromScratch:true,donorRigUsed:false,donorAnimationsUsed:false,
   boneCount:boneDefs.length,bones:boneDefs.map(def=>def[0]),
   rigCalibration:'body-centered mesh space; shoulder, elbow, wrist and hand landmarks aligned to the uploaded straight-arm bind pose',
-  skinWeighting:'nearest four anatomically constrained outgoing bone segments; each segment is weighted to its proximal controlling joint with smooth influence across shoulder, hip, elbow and knee seams',\n  skinWeightSegmentBindings:segmentBindings.map(([parent,child,group])=>({joint:parent,child,group})),
+  skinWeighting:'nearest four anatomically constrained outgoing bone segments; each segment is weighted to its proximal controlling joint with smooth influence across shoulder, hip, elbow and knee seams',\n  skinWeightSegmentBindings:[...segmentBindings.map(([parent,child,group])=>({joint:parent,child,group})),...terminalBindings.map(([joint,parent,group])=>({joint,child:'terminal',group}))],
   meshHeight:H,meshBounds,clips:g.animations.map(clip=>clip.name),animationTracks:g.animations.reduce((sum,clip)=>sum+clip.channels.length,0)
 }};
 writeGlb(outputPath,g,bin);
