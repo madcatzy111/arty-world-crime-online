@@ -16,7 +16,7 @@ import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
 import { getVehicleSteeringDelta, getVehicleCameraYaw } from './vehicleHandling.js';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction, resolveHeroBoneBindings, getPunchPose, getFirearmPose, getCrouchedWalkPose } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction, resolveHeroBoneBindings, getPunchPose, getFirearmPose, getCrouchedWalkPose, getHeroGroundingCorrection } from './heroMotion.js';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
@@ -2336,6 +2336,8 @@ function Game() {
     let heroModel=null,heroBaseRotation={x:0,z:0},heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop',drivebyAim:'Pistol_Aim_Neutral',drivebyFire:'Pistol_Shoot'};
     let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroPunchMotion={active:false,elapsed:0,side:'right',hook:false},heroFireMotion={active:false,elapsed:0,kind:'fire'},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null,heroAimBones=null,heroPunchBones=null,heroCoverBones=null;
+     // Restore procedural additive bone layers before each mixer tick so combat poses never accumulate drift.
+     const heroAdditiveBoneBase=new Map();
     const makeFoldingChair=()=>{
       const object=new THREE.Group(),metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
       const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
@@ -3964,6 +3966,8 @@ function Game() {
           renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
         }
       }
+      heroAdditiveBoneBase.forEach((base,bone)=>bone.quaternion.copy(base));
+      heroAdditiveBoneBase.clear();
       modelMixers.forEach(mixer=>mixer.update(dt));
       // Apply a restrained additive shoulder/elbow layer after the mixer so it
       // complements the authored aim clip without replacing its hand/weapon pose.
@@ -4244,17 +4248,25 @@ function Game() {
           if(player.position.y===0){jumpVelocity=0;isGrounded=true;if(playerAnimation.actions.land)playHeroAction('land',true);}
         }
       }else{keys.jump=false;jumpVelocity=0;isGrounded=true;}
-      // Keep the uploaded Arty GLB's animated feet on the floor, correcting gradually
-      // from the deformed skinned-mesh bounds instead of the bind-pose bounds.
-      if(heroModel&&!drivingRef.current&&isGrounded&&frame%4===0){
+      // Ground the uploaded, animated Arty rig from its live skinned bounds.
+      // Set the player root to the exact local terrain height; a tiny per-frame
+      // nudge cannot fix a large bind-pose offset and caused the hero to hover.
+      if(heroModel&&!drivingRef.current&&isGrounded&&frame%2===0){
         player.updateMatrixWorld(true);
         heroModel.updateMatrixWorld(true);
-        heroGroundProbeBounds.setFromObject(heroModel,true);
-        const footClearance=heroGroundProbeBounds.min.y;
-        if(Number.isFinite(footClearance)&&Math.abs(footClearance)<1.0){
-          const correction=THREE.MathUtils.clamp(footClearance,-.06,.06);
-          player.position.y-=correction;
-          player.updateMatrixWorld(true);
+        heroGroundProbeBounds.makeEmpty();
+        heroModel.traverse(node=>{
+          if(node.isSkinnedMesh&&node.visible){
+            heroGroundProbeBounds.union(new THREE.Box3().setFromObject(node,true));
+          }
+        });
+        if(!heroGroundProbeBounds.isEmpty()){
+          const groundY=.02+sidewalkRiseAt(player.position.x,player.position.z,.12);
+          const correction=getHeroGroundingCorrection(heroGroundProbeBounds.min.y,groundY);
+          if(Number.isFinite(correction)&&Math.abs(correction)<2.0){
+            player.position.y+=correction;
+            player.updateMatrixWorld(true);
+          }
         }
       }
       // Ground contact shadow stays beneath the character and fades naturally while airborne.
