@@ -2068,6 +2068,12 @@ function Game() {
           window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
         }).catch(error=>{
           if(requestId!==heroActionRequestId)return;
+          if(playerAnimation.actions[action]){
+            switchPlayerAnimation(action,{once:true,force:true});
+            window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'procedural-Arty-fallback',retargetError:String(error?.message||error),requestId};
+            window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
+            return;
+          }
           window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error),requestId};
           window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:window.__artyHeroLastActionResult}));
         });
@@ -2315,7 +2321,7 @@ function Game() {
             const values=mirrored.values;
             const parsed=THREE.PropertyBinding.parseTrackName(track.name);
             if(parsed.propertyName==='quaternion'||/quaternion/i.test(track.name)){
-              for(let i=0;i+3<values.length;i+=4){values[i]=-values[i];values[i+2]=-values[i+2];}
+              for(let i=0;i+3<values.length;i+=4){values[i+1]=-values[i+1];values[i+2]=-values[i+2];}
             }else if(parsed.propertyName==='position'){
               for(let i=0;i+2<values.length;i+=3)values[i]=-values[i];
             }
