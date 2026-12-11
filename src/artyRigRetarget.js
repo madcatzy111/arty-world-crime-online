@@ -108,7 +108,6 @@ export function buildArtyRetargetCalibration(THREE_NS = THREE, targetRoot, sourc
     const localY = new THREE_NS.Vector3(0,1,0).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
     const localX = new THREE_NS.Vector3(1,0,0).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
     const localZ = new THREE_NS.Vector3(0,0,1).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
-    const localZ = new THREE_NS.Vector3(0,0,1).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
     const segmentAlignment = localY.dot(direction);
     const flexAlignment = Math.abs(localX.dot(group === 'arm' ? worldUp : worldRight));
     const forwardAlignment = localZ.dot(worldForward);
