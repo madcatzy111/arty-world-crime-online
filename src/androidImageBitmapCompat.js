@@ -1,9 +1,9 @@
 /**
- * Android 10 image-decoding compatibility for Three.js GLTFLoader.
+ * Android image-decoding compatibility for Three.js GLTFLoader.
  *
  * Three.js r171 selects ImageBitmapLoader when createImageBitmap exists. On
- * affected Android 10 Chrome builds that path can complete with an unusable
- * image object. For Android 10 only, route those requests through ImageLoader,
+ * affected Android Chrome builds the bitmap path can complete with an unusable
+ * image object. Route Android requests through ImageLoader,
  * which decodes to HTMLImageElement — a valid THREE.Texture image source.
  *
  * Original GLB files, embedded textures, meshes, rigs and animations remain
@@ -13,7 +13,7 @@ const patchedLoaders = new WeakSet();
 const patchedImageBitmapPrototypes = new WeakSet();
 const patchedImageLoaderPrototypes = new WeakSet();
 
-function installAndroid10ImagePipeline(THREE) {
+function installAndroidImagePipeline(THREE) {
   try {
     Object.defineProperty(globalThis, 'createImageBitmap', { configurable: true, writable: true, value: undefined });
   } catch {
@@ -23,7 +23,7 @@ function installAndroid10ImagePipeline(THREE) {
   const imageLoader = THREE?.ImageLoader;
   const bitmapLoader = THREE?.ImageBitmapLoader;
   if (!imageLoader?.prototype || !bitmapLoader?.prototype) {
-    console.warn('[ArtyWorld] Android 10: Three.js image loaders unavailable; native GLTF pipeline retained.');
+    console.warn('[ArtyWorld] Android: Three.js image loaders unavailable; native GLTF pipeline retained.');
     return;
   }
 
@@ -38,14 +38,15 @@ function installAndroid10ImagePipeline(THREE) {
       history.push(state);
       if (history.length > 20) history.splice(0, history.length - 20);
       const loaded = image => {
-        if (!image) {
-          const error = new Error('Android 10 ImageLoader returned an empty image.');
+        const width = image?.naturalWidth || image?.width || 0;
+        const height = image?.naturalHeight || image?.height || 0;
+        if (!image || !width || !height) {
+          const error = new Error('Android ImageLoader returned an empty or undecoded image.');
           state.status = 'empty-image'; state.error = error.message;
           globalThis.__artyImageLoadFailure = { ...state, capturedAt: Date.now() };
           onError?.(error); return;
         }
-        Object.assign(state, { status: 'loaded', imageType: image.constructor?.name || null,
-          width: image.naturalWidth || image.width || 0, height: image.naturalHeight || image.height || 0 });
+        Object.assign(state, { status: 'loaded', imageType: image.constructor?.name || null, width, height });
         onLoad?.(image);
       };
       const failed = error => {
@@ -71,8 +72,8 @@ function installAndroid10ImagePipeline(THREE) {
 }
 
 export function patchGLTFLoaderForAndroid10(loader, THREE) {
-  if (!/Android 10/i.test(globalThis.navigator?.userAgent || '')) return loader;
-  installAndroid10ImagePipeline(THREE);
+  if (!/Android/i.test(globalThis.navigator?.userAgent || '')) return loader;
+  installAndroidImagePipeline(THREE);
   if (loader && !patchedLoaders.has(loader)) {
     patchedLoaders.add(loader);
     const originalLoad = loader.load;
@@ -80,8 +81,14 @@ export function patchGLTFLoaderForAndroid10(loader, THREE) {
       const state = { url: String(url || ''), status: 'loading-glb', startedAt: Date.now() };
       globalThis.__artyLastGLBLoad = state;
       const wrappedOnLoad = gltf => {
-        state.status = 'loaded-glb'; state.sceneName = gltf?.scene?.name || null;
-        state.scenes = gltf?.scenes?.length || 0; state.animations = gltf?.animations?.length || 0;
+        if (!gltf?.scene) {
+          const error = new Error('GLTFLoader completed without a valid scene.');
+          state.status = 'invalid-glb-result'; state.error = error.message;
+          globalThis.__artyLastGLBLoadFailure = { ...state, capturedAt: Date.now() };
+          return onError?.(error);
+        }
+        state.status = 'loaded-glb'; state.sceneName = gltf.scene.name || null;
+        state.scenes = gltf.scenes?.length || 0; state.animations = gltf.animations?.length || 0;
         return onLoad?.(gltf);
       };
       const wrappedOnError = error => {
@@ -92,6 +99,6 @@ export function patchGLTFLoaderForAndroid10(loader, THREE) {
       return originalLoad.call(this, url, wrappedOnLoad, onProgress, wrappedOnError);
     };
   }
-  console.info('[ArtyWorld] Android 10: GLTF images use HTMLImageElement decoding.');
+  console.info('[ArtyWorld] Android: GLTF images use validated HTMLImageElement decoding.');
   return loader;
 }
