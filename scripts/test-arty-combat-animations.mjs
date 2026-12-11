@@ -205,6 +205,11 @@ for(const key of ['idle','walk','run','jump','land','punchLeft','punchRight','pu
 assert.equal(result.report.unresolvedTracks.length,0,'all combat tracks must resolve to uploaded Arty bones');
 assert.equal(result.report.ready,true,'Vega-style compatible Arty motion set must be ready');
 
+const restBoneQuaternions=new Map(boneObjects.map(bone=>[bone.name,bone.quaternion.clone()]));
+const restoreBindPose=()=>{
+  for(const bone of boneObjects)bone.quaternion.copy(restBoneQuaternions.get(bone.name));
+  root.updateMatrixWorld(true);
+};
 const mixer=new THREE.AnimationMixer(root);
 const changedBy=(key,seconds)=>{
   mixer.stopAllAction();
@@ -221,6 +226,7 @@ assert.ok(walkChanged.some(name=>/UpperLeg|LowerLeg/.test(name)),'walk must move
 // arms sweeping in the same direction (a previous sign error caused this).
 const armSwingSign=(name)=>{
   mixer.stopAllAction();
+  restoreBindPose();
   const arm=boneByName.get(name);
   const beforeLocal=arm.quaternion.clone();
   const beforeWorld=arm.getWorldQuaternion(new THREE.Quaternion());
@@ -237,6 +243,7 @@ assert.ok(leftArmSwing!==0&&rightArmSwing!==0&&leftArmSwing===-rightArmSwing,
   'walk must swing Arty left/right arms in opposite world-space directions');
 const jumpArmLift=(name)=>{
   mixer.stopAllAction();
+  restoreBindPose();
   const arm=boneByName.get(name);
   const beforeLocal=arm.quaternion.clone();
   const beforeWorld=arm.getWorldQuaternion(new THREE.Quaternion());
