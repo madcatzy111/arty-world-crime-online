@@ -238,9 +238,9 @@ for(const clip of clips){
     const bone=byBone.get(boneName);if(bone===undefined)throw new Error('Animation targets missing custom bone: '+boneName);
     const values=[];
     for(let key=0;key<timeFractions.length;key++){
-      const angle=spec.angles[Math.min(key,3)]||0;
+      const angle=key===0||key===5?0:(spec.angles[key-1]||0);
       let q=quatAxis(spec.axis,angle);
-      if(spec.secondaryAxis){const secondary=quatAxis(spec.secondaryAxis,spec.secondaryAngles?.[Math.min(key,3)]||0);q=quatMultiply(q,secondary);}
+      if(spec.secondaryAxis){const secondary=quatAxis(spec.secondaryAxis,key===0||key===5?0:(spec.secondaryAngles?.[key-1]||0));q=quatMultiply(q,secondary);}
       const length=Math.hypot(...q)||1;values.push(...q.map(v=>v/length));
     }
     const outputView=appendBytes(floatBytes(values)),output=addAccessor(outputView,5126,'VEC4',timeFractions.length);
