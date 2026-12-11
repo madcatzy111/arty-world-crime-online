@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { loadGltfWithRetry } from './assetSafety.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -659,9 +660,49 @@ export function createFreshWorld(host) {
     if(maps.roughness)material.roughnessMap=maps.roughness;
     material.needsUpdate=true;
   };
+  let activeSurfaceTextureRequests=0;
+  const onSurfaceTextureDecodeError=event=>{
+    const message=String(event?.message||event?.error?.message||'');
+    if(!worldDisposed&&activeSurfaceTextureRequests>0&&/reading ['"]image['"]/i.test(message))event.preventDefault?.();
+  };
+  window.addEventListener('error',onSurfaceTextureDecodeError,true);
+  const loadTextureSafely=(url,onLoaded,onFailed)=>{
+    let attempt=0,complete=false;
+    const run=()=>{
+      if(complete||worldDisposed)return;
+      attempt++;
+      let attemptFinished=false;
+      const finish=()=>{
+        if(attemptFinished||complete)return false;
+        attemptFinished=true;activeSurfaceTextureRequests=Math.max(0,activeSurfaceTextureRequests-1);clearTimeout(timer);return true;
+      };
+      const fail=error=>{
+        if(!finish())return;
+        if(attempt<=1){setTimeout(run,450);return;}
+        complete=true;onFailed?.(error instanceof Error?error:new Error(String(error||'texture load failed')));
+      };
+      const timer=setTimeout(()=>fail(new Error('texture load timeout after 12 seconds')),12000);
+      activeSurfaceTextureRequests++;
+      try{
+        surfaceTextureLoader.load(url,texture=>{
+          if(attemptFinished||complete||worldDisposed){texture.dispose();return;}
+          const image=texture?.image;
+          if(!image||!(image.width||image.videoWidth)||!(image.height||image.videoHeight)){
+            texture?.dispose?.();
+            fail(new Error('decoded texture has no valid image'));
+            return;
+          }
+          if(!finish())return;
+          try{onLoaded(texture);complete=true;}
+          catch(error){texture.dispose();complete=true;onFailed?.(error);}
+        },undefined,fail);
+      }catch(error){fail(error);}
+    };
+    run();
+  };
   const loadPbrSurfaceMap=(asset,slot)=>{
     const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
-    surfaceTextureLoader.load(url,texture=>{
+    loadTextureSafely(url,texture=>{
       if(worldDisposed){texture.dispose();return;}
       const surface=surfaceForAsset[asset];
       if(!surface){texture.dispose();return;}
@@ -676,7 +717,7 @@ export function createFreshWorld(host) {
         }
       });
       console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
-    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
+    },error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable after retry; procedural fallback retained:',asset,slot,error));
   };
   for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
   asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
@@ -2102,13 +2143,13 @@ export function createFreshWorld(host) {
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
         const primaryUrl=modelRoot+file;
-        const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
+        const loadPrimary=loadGltfWithRetry(modelLoader,primaryUrl,{retries:1,timeoutMs:30000,retryDelayMs:650}).catch(async primaryError=>{
           // Vite's relative BASE_URL can resolve under a nested game route on some mobile
           // clients. Retry the selected hero from the Pages origin before declaring it missing.
           if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
             const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
-            return modelLoader.loadAsync(absoluteUrl);
+            return loadGltfWithRetry(modelLoader,absoluteUrl,{retries:1,timeoutMs:30000,retryDelayMs:650});
           }
           throw primaryError;
         });

@@ -8,6 +8,8 @@ import './style.css';
 // HUD and playable-character presentation restored from approved 3df0846e preview baseline.
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
+import { loadGltfWithRetry, inspectGltfScene } from './assetSafety.js';
+import { createArtyCombatAnimations } from './artyCombatAnimations.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
 function BuilderThumbnail({ type }) {
@@ -769,7 +771,7 @@ function Game() {
     const detectedGraphicsTier = mobileQuality ? 'low' : (memoryGB <= 2 || cpuCores <= 2 ? 'low' : (memoryGB >= 8 && cpuCores >= 6 ? 'high' : 'balanced'));
     const graphicsProfiles = {
       low: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.9 : 1.12) : 1.15, shadows: false, shadowSize: 512, fog: 0.00078},
-      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.6, shadows: !mobileQuality, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
+      balanced: {pixelRatio: mobileQuality ? (lowEndDevice ? 0.96 : 1.28) : 1.6, shadows: !lowEndDevice, shadowSize: mobileQuality ? 768 : 1536, fog: 0.00058},
       // Typical phones render above native CSS resolution; only genuinely low-memory/low-core devices stay below 1x.
       high: {pixelRatio: mobileQuality ? (lowEndDevice ? 1.0 : 1.4) : 1.9, shadows: true, shadowSize: mobileQuality ? 1024 : 2048, fog: 0.00046}
     };
@@ -1927,20 +1929,39 @@ function Game() {
     // Track every bundled GLB request so failures are visible in diagnostics.
     const assetLoadStats={requested:0,loaded:0,failed:0,active:0,errors:[]};
     const assetLoadLabel=path=>String(path).split('/').pop()||String(path);
+    // Capture only the known GLTF image callback failure while a model is loading.
+    // The request timeout/retry below then recovers without replacing Three.js' stock loader.
+    const onGltfImageDecodeError=event=>{
+      const message=String(event?.message||event?.error?.message||'');
+      if(assetLoadStats.active>0&&/reading ['"]image['"]/i.test(message)){
+        assetLoadStats.errors.push('GLTF image decode callback captured; retry/fallback scheduled: '+message);
+        assetLoadStats.errors=assetLoadStats.errors.slice(-40);
+        event.preventDefault?.();
+      }
+    };
+    window.addEventListener('error',onGltfImageDecodeError,true);
     const loadTrackedModel=(path,onLoaded,onError)=>{
       assetLoadStats.requested++;assetLoadStats.active++;
-      modelLoader.load(path,gltf=>{
+      loadGltfWithRetry(modelLoader,path,{
+        retries:1,timeoutMs:35000,retryDelayMs:700,
+        onProgress:event=>{if(event?.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};},
+        onDiagnostic:detail=>{assetLoadStats.errors.push(assetLoadLabel(path)+': retry '+detail.attempt+' '+detail.message);assetLoadStats.errors=assetLoadStats.errors.slice(-40);}
+      }).then(gltf=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.loaded++;
         try{
           normalizeImportedMaterials(gltf.scene);
+          const report=inspectGltfScene(gltf);
+          if(!report.hasScene||report.meshes===0)throw new Error('GLB scene has no renderable mesh');
           onLoaded(gltf);
-        }catch(error){assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));console.error('GLB setup failed:',path,error);onError?.(error);}
-      },event=>{
-        if(event.lengthComputable)assetLoadStats.progress={file:assetLoadLabel(path),loaded:event.loaded,total:event.total};
-      },error=>{
+        }catch(error){
+          assetLoadStats.failed++;assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'setup failed'));
+          console.error('GLB setup failed:',path,error);onError?.(error);
+        }
+      }).catch(error=>{
         assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.failed++;
         assetLoadStats.errors.push(assetLoadLabel(path)+': '+(error?.message||'load failed'));
-        console.warn('GLB load failed:',path,error);onError?.(error);
+        assetLoadStats.errors=assetLoadStats.errors.slice(-40);
+        console.warn('GLB load failed after retry:',path,error);onError?.(error);
       });
     };
     const playerAnimation={actions:{},active:null,returnAction:null,oneShot:false,mixer:null,clips:[]};
@@ -1949,7 +1970,7 @@ function Game() {
       const requestedAvailable=!!playerAnimation.actions[requested];
       const resolved=requestedAvailable?requested:(requested==='idle'?null:(playerAnimation.actions.idle?'idle':null));
       const next=resolved?playerAnimation.actions[resolved]:null;
-      if(next)next.timeScale=requested==='run'&&playerAnimation.actions.run===playerAnimation.actions.walk?1.38:1;
+      if(next)next.timeScale=requested==='walk'?1.12:(requested==='run'&&playerAnimation.actions.run===playerAnimation.actions.walk?1.38:1);
       const diagnostic={requested,actual:resolved||null,available:requestedAvailable,fallback:!!resolved&&resolved!==requested,blocked:!!(!force&&playerAnimation.oneShot),timestamp:performance.now()};
       const previous=window.__artyHeroLocomotionState;
       window.__artyHeroLocomotionState=diagnostic;
@@ -2206,7 +2227,7 @@ function Game() {
     };
     let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
     const heroRetargetPromises=new Map();
-    const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
+    const loadHeroGltf=url=>loadGltfWithRetry(modelLoader,url,{retries:1,timeoutMs:35000,retryDelayMs:700,onDiagnostic:detail=>console.warn('[Arty hero animation asset retry]',detail)});
     const ensureRetargetedHeroAction=action=>{
       if(playerAnimation.actions[action])return Promise.resolve(true);
       if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
@@ -2469,7 +2490,7 @@ function Game() {
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',kickleft:'kickLeft',kickright:'kickRight',block:'block',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       const requested=punchAction||map[action];
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
       if(['punch','punchleft','punchright','punchhookright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
@@ -2727,8 +2748,19 @@ function Game() {
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
       player.children.forEach(child=>{child.visible=false;});heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
-        const clips=gltf.animations;
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=[...(gltf.animations||[])];
+        const clips=gltf.animations||[];
+        // The uploaded Arty GLB supplies the visible mesh and original skeleton.
+        // Add full-body punch/kick/guard/hit clips to that exact rig; never swap character geometry.
+        const combatAnimations=createArtyCombatAnimations(THREE,heroModel);
+        Object.entries(combatAnimations.actions).forEach(([key,clip])=>{
+          playerAnimation.actions[key]=mixer.clipAction(clip);
+          playerAnimation.clips.push(clip);
+        });
+        if(playerAnimation.actions.punchLeft)playerAnimation.actions.melee=playerAnimation.actions.punchLeft;
+        if(playerAnimation.actions.hit){playerAnimation.actions.hitChest=playerAnimation.actions.hit;playerAnimation.actions.hitHead=playerAnimation.actions.hit;}
+        window.__artyHeroCombatAnimationReport=combatAnimations.report;
+        window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:combatAnimations.report}));
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
