@@ -2421,7 +2421,7 @@ export function createFreshWorld(host) {
     clearPlayerWounds();
     window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
   });
-  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/^(?:mixamorig|armature|skeleton|rig)[\s:_-]*/,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/^mixamorig/,'').replace(/^(?:armature|skeleton)[\s:_-]+/,'').replace(/^rig[\s:_-]+/,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
   // Normalize common Mixamo / game-rig naming differences to the semantic names
   // used by the Arty hero. This avoids silently dropping arms and legs on retarget.
   const canonicalHumanoidBoneName=value=>{
