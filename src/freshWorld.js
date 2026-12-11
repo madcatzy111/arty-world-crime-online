@@ -2723,6 +2723,9 @@ export function createFreshWorld(host) {
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
+      // Install bespoke clips after the final action map is assigned so CC0 name matches cannot overwrite them.
+      window.__artyCustomActions=Object.create(null);
+      buildArtyProceduralCombatActions(avatar,mixer,playerActions);
       const combatKeys=['punch','punchBoxing','punchLeft','punchRight','uppercut','elbow','meleeCombo','kick','kickFront','kickRoundhouse','kickSide','taekwondoKick','block','cover','dodgeLeft','dodgeRight','batSwing','meleeWeaponSwing','aim','shoot','shootMilitary','shootDual','reload','reloadFast','draw','drawFast','holster','drop','throwObject','weaponJam','weaponJamClear'];
       window.__artyCombatAnimationCatalog=combatKeys.map(key=>({key,available:Boolean(actions[key]),clip:actions[key]?.getClip?.().name||null,duration:actions[key]?.getClip?.().duration||0}));
       window.dispatchEvent(new CustomEvent('game-combat-animation-catalog-ready',{detail:{avatarFile:activePlayerAvatarFile,available:window.__artyCombatAnimationCatalog.filter(item=>item.available),missing:window.__artyCombatAnimationCatalog.filter(item=>!item.available)}}));
