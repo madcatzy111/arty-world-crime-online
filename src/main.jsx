@@ -2822,7 +2822,18 @@ function Game() {
         window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:generatedCombat.report}));
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
-        // Preserve the original seven Arty clips as source assets and expose
+        // Prefer the newly authored animation tracks embedded in the custom Arty GLB.
+        // Procedural THREE clips remain a runtime fallback, not the primary motion source.
+        bind('idle',/^Arty_Idle$/i);bind('walk',/^Arty_Walk$/i);bind('run',/^Arty_Run$/i);
+        bind('jump',/^Arty_Jump$/i);bind('land',/^Arty_Land$/i);
+        bind('crouch',/^Arty_Crouch$/i);bind('aim',/^Arty_Aim$/i);bind('ride',/^Arty_Ride$/i);
+        bind('punchLeft',/^Arty_Punch_Left$/i);bind('punchRight',/^Arty_Punch_Right$/i);
+        bind('kickLeft',/^Arty_Kick_Left$/i);bind('kickRight',/^Arty_Kick_Right$/i);bind('block',/^Arty_Guard$/i);
+        if(!playerAnimation.actions.punchLeft)playerAnimation.actions.punchLeft=generatedCombat.actions.punchLeft;
+        if(!playerAnimation.actions.punchRight)playerAnimation.actions.punchRight=generatedCombat.actions.punchRight;
+        if(!playerAnimation.actions.kickLeft)playerAnimation.actions.kickLeft=generatedCombat.actions.kickLeft;
+        if(!playerAnimation.actions.kickRight)playerAnimation.actions.kickRight=generatedCombat.actions.kickRight;
+        // Preserve the custom GLB clips as the source assets and expose
         // non-locomotion actions, while keeping Vega-style motion on Arty's own rig.
         bind('carry',/walk.?carry|carry/i);
         if(!playerAnimation.actions.run&&playerAnimation.actions.walk)playerAnimation.actions.run=playerAnimation.actions.walk;
