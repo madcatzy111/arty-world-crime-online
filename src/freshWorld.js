@@ -4738,7 +4738,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     let rigBoneCount=0,skinnedMeshCount=0;
     avatar.traverse(node=>{
       if(node.isBone)rigBoneCount++;
-      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=24)skinnedMeshCount++;
+      if(node.isSkinnedMesh&&node.skeleton?.bones?.length>=12)skinnedMeshCount++;
     });
     const hasValidatedHeroRig=rigBoneCount>=12&&skinnedMeshCount>0;
     ragdollBones=[];riderPoseBones=[];
