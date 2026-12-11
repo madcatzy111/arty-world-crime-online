@@ -2039,8 +2039,12 @@ function Game() {
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
+        ['combat',/^(?:combat|fight|fighting|combat[ _-]?stance|fight[ _-]?stance)(?:$|[ _-])/],
+        ['punchDouble',/^(?:punchdouble|double[ _-]?punch|two[ _-]?hand[ _-]?punch|both[ _-]?fists)(?:$|[ _-])/],
         ['punchLeft',/^(?:punchleft|punchjab|jab|meleeleft|punch[ _-]?left)(?:$|[ _-])/],
-        ['punchRight',/^(?:punchright|punchcross|cross|meleeright|punch[ _-]?right)(?:$|[ _-])/],['punchHookRight',/^(?:punchhook|hook|punch[ _-]?hook)(?:$|[ _-])/],
+        ['punchRight',/^(?:punchright|punchcross|cross|meleeright|punch[ _-]?right)(?:$|[ _-])/],
+        ['punchHookLeft',/^(?:punchhookleft|left[ _-]?hook|hook[ _-]?left)(?:$|[ _-])/],
+        ['punchHookRight',/^(?:punchhookright|right[ _-]?hook|hook[ _-]?right|punchhook|hook|punch[ _-]?hook)(?:$|[ _-])/],
         ['kick',/^(?:kick|kickfront|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
         ['melee',/^(?:punch|melee|attack[ _-]?melee)(?:$|[ _-])/],
         ['zippo',/zippo|lighter|ignite/],['smoke',/smoke|cigarette/],['drink',/drink|drinking|sip/],['eat',/eat|eating|consume/],['sit',/sit|sitting/],['sleep',/sleep|sleeping|lie.?down/],['swim',/swim|swimming/],['climb',/climb|climbing/]
@@ -2053,12 +2057,24 @@ function Game() {
         const variants=['punchLeft','punchRight','punchHookRight'];
         action=variants[heroPunchVariantIndex++%variants.length];
       }
-      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle'];
+      const looping=['idle','walk','run','ride','crouch','sit','carry','walkCrouched','talk','dance','aim','pistolIdle','combat'];
       let result={ok:false,requested:raw,action,reason:'animation-not-found',available:Object.keys(playerAnimation.actions)};
-      if(playerAnimation.actions[action]){
+      if(heroRetargetClipNames[action]&&!heroRetargetReadyActions.has(action)){
+        result={ok:false,requested:raw,action,pending:true,source:'cc0-retarget-library',reason:'retarget-loading'};
+        ensureRetargetedHeroAction(action).then(ok=>{
+          if(!ok||requestId!==heroActionRequestId)return;
+          switchPlayerAnimation(action,{once:true,force:true});
+          window.__artyHeroLastActionResult={ok:true,requested:raw,action,source:'cc0-retargeted',requestId};
+          window.dispatchEvent(new CustomEvent('game-hero-action-ready',{detail:window.__artyHeroLastActionResult}));
+        }).catch(error=>{
+          if(requestId!==heroActionRequestId)return;
+          window.__artyHeroLastActionResult={ok:false,requested:raw,action,reason:'retarget-failed',message:String(error?.message||error),requestId};
+          window.dispatchEvent(new CustomEvent('game-hero-action-unavailable',{detail:window.__artyHeroLastActionResult}));
+        });
+      }else if(playerAnimation.actions[action]){
         switchPlayerAnimation(action,{once:once&&!looping.includes(action),force:true});
-        result={ok:true,requested:raw,action,source:'mapped-action'};
-      }else if(['kick','punchLeft','punchRight','punchHookRight'].includes(action)&&playerAnimation.actions.melee&&!heroRetargetClipNames[action]){
+        result={ok:true,requested:raw,action,source:heroRetargetReadyActions.has(action)?'cc0-retargeted':'mapped-action'};
+      }else if(['kick','punchLeft','punchRight','punchHookRight','punchHookLeft'].includes(action)&&playerAnimation.actions.melee&&!heroRetargetClipNames[action]){
         switchPlayerAnimation('melee',{once:true,force:true});
         result={ok:true,requested:raw,action:'melee',source:action+'-melee-fallback'};
       }else if(playerAnimation.mixer&&playerAnimation.clips.length){
@@ -2079,7 +2095,7 @@ function Game() {
       // UAL clips (pistol aim/fire/reload and vehicle driving) are loaded on demand
       // from their own CC0 GLB. Route both retarget libraries through the same
       // request path so these actions do not fall through as "animation-not-found".
-      if(!result.ok&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
+      if(!result.ok&&!result.pending&&(heroRetargetClipNames[action]||heroUalClipNames[action])){
         const actionSource=heroUalClipNames[action]?'quaternius-ual-cc0':'cc0-retarget-library';
         result={ok:false,requested:raw,action,pending:true,source:actionSource,reason:'retarget-loading'};
         ensureRetargetedHeroAction(action).then(ok=>{
@@ -2251,18 +2267,20 @@ function Game() {
     let heroModel=null,heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop'};
     const heroRetargetClipNames={
-      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',
+      jump:'Jump_in_the_air',land:'Jump_landing',hit:'Hit_knockback',hitChest:'Hit_to_the_chest',hitHead:'Hit_to_the_head',melee:'Punch_jab_left_2',punchLeft:'Punch_jab_left_2',punchRight:'Punch_cross_right_2',punchHookRight:'Punch_hook_right_2',punchHookLeft:'Punch_hook_right_2',
       crouch:'Idle_crouching',sit:'Idle_sitting',carry:'Walk_carrying',walkCrouched:'Walk_crouched_forwards',
       dodge:'Dodge_roll',getup:'Move_get_up_from_the_ground',climb:'Move_climb_up_1_m',
       pickup:'Action_pick_up_from_a_table',sitDown:'Action_sit_down',standUp:'Action_stand_up_from_sitting',
       talk:'Idle_talking',dance:'Action_dance',interact:'Action_interact',block:'Block_with_the_sword',
       swordAttack:'Sword_slash',death:'Death_fall_backwards'
     };
+    const heroRetargetMirrorActions=new Set(['punchHookLeft']);
+    const heroRetargetReadyActions=new Set();
     let heroRetargetManifestPromise=null,heroRetargetSourcePromise=null,heroUalSourcePromise=null;
     const heroRetargetPromises=new Map();
     const loadHeroGltf=url=>new Promise((resolve,reject)=>modelLoader.load(url,resolve,undefined,reject));
     const ensureRetargetedHeroAction=action=>{
-      if(playerAnimation.actions[action])return Promise.resolve(true);
+      if(heroRetargetReadyActions.has(action))return Promise.resolve(true);
       if(heroRetargetPromises.has(action))return heroRetargetPromises.get(action);
       const ualClipName=heroUalClipNames[action];
       const clipName=ualClipName||heroRetargetClipNames[action];
@@ -2287,6 +2305,23 @@ function Game() {
           [sourceRig,clipGltf]=await Promise.all([heroRetargetSourcePromise,loadHeroGltf(modelAsset('assets/animations/cc0/'+entry.file))]);
           sourceClip=clipGltf.animations?.[0];
           if(!sourceClip)throw new Error('Animation has no native clip: '+clipName);
+        }
+        if(heroRetargetMirrorActions.has(action)){
+          const mirroredTracks=sourceClip.tracks.map(track=>{
+            const mirrored=track.clone();
+            const swap=name=>name.replace(/Left/g,'__SIDE__').replace(/Right/g,'Left').replace(/__SIDE__/g,'Right')
+              .replace(/left/g,'__side__').replace(/right/g,'left').replace(/__side__/g,'right');
+            mirrored.name=swap(mirrored.name);
+            const values=mirrored.values;
+            const parsed=THREE.PropertyBinding.parseTrackName(track.name);
+            if(parsed.propertyName==='quaternion'||/quaternion/i.test(track.name)){
+              for(let i=0;i+3<values.length;i+=4){values[i]=-values[i];values[i+2]=-values[i+2];}
+            }else if(parsed.propertyName==='position'){
+              for(let i=0;i+2<values.length;i+=3)values[i]=-values[i];
+            }
+            return mirrored;
+          });
+          sourceClip=new THREE.AnimationClip(sourceClip.name+'_Mirrored',sourceClip.duration,mirroredTracks,sourceClip.blendMode);
         }
         const retargeted=retargetClip(heroModel,sourceRig.scene,sourceClip,{hip:'pelvis',useFirstFramePosition:true,scale:1});
         if(!retargeted?.tracks?.length)throw new Error('Retarget produced no tracks: '+clipName);
@@ -2346,6 +2381,7 @@ function Game() {
         retargeted.tracks=poseTracks;
         const actionObject=playerAnimation.mixer.clipAction(retargeted);
         playerAnimation.actions[action]=actionObject;
+        heroRetargetReadyActions.add(action);
         if(clipGltf)clipGltf.scene?.traverse(node=>{node.geometry?.dispose?.();if(node.material){(Array.isArray(node.material)?node.material:[node.material]).forEach(material=>material?.dispose?.());}});
         window.__artyHeroRetargetReport??={};
         window.__artyHeroRetargetReport[action]={clip:clipName,tracks:retargeted.tracks.length,resolvedTracks:resolvedTracks.length,unresolvedTracks,removedScaleTracks,normalizedQuaternionKeys,duration:+retargeted.duration.toFixed(3),keyframeCount,animatedTrackCount,animatedNodeCount:animatedNodes.size,invalidTrackCount:invalidTracks.length,validation:'finite-keyframes-motion-verified-scale-tracks-removed-quaternions-normalized',source:ualClipName?'Quaternius_UAL1_Standard':'KinemIQ_Mannequin'};
@@ -2839,7 +2875,7 @@ function Game() {
         };
         // Keep the uploaded Arty GLB and its native clips intact. Runtime movement
         // and combat are driven by clips generated directly against this exact rig.
-        const coreArtyActions=['idle','walk','run','jump','land','punchLeft','punchRight','punchHookRight','kickLeft','kickRight','kick','block'];
+        const coreArtyActions=['idle','walk','run','jump','land','punchLeft','punchRight','punchHookLeft','punchHookRight','punchDouble','combat','kickLeft','kickRight','kick','block'];
         window.__artyHeroAnimationRuntime={
           source:'ArtyBentley_V4_Rigged.glb',
           rigBones:heroBoneCatalog.length,
