@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import * as THREE from 'three';
+import { retargetClip } from 'three/addons/utils/SkeletonUtils.js';
 import { buildArtyRetargetCalibration } from '../src/artyRigRetarget.js';
 
 const target = new THREE.Group();
@@ -82,6 +83,24 @@ function loadRigScene(file) {
   assert.equal(data.readUInt32LE(4),2,'rig source must use GLB 2.0: '+file);
   const jsonLength=data.readUInt32LE(12);
   const gltf=JSON.parse(data.toString('utf8',20,20+jsonLength).replace(/\\0+$/g,'').trim());
+  const binHeader=20+jsonLength;
+  assert.equal(data.toString('utf8',binHeader+4,binHeader+8),'BIN\\0','GLB binary chunk must exist');
+  const binStart=binHeader+8;
+  const readAccessor=index=>{
+    const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView];
+    const count={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[accessor.type];
+    const size={5121:1,5123:2,5125:4,5126:4}[accessor.componentType];
+    assert.ok(count&&size,'unsupported accessor in rig test');
+    const stride=view.byteStride||count*size;
+    const offset=binStart+(view.byteOffset||0)+(accessor.byteOffset||0);
+    return Array.from({length:accessor.count},(_,row)=>Array.from({length:count},(_,col)=>{
+      const at=offset+row*stride+col*size;
+      if(accessor.componentType===5126)return data.readFloatLE(at);
+      if(accessor.componentType===5123)return data.readUInt16LE(at);
+      if(accessor.componentType===5121)return data.readUInt8(at);
+      return data.readUInt32LE(at);
+    }));
+  };
   const jointIndices=new Set((gltf.skins||[]).flatMap(skin=>skin.joints||[]));
   assert.ok(jointIndices.size>=20,'GLB must contain a humanoid skeleton: '+file);
   const objects=gltf.nodes.map((node,index)=>{
@@ -110,7 +129,18 @@ function loadRigScene(file) {
   roots.forEach(index=>root.add(objects[index]));
   gltf.nodes.forEach((_,index)=>{if(!parented.has(index)&&!roots.includes(index))root.add(objects[index]);});
   root.updateMatrixWorld(true);
-  return {root,gltf};
+  const skinDef=gltf.skins?.[0];
+  const bones=skinDef?.joints?.map(index=>objects[index])||[];
+  const inverseBind=skinDef?.inverseBindMatrices!==undefined
+    ?readAccessor(skinDef.inverseBindMatrices).map(values=>new THREE.Matrix4().fromArray(values))
+    :[];
+  const skeleton=new THREE.Skeleton(bones,inverseBind);
+  const skinMesh=new THREE.SkinnedMesh(new THREE.BufferGeometry(),new THREE.MeshBasicMaterial());
+  skinMesh.name='RetargetCalibrationSkinnedMesh';
+  root.add(skinMesh);
+  skinMesh.bind(skeleton,new THREE.Matrix4());
+  root.updateMatrixWorld(true);
+  return {root,gltf,skeleton,skinMesh,objects,readAccessor};
 }
 const generatedArty=loadRigScene('public/assets/models/characters/ArtyBentley_V4_Rigged.glb');
 const manifest=JSON.parse(fs.readFileSync('public/assets/animations/manifest.json','utf8'));
@@ -124,6 +154,36 @@ assert.equal(actual.ok,true,'actual Arty/KinemIQ rig calibration failed: '+JSON.
 assert.ok(actual.mapping.length>=12,'actual source rig must map at least 12 anatomical joints');
 assert.ok(actual.axes.length>=14&&actual.axes.every(axis=>axis.valid),
   'all actual Arty torso, arm and leg axes must pass calibration');
+
+// Exercise Three.js SkeletonUtils with the actual GLB skeletons. This catches
+// the prior runtime bug where scene Groups were passed instead of SkinnedMesh
+// targets and source Skeleton objects, which made every imported clip fall back.
+assert.ok(generatedArty.skinMesh.skeleton.bones.length>=20,'Arty retarget target must expose a real skin skeleton');
+assert.ok(sourceRig.skeleton.bones.length>=20,'CC0 donor must expose a real source skeleton');
+const sourceUpper=sourceRig.skeleton.bones.find(bone=>bone.name===actual.names.LeftUpperArm);
+const sourceFore=sourceRig.skeleton.bones.find(bone=>bone.name===actual.names.LeftForearm);
+assert.ok(sourceUpper&&sourceFore,'donor arm bones must resolve for the retarget test');
+const q0=sourceUpper.quaternion.clone();
+const q1=q0.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(0,0,1),.42));
+const sourceClip=new THREE.AnimationClip('Arty_Retarget_Regression',.6,[
+  new THREE.QuaternionKeyframeTrack(sourceUpper.name+'.quaternion',[0,.3,.6],[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q0.x,q0.y,q0.z,q0.w]),
+  new THREE.QuaternionKeyframeTrack(sourceFore.name+'.quaternion',[0,.3,.6],[q0.x,q0.y,q0.z,q0.w,q1.x,q1.y,q1.z,q1.w,q0.x,q0.y,q0.z,q0.w])
+]);
+const retargeted=retargetClip(generatedArty.skinMesh,sourceRig.skeleton,sourceClip,{
+  hip:actual.hip,names:actual.names,useFirstFramePosition:true,
+  preserveBoneMatrix:true,preserveBonePositions:true,scale:1
+});
+assert.ok(retargeted.tracks.length>=2,'SkeletonUtils must emit retargeted Arty bone tracks');
+const normalizedTracks=retargeted.tracks.map(track=>{
+  const match=track.name.match(/^\\.bones\\[([^\\]]+)\\]\\.(quaternion|position)$/);
+  if(match)track.name=match[1]+'.'+match[2];
+  return track;
+});
+assert.ok(normalizedTracks.some(track=>track.name==='LeftUpperArm.quaternion'),
+  'retargeted track must bind directly to the Arty left upper-arm bone');
+assert.ok(normalizedTracks.every(track=>Array.from(track.values).every(Number.isFinite)),
+  'retargeted Arty keyframes must remain finite');
+
 console.log(JSON.stringify({
   synthetic:{ok:result.ok,mappedBones:result.mapping.length,validatedAxes:result.axes.length},
   actual:{ok:actual.ok,mappedBones:actual.mapping.length,validatedAxes:actual.axes.length,hip:actual.hip,sourceRigBones:actual.sourceBoneCount,targetRigBones:actual.targetBoneCount}
