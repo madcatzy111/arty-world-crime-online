@@ -128,9 +128,11 @@ function regionSegments(vertex){
   const region=vertexRegion(vertex);
   let candidates=segmentList.filter(segment=>segment.group===region);
   if(region==='arm'||region==='leg'){
-    const sign=Math.sign(vertex[0]);
-    const sameSide=candidates.filter(segment=>segment.name.startsWith(sign<0?'Left':'Right'));
-    if(sameSide.length)candidates=sameSide;
+    if(Math.abs(vertex[0])>side*.08){
+      const sign=Math.sign(vertex[0]);
+      const sameSide=candidates.filter(segment=>segment.name.startsWith(sign<0?'Left':'Right'));
+      if(sameSide.length)candidates=sameSide;
+    }
   }
   return candidates.length?candidates:segmentList;
 }
