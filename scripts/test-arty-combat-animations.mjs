@@ -70,7 +70,7 @@ for(let i=0;i<jointRows.length;i++){
   jointRows[i].forEach((joint,slot)=>{if(weightRows[i][slot]>1e-5)influenceCounts[joint]++;});
 }
 for(const name of ['LeftShoulder','LeftUpperArm','LeftForearm','LeftHand','RightShoulder','RightUpperArm','RightForearm','RightHand','LeftUpperLeg','LeftLowerLeg','RightUpperLeg','RightLowerLeg']){
-  const index=jointNames?.indexOf(name) ?? -1;
+  const index=skin.joints.findIndex(jointIndex=>gltf.nodes[jointIndex]?.name===name);
   assert.ok(index>=0,'critical weighted joint missing: '+name);
   assert.ok(influenceCounts[index]>0,'critical joint must receive actual mesh vertex weights: '+name);
 }
