@@ -24,6 +24,46 @@ assert.ok(primitive?.attributes?.POSITION!==undefined,'uploaded Arty geometry mu
 for(const attribute of ['JOINTS_0','WEIGHTS_0','NORMAL','TEXCOORD_0']){
   assert.ok(primitive.attributes?.[attribute]!==undefined,'uploaded Arty mesh missing '+attribute);
 }
+
+// Audit actual vertex data in the generated GLB, not just the presence of
+// JOINTS_0/WEIGHTS_0 accessor names. Every vertex must have four valid,
+// normalized influences and the scaled geometry must match the bind rig.
+const binStart=20+jsonLength+8;
+const readAccessor=(index)=>{
+  const accessor=gltf.accessors[index],view=gltf.bufferViews[accessor.bufferView];
+  const componentCount={SCALAR:1,VEC2:2,VEC3:3,VEC4:4,MAT4:16}[accessor.type];
+  const componentSize={5121:1,5123:2,5125:4,5126:4}[accessor.componentType];
+  const stride=view.byteStride||componentCount*componentSize;
+  const offset=binStart+(view.byteOffset||0)+(accessor.byteOffset||0);
+  return Array.from({length:accessor.count},(_,i)=>Array.from({length:componentCount},(_,k)=>{
+    const p=offset+i*stride+k*componentSize;
+    return accessor.componentType===5126?file.readFloatLE(p):
+      accessor.componentType===5125?file.readUInt32LE(p):
+      accessor.componentType===5123?file.readUInt16LE(p):file.readUInt8(p);
+  }));
+};
+const jointRows=readAccessor(primitive.attributes.JOINTS_0);
+const weightRows=readAccessor(primitive.attributes.WEIGHTS_0);
+const positionRows=readAccessor(primitive.attributes.POSITION);
+assert.equal(jointRows.length,weightRows.length,'every Arty vertex must have matching joint and weight rows');
+assert.equal(positionRows.length,jointRows.length,'every Arty vertex must remain in the skinned position buffer');
+for(let i=0;i<jointRows.length;i++){
+  assert.equal(jointRows[i].length,4,'each vertex must use four bone influences');
+  assert.ok(jointRows[i].every(index=>Number.isInteger(index)&&index>=0&&index<skin.joints.length),
+    'vertex '+i+' references a bone outside the Arty skin');
+  assert.ok(weightRows[i].every(weight=>Number.isFinite(weight)&&weight>=0),
+    'vertex '+i+' has an invalid skin weight');
+  assert.ok(Math.abs(weightRows[i].reduce((sum,weight)=>sum+weight,0)-1)<1e-4,
+    'vertex '+i+' skin weights must sum to one');
+}
+const positionBounds=[0,1,2].map(axis=>[
+  Math.min(...positionRows.map(row=>row[axis])),
+  Math.max(...positionRows.map(row=>row[axis]))
+]);
+assert.ok(Math.abs((positionBounds[1][1]-positionBounds[1][0])-1.68)<1e-3,
+  'Arty bind mesh must be normalized to the target 1.68m height');
+assert.ok(positionBounds[1][0]>=-1e-4,'Arty bind mesh feet must be aligned to ground level');
+
 const scene=gltf.scenes?.[gltf.scene||0];
 const parentOf=new Map();
 (gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
