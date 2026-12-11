@@ -113,6 +113,38 @@ jobs:
           download_preview k-weapon-grenadeflash.png flashbang.png
           download_preview k-weapon-knife-sharp.png knife.png
           download_preview k-weapon-machinegun.png machinegun.png
+      - name: Download CC0 ambientCG PBR road, grass, concrete and paving maps
+        run: |
+          set -euo pipefail
+          root="source/public/assets/materials/ambientcg"
+          mkdir -p "$root"
+          fetch_material() {
+            asset="$1"
+            slug="$2"
+            archive="/tmp/${asset}_1K-JPG.zip"
+            extract="/tmp/ambientcg-${asset}"
+            curl -fL --retry 3 --retry-delay 2 "https://ambientcg.com/get?file=${asset}_1K-JPG.zip" -o "$archive"
+            mkdir -p "$extract"
+            unzip -q "$archive" -d "$extract"
+            for map in Color NormalGL Roughness; do
+              source_file="$(find "$extract" -type f -iname "*_1K_${map}.jpg" -print -quit)"
+              test -n "$source_file" && test -s "$source_file"
+              case "$map" in
+                Color) suffix="color" ;;
+                NormalGL) suffix="normal" ;;
+                Roughness) suffix="roughness" ;;
+              esac
+              cp "$source_file" "$root/${slug}-${suffix}.jpg"
+              test "$(od -An -tx1 -N3 "$root/${slug}-${suffix}.jpg" | tr -d '[:space:]')" = "ffd8ff"
+            done
+            rm -rf "$extract" "$archive"
+          }
+          fetch_material Road015C road015c
+          fetch_material Grass001 grass001
+          fetch_material Concrete034 concrete034
+          fetch_material PavingStones036 pavingstones036
+          curl -fL --retry 3 "https://ambientcg.com/license" -o "$root/CC0-LICENSE.txt"
+          echo "Verified 12 bundled ambientCG CC0 PBR maps."
       - name: Download verified Quaternius CC0 environment models
         run: |
           set -euo pipefail
