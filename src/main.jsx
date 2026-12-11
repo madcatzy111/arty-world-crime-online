@@ -2640,8 +2640,9 @@ function Game() {
       window.__artyHeroAiming=false;
       // Play a holster request when leaving an equipped item; idle is not
       // reported as a successful holster transition.
-      const action=weapon==='folding_chair'?'carry':weapon==='unarmed'?(previous==='unarmed'?'idle':'holster'):'draw';
-      const result=playHeroAction(action,weapon!=='unarmed'&&weapon!=='folding_chair');
+      const action=weapon==='folding_chair'?'carry':weapon==='unarmed'?'idle':'pistolIdle';
+      // Use Arty's native, weighted Arty_Aim pose as the weapon-ready stance.
+      const result=playHeroAction(action,false);
       window.dispatchEvent(new CustomEvent('game-hero-hold-chair',{detail:{held:weapon==='folding_chair'}}));
       window.__artyHeroWeaponState={weapon,previous,transition:action,animation:result,updatedAt:performance.now()};
       window.dispatchEvent(new CustomEvent('game-hero-weapon-state',{detail:window.__artyHeroWeaponState}));
