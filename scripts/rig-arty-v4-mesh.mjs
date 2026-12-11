@@ -125,6 +125,43 @@ function worldJoint(i){
   return worldPositions[i]=[p[0]+local[0],p[1]+local[1],p[2]+local[2]];
 }
 boneDefs.forEach((_,i)=>worldJoint(i));
+
+// Give every articulated limb bone a meaningful local frame. The uploaded
+// Arty mesh is a straight-arm bind pose: its upper arms run along +/-X, while
+// the animation curves rotate around local X. With identity bone rotations,
+// that axis is parallel to the arm and the shoulder barely moves; only the
+// elbow appears to bend. Align local +Y with each limb segment, then express
+// child translations and animation rotations in that oriented bone frame.
+const worldRotations=boneDefs.map(()=>new THREE.Quaternion());
+const directionChildNames={
+  LeftShoulder:'LeftUpperArm',RightShoulder:'RightUpperArm',
+  LeftUpperArm:'LeftForearm',RightUpperArm:'RightForearm',
+  LeftForearm:'LeftHand',RightForearm:'RightHand',
+  LeftUpperLeg:'LeftLowerLeg',RightUpperLeg:'RightLowerLeg',
+  LeftLowerLeg:'LeftFoot',RightLowerLeg:'RightFoot',
+  LeftFoot:'LeftToe',RightFoot:'RightToe'
+};
+const boneIndexByName=new Map(boneDefs.map((def,i)=>[def[0],i]));
+for(const [name,childName] of Object.entries(directionChildNames)){
+  const i=boneIndexByName.get(name),child=boneIndexByName.get(childName);
+  if(i===undefined||child===undefined)continue;
+  const from=new THREE.Vector3(...worldPositions[i]);
+  const to=new THREE.Vector3(...worldPositions[child]);
+  const direction=to.sub(from).normalize();
+  if(direction.lengthSq()>1e-8)worldRotations[i].setFromUnitVectors(new THREE.Vector3(0,1,0),direction);
+}
+const boneLocalRotations=[];
+boneDefs.forEach(([,parent],i)=>{
+  const parentWorldRotation=parent===null?new THREE.Quaternion():worldRotations[parent];
+  const inverseParent=parentWorldRotation.clone().invert();
+  const parentPosition=parent===null?new THREE.Vector3():new THREE.Vector3(...worldPositions[parent]);
+  const localPosition=new THREE.Vector3(...worldPositions[i]).sub(parentPosition).applyQuaternion(inverseParent);
+  const localRotation=inverseParent.clone().multiply(worldRotations[i]).normalize();
+  const node=nodes[jointNodeIndices[i]];
+  node.translation=localPosition.toArray();
+  node.rotation=[localRotation.x,localRotation.y,localRotation.z,localRotation.w];
+  boneLocalRotations[i]=localRotation;
+});
 const segmentList=boneDefs.map(([name,parent],i)=>({
   joint:i,a:parent===null?worldPositions[i]:worldPositions[parent],b:worldPositions[i],name,
   group:/Shoulder|UpperArm|Forearm|Hand/.test(name)?'arm':
@@ -199,8 +236,10 @@ delete meshNodeDef.scale;
 // Mesh and joints now share sourceRoot-local coordinates; inverse bind is
 // simply the inverse of each joint's rest-pose local/world translation.
 const inverseBind=boneDefs.flatMap((_,i)=>{
-  const [x,y,z]=worldPositions[i];
-  return new THREE.Matrix4().makeTranslation(x,y,z).invert().toArray();
+  const worldMatrix=new THREE.Matrix4().compose(
+    new THREE.Vector3(...worldPositions[i]),worldRotations[i],new THREE.Vector3(1,1,1)
+  );
+  return worldMatrix.invert().toArray();
 });
 const ibmView=appendBytes(floatBytes(inverseBind));
 const ibmAccessor=addAccessor(ibmView,5126,'MAT4',boneDefs.length);
@@ -286,6 +325,10 @@ for(const clip of clips){
       const angle=key===0||key===5?0:(spec.angles[key-1]||0);
       let q=quatAxis(spec.axis,angle);
       if(spec.secondaryAxis){const secondary=quatAxis(spec.secondaryAxis,key===0||key===5?0:(spec.secondaryAngles?.[key-1]||0));q=quatMultiply(q,secondary);}
+      // glTF rotation tracks are absolute local rotations, so preserve the
+      // oriented rest frame before applying the authored motion delta.
+      const rest=boneLocalRotations[bone];
+      q=quatMultiply([rest.x,rest.y,rest.z,rest.w],q);
       const length=Math.hypot(...q)||1;values.push(...q.map(v=>v/length));
     }
     const outputView=appendBytes(floatBytes(values)),output=addAccessor(outputView,5126,'VEC4',timeFractions.length);
