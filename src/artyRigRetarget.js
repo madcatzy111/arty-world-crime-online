@@ -92,6 +92,7 @@ export function buildArtyRetargetCalibration(THREE_NS = THREE, targetRoot, sourc
   const worldUp = new THREE_NS.Vector3(0,1,0);
   const worldRight = new THREE_NS.Vector3(1,0,0);
   const worldForward = new THREE_NS.Vector3(0,0,1);
+  const inverseRootRotation = targetRoot.getWorldQuaternion(new THREE_NS.Quaternion()).invert();
   for (const [parentName, childName, group] of TARGET_SEGMENTS) {
     const bone = findBone(targetRoot, parentName);
     const child = findBone(targetRoot, childName);
@@ -101,10 +102,11 @@ export function buildArtyRetargetCalibration(THREE_NS = THREE, targetRoot, sourc
     }
     const start = bone.getWorldPosition(new THREE_NS.Vector3());
     const end = child.getWorldPosition(new THREE_NS.Vector3());
-    const direction = end.sub(start).normalize();
+    const direction = end.sub(start).applyQuaternion(inverseRootRotation).normalize();
     const worldRotation = bone.getWorldQuaternion(new THREE_NS.Quaternion());
-    const localY = new THREE_NS.Vector3(0,1,0).applyQuaternion(worldRotation).normalize();
-    const localX = new THREE_NS.Vector3(1,0,0).applyQuaternion(worldRotation).normalize();
+    const localY = new THREE_NS.Vector3(0,1,0).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
+    const localX = new THREE_NS.Vector3(1,0,0).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
+    const localZ = new THREE_NS.Vector3(0,0,1).applyQuaternion(worldRotation).applyQuaternion(inverseRootRotation).normalize();
     const segmentAlignment = localY.dot(direction);
     const flexAlignment = Math.abs(localX.dot(group === 'arm' ? worldUp : worldRight));
     const forwardAlignment = localZ.dot(worldForward);
