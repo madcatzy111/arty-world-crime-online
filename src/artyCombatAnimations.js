@@ -45,10 +45,15 @@ export function createArtyCombatAnimations(THREE_NS = THREE, heroRoot) {
     RightUpperArm: { axis: [0, 0, 1], angles: [-0.58, 0.82] },
     RightForearm: { angles: [-0.22, -0.72] }, Chest: { axis: [0, 1, 0], angles: [-0.2, 0.28] }
   });
-  addClip('kick', 'Arty_Combat_Kick_Right', {
+  addClip('kickLeft', 'Arty_Combat_Kick_Left', {
+    LeftUpperLeg: { angles: [-0.22, -0.95] }, LeftLowerLeg: { angles: [0.18, -0.72] },
+    Chest: { angles: [-0.06, 0.12] }
+  }, 0.72);
+  addClip('kickRight', 'Arty_Combat_Kick_Right', {
     RightUpperLeg: { angles: [-0.22, -0.95] }, RightLowerLeg: { angles: [0.18, -0.72] },
     Chest: { angles: [-0.06, 0.12] }
   }, 0.72);
+  actions.kick = actions.kickRight;
   addClip('block', 'Arty_Combat_Guard', {
     LeftUpperArm: { angles: [-0.68, -0.72] }, LeftForearm: { angles: [-0.52, -0.58] },
     RightUpperArm: { angles: [-0.68, -0.72] }, RightForearm: { angles: [-0.52, -0.58] },
