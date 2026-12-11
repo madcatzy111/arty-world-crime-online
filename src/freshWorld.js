@@ -2456,7 +2456,7 @@ export function createFreshWorld(host) {
     const bones=[];let skinnedMeshes=0,weightedMeshes=0;
     avatar.traverse(n=>{if(n.isSkinnedMesh){skinnedMeshes++;if(n.geometry?.getAttribute('skinIndex')&&n.geometry?.getAttribute('skinWeight'))weightedMeshes++;}if(n.isBone)bones.push(n);});
     const key=n=>normalizeBoneName(n.name);
-    const find=(re,side)=>bones.find(b=>re.test(key(b))&&(!side||(side==='left'?/(left|l)$/.test(key(b)):/(right|r)$/.test(key(b)))));
+    const find=(re,side)=>bones.find(b=>re.test(key(b))&&(!side||(side==='left'?/left/.test(key(b)):/right/.test(key(b)))));
     const rig={
       hips:find(/hips|pelvis/),spine:find(/spine1|spine/),chest:find(/chest|spine2|upperchest/),head:find(/head/),
       upperArmL:find(/leftarm|leftupperarm|upperarmleft/,'left'),upperArmR:find(/rightarm|rightupperarm|upperarmright/,'right'),
