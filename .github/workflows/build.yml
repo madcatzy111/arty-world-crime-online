@@ -127,8 +127,15 @@ jobs:
             mkdir -p "$extract"
             unzip -q "$archive" -d "$extract"
             for map in Color NormalGL Roughness; do
-              source_file="$(find "$extract" -type f -iname "*_1K_${map}.jpg" -print -quit)"
-              test -n "$source_file" && test -s "$source_file"
+              source_file="$(find "$extract" -type f -iname "*_1K-JPG_${map}.jpg" -print -quit)"
+              if [[ -z "$source_file" ]]; then
+                source_file="$(find "$extract" -type f -iname "*_${map}.jpg" | grep -i '1K' | head -n 1 || true)"
+              fi
+              if [[ -z "$source_file" || ! -s "$source_file" ]]; then
+                echo "Missing 1K JPG map: asset=$asset map=$map"
+                unzip -Z1 "$archive" | head -n 50
+                exit 1
+              fi
               case "$map" in
                 Color) suffix="color" ;;
                 NormalGL) suffix="normal" ;;
