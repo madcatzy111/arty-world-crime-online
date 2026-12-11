@@ -96,8 +96,8 @@ const coverWalk=getCrouchedWalkPose(true,.7);assert.equal(coverWalk.active,true)
 
 
 import { getHeroGroundingCorrection } from '../src/heroMotion.js';
-assert.equal(getHeroGroundingCorrection(0.42, 0.02), -0.4);
-assert.equal(getHeroGroundingCorrection(-0.08, 0.02), 0.1);
+assert.ok(Math.abs(getHeroGroundingCorrection(0.42, 0.02) + 0.4) < 1e-9);
+assert.ok(Math.abs(getHeroGroundingCorrection(-0.08, 0.02) - 0.1) < 1e-9);
 assert.equal(getHeroGroundingCorrection(Number.NaN, 0.02), 0);
 assert.equal(getHeroGroundingCorrection(0.4, Number.POSITIVE_INFINITY), 0);
 console.log('Arty live-skin ground contact tests passed.');
