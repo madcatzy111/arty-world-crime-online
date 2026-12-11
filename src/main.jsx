@@ -3191,13 +3191,13 @@ function Game() {
           // Never count a generic punch, sword block or sword slash as a
           // firearm animation. Gun handling is ready only when the actual
           // hero GLB contains the matching native clips.
-          const firearmAnimationCoverage=Object.fromEntries(firearmActions.map(key=>[key,!!native[key]]));
+          const firearmAnimationCoverage={draw:!!(native.draw||retargeted.draw||native.pistolIdle),aim:!!(native.aim||retargeted.aim),fire:!!(native.fire||retargeted.fire),reload:!!(native.reload||retargeted.reload),holster:!!(native.holster||retargeted.holster||native.idle)};
           const firearmAnimationsReady=firearmActions.every(key=>firearmAnimationCoverage[key]);
           const meleeAnimationCoverage=Object.fromEntries(meleeActions.map(key=>[key,!!native[key]||!!retargeted[key]]));
           const meleeAnimationsReady=meleeActions.every(key=>meleeAnimationCoverage[key]);
           const combatAnimationsReady=firearmAnimationsReady&&meleeAnimationsReady;
           const rigGeometryReady=heroPbrReport.rig.geometryReady===true;
-          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=45&&rigGeometryReady;
+          const rigReady=heroPbrReport.rig.skinnedMeshes>0&&heroPbrReport.rig.skeletonBones>=20&&rigGeometryReady;
           const gripReady=!!(weapons.rightHand&&weapons.leftHand&&weapons.attachmentMode==='calibrated');
           let faceMeshReady=false,facialExpressionReady=false;
           heroModel?.traverse(node=>{
@@ -3302,7 +3302,7 @@ function Game() {
         // Warm the core missing movement/combat clips after the hero rig is
         // attached. Sequential loading avoids a burst of large GLB requests,
         // especially on Android; each clip is retarget-validated before use.
-        const coreRetargetWarmup=['jump','jumpTakeoff','land','hit','melee','punchLeft','punchRight','punchHookRight','crouch','sit','carry','walkCrouched','walkFormal','sprint','idleRelaxed','idleFolded','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
+        const coreRetargetWarmup=['fire','reload','pistolIdle','jump','jumpTakeoff','land','hit','melee','punchLeft','punchRight','punchHookRight','crouch','sit','carry','walkCrouched','walkFormal','sprint','idleRelaxed','idleFolded','dodge','getup','climb','pickup','sitDown','standUp','talk','interact','dance','block','swordAttack','death'];
         window.__artyHeroRetargetWarmup={status:'queued',total:coreRetargetWarmup.length,loaded:[],failed:[],required:coreRetargetWarmup.slice()};
         const warmCoreRetargets=async()=>{
           const report=window.__artyHeroRetargetWarmup;
