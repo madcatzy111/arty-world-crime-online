@@ -2066,7 +2066,14 @@ function Game() {
     const loadTrackedModel=(path,onLoaded,onError)=>{
       assetLoadStats.requested++;assetLoadStats.active++;
       modelLoader.load(path,gltf=>{
-        assetLoadStats.active=Math.max(0,assetLoadStats.active-1);assetLoadStats.loaded++;
+        assetLoadStats.active=Math.max(0,assetLoadStats.active-1);
+        if(!gltf?.scene){
+          assetLoadStats.failed++;
+          assetLoadStats.errors.push(assetLoadLabel(path)+': GLTFLoader returned no scene');
+          onError?.(new Error('GLTFLoader returned no scene for '+assetLoadLabel(path)));
+          return;
+        }
+        assetLoadStats.loaded++;
         try{
           normalizeImportedMaterials(gltf.scene);
           onLoaded(gltf);
