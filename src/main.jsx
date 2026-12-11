@@ -2801,7 +2801,7 @@ function Game() {
       {
         // Always create a mixer and the fallback Arty/Vega-style motion set, even when the GLB has zero native clips.
         // The old guard skipped the entire animation system on a rigged-but-unanimated GLB.
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=Array.isArray(gltf.animations)?gltf.animations:[];
+        const mixer=new THREE.AnimationMixer(heroModel);playerAnimation.mixer=mixer;playerAnimation.clips=Array.isArray(gltf.animations)?gltf.animations:[];
         const clips=playerAnimation.clips;
         // Keep the uploaded Arty mesh and skeleton; synthesize missing combat clips directly on its bones.
         const generatedCombat=createArtyCombatAnimations(THREE,heroModel);
@@ -3828,6 +3828,23 @@ function Game() {
           renderer.setPixelRatio(adaptivePixelRatio);
           renderer.setSize(host.clientWidth||window.innerWidth||1,host.clientHeight||window.innerHeight||1);
         }
+      }
+      // Update the active Arty hero mixer explicitly. Vehicle/prop mixers remain
+      // in the shared list; keeping the player mixer on a dedicated path prevents
+      // a future asset-list refactor from silently freezing the playable character.
+      if(playerAnimation.mixer){
+        playerAnimation.mixer.update(dt);
+        playerAnimation.updateCount=(playerAnimation.updateCount||0)+1;
+        const active=playerAnimation.active;
+        window.__artyHeroAnimationTick={
+          updates:playerAnimation.updateCount,dt:+dt.toFixed(4),
+          mixerTime:+playerAnimation.mixer.time.toFixed(3),
+          activeClip:active?.getClip?.()?.name||null,
+          activeRunning:!!active?.isRunning?.(),
+          activeWeight:active?.getEffectiveWeight?.()??0,
+          activeTime:active?.time??0,
+          timestamp:now
+        };
       }
       modelMixers.forEach(mixer=>mixer.update(dt));
       for(let i=thrownObjects.length-1;i>=0;i--){
