@@ -2418,26 +2418,67 @@ export function createFreshWorld(host) {
     window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
   });
   const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  // Normalize common Mixamo / game-rig naming differences to the semantic names
+  // used by the Arty hero. This avoids silently dropping arms and legs on retarget.
+  const canonicalHumanoidBoneName=value=>{
+    const name=normalizeBoneName(value);
+    if(!name)return '';
+    if(/^(hips|pelvis|roothips)$/.test(name))return 'hips';
+    if(/^(spine|spine1|lowerback)$/.test(name))return 'spine';
+    if(/^(chest|spine2|upperchest|torso)$/.test(name))return 'chest';
+    if(/^(neck|neck1)$/.test(name))return 'neck';
+    if(/^(head|headtop)$/.test(name))return 'head';
+    const side=name.startsWith('left')?'left':name.startsWith('right')?'right':'';
+    if(!side)return name;
+    const part=name.slice(side.length);
+    if(/^(shoulder|clavicle)$/.test(part))return side+'shoulder';
+    if(/^(upperarm|armupper|arm)$/.test(part))return side+'upperarm';
+    if(/^(forearm|lowerarm|armforearm|elbow)$/.test(part))return side+'forearm';
+    if(/^(upperleg|thigh|upleg|legupper)$/.test(part))return side+'upperleg';
+    if(/^(lowerleg|calf|leg|shin|leglower)$/.test(part))return side+'lowerleg';
+    if(/^(foot|ankle)$/.test(part))return side+'foot';
+    if(/^(toe|toebase|toes)$/.test(part))return side+'toe';
+    if(/^(hand|wrist)$/.test(part))return side+'hand';
+    return name;
+  };
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    const targetBones=new Map();
-    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
-    const tracks=[];
+    const sourceBones=new Map(),targetBones=new Map();
+    sourceRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!sourceBones.has(key))sourceBones.set(key,node);}});
+    targetRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!targetBones.has(key))targetBones.set(key,node);}});
+    const tracks=[],matchedBones=new Set();
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
-      if(!match)continue;
-      const path=match[1],property=match[2];
-      const bracket=path.match(/\[([^\]]+)\]$/);
-      const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const targetName=targetBones.get(normalizeBoneName(sourceBone));
-      if(!targetName)continue;
-      // Retarget local rotations only. Source translations can overwrite the target rig's
-      // different bone offsets, and source scales can squash the target mesh. The game
-      // controller owns world motion, while Tevy keeps its own bind-pose bone positions.
-      if(property!=='quaternion')continue;
-      const cloned=track.clone();cloned.name=targetName+'.quaternion';tracks.push(cloned);
+      if(!match||match[2]!=='quaternion')continue;
+      const path=match[1],bracket=path.match(/\[([^\]]+)\]$/);
+      const sourceBoneName=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
+      const semanticName=canonicalHumanoidBoneName(sourceBoneName);
+      const sourceBone=sourceBones.get(semanticName),targetBone=targetBones.get(semanticName);
+      if(!sourceBone||!targetBone)continue;
+      const cloned=track.clone();
+      cloned.name=targetBone.name+'.quaternion';
+      // Convert the source animation from its own bind/rest orientation into the
+      // target bone's rest orientation. Copying raw local quaternions is incorrect
+      // when the two rigs have different joint axes or a different neutral pose.
+      const sourceRest=sourceBone.quaternion.clone().normalize();
+      const targetRest=targetBone.quaternion.clone().normalize();
+      const sourceRestInverse=sourceRest.clone().invert();
+      const values=cloned.values;
+      let previous=null;
+      for(let offset=0;offset+3<values.length;offset+=4){
+        const animated=new THREE.Quaternion(values[offset],values[offset+1],values[offset+2],values[offset+3]).normalize();
+        const delta=sourceRestInverse.clone().multiply(animated).normalize();
+        const corrected=targetRest.clone().multiply(delta).normalize();
+        // Keep quaternion signs continuous so interpolation never takes the long arc.
+        if(previous&&previous.dot(corrected)<0)corrected.set(-corrected.x,-corrected.y,-corrected.z,-corrected.w);
+        values[offset]=corrected.x;values[offset+1]=corrected.y;values[offset+2]=corrected.z;values[offset+3]=corrected.w;
+        previous=corrected;
+      }
+      tracks.push(cloned);matchedBones.add(semanticName);
     }
-    if(tracks.length<6){
-      console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
+    // A combat clip may animate only the upper body, so validate semantic coverage
+    // rather than requiring an arbitrary six tracks for every single animation.
+    if(tracks.length<3||matchedBones.size<3){
+      console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched semantic bones',Array.from(matchedBones));
       return null;
     }
     return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
@@ -4309,19 +4350,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const avatar=fitModel(source,2.02);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
-    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
+    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false,weightedVertexRatio=0;
+    let bestRigBoneNames=[];
     avatar.traverse(node=>{
       if(!node.isSkinnedMesh||!node.skeleton)return;
       const bones=node.skeleton.bones?.length||0;
-      if(bones>largestSkeleton)largestSkeleton=bones;
-      const attrs=node.geometry?.attributes||{};
-      if(bones>=20&&attrs.skinIndex&&attrs.skinWeight){
-        riggedMeshCount++;
-        hasSkinWeights=true;
+      if(bones>largestSkeleton){largestSkeleton=bones;bestRigBoneNames=node.skeleton.bones.map(bone=>canonicalHumanoidBoneName(bone.name)).filter(Boolean);}
+      const attrs=node.geometry?.attributes||{},indices=attrs.skinIndex,weights=attrs.skinWeight;
+      if(bones<20||!indices||!weights||!weights.count)return;
+      let validWeights=0;
+      for(let vertex=0;vertex<weights.count;vertex++){
+        const sum=weights.getX(vertex)+weights.getY(vertex)+weights.getZ(vertex)+weights.getW(vertex);
+        if(Number.isFinite(sum)&&sum>0.0001)validWeights++;
       }
+      const ratio=validWeights/weights.count;
+      if(ratio>=0.98){riggedMeshCount++;hasSkinWeights=true;weightedVertexRatio=Math.max(weightedVertexRatio,ratio);}
     });
-    if(!riggedMeshCount||!hasSkinWeights){
-      console.warn('[ArtyWorld] Rejected player GLB: expected weighted SkinnedMesh with at least 20 bones.',file,{riggedMeshCount,largestSkeleton});
+    const requiredRigRoles=['hips','spine','chest','neck','head','leftupperarm','rightupperarm','leftforearm','rightforearm','lefthand','righthand','leftupperleg','rightupperleg','leftlowerleg','rightlowerleg','leftfoot','rightfoot'];
+    const rigRoleCoverage=requiredRigRoles.filter(role=>bestRigBoneNames.includes(role)).length;
+    const hasHumanoidHierarchy=rigRoleCoverage>=14&&['hips','leftupperarm','rightupperarm','leftupperleg','rightupperleg'].every(role=>bestRigBoneNames.includes(role));
+    if(!riggedMeshCount||!hasSkinWeights||!hasHumanoidHierarchy){
+      console.warn('[ArtyWorld] Rejected player GLB: weighted humanoid rig validation failed.',file,{riggedMeshCount,largestSkeleton,weightedVertexRatio,rigRoleCoverage,requiredRoles:requiredRigRoles});
       avatar.traverse(node=>{
         if(node.isMesh){
           for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();
@@ -4354,7 +4403,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
     void loadPlayerAnimationSet(avatar);
-    console.info('[ArtyWorld] Active rigged CC0 Sam hero runtime avatar:',file,{riggedMeshCount,largestSkeleton});
+    avatar.userData.artyRigDiagnostics={riggedMeshCount,largestSkeleton,weightedVertexRatio,rigRoleCoverage,requiredRigRoles};
+    console.info('[ArtyWorld] Active Arty humanoid GLB avatar:',file,avatar.userData.artyRigDiagnostics);
     return true;
   }
   const onAvatarOutfit=e=>{
