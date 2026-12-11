@@ -15,7 +15,7 @@ import { getTrafficSignalState } from './trafficRules.js';
 import { increaseWantedLevel, getPolicePursuitSpeed, getPoliceResponseCount, isPoliceIntercepted } from './policeRules.js';
 import { getWantedStatus } from './wantedHud.js';
 import { getVehicleSteeringDelta, getVehicleCameraYaw } from './vehicleHandling.js';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction, resolveHeroBoneBindings, getPunchPose, getFirearmPose } from './heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, getHeroActionForInput, getWeaponJamPose, getKickPose, getThrowableReleaseState, getTwoHandAimPose, getFirearmLocomotionAction, resolveHeroBoneBindings, getPunchPose, getFirearmPose, getCrouchedWalkPose } from './heroMotion.js';
 import { resolveThrowableKind, getEquippedWeaponIdleAction } from './heroInteraction.js';
 
 function BuilderThumbnail({ type }) {
@@ -2910,9 +2910,10 @@ function Game() {
       heroThrowBones=rightUpper&&rightFore?{upper:rightUpper,fore:rightFore,upperRest:rightUpper.quaternion.clone(),foreRest:rightFore.quaternion.clone()}:null;
       heroAimBones=rightUpper&&rightFore&&leftUpper&&leftFore?{rightUpper,rightFore,leftUpper,leftFore}:null;
       heroPunchBones=heroAimBones;
+      heroCoverBones={hips:heroBones.find(b=>b.name==='Hips'),leftThigh:boneBindings.leftUpperLeg,rightThigh:boneBindings.rightUpperLeg,leftShin:boneBindings.leftLowerLeg,rightShin:boneBindings.rightLowerLeg};
       const rightThigh=boneBindings.rightUpperLeg,rightShin=boneBindings.rightLowerLeg;
       heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
-      window.__artyHeroBoneDiagnostics={...Object.fromEntries(Object.entries(boneBindings).map(([key,bone])=>[key,bone?.name||null])),throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones,punchPoseReady:!!heroPunchBones};
+      window.__artyHeroBoneDiagnostics={...Object.fromEntries(Object.entries(boneBindings).map(([key,bone])=>[key,bone?.name||null])),throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones,punchPoseReady:!!heroPunchBones,crouchedWalkPoseReady:Object.values(heroCoverBones||{}).every(Boolean)};
       if(heroHeldChairRequested)syncHeroHeldChair(true);
       {
         // Always create a mixer for the uploaded rig. The hero GLB may contain
@@ -3958,6 +3959,12 @@ function Game() {
       modelMixers.forEach(mixer=>mixer.update(dt));
       // Apply a restrained additive shoulder/elbow layer after the mixer so it
       // complements the authored aim clip without replacing its hand/weapon pose.
+      const crouchWalkRequested=heroCovering&&window.__artyHeroLocomotionState?.requested==='walkCrouched';
+      const crouchWalkPose=getCrouchedWalkPose(crouchWalkRequested,Math.min(1,Math.abs(forward||0)+Math.abs(side||0)));
+      if(heroCoverBones&&crouchWalkPose.active){
+        const bend=(bone,angle)=>{if(bone)bone.quaternion.multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(angle,0,0,'XYZ')));};
+        bend(heroCoverBones.hips,crouchWalkPose.hips);bend(heroCoverBones.leftThigh,crouchWalkPose.leftThigh);bend(heroCoverBones.rightThigh,crouchWalkPose.rightThigh);bend(heroCoverBones.leftShin,crouchWalkPose.leftShin);bend(heroCoverBones.rightShin,crouchWalkPose.rightShin);
+      }
       if(heroAimBones){
         const aimPose=getTwoHandAimPose(!!window.__artyHeroAiming&&!heroThrowMotion.active&&!heroJamMotion.active&&!heroPunchMotion.active&&!heroFireMotion.active);
         const applyAim=(bone,offset)=>{
