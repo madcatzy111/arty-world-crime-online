@@ -86,8 +86,8 @@ export function createFreshWorld(host) {
         texture.mapping=THREE.EquirectangularReflectionMapping;
         hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
         scene.environment=hdriEnvironmentTarget.texture;
-        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.68):1.0;
-        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
+        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.82):1.0;
+        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?(mobilePerformanceTier?0.48:0.82):1.0;material.needsUpdate=true;}});
         console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
       }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
       texture.dispose();
@@ -232,7 +232,7 @@ export function createFreshWorld(host) {
     return value;
   };
   const mat=(color,roughness=0.88,extra={},cache=true)=>{
-    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});
+    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.78:1.0,...extra});
     const key=JSON.stringify([materialKeyValue(color),roughness,materialKeyValue(extra)]);
     let material=materialCache.get(key);
     if(!material){material=new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});materialCache.set(key,material);}
