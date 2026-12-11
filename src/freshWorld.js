@@ -2445,6 +2445,16 @@ export function createFreshWorld(host) {
     if(/^(hand|wrist)$/.test(part))return side+'hand';
     return name;
   };
+  function rotationOnlyPlayerClip(sourceClip,actionName=sourceClip?.name||'arty-safe-pose'){
+    if(!sourceClip?.tracks?.length)return null;
+    // Native GLB clips use the exact hero skeleton, but still must not scale bones
+    // or translate individual joints. Gameplay owns root motion and avatar scale.
+    const tracks=sourceClip.tracks.filter(track=>/\\.quaternion$/.test(track.name||'')).map(track=>track.clone());
+    if(!tracks.length)return null;
+    const safeClip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    safeClip.userData={rotationOnly:true,nativeRig:true,sourceClip:sourceClip.name||''};
+    return safeClip;
+  }
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
     // Retarget in world-space rest-pose coordinates. Local quaternion deltas alone
     // assume both rigs share identical bone axes; that assumption is false for many GLBs.
@@ -2543,7 +2553,7 @@ export function createFreshWorld(host) {
     const bootstrapActions=Object.create(null);
     const bindBootstrap=(key,pattern)=>{
       const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
-      if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
+      if(clip&&clip.duration>0&&clip.tracks?.length){const safeClip=rotationOnlyPlayerClip(clip,'bootstrap_'+key);if(safeClip)bootstrapActions[key]=bootstrapMixer.clipAction(safeClip);}
     };
     bindBootstrap('idle',/^arty[_ -]?idle$/i);
     bindBootstrap('walk',/^arty[_ -]?walk$/i);
@@ -2702,8 +2712,10 @@ export function createFreshWorld(host) {
       const bindNative=(key,pattern)=>{
         const clip=nativeAction(pattern);
         if(!clip)return actions[key]||null;
-        actions[key]=mixer.clipAction(clip);
-        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        const safeClip=rotationOnlyPlayerClip(clip,'native_'+key);
+        if(!safeClip)return actions[key]||null;
+        actions[key]=mixer.clipAction(safeClip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration,rotationOnly:true});
         return actions[key];
       };
       bindNative('idle',/arty[_ -]?idle|idle/i);
@@ -2751,7 +2763,7 @@ export function createFreshWorld(host) {
       const mixer=new THREE.AnimationMixer(avatar);
       const bindFallback=(key,pattern)=>{
         const clip=nativeClips.find(item=>pattern.test(item.name||''));
-        if(clip)playerActions[key]=mixer.clipAction(clip);
+        if(clip){const safeClip=rotationOnlyPlayerClip(clip,'fallback_'+key);if(safeClip)playerActions[key]=mixer.clipAction(safeClip);}
       };
       bindFallback('idle',/arty[_ -]?idle|idle/i);
       bindFallback('walk',/arty[_ -]?walk|walk/i);
