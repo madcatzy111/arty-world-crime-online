@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
 import { loadSafeCanvasTexture } from './safeTextureLoader.js';
+import { loadGltfWithRetry } from './assetSafety.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -2110,13 +2111,13 @@ export function createFreshWorld(host) {
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
         const primaryUrl=modelRoot+file;
-        const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
+        const loadPrimary=loadGltfWithRetry(modelLoader,primaryUrl,{retries:1,timeoutMs:30000,retryDelayMs:650}).catch(async primaryError=>{
           // Vite's relative BASE_URL can resolve under a nested game route on some mobile
           // clients. Retry the selected hero from the Pages origin before declaring it missing.
           if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
             const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
-            return modelLoader.loadAsync(absoluteUrl);
+            return loadGltfWithRetry(modelLoader,absoluteUrl,{retries:1,timeoutMs:30000,retryDelayMs:650});
           }
           throw primaryError;
         });
