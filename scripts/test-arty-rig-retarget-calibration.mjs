@@ -53,6 +53,7 @@ function sourceBone(name) { const bone=new THREE.Bone();bone.name=name;source.ad
   'mixamorig:RightUpLeg','mixamorig:RightLeg','mixamorig:RightFoot'
 ].forEach(sourceBone);
 
+target.rotation.y = 0.83; // Calibration must remain correct when the player faces a different world heading.
 target.updateMatrixWorld(true);
 source.updateMatrixWorld(true);
 const result = buildArtyRetargetCalibration(THREE,target,source);
