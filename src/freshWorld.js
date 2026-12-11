@@ -9,6 +9,7 @@ import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
 import { loadSafeCanvasTexture } from './safeTextureLoader.js';
 import { loadGltfWithRetry } from './assetSafety.js';
+import { getWalkableSurfaceHeight, getRapierCharacterCenterY } from './walkableSurfacePhysics.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -200,6 +201,7 @@ export function createFreshWorld(host) {
   const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
+  const residentialInteriorLights=[];
   const cityLightPositions=[[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[-650,180],[-280,390],[160,590],[620,680]];
   for(let i=0;i<(mobile?5:cityLightPositions.length);i++){
     const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
@@ -1054,7 +1056,7 @@ export function createFreshWorld(host) {
 
   // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
   const distanceManagedBuildings=[];
-  const worldSolidObjects=new Set(),worldCollisionBoxes=[],worldStaticCollisionBounds=[];
+  const worldSolidObjects=new Set(),worldCollisionBoxes=[],worldStaticCollisionBounds=[],worldStaticOrientedCollisionBoxes=[];
   let collisionRefreshTimer=0;
   // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
   let rapierWorld=null,rapierController=null,rapierPlayerBody=null,rapierPlayerCollider=null,rapierStaticBodies=[],rapierStaticColliderSignature=null,rapierReady=false,rapierLastPosition=null;
@@ -1064,7 +1066,7 @@ export function createFreshWorld(host) {
     // produces the same bounds. This prevents needless physics-world churn on phones.
     const signature=worldCollisionBoxes.map(({bounds:b})=>[
       b.min.x,b.min.y,b.min.z,b.max.x,b.max.y,b.max.z
-    ].map(value=>Math.round(value*100)/100).join(',')).join(';');
+    ].map(value=>Math.round(value*100)/100).join(',')).join(';')+'|'+worldStaticOrientedCollisionBoxes.map(item=>[item.x,item.y,item.z,item.halfWidth,item.halfHeight,item.halfLength,item.rotationY].map(value=>Math.round(value*100)/100).join(',')).join(';');
     if(signature===rapierStaticColliderSignature)return;
     for(const body of rapierStaticBodies)rapierWorld.removeRigidBody(body);
     rapierStaticBodies=[];
@@ -1074,6 +1076,14 @@ export function createFreshWorld(host) {
       if(sx<0.08||sy<0.08||sz<0.08||sx>90||sy>45||sz>90)continue;
       const body=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation((b.min.x+b.max.x)/2,(b.min.y+b.max.y)/2,(b.min.z+b.max.z)/2));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(sx,sy,sz).setFriction(0.82),body);
+      rapierStaticBodies.push(body);
+    }
+    for(const item of worldStaticOrientedCollisionBoxes){
+      const body=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(item.x,item.y,item.z));
+      const halfLength=Math.max(.1,item.halfLength),halfWidth=Math.max(.08,item.halfWidth),halfHeight=Math.max(.04,item.halfHeight);
+      const halfAngle=item.rotationY*.5;
+      const rotation={x:0,y:Math.sin(halfAngle),z:0,w:Math.cos(halfAngle)};
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(halfWidth,halfHeight,halfLength).setRotation(rotation).setFriction(0.82),body);
       rapierStaticBodies.push(body);
     }
     rapierStaticColliderSignature=signature;
@@ -1086,7 +1096,7 @@ export function createFreshWorld(host) {
       rapierWorld.timestep=1/60;
       const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.54,0));
       rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
-      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.83+getDriveSurfaceHeight(player.position.x,player.position.z),player.position.z));
+      rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,getRapierCharacterCenterY(getDriveSurfaceHeight(player.position.x,player.position.z)),player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
       rapierController.setSlideEnabled(true);
@@ -1233,6 +1243,13 @@ export function createFreshWorld(host) {
           addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
         }
       }
+    }
+    // A small subset of apartments has warm room lights, so occupied homes glow at night
+    // while most windows and entire buildings remain dark.
+    if(!isShop&&index%7===0&&!reducedGpuMode){
+      const interior=new THREE.PointLight(0xffc98c,0,kind==='tower'?20:13,2);
+      interior.position.set(0,Math.min(height-1.1,2.2+(index%3)*3.15),depth/2-1.2);
+      group.add(interior);residentialInteriorLights.push(interior);
     }
     // Rooftop water tank and service structures make the skyline less repetitive.
     if(!reducedGpuMode){
@@ -1511,7 +1528,15 @@ export function createFreshWorld(host) {
   }
   // Give the sidewalk itself a physical top surface so the character can step up onto it
   // instead of falling through the rendered pavement. The controller autostep handles the curb rise.
-  const sidewalkTopY=sidewalkY+sidewalkThickness/2; // Keep the rendered walking height; deepen only the hidden collider so Rapier accepts it.
+  const sidewalkTopY=sidewalkY+sidewalkThickness/2;
+  // Route 1006, Route 3268 and the southern district use the same physical surface system.
+  for(const z of [-97.2,-58.8])worldStaticCollisionBounds.push(new THREE.Box3(new THREE.Vector3(-800,-.045,z-1.2),new THREE.Vector3(800,.075,z+1.2)));
+  for(const side of [-1,1]){
+    const cx=-900+diagonalNormalX*14.2*side,cz=495+diagonalNormalZ*14.2*side;
+    worldStaticOrientedCollisionBoxes.push({x:cx,y:.015,z:cz,halfWidth:1.1,halfHeight:.06,halfLength:(route3268.length-8)/2,rotationY:route3268.angle});
+  }
+  for(const x of southRoadXs)for(const side of [-1,1])worldStaticCollisionBounds.push(new THREE.Box3(new THREE.Vector3(x+side*7.35-1.175,-.05,852),new THREE.Vector3(x+side*7.35+1.175,.09,1368)));
+  for(const z of southRoadZs)for(const side of [-1,1])worldStaticCollisionBounds.push(new THREE.Box3(new THREE.Vector3(-538,-.05,z+side*7.35-1.175),new THREE.Vector3(538,.09,z+side*7.35+1.175)));
   for(const segment of verticalWalkSegments){
     worldStaticCollisionBounds.push(new THREE.Box3(
       new THREE.Vector3(segment.x-sidewalkWidth/2,sidewalkY-0.18,segment.z-segment.length/2),
@@ -1525,7 +1550,7 @@ export function createFreshWorld(host) {
     ));
   }
   // Low outer curb-stop: prevents walking through the sidewalk edge, but remains jumpable.
-  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.28; // Above the .24 m autostep limit, but below the jump arc.
+  const sidewalkBarrierHalf=.11,sidewalkBarrierHeight=.10; // Low curb is below Rapier's .24 m autostep limit, so pedestrians can step onto the path.
   for(const segment of verticalWalkSegments){
     const side=Math.sign(segment.x)||1;
     const edgeX=segment.x+side*(sidewalkWidth/2-sidewalkBarrierHalf);
@@ -1650,11 +1675,10 @@ export function createFreshWorld(host) {
   // Surface-height sampler: the raised sidewalk slabs are walkable/drivable surfaces.
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
-  const getDriveSurfaceHeight=(x,z)=>{
-    for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
-    for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
-    return 0;
-  };
+  const getDriveSurfaceHeight=(x,z)=>getWalkableSurfaceHeight(x,z,{
+    verticalSegments:verticalWalkSegments,horizontalSegments:horizontalWalkSegments,districtWidth:sidewalkWidth,
+    southRoadXs,southRoadZs,diagonal:{x1:-980,z1:1250,x2:-820,z2:-260,offset:14.2,width:2.2,endInset:4}
+  });
   // Street infrastructure details keep the road and footpath from reading as flat planes.
   const drainMetal=mat(0x343b3e,.72,{metalness:.62});
   const drainGeometry=new THREE.BoxGeometry(1.25,.035,.42);
@@ -4996,6 +5020,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
+    for(const light of residentialInteriorLights)light.intensity=night*(rainActive?0.22:0.42);
     const stormSky=weatherMode==='storm',overcast=weatherMode==='cloudy'||weatherMode==='fog'||rainActive;
     cloudMat.color.set(stormSky?0x667581:overcast?0x9ba9b2:0xf2f6f4);
     cloudMat.opacity=stormSky?.97:overcast?.92:.82;
@@ -5600,7 +5625,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(activeVehicle||ragdollActive){
         // Keep the kinematic capsule aligned while the avatar is hidden in a vehicle
         // or temporarily ragdolled, so exiting either state cannot snap back to an old pose.
-        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:0.83+getDriveSurfaceHeight(player.position.x,player.position.z),z:player.position.z});
+        rapierPlayerBody.setNextKinematicTranslation({x:player.position.x,y:getRapierCharacterCenterY(getDriveSurfaceHeight(player.position.x,player.position.z)),z:player.position.z});
         rapierWorld.step();
         rapierLastPosition={x:player.position.x,z:player.position.z};
       }else{
@@ -5609,7 +5634,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         rapierController.computeColliderMovement(rapierPlayerCollider,desired);
         const movement=rapierController.computedMovement();
         const nextX=previous.x+movement.x,nextZ=previous.z+movement.z;
-        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:0.83+getDriveSurfaceHeight(nextX,nextZ),z:nextZ});
+        rapierPlayerBody.setNextKinematicTranslation({x:nextX,y:getRapierCharacterCenterY(getDriveSurfaceHeight(nextX,nextZ)),z:nextZ});
         rapierWorld.step();
         const physicsPosition=rapierPlayerBody.translation();
         player.position.x=physicsPosition.x;player.position.z=physicsPosition.z;
