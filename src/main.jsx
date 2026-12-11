@@ -2327,7 +2327,7 @@ function Game() {
     const heroGroundProbeBounds=new THREE.Box3();
     let heroModel=null,heroBaseRotation={x:0,z:0},heroLookGroup=null,heroLookAttached=[],heroLookOptions={hair:'mint-swept',beard:false,backpack:false,hat:false,jacket:'black',shirt:'white',pants:'olive',shoes:'white',watch:true,chain:true,ring:true,tattoo:true};
     const heroUalClipNames={aim:'Pistol_Aim_Neutral',fire:'Pistol_Shoot',reload:'Pistol_Reload',pistolIdle:'Pistol_Idle_Loop',ride:'Driving_Loop',drivebyAim:'Pistol_Aim_Neutral',drivebyFire:'Pistol_Shoot'};
-    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroPunchMotion={active:false,elapsed:0,side:'right',hook:false},heroFireMotion={active:false,elapsed:0,kind:'fire'},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null,heroAimBones=null;
+    let heroHeldChairRequested=false,heroHeldChair=null,heroRightHandBone=null,heroThrowBones=null,heroThrowMotion={active:false,elapsed:0},heroJamMotion={active:false,elapsed:0},heroKickMotion={active:false,elapsed:0},heroPunchMotion={active:false,elapsed:0,side:'right',hook:false},heroFireMotion={active:false,elapsed:0,kind:'fire'},heroWeaponJammed=false,heroCovering=false,driveByPoseUntil=0,heroKickBones=null,heroAimBones=null,heroPunchBones=null,heroCoverBones=null;
     const makeFoldingChair=()=>{
       const object=new THREE.Group(),metal=mat(0x68747a,.38,.62),seatMat=mat(0x343b42,.78);
       const seat=new THREE.Mesh(new THREE.BoxGeometry(.9,.09,.82),seatMat);seat.position.y=.65;object.add(seat);
