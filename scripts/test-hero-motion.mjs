@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, resolveHeroBoneBindings } from '../src/heroMotion.js';
+import { getLocomotionTimeScale, getHeroBodyLean, getChairThrowPose, resolveHeroBoneBindings, getPunchPose, getFirearmPose } from '../src/heroMotion.js';
 
 assert.equal(getLocomotionTimeScale('idle', 1), 1);
 assert.ok(getLocomotionTimeScale('walk', .8) > getLocomotionTimeScale('walk', .1));
@@ -82,3 +82,11 @@ assert.equal(artyBindings.rightUpperLeg.name,'RightUpperLeg');
 assert.equal(artyBindings.rightLowerLeg.name,'RightLowerLeg');
 assert.equal(artyBindings.rightHand.name,'RightHand');
 console.log('Arty Bentley 24-joint bone binding tests passed.');
+
+
+const punch=getPunchPose(.18,'right');
+assert.equal(punch.active,true);assert.ok(punch.rightUpper<0&&punch.rightFore<0);assert.equal(getPunchPose(.8).active,false);
+const leftPunch=getPunchPose(.18,'left',true);assert.ok(leftPunch.leftUpper<0&&leftPunch.leftShoulderZ>0);
+const recoil=getFirearmPose('fire',.08);assert.equal(recoil.active,true);assert.ok(recoil.rightUpper<0);
+const reload=getFirearmPose('reload',.4);assert.equal(reload.active,true);assert.ok(reload.leftFore<0);assert.equal(getFirearmPose('reload',2).active,false);
+console.log('Arty procedural melee and firearm pose tests passed.');
