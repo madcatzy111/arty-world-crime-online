@@ -97,22 +97,34 @@ export function getFirearmLocomotionAction({ driving = false, covering = false, 
 
 
 /** Resolve the authored ArtyBentley humanoid bones plus common Mixamo-style aliases. */
+/** Resolve the uploaded Arty Bentley skeleton without importing or displaying any donor mesh.
+ * Supports the authored naming scheme and common Mixamo/Quaternius aliases. */
 export function resolveHeroBoneBindings(bones = []) {
   const normalize = bone => String(bone?.name || '').toLowerCase().replace(/[^a-z0-9]/g, '');
   const entries = bones.map(bone => ({ bone, name: normalize(bone) }));
-  const pick = (...names) => entries.find(entry => names.some(name => entry.name.includes(name)))?.bone || null;
+  const pick = (...aliases) => {
+    for (const alias of aliases) {
+      const match = entries.find(entry => entry.name === alias || entry.name.endsWith(alias));
+      if (match) return match.bone;
+    }
+    return null;
+  };
   return {
+    hips: pick('hips', 'pelvis', 'mixamorighips'),
+    spine: pick('spine', 'spine1', 'mixamorigspine'),
+    head: pick('head', 'mixamorighead'),
     rightHand: pick('righthand', 'handright', 'handr'),
     leftHand: pick('lefthand', 'handleft', 'handl'),
-    rightUpperArm: pick('rightupperarm', 'upperarmright', 'upperarmr'),
-    rightForearm: pick('rightforearm', 'forearmright', 'lowerarmr'),
-    leftUpperArm: pick('leftupperarm', 'upperarmleft', 'upperarml'),
-    leftForearm: pick('leftforearm', 'forearmleft', 'lowerarml'),
-    rightUpperLeg: pick('rightupperleg', 'upperlegright', 'upperlegr', 'rightthigh'),
-    rightLowerLeg: pick('rightlowerleg', 'lowerlegright', 'lowerlegr', 'rightcalf')
+    rightUpperArm: pick('rightupperarm', 'upperarmright', 'upperarmr', 'rightarm', 'armright'),
+    rightForearm: pick('rightforearm', 'forearmright', 'lowerarmr', 'rightforearm', 'rightforearm'),
+    leftUpperArm: pick('leftupperarm', 'upperarmleft', 'upperarml', 'leftarm', 'armleft'),
+    leftForearm: pick('leftforearm', 'forearmleft', 'lowerarml', 'leftforearm'),
+    rightUpperLeg: pick('rightupperleg', 'upperlegright', 'upperlegr', 'rightthigh', 'rightupleg'),
+    rightLowerLeg: pick('rightlowerleg', 'lowerlegright', 'lowerlegr', 'rightcalf', 'rightleg'),
+    leftUpperLeg: pick('leftupperleg', 'upperlegleft', 'upperlegl', 'leftthigh', 'leftupleg'),
+    leftLowerLeg: pick('leftlowerleg', 'lowerlegleft', 'lowerlegl', 'leftcalf', 'leftleg')
   };
 }
-
 
 /** Short upper-body strike envelope layered over the active locomotion clip. */
 export function getPunchPose(elapsed, side = 'right', hook = false) {
