@@ -1969,7 +1969,7 @@ export function createFreshWorld(host) {
   const artyHeroPbrTextureCache=new Map();
   const createArtyHeroPbrTextures=(profile)=>{
     if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
-    const size=mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?2048:1024);
+    const size=mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?1024:512);
     const palette={skin:'#bd866a',fabric:'#171b20',hair:'#56d9d0',gold:'#c99b3c',eye:'#293b49',light:'#d8d7cf'};
     const base=document.createElement('canvas');base.width=base.height=size;
     const ctx=base.getContext('2d',{willReadFrequently:true});
@@ -2038,9 +2038,9 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const isSamHero=path==='characters/ArtyBentley_Hero_Complete_Animations.glb';
+    const isArtyCharacterAsset=path==='characters/ArtyBentley_Hero_Complete_Animations.glb';
     const isArtyHero=path.includes('artybentley_hero_complete_animations');
-    const preservePbr=isMintAsset||isTevyAsset||isSamHero||isArtyHero;
+    const preservePbr=isMintAsset||isTevyAsset||isArtyCharacterAsset||isArtyHero;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -2063,7 +2063,7 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        if(isArtyHero||isSamHero){
+        if(isArtyHero||isArtyCharacterAsset){
           // Generate runtime UVs and PBR maps only where the source GLB lacks them.
           // This keeps the original weighted skeleton and existing authored textures intact.
           const generatedUv=ensureArtyHeroUv(node);
@@ -2123,7 +2123,7 @@ export function createFreshWorld(host) {
           }
         }
 
-        // Preserve original PBR base colors and all embedded maps on Mint, Sam and Tevy CC0 models.
+        // Preserve original PBR base colours and all embedded maps on Mint, Arty and Tevy models.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
         if(!preservePbr) {
@@ -2485,7 +2485,7 @@ export function createFreshWorld(host) {
       console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched semantic bones',Array.from(matchedBones));
       return null;
     }
-    return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    const clip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);clip.userData={retargetedBones:Array.from(matchedBones)};return clip;
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return;
@@ -2583,7 +2583,7 @@ export function createFreshWorld(host) {
               const clip=retargetPlayerClip(sourceClip,gltf.root,avatar,key);
               if(!clip)continue;
               actions[key]=mixer.clipAction(clip);
-              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length});
+              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length,retargetedBones:clip.userData?.retargetedBones||[]});
             }
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
         }
