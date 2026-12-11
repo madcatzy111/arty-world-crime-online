@@ -91,6 +91,7 @@ export function buildArtyRetargetCalibration(THREE_NS = THREE, targetRoot, sourc
   const axes = [];
   const worldUp = new THREE_NS.Vector3(0,1,0);
   const worldRight = new THREE_NS.Vector3(1,0,0);
+  const worldForward = new THREE_NS.Vector3(0,0,1);
   for (const [parentName, childName, group] of TARGET_SEGMENTS) {
     const bone = findBone(targetRoot, parentName);
     const child = findBone(targetRoot, childName);
@@ -104,13 +105,15 @@ export function buildArtyRetargetCalibration(THREE_NS = THREE, targetRoot, sourc
     const worldRotation = bone.getWorldQuaternion(new THREE_NS.Quaternion());
     const localY = new THREE_NS.Vector3(0,1,0).applyQuaternion(worldRotation).normalize();
     const localX = new THREE_NS.Vector3(1,0,0).applyQuaternion(worldRotation).normalize();
-    const segmentAlignment = Math.abs(localY.dot(direction));
+    const segmentAlignment = localY.dot(direction);
     const flexAlignment = Math.abs(localX.dot(group === 'arm' ? worldUp : worldRight));
+    const forwardAlignment = localZ.dot(worldForward);
     axes.push({
       bone:parentName, child:childName, group,
       segmentAlignment:+segmentAlignment.toFixed(5),
       flexAxisAlignment:+flexAlignment.toFixed(5),
-      valid:segmentAlignment >= 0.92 && flexAlignment >= 0.72
+      forwardAlignment:+forwardAlignment.toFixed(5),
+      valid:segmentAlignment >= 0.92 && flexAlignment >= 0.72 && forwardAlignment >= 0.85
     });
   }
   const invalidAxes = axes.filter(axis => !axis.valid);
