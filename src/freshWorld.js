@@ -2105,6 +2105,13 @@ export function createFreshWorld(host) {
     // 2048px JPEGs in this single city landmark GLB. The surrounding supermarket
     // shell is already built procedurally, so keep that safe fallback on Android 10
     // rather than letting one optional high-memory asset prevent the entire game boot.
+    // Keep palm-tree GLB assets in the project, but avoid their embedded image callback on Android 10.
+    // The city already has procedural tree batches; retain those as the visual fallback on this device.
+    if (android10CompatibilityMode && file === 'mint/palm-tree.glb') {
+      if (!modelCache.has(file)) modelCache.set(file, Promise.resolve(null));
+      console.warn('[ArtyWorld] Android 10 compatibility: keeping procedural palm/tree fallback; skipped problematic palm-tree GLB.');
+      return modelCache.get(file);
+    }
     if (android10CompatibilityMode && file === 'mint/supermarket.glb') {
       if (!modelCache.has(file)) modelCache.set(file, Promise.resolve(null));
       console.warn('[ArtyWorld] Android 10 compatibility: using procedural supermarket fallback; skipped high-memory embedded-texture GLB.');
