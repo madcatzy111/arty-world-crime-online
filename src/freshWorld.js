@@ -2452,7 +2452,8 @@ export function createFreshWorld(host) {
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return;
-    const action=playerActions[name]||playerActions.idle||playerActions.walk;
+    const action=playerActions[name]||(oneShot?null:(playerActions.idle||playerActions.walk));
+    // Never disguise a missing punch/kick/interaction clip by playing idle or walk as an attack.
     if(!action)return;
     if(activePlayerAction===action){
       if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
@@ -4342,8 +4343,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
     applyRiggedAvatarDetails(avatar);
-    // Save natural leg alignment to suppress extreme split-leg jump poses.
-    avatar.traverse(node=>{if(node.isBone&&/(left|right).*(upperleg|thigh|lowerleg|calf)/i.test(node.name||''))node.userData.artyJumpNeutralQuaternion=node.quaternion.clone();});
     if(activePlayerAvatar){
       player.remove(activePlayerAvatar);
       if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}
@@ -4828,8 +4827,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
+      // Airborne leg pose is owned by the jump animation; do not blend bones back to bind pose.
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
