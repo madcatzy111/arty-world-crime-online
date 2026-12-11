@@ -57,6 +57,13 @@ const uvs=accessorArray(s,stat.bin,prim.attributes.TEXCOORD_0);
 const indices=accessorArray(s,stat.bin,prim.indices).flat();
 if(positions.length!==uvs.length) throw new Error('Position/UV vertex counts differ');
 const skin=g.skins[0],nodes=g.nodes,jointNodes=skin.joints;
+const scale=1.68, offsetY=0.84;
+const p3=positions.map(([x,y,z])=>[x*scale,y*scale+offsetY,z*scale]);
+const bounds=(points)=>({
+  min:[0,1,2].map(k=>Math.min(...points.map(v=>v[k]))),
+  max:[0,1,2].map(k=>Math.max(...points.map(v=>v[k])))
+});
+const meshBounds=bounds(p3);
 const parent=new Map();
 nodes.forEach((n,i)=>(n.children||[]).forEach(c=>parent.set(c,i)));
 const world=new Array(nodes.length);
@@ -66,39 +73,35 @@ function worldPos(i){
   const q=p===undefined?[0,0,0]:worldPos(p);
   return world[i]=[q[0]+t[0],q[1]+t[1],q[2]+t[2]];
 }
-jointNodes.forEach(worldPos);
-
-// Calibrate the legacy animation skeleton to the uploaded Arty mesh proportions.
-// The uploaded hero GLB is static geometry; its companion GLB supplies the 24-joint
-// hierarchy and seven clips. Scale the skeleton's rest-pose translations to the
-// measured mesh bounds before calculating skin weights, then update inverse-bind
-// matrices so the original pose remains neutral instead of pre-deforming the mesh.
-const bounds=(points)=>({
-  min:[0,1,2].map(k=>Math.min(...points.map(v=>v[k]))),
-  max:[0,1,2].map(k=>Math.max(...points.map(v=>v[k])))
-});
-const meshBounds=bounds(p3);
 const rigBounds=bounds(jointNodes.map(worldPos));
 const meshSpan=meshBounds.max.map((v,k)=>v-meshBounds.min[k]);
 const rigSpan=rigBounds.max.map((v,k)=>v-rigBounds.min[k]);
 const proportionScale={
   x:meshSpan[0]/Math.max(rigSpan[0],1e-6),
-  y:meshSpan[1]/Math.max(rigSpan[1],1e-6)
+  y:meshSpan[1]/Math.max(rigSpan[1],1e-6),
+  z:meshSpan[2]/Math.max(rigSpan[2],1e-6)
 };
-if(!Number.isFinite(proportionScale.x)||!Number.isFinite(proportionScale.y)||
-   proportionScale.x<0.25||proportionScale.x>1.5||
-   proportionScale.y<0.5||proportionScale.y>1.5){
-  throw new Error('Unsafe humanoid proportion calibration: '+JSON.stringify({meshSpan,rigSpan,proportionScale}));
+for(const axis of ['x','y','z']){
+  if(!Number.isFinite(proportionScale[axis])||proportionScale[axis]<0.2||proportionScale[axis]>4)
+    throw new Error('Unsafe humanoid '+axis+' proportion calibration: '+JSON.stringify({meshSpan,rigSpan,proportionScale}));
 }
-for(const nodeIndex of jointNodes){
-  const t=nodes[nodeIndex].translation||[0,0,0];
-  nodes[nodeIndex].translation=[t[0]*proportionScale.x,t[1]*proportionScale.y,t[2]];
-}
-world.fill(undefined);
+
+// Apply one calibrated transform above the original rig. This preserves every
+// original joint's local anatomy and animation curves while aligning shoulder,
+// elbow, wrist, hip, knee, ankle and foot positions to the uploaded mesh bounds.
+const originalScene=g.scenes?.[g.scene||0];
+if(!originalScene)throw new Error('Rig GLB has no active scene');
+const oldRoot=jointNodes.find(i=>!parent.has(i));
+if(oldRoot===undefined)throw new Error('Cannot identify humanoid skeleton root');
+const calibrationNode=nodes.length;
+nodes.push({name:'ArtyV4_ProportionCalibration',translation:[0,offsetY,0],scale:[proportionScale.x,proportionScale.y,proportionScale.z],children:[oldRoot]});
+originalScene.nodes=(originalScene.nodes||[]).map(i=>i===oldRoot?calibrationNode:i);
+parent.set(oldRoot,calibrationNode);
+world.length=nodes.length;world.fill(undefined);
 jointNodes.forEach(worldPos);
 
-// Recompute inverse-bind matrices for the scaled rest pose. MAT4 accessors are
-// column-major; right-multiplying by inverse scale adjusts the three basis columns.
+// The new parent applies T(offset) * S to every joint. Update inverse bind
+// matrices as IBM * S^-1 * T(-offset), retaining a neutral bind pose.
 const ibmIndex=skin.inverseBindMatrices;
 const ibmAccessor=g.accessors[ibmIndex];
 if(!ibmAccessor||ibmAccessor.componentType!==5126||ibmAccessor.type!=='MAT4'||
@@ -108,10 +111,15 @@ const ibmStride=ibmView.byteStride||64;
 const ibmBase=(ibmView.byteOffset||0)+(ibmAccessor.byteOffset||0);
 const inverseBindMatrices=accessorArray(g,rig.bin,ibmIndex);
 for(let i=0;i<ibmAccessor.count;i++){
-  const matrix=inverseBindMatrices[i];
+  const m=inverseBindMatrices[i];
   for(let row=0;row<4;row++){
-    rig.bin.writeFloatLE(matrix[row]/proportionScale.x,ibmBase+i*ibmStride+row*4);
-    rig.bin.writeFloatLE(matrix[4+row]/proportionScale.y,ibmBase+i*ibmStride+16+row*4);
+    const c0=m[row]/proportionScale.x;
+    const c1=m[4+row]/proportionScale.y;
+    const c2=m[8+row]/proportionScale.z;
+    rig.bin.writeFloatLE(c0,ibmBase+i*ibmStride+row*4);
+    rig.bin.writeFloatLE(c1,ibmBase+i*ibmStride+16+row*4);
+    rig.bin.writeFloatLE(c2,ibmBase+i*ibmStride+32+row*4);
+    rig.bin.writeFloatLE(m[12+row]-offsetY*c1,ibmBase+i*ibmStride+48+row*4);
   }
 }
 const jointIndex=new Map(jointNodes.map((node,i)=>[node,i]));
@@ -119,8 +127,6 @@ const segments=jointNodes.map((node,i)=>{
   const p=parent.get(node);
   return {joint:i,a:p!==undefined&&jointIndex.has(p)?worldPos(p):worldPos(node),b:worldPos(node)};
 });
-const scale=1.68, offsetY=0.84;
-const p3=positions.map(([x,y,z])=>[x*scale,y*scale+offsetY,z*scale]);
 function pointSegmentDistance(p,a,b){
   const ab=[b[0]-a[0],b[1]-a[1],b[2]-a[2]],ap=[p[0]-a[0],p[1]-a[1],p[2]-a[2]];
   const den=ab[0]*ab[0]+ab[1]*ab[1]+ab[2]*ab[2];
