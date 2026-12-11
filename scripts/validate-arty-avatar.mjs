@@ -29,16 +29,19 @@ const limbCoverage=Object.fromEntries((gltf.animations||[]).map(clip=>{
   return [clip.name,{leftArm:count(/left.*(shoulder|upperarm|forearm|hand)/i),rightArm:count(/right.*(shoulder|upperarm|forearm|hand)/i),leftLeg:count(/left.*(upperleg|lowerleg|foot|toe)/i),rightLeg:count(/right.*(upperleg|lowerleg|foot|toe)/i)}];
 }));
 const missing=required.filter(name=>!clips.some(c=>c.name.toLowerCase().includes(name)));
+const walkCoverage=limbCoverage.Arty_Walk||{};
+const runCoverage=limbCoverage.Arty_Run||{};
+const nativeLocomotionReady=['leftArm','rightArm','leftLeg','rightLeg'].every(role=>walkCoverage[role]>0&&runCoverage[role]>0);
 const report={
  file,bytes:data.length,glbVersion:version,meshes:gltf.meshes?.length||0,primitives:primitives.length,
  materials:gltf.materials?.length||0,skins,boneCount:Math.max(0,...skins.map(s=>s.joints)),
  weightedSkinnedPrimitives:primitives.filter(p=>p.attributes.JOINTS_0!==undefined&&p.attributes.WEIGHTS_0!==undefined).length,
  uvMappedPrimitives:primitives.filter(p=>p.attributes.TEXCOORD_0!==undefined).length,
  hasBaseColorMap,hasNormalMap,clips,missingCoreClips:missing,
- missingNativeClips,limbCoverage,
+ missingNativeClips,limbCoverage,nativeLocomotionReady,
  runtimeRigReady:skins.some(s=>s.joints>=20)&&hasSkinWeights,
  hdTextureReady:hasUv&&hasBaseColorMap&&hasNormalMap,
  combatClips:clips.filter(c=>/punch|jab|hook|kick|bat|baseball|block|cover|guard/i.test(c.name))
 };
 console.log(JSON.stringify(report,null,2));
-if(!report.runtimeRigReady || missingNativeClips.length) process.exitCode=1;
+if(!report.runtimeRigReady || missingNativeClips.length || !nativeLocomotionReady) process.exitCode=1;
