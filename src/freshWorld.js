@@ -2123,12 +2123,19 @@ export function createFreshWorld(host) {
     const promise=new Promise(resolve=>{
       modelLoadQueue.push(()=>{
         if(!modelLoadActive){activeModelLoadCount=Math.max(0,activeModelLoadCount-1);resolve(null);pumpModelLoadQueue();return;}
-        const primaryUrl=modelRoot+file;
+        // Android 10 cannot reliably decode the embedded image payload in the uploaded
+        // Arty hero GLB. Use a build-generated textureless copy on that OS only. The
+        // copy preserves the exact mesh, node hierarchy, skin, inverse bind matrices,
+        // and animation clips; desktop and newer Android keep the original textured GLB.
+        const androidSafeHeroFile=android10CompatibilityMode&&file==='ArtyBentley_Hero_Complete_Animations.glb'
+          ? 'ArtyBentley_Hero_Complete_Animations.android10.glb'
+          : file;
+        const primaryUrl=modelRoot+androidSafeHeroFile;
         const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
           // Vite's relative BASE_URL can resolve under a nested game route on some mobile
-          // clients. Retry the selected hero from the Pages origin before declaring it missing.
+          // clients. Retry the same selected asset from the Pages origin before declaring it missing.
           if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
-            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
+            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(androidSafeHeroFile);
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
             return modelLoader.loadAsync(absoluteUrl);
           }
