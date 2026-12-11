@@ -448,7 +448,12 @@ jobs:
           if [ -z "${CLOUDFLARE_API_TOKEN:-}" ]; then
             echo "::error::Direct Pages preview requires CLOUDFLARE_API_TOKEN repository Actions secret."
             exit 1
-            exit 0
+          fi
+          # Normalize accidental whitespace or a pasted Bearer prefix in the Actions secret.
+          CLOUDFLARE_API_TOKEN="$(printf '%s' "$CLOUDFLARE_API_TOKEN" | tr -d '\r\n' | sed -E 's/^[[:space:]]*Bearer[[:space:]]+//; s/^[[:space:]]+|[[:space:]]+$//g')"
+          if [ -z "$CLOUDFLARE_API_TOKEN" ]; then
+            echo "::error::CLOUDFLARE_API_TOKEN is empty after normalization."
+            exit 1
           fi
           npx --yes wrangler@4 pages deploy dist \
             --project-name=arty-world-crime-online \
