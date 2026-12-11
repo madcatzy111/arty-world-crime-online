@@ -1969,7 +1969,7 @@ export function createFreshWorld(host) {
   const artyHeroPbrTextureCache=new Map();
   const createArtyHeroPbrTextures=(profile)=>{
     if(artyHeroPbrTextureCache.has(profile))return artyHeroPbrTextureCache.get(profile);
-    const size=mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?2048:1024);
+    const size=mobile?(mobilePerformanceTier?512:1024):(activeGraphicsMode==='high'?1024:512);
     const palette={skin:'#bd866a',fabric:'#171b20',hair:'#56d9d0',gold:'#c99b3c',eye:'#293b49',light:'#d8d7cf'};
     const base=document.createElement('canvas');base.width=base.height=size;
     const ctx=base.getContext('2d',{willReadFrequently:true});
@@ -2038,9 +2038,9 @@ export function createFreshWorld(host) {
     const path=file.toLowerCase();
     const isMintAsset=path.startsWith('mint/');
     const isTevyAsset=path.startsWith('tevy/people/');
-    const isSamHero=path==='ArtyBentley_Hero_Complete_Animations.glb';
+    const isArtyCharacterAsset=path==='characters/ArtyBentley_Hero_Complete_Animations.glb';
     const isArtyHero=path.includes('artybentley_hero_complete_animations');
-    const preservePbr=isMintAsset||isTevyAsset||isSamHero||isArtyHero;
+    const preservePbr=isMintAsset||isTevyAsset||isArtyCharacterAsset||isArtyHero;
     let palette;
     if(path.includes('/buildings/') || path.includes('house-')) palette=[0xd8c7aa,0xc7d3d1,0xe2d5c0,0xb9c8c8,0xd5c1a9,0xc6b7a5];
     else if(path.includes('/nature/') || path.includes('bush-')) palette=[0x397b3b,0x4f9146,0x286b38,0x6b5135];
@@ -2063,7 +2063,7 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
-        if(isArtyHero||isSamHero){
+        if(isArtyHero||isArtyCharacterAsset){
           // Generate runtime UVs and PBR maps only where the source GLB lacks them.
           // This keeps the original weighted skeleton and existing authored textures intact.
           const generatedUv=ensureArtyHeroUv(node);
@@ -2123,7 +2123,7 @@ export function createFreshWorld(host) {
           }
         }
 
-        // Preserve original PBR base colors and all embedded maps on Mint, Sam and Tevy CC0 models.
+        // Preserve original PBR base colours and all embedded maps on Mint, Arty and Tevy models.
         // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
         // so a white vertex-color channel cannot wash out the material palette.
         if(!preservePbr) {
@@ -2277,8 +2277,12 @@ export function createFreshWorld(host) {
   const updateRiggedWeaponPose=dt=>{
     if(!activePlayerAvatar||!weaponPoseBones.length||ragdollActive||ragdollRecover>0)return;
     const active=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload','draw'].includes(activePlayerActionName));
+    // Do not write the bind pose back over AnimationMixer output while the weapon
+    // is idle or the player is unarmed. That used to cancel natural arm swing,
+    // punches and parts of the walk cycle on every rendered frame.
+    if(!active)return;
     const dual=activeFireStyle==='dual';
-    const blend=active?(keys.ActionAim||activePlayerActionName==='aim'?1:.82):0;
+    const blend=keys.ActionAim||activePlayerActionName==='aim'?1:.82;
     const q=new THREE.Quaternion(),e=new THREE.Euler();
     for(const item of weaponPoseBones){
       let x=0,y=0,z=0;
@@ -2417,30 +2421,104 @@ export function createFreshWorld(host) {
     clearPlayerWounds();
     window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
   });
-  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/^mixamorig/,'').replace(/^(?:armature|skeleton)[\s:_-]+/,'').replace(/^rig[\s:_-]+/,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  // Normalize common Mixamo / game-rig naming differences to the semantic names
+  // used by the Arty hero. This avoids silently dropping arms and legs on retarget.
+  const canonicalHumanoidBoneName=value=>{
+    const name=normalizeBoneName(value);
+    if(!name)return '';
+    if(/^(hips|pelvis|roothips)$/.test(name))return 'hips';
+    if(/^(spine|spine1|lowerback)$/.test(name))return 'spine';
+    if(/^(chest|spine2|upperchest|torso)$/.test(name))return 'chest';
+    if(/^(neck|neck1)$/.test(name))return 'neck';
+    if(/^(head|headtop)$/.test(name))return 'head';
+    const side=name.startsWith('left')?'left':name.startsWith('right')?'right':'';
+    if(!side)return name;
+    const part=name.slice(side.length);
+    if(/^(shoulder|clavicle)$/.test(part))return side+'shoulder';
+    if(/^(upperarm|armupper|arm)$/.test(part))return side+'upperarm';
+    if(/^(forearm|lowerarm|armforearm|elbow)$/.test(part))return side+'forearm';
+    if(/^(upperleg|thigh|upleg|legupper)$/.test(part))return side+'upperleg';
+    if(/^(lowerleg|calf|leg|shin|leglower)$/.test(part))return side+'lowerleg';
+    if(/^(foot|ankle)$/.test(part))return side+'foot';
+    if(/^(toe|toebase|toes)$/.test(part))return side+'toe';
+    if(/^(hand|wrist)$/.test(part))return side+'hand';
+    return name;
+  };
+  function rotationOnlyPlayerClip(sourceClip,actionName=sourceClip?.name||'arty-safe-pose'){
+    if(!sourceClip?.tracks?.length)return null;
+    // Native GLB clips use the exact hero skeleton, but still must not scale bones
+    // or translate individual joints. Gameplay owns root motion and avatar scale.
+    // Keep quaternion-only filtering here so native and retargeted clips share the
+    // same deformation-safety contract before they reach AnimationMixer.
+    const tracks=sourceClip.tracks.filter(track=>/\.quaternion$/.test(track.name||'')).map(track=>track.clone());
+    if(!tracks.length)return null;
+    const safeClip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    safeClip.userData={rotationOnly:true,nativeRig:true,sourceClip:sourceClip.name||''};
+    return safeClip;
+  }
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
-    const targetBones=new Map();
-    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
-    const tracks=[];
+    // Retarget in world-space rest-pose coordinates. Local quaternion deltas alone
+    // assume both rigs share identical bone axes; that assumption is false for many GLBs.
+    // This conversion changes joint rotations only: source position/scale tracks are
+    // intentionally discarded so the target mesh cannot be stretched by source offsets.
+    const sourceBones=new Map(),targetBones=new Map();
+    sourceRoot.updateMatrixWorld(true);targetRoot.updateMatrixWorld(true);
+    sourceRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!sourceBones.has(key))sourceBones.set(key,node);}});
+    targetRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!targetBones.has(key))targetBones.set(key,node);}});
+    const tracks=[],matchedBones=new Set();
+    const sourceRestWorld=new THREE.Quaternion(),sourceParentRestWorld=new THREE.Quaternion();
+    const targetRestWorld=new THREE.Quaternion(),targetParentRestWorld=new THREE.Quaternion();
+    const inverseSourceRestWorld=new THREE.Quaternion(),inverseTargetParentWorld=new THREE.Quaternion();
+    const animatedLocal=new THREE.Quaternion(),animatedWorld=new THREE.Quaternion();
+    const worldDelta=new THREE.Quaternion(),targetAnimatedWorld=new THREE.Quaternion();
+    const targetLocal=new THREE.Quaternion();
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
-      if(!match)continue;
-      const path=match[1],property=match[2];
-      const bracket=path.match(/\[([^\]]+)\]$/);
-      const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const targetName=targetBones.get(normalizeBoneName(sourceBone));
-      if(!targetName)continue;
-      // Retarget local rotations only. Source translations can overwrite the target rig's
-      // different bone offsets, and source scales can squash the target mesh. The game
-      // controller owns world motion, while Tevy keeps its own bind-pose bone positions.
-      if(property!=='quaternion')continue;
-      const cloned=track.clone();cloned.name=targetName+'.quaternion';tracks.push(cloned);
+      if(!match||match[2]!=='quaternion')continue;
+      const path=match[1],bracket=path.match(/\[([^\]]+)\]$/);
+      const sourceBoneName=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
+      const semanticName=canonicalHumanoidBoneName(sourceBoneName);
+      const sourceBone=sourceBones.get(semanticName),targetBone=targetBones.get(semanticName);
+      if(!semanticName||!sourceBone||!targetBone)continue;
+      sourceBone.getWorldQuaternion(sourceRestWorld).normalize();
+      sourceBone.parent?.getWorldQuaternion(sourceParentRestWorld);
+      if(!sourceBone.parent)sourceParentRestWorld.identity();
+      targetBone.getWorldQuaternion(targetRestWorld).normalize();
+      targetBone.parent?.getWorldQuaternion(targetParentRestWorld);
+      if(!targetBone.parent)targetParentRestWorld.identity();
+      inverseSourceRestWorld.copy(sourceRestWorld).invert();
+      inverseTargetParentWorld.copy(targetParentRestWorld).invert();
+      const cloned=track.clone(),values=cloned.values;
+      let previous=null,valid=values.length>=4&&values.length%4===0;
+      for(let offset=0;valid&&offset+3<values.length;offset+=4){
+        animatedLocal.set(values[offset],values[offset+1],values[offset+2],values[offset+3]);
+        const lengthSq=animatedLocal.lengthSq();
+        if(!Number.isFinite(lengthSq)||lengthSq<1e-10){valid=false;break;}
+        animatedLocal.normalize();
+        // Source local pose -> source world pose -> world-space motion delta.
+        animatedWorld.copy(sourceParentRestWorld).multiply(animatedLocal).normalize();
+        worldDelta.copy(animatedWorld).multiply(inverseSourceRestWorld).normalize();
+        // Apply that motion to the target rest orientation, then convert back to
+        // target-local space. Parent transforms are kept at the target rest pose.
+        targetAnimatedWorld.copy(worldDelta).multiply(targetRestWorld).normalize();
+        targetLocal.copy(inverseTargetParentWorld).multiply(targetAnimatedWorld).normalize();
+        if(previous&&previous.dot(targetLocal)<0)targetLocal.set(-targetLocal.x,-targetLocal.y,-targetLocal.z,-targetLocal.w);
+        values[offset]=targetLocal.x;values[offset+1]=targetLocal.y;values[offset+2]=targetLocal.z;values[offset+3]=targetLocal.w;
+        previous=targetLocal.clone();
+      }
+      if(!valid)continue;
+      cloned.name=targetBone.name+'.quaternion';
+      tracks.push(cloned);matchedBones.add(semanticName);
     }
-    if(tracks.length<6){
-      console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
+    // Do not play incomplete clips: a wrong or sparse skeleton match can fold limbs.
+    if(tracks.length<3||matchedBones.size<3){
+      console.warn('[ArtyWorld] Animation skeleton mismatch; clip safely skipped:',actionName,'matched semantic bones',Array.from(matchedBones));
       return null;
     }
-    return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    const clip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+    clip.userData={retargetedBones:Array.from(matchedBones),rotationOnly:true,worldSpaceRestPose:true};
+    return clip;
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return;
@@ -2477,7 +2555,7 @@ export function createFreshWorld(host) {
     const bootstrapActions=Object.create(null);
     const bindBootstrap=(key,pattern)=>{
       const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
-      if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
+      if(clip&&clip.duration>0&&clip.tracks?.length){const safeClip=rotationOnlyPlayerClip(clip,'bootstrap_'+key);if(safeClip)bootstrapActions[key]=bootstrapMixer.clipAction(safeClip);}
     };
     bindBootstrap('idle',/^arty[_ -]?idle$/i);
     bindBootstrap('walk',/^arty[_ -]?walk$/i);
@@ -2538,7 +2616,7 @@ export function createFreshWorld(host) {
               const clip=retargetPlayerClip(sourceClip,gltf.root,avatar,key);
               if(!clip)continue;
               actions[key]=mixer.clipAction(clip);
-              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length});
+              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length,retargetedBones:clip.userData?.retargetedBones||[]});
             }
           }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
         }
@@ -2636,8 +2714,10 @@ export function createFreshWorld(host) {
       const bindNative=(key,pattern)=>{
         const clip=nativeAction(pattern);
         if(!clip)return actions[key]||null;
-        actions[key]=mixer.clipAction(clip);
-        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        const safeClip=rotationOnlyPlayerClip(clip,'native_'+key);
+        if(!safeClip)return actions[key]||null;
+        actions[key]=mixer.clipAction(safeClip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration,rotationOnly:true});
         return actions[key];
       };
       bindNative('idle',/arty[_ -]?idle|idle/i);
@@ -2667,16 +2747,16 @@ export function createFreshWorld(host) {
       window.__artyAnimationLibrary=libraryEntries;
       window.__artyAnimationDiagnostics={
         avatarFile:activePlayerAvatarFile,
-        retargetMode:'native-active-hero-clips-plus-local-quaternion-retargeting',
+        retargetMode:'native-active-hero-clips-plus-bind-pose-corrected-humanoid-retargeting',
         importedClipCount:libraryEntries.length,
-        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
+        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks,retargetedBones})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null,retargetedBones:retargetedBones||[]})),
         availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
         nativeLocomotionActions:['idle','walk','walkBrisk','jog','walkCarry','run','sitStand'].filter(key=>Boolean(actions[key])&&libraryEntries.some(entry=>entry.key==='native_'+key)),
         missingCoreActions:['idle','walk','run','jump','crouch','aim','drive'].filter(key=>!actions[key])
       };
       window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
       if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
-      console.info('[ArtyWorld] Rigged Sam hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Rigged Arty hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
     }catch(error){
       if(token!==playerAnimationLoadToken)return;
       playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
@@ -2685,7 +2765,7 @@ export function createFreshWorld(host) {
       const mixer=new THREE.AnimationMixer(avatar);
       const bindFallback=(key,pattern)=>{
         const clip=nativeClips.find(item=>pattern.test(item.name||''));
-        if(clip)playerActions[key]=mixer.clipAction(clip);
+        if(clip){const safeClip=rotationOnlyPlayerClip(clip,'fallback_'+key);if(safeClip)playerActions[key]=mixer.clipAction(safeClip);}
       };
       bindFallback('idle',/arty[_ -]?idle|idle/i);
       bindFallback('walk',/arty[_ -]?walk|walk/i);
@@ -2702,14 +2782,14 @@ export function createFreshWorld(host) {
       playerMixer=mixer;playerMixerRoot=avatar;
       if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
       else setPlayerAction('idle',false,.12);
-      console.info('[ArtyWorld] Native Sam hero animation clips active:',Object.keys(playerActions).join(', '));
+      console.info('[ArtyWorld] Native Arty hero animation clips active:',Object.keys(playerActions).join(', '));
     }
   }
   async function populateImportedModels() {
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
-    // Load the staged rigged Sam human hero as the default playable avatar.
-    const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
+    // Load the bundled rigged Arty hero as the default playable avatar.
+    const heroFile=window.__artyProfile?.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -3606,12 +3686,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดช่าง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_Hero_Complete_Animations.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4300,8 +4380,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
     // This prevents the unrelated green Mint pedestrian from silently replacing the player.
     // Never use the block-built Roblox-like placeholder as the playable hero.
-    // Every wardrobe preset keeps the same weighted, textured Sam human rig.
-    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
+    // Every wardrobe preset keeps the same weighted Arty humanoid rig and authored material groups.
+    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -4309,19 +4389,27 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const avatar=fitModel(source,2.02);
     // A real player character must contain a weighted SkinnedMesh and a usable
     // humanoid-sized skeleton. Static GLBs and rigid prop meshes are not avatars.
-    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false;
+    let riggedMeshCount=0,largestSkeleton=0,hasSkinWeights=false,weightedVertexRatio=0;
+    let bestRigBoneNames=[];
     avatar.traverse(node=>{
       if(!node.isSkinnedMesh||!node.skeleton)return;
       const bones=node.skeleton.bones?.length||0;
-      if(bones>largestSkeleton)largestSkeleton=bones;
-      const attrs=node.geometry?.attributes||{};
-      if(bones>=20&&attrs.skinIndex&&attrs.skinWeight){
-        riggedMeshCount++;
-        hasSkinWeights=true;
+      if(bones>largestSkeleton){largestSkeleton=bones;bestRigBoneNames=node.skeleton.bones.map(bone=>canonicalHumanoidBoneName(bone.name)).filter(Boolean);}
+      const attrs=node.geometry?.attributes||{},indices=attrs.skinIndex,weights=attrs.skinWeight;
+      if(bones<20||!indices||!weights||!weights.count)return;
+      let validWeights=0;
+      for(let vertex=0;vertex<weights.count;vertex++){
+        const sum=weights.getX(vertex)+weights.getY(vertex)+weights.getZ(vertex)+weights.getW(vertex);
+        if(Number.isFinite(sum)&&sum>0.0001)validWeights++;
       }
+      const ratio=validWeights/weights.count;
+      if(ratio>=0.98){riggedMeshCount++;hasSkinWeights=true;weightedVertexRatio=Math.max(weightedVertexRatio,ratio);}
     });
-    if(!riggedMeshCount||!hasSkinWeights){
-      console.warn('[ArtyWorld] Rejected player GLB: expected weighted SkinnedMesh with at least 20 bones.',file,{riggedMeshCount,largestSkeleton});
+    const requiredRigRoles=['hips','spine','chest','neck','head','leftupperarm','rightupperarm','leftforearm','rightforearm','lefthand','righthand','leftupperleg','rightupperleg','leftlowerleg','rightlowerleg','leftfoot','rightfoot'];
+    const rigRoleCoverage=requiredRigRoles.filter(role=>bestRigBoneNames.includes(role)).length;
+    const hasHumanoidHierarchy=rigRoleCoverage>=14&&['hips','leftupperarm','rightupperarm','leftupperleg','rightupperleg'].every(role=>bestRigBoneNames.includes(role));
+    if(!riggedMeshCount||!hasSkinWeights||!hasHumanoidHierarchy){
+      console.warn('[ArtyWorld] Rejected player GLB: weighted humanoid rig validation failed.',file,{riggedMeshCount,largestSkeleton,weightedVertexRatio,rigRoleCoverage,requiredRoles:requiredRigRoles});
       avatar.traverse(node=>{
         if(node.isMesh){
           for(const material of Array.isArray(node.material)?node.material:[node.material])material?.dispose?.();
@@ -4354,7 +4442,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     fallbackAvatarGroup.visible=false;
     preparePlayerRagdoll(avatar);
     void loadPlayerAnimationSet(avatar);
-    console.info('[ArtyWorld] Active rigged CC0 Sam hero runtime avatar:',file,{riggedMeshCount,largestSkeleton});
+    avatar.userData.artyRigDiagnostics={riggedMeshCount,largestSkeleton,weightedVertexRatio,rigRoleCoverage,requiredRigRoles};
+    console.info('[ArtyWorld] Active Arty humanoid GLB avatar:',file,avatar.userData.artyRigDiagnostics);
     return true;
   }
   const onAvatarOutfit=e=>{
@@ -4369,7 +4458,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb');
+    const file=profile.characterAsset==='mint/pedestrian.glb'?'characters/ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'characters/ArtyBentley_Hero_Complete_Animations.glb');
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -4820,8 +4909,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
+      // Preserve the authored jump/fall/landing leg motion. Neutral-pose damping
+      // is only a safety net for unrelated airborne states, never for jump clips.
+      const playingAirAnimation=/jump|fall|land/i.test(activePlayerActionName||'');
+      if(!isGrounded&&activePlayerAvatar&&!playingAirAnimation){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.22);});}
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
