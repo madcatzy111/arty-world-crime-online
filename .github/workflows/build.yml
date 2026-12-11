@@ -355,6 +355,9 @@ jobs:
       - name: Test hero interaction item and weapon stance routing
         working-directory: source
         run: node scripts/test-hero-interaction.mjs
+      - name: Test safe texture image validation and fallback guard
+        working-directory: source
+        run: node scripts/test-texture-image-guard.mjs
       - name: Test smooth vehicle handling and chase camera
         working-directory: source
         run: node scripts/test-vehicle-handling.mjs
