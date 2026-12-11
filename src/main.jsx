@@ -8,6 +8,7 @@ import './style.css';
 // HUD and playable-character presentation restored from approved 3df0846e preview baseline.
 import { createFreshWorld } from './freshWorld.js';
 import { upgradeHeroPbrMaterials } from './heroPbr.js';
+import { createArtyCombatAnimations } from './artyCombatAnimations.js';
 import { addVehicleContactShadow, enhanceVehicleMaterials } from './vehiclePresentation.js';
 
 function BuilderThumbnail({ type }) {
@@ -277,10 +278,10 @@ function Game() {
   const [cashHudDelta,setCashHudDelta]=useState(0);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_V4_Rigged.glb',completed:0};
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'Arty Bentley • Signature Streetwear',outfitColor:0x171b20,skinColor:0xc98f6d,hairColor:0x73e4d0,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
     try {
       const saved=JSON.parse(localStorage.getItem('arty-world-profile')||'{}');
-      if(saved.characterAsset==='characters/ArtyBentley_Hero_Complete_Animations.glb') saved.characterAsset='characters/ArtyBentley_V4_Rigged.glb';
+      if(saved.characterAsset==='characters/ArtyBentley_V4_Rigged.glb') saved.characterAsset='characters/ArtyBentley_Hero_Complete_Animations.glb';
       return {...defaults,...saved};
     }
     catch { return defaults; }
@@ -1949,7 +1950,7 @@ function Game() {
       const requestedAvailable=!!playerAnimation.actions[requested];
       const resolved=requestedAvailable?requested:(requested==='idle'?null:(playerAnimation.actions.idle?'idle':null));
       const next=resolved?playerAnimation.actions[resolved]:null;
-      if(next)next.timeScale=requested==='run'&&playerAnimation.actions.run===playerAnimation.actions.walk?1.38:1;
+      if(next){const gaitScale=requested==='walk'?1.42:requested==='run'?1.68:1;next.timeScale=gaitScale;}
       const diagnostic={requested,actual:resolved||null,available:requestedAvailable,fallback:!!resolved&&resolved!==requested,blocked:!!(!force&&playerAnimation.oneShot),timestamp:performance.now()};
       const previous=window.__artyHeroLocomotionState;
       window.__artyHeroLocomotionState=diagnostic;
@@ -1987,6 +1988,7 @@ function Game() {
         ['holster',/^(?:holster|weapon[ _-]?store|unequip)(?:$|[ _-])/],
         ['hitHead',/^(?:hit|hurt)[ _-]?(?:head|face)(?:$|[ _-])/],['hitChest',/^(?:hit|hurt)[ _-]?(?:chest|torso|body)(?:$|[ _-])/],
         ['hit',/^(?:hit|hurt|damage|flinch|stagger|react)(?:$|[ _-])/],
+        ['kickLeft',/^kick[ _-]?left(?:$|[ _-])/],['kickRight',/^kick[ _-]?right(?:$|[ _-])/],
         ['punchLeft',/^(?:punch|jab|melee)[ _-]?(?:left|l)(?:$|[ _-])/],
         ['punchRight',/^(?:punch|jab|melee)[ _-]?(?:right|r)(?:$|[ _-])/],['punchHookRight',/^(?:punch|hook)[ _-]?(?:hook[ _-]?)?right(?:$|[ _-])/],
         ['kick',/^(?:kick|kicking|roundhouse|side[ _-]?kick|front[ _-]?kick)(?:$|[ _-])/],
@@ -2469,7 +2471,7 @@ function Game() {
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
-      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
+      const map={fire:'fire',reload:'reload',crouch:'crouch',jump:'jump',kick:'kick',kickleft:'kickLeft',kickright:'kickRight',block:'block',aim:'aim',usezippo:'zippo',smoke:'smoke',hit:'hit',hitchest:'hitChest',hithead:'hitHead',drink:'drink',eat:'eat',sit:'sit',sleep:'sleep',swim:'swim',climb:'climb',dodge:'dodge',getup:'getup',walkcrouched:'walkCrouched'};
       const requested=punchAction||map[action];
       if(requested)playHeroAction(requested,!['crouch','aim'].includes(requested));
       if(['punch','punchleft','punchright','punchhookright','kick'].includes(action))window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:action==='kick'?'kick':'melee',amount:1}}));
@@ -2505,7 +2507,7 @@ function Game() {
     window.addEventListener('game-weapon-change',onHeroWeaponChange);
     window.addEventListener('game-weapon-shot',onHeroFire);
     window.addEventListener('game-weapon-reload-needed',onHeroReloadNeeded);
-    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_V4_Rigged.glb'),gltf=>{
+    loadOptionalModel(modelAsset('assets/models/characters/ArtyBentley_Hero_Complete_Animations.glb'),gltf=>{
       const hasSkinnedMesh=(()=>{let found=false;gltf.scene.traverse(node=>{if(node.isSkinnedMesh&&node.skeleton?.bones?.length)found=true;});return found;})();
       if(!hasSkinnedMesh){assetLoadStats.failed++;assetLoadStats.errors.push('ArtyBentley_V4_Rigged.glb: missing SkinnedMesh/skeleton; no substitute character will be shown');console.error('[ArtyWorld] Required uploaded Arty hero GLB is not rigged; no substitute character will be shown.');return;}
       // Strip non-rendering authoring helpers and placeholder meshes from the shipped hero asset.
@@ -2727,8 +2729,8 @@ function Game() {
       // Once the authored, skinned Arty Bentley GLB is ready, remove the temporary capsule/sphere mannequin completely. Keep the real rig as the only visible player body.
       player.children.forEach(child=>{child.visible=false;});heroModel=model;player.add(heroModel);applyHeroLook(window.__artyProfile?.avatarParts||{});
       if(gltf.animations?.length){
-        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=gltf.animations;
-        const clips=gltf.animations;
+        const mixer=new THREE.AnimationMixer(heroModel);modelMixers.push(mixer);playerAnimation.mixer=mixer;playerAnimation.clips=[...(gltf.animations||[])];
+        const clips=gltf.animations||[];
         const pick=(pattern)=>clips.find(clip=>pattern.test(clip.name));
         const bind=(key,pattern)=>{const clip=pick(pattern);if(clip)playerAnimation.actions[key]=mixer.clipAction(clip);};
         bind('idle',/idle|stand|breath/i);bind('walk',/walk|locomotion/i);bind('run',/run|sprint/i);bind('carry',/walk.?carry|carry/i);
@@ -2743,6 +2745,17 @@ function Game() {
         bind('reload',/(?:reload[ _.-]?(?:weapon|gun|magazine)?|weapon[ _.-]?reload|gun[ _.-]?reload|magazine[ _.-]?reload)/i);
         bind('holster',/(?:holster[ _.-]?(?:weapon|gun)?|weapon[ _.-]?(?:holster|store)|unequip[ _.-]?weapon)/i);
         bind('hit',/hit|hurt|damage|flinch|stagger|react/i);
+        // The supplied Arty GLB has native locomotion/pose clips but no melee set.
+        // Generate validated combat clips on this exact 24-joint skeleton; no replacement rig is used.
+        const combatAnimations=createArtyCombatAnimations(THREE,heroModel);
+        Object.entries(combatAnimations.actions).forEach(([key,clip])=>{
+          playerAnimation.actions[key]=mixer.clipAction(clip);
+          playerAnimation.clips.push(clip);
+        });
+        if(playerAnimation.actions.punchLeft)playerAnimation.actions.melee=playerAnimation.actions.punchLeft;
+        if(playerAnimation.actions.hit){playerAnimation.actions.hitChest=playerAnimation.actions.hit;playerAnimation.actions.hitHead=playerAnimation.actions.hit;}
+        window.__artyHeroCombatAnimationReport=combatAnimations.report;
+        window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:combatAnimations.report}));
         bind('punchLeft',/(?:punch|jab|melee)[ _.-]?(?:left|l)(?:$|[ _.-])/i);
         bind('punchRight',/(?:punch|jab|melee)[ _.-]?(?:right|r)(?:$|[ _.-])/i);bind('punchHookRight',/(?:punch|hook)[ _.-]?(?:hook[ _.-]?)?right(?:$|[ _.-])/i);
         bind('melee',/(?:punch|melee|unarmed[ _.-]?attack|attack[ _.-]?melee)/i);bind('kick',/(?:kick|roundhouse|side[ _.-]?kick|front[ _.-]?kick)/i);bind('zippo',/zippo|lighter|ignite/i);bind('smoke',/smoke|cigarette/i);bind('drink',/drink|drinking|sip/i);bind('eat',/eat|eating|consume/i);bind('sit',/sit|sitting|chair/i);bind('sleep',/sleep|sleeping|lie.?down|rest.?ground/i);bind('swim',/swim|swimming/i);bind('climb',/climb|climbing|ladder/i);

@@ -7,6 +7,7 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
+import { createArtyCombatAnimations } from './artyCombatAnimations.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -47,7 +48,7 @@ export function createFreshWorld(host) {
   if(softwareRenderer){mobile=true;mobilePerformanceTier=true;}
   // Phones and narrow render targets get the safe profile even when the reported GPU is discrete.
   // A mid/older mobile GPU can still fail on thousands of visible city submeshes.
-  const reducedGpuMode=softwareRenderer||mobile;
+  const reducedGpuMode=softwareRenderer||(mobile&&mobilePerformanceTier);
   window.__artyGpuInfo={renderer:gpuRendererName,softwareRenderer,reducedGpuMode,constrained:mobile,deviceMemoryGB,cpuThreads};
   const graphicsProfiles={
     high:mobile?(mobilePerformanceTier?0.96:1.15):Math.min(window.devicePixelRatio||1,1.5),
@@ -72,8 +73,8 @@ export function createFreshWorld(host) {
   const hdriReadyPromise=new Promise(resolve=>{resolveHdriReady=resolve;});
   let worldDisposed=false;
   const hdriUrl=import.meta.env.BASE_URL+'assets/hdri/urban_street_01_1k.hdr';
-  // SwiftShader's PMREM shader compilation can exhaust software WebGL contexts.
-  // Preserve the procedural sky and PBR fallback there; hardware GPUs keep full HDRI.
+  // SwiftShader and entry-level phones use the safe procedural fallback. Capable
+  // mobile GPUs keep the same HDRI reflections and sun shadows as the desktop path.
   scene.environmentIntensity=softwareRenderer?0.28:(reducedGpuMode?0.42:(mobile?0.68:1.0));
   if(!reducedGpuMode){
     pmremGenerator=new THREE.PMREMGenerator(renderer);
@@ -84,8 +85,8 @@ export function createFreshWorld(host) {
         texture.mapping=THREE.EquirectangularReflectionMapping;
         hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
         scene.environment=hdriEnvironmentTarget.texture;
-        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.68):1.0;
-        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
+        scene.environmentIntensity=mobile?(mobilePerformanceTier?0.48:0.82):1.0;
+        scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?(mobilePerformanceTier?0.48:0.82):1.0;material.needsUpdate=true;}});
         console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
       }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
       texture.dispose();
@@ -98,9 +99,8 @@ export function createFreshWorld(host) {
     console.warn('[ArtyWorld] Reduced GPU mode detected; using compact low-resolution city mode without PMREM/HDRI.',gpuRendererName);
     resolveHdriReady();
   }
-  // High-quality desktop shadows; phones retain baked/contact shadows to protect GPU memory.
-  // Mid/high-tier phones receive a compact real shadow map; entry-level devices retain
-  // the cheaper contact/baked shading path to avoid WebGL memory resets.
+  // High-quality desktop shadows and compact 1K shadows on capable phones;
+  // entry-level devices and software renderers retain contact/baked shading.
   const realtimeShadowsAllowed=!reducedGpuMode&&(!mobile||!mobilePerformanceTier);
   renderer.shadowMap.enabled = realtimeShadowsAllowed && activeGraphicsMode!=='low';
   renderer.shadowMap.type = mobile ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
@@ -231,7 +231,7 @@ export function createFreshWorld(host) {
     return value;
   };
   const mat=(color,roughness=0.88,extra={},cache=true)=>{
-    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});
+    if(!cache)return new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.78:1.0,...extra});
     const key=JSON.stringify([materialKeyValue(color),roughness,materialKeyValue(extra)]);
     let material=materialCache.get(key);
     if(!material){material=new THREE.MeshStandardMaterial({color,roughness,envMapIntensity:mobile?0.62:1.0,...extra});materialCache.set(key,material);}
@@ -636,52 +636,9 @@ export function createFreshWorld(host) {
   terrain.material.map.repeat.set(220,260);
   scene.add(terrain);
 
-  // Local, bundled CC0 photogrammetry maps from ambientCG upgrade the procedural fallbacks.
-  // The game never depends on a third-party runtime host: missing maps simply keep the fallback.
-  const pbrSurfaceMaps={asphalt:{},grass:{},concrete:{},paving:{}};
-  const surfaceTextureLoader=new THREE.TextureLoader();
-  const surfaceMapFiles=['color','normal','roughness'];
-  const surfaceForAsset={road015c:'asphalt',grass001:'grass',concrete034:'concrete',pavingstones036:'paving'};
-  const configureSurfaceTexture=(texture,isColor,repeatX=1,repeatY=1)=>{
-    texture.wrapS=texture.wrapT=THREE.RepeatWrapping;
-    texture.colorSpace=isColor?THREE.SRGBColorSpace:THREE.NoColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
-    texture.generateMipmaps=true;texture.minFilter=THREE.LinearMipmapLinearFilter;texture.magFilter=THREE.LinearFilter;
-    texture.repeat.set(repeatX,repeatY);texture.needsUpdate=true;
-    return texture;
-  };
-  const applyPbrSurface=(material,surface)=>{
-    if(!material)return;
-    const maps=pbrSurfaceMaps[surface==='facade'?'concrete':surface];
-    if(!maps)return;
-    if(surface!=='facade'&&maps.color)material.map=maps.color;
-    if(maps.normal){material.normalMap=maps.normal;material.normalScale.setScalar(surface==='asphalt'?.38:surface==='paving'?.28:surface==='grass'?.22:.18);}
-    if(maps.roughness)material.roughnessMap=maps.roughness;
-    material.needsUpdate=true;
-  };
-  const loadPbrSurfaceMap=(asset,slot)=>{
-    const url=import.meta.env.BASE_URL+'assets/materials/ambientcg/'+asset+'-'+slot+'.jpg';
-    surfaceTextureLoader.load(url,texture=>{
-      if(worldDisposed){texture.dispose();return;}
-      const surface=surfaceForAsset[asset];
-      if(!surface){texture.dispose();return;}
-      const repeat=surface==='asphalt'?[2,72]:surface==='grass'?[220,260]:surface==='paving'?[24,24]:[1,10];
-      pbrSurfaceMaps[surface][slot]=configureSurfaceTexture(texture,slot==='color',...repeat);
-      const targets=surface==='concrete'?['concrete','facade']:[surface];
-      scene.traverse(object=>{
-        const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];
-        for(const material of materials){
-          const kind=material?.userData?.artySurface;
-          if(kind&&targets.includes(kind))applyPbrSurface(material,kind);
-        }
-      });
-      console.info('[ArtyWorld] ambientCG CC0 PBR map loaded:',asset,slot);
-    },undefined,error=>console.warn('[ArtyWorld] Optional ambientCG map unavailable; procedural fallback retained:',asset,slot,error));
-  };
-  for(const asset of Object.keys(surfaceForAsset))for(const slot of surfaceMapFiles)loadPbrSurfaceMap(asset,slot);
-  asphalt.userData.artySurface='asphalt';concrete.userData.artySurface='concrete';paving.userData.artySurface='paving';grass.userData.artySurface='grass';
+  // External photogrammetry texture downloads are intentionally disabled.
+  // Keep the in-game procedural materials and locally generated canvas surfaces.
   asphalt.roughness=.94;concrete.roughness=.92;paving.roughness=.94;grass.roughness=1;
-  applyPbrSurface(asphalt,'asphalt');applyPbrSurface(concrete,'concrete');applyPbrSurface(paving,'paving');applyPbrSurface(grass,'grass');applyPbrSurface(terrainMaterial,'grass');
 
   // Dense 3D grass blades use the standard Three.js material path.
   // Avoid custom shader uniforms that can desynchronize renderer uniform refresh on mobile WebGL.
@@ -1195,7 +1152,7 @@ export function createFreshWorld(host) {
     const floorHeight=3.15;
     const height=floors*floorHeight;
     const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.92,metalness:0.025});
-    facade.userData.artySurface='facade';applyPbrSurface(facade,'facade');
+    facade.userData.artySurface='facade';
     const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
     facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
     addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
@@ -1457,7 +1414,7 @@ export function createFreshWorld(host) {
   const districtRoadXs=[...new Set([...soiXs,...expansionSoiX])].sort((a,b)=>a-b);
   const sidewalkMat=paving;
   const arterialSidewalkMat=mat(0xc4c5bf,.93);
-  arterialSidewalkMat.userData.artySurface='paving';applyPbrSurface(arterialSidewalkMat,'paving');
+  arterialSidewalkMat.userData.artySurface='paving';
   // Wider, lighter paved pedestrian paths on the two arterial roads.
   for(const z of [-97.2,-58.8]){
     const path=makeEditableMapGroup('ฟุตบาทถนน 1006','sidewalk-1006-'+z,0,0);
@@ -1654,6 +1611,49 @@ export function createFreshWorld(host) {
   const drainDummy=new THREE.Object3D();let drainCount=0;
   for(const x of districtRoadXs){for(const z of [95,295,495,695]){for(const side of [-1,1]){if(drainCount>=drainInstances.count)break;drainDummy.position.set(x+side*5.15,.012,z+4.2);drainDummy.rotation.set(0,0,0);drainDummy.updateMatrix();drainInstances.setMatrixAt(drainCount++,drainDummy.matrix);}}}
   drainInstances.count=drainCount;drainInstances.instanceMatrix.needsUpdate=true;drainInstances.receiveShadow=true;scene.add(drainInstances);
+  // Visible culvert outlets connect the roadside grates to the stormwater network.
+  // Kept on ordinary city streets/footpaths only; no Admin Building interiors are touched.
+  const culvertMetal=mat(0x59656a,.48,{metalness:.72});
+  const culvertDark=mat(0x11191d,.98,{metalness:.04});
+  const culvertCount=mobile?36:88;
+  const culvertPipes=new THREE.InstancedMesh(new THREE.CylinderGeometry(.16,.16,1.35,14,1,true),culvertMetal,culvertCount);
+  const culvertMouths=new THREE.InstancedMesh(new THREE.CircleGeometry(.145,14),culvertDark,culvertCount);
+  const culvertDummy=new THREE.Object3D();let culvertIndex=0;
+  for(const x of districtRoadXs){
+    for(const z of [95,295,495,695]){
+      for(const side of [-1,1]){
+        if(culvertIndex>=culvertCount)break;
+        culvertDummy.position.set(x+side*5.55,.19,z+4.2);culvertDummy.rotation.set(0,0,Math.PI/2);culvertDummy.scale.set(1,1,1);culvertDummy.updateMatrix();
+        culvertPipes.setMatrixAt(culvertIndex,culvertDummy.matrix);
+        culvertDummy.position.x=x+side*6.23;culvertDummy.rotation.set(0,Math.PI/2,Math.PI/2);culvertDummy.updateMatrix();
+        culvertMouths.setMatrixAt(culvertIndex,culvertDummy.matrix);
+        culvertIndex++;
+      }
+    }
+  }
+  culvertPipes.count=culvertIndex;culvertPipes.instanceMatrix.needsUpdate=true;culvertPipes.castShadow=!mobile;culvertPipes.receiveShadow=true;culvertPipes.name='Roadside stormwater culvert pipes';scene.add(culvertPipes);
+  culvertMouths.count=culvertIndex;culvertMouths.instanceMatrix.needsUpdate=true;culvertMouths.name='Stormwater culvert dark outlets';scene.add(culvertMouths);
+  // Small reflective safety bollards and utility cabinets add scale cues to street edges.
+  const bollardMetal=mat(0x59666b,.42,{metalness:.66});
+  const bollardCap=mat(0xd9e0df,.38,{metalness:.42});
+  const bollardCount=mobile?28:64;
+  const bollards=new THREE.InstancedMesh(new THREE.CylinderGeometry(.095,.12,.82,10),bollardMetal,bollardCount);
+  const bollardCaps=new THREE.InstancedMesh(new THREE.CylinderGeometry(.098,.098,.09,10),bollardCap,bollardCount);
+  let bollardIndex=0;
+  for(const x of districtRoadXs){
+    for(const z of [145,345,545,745]){
+      if(bollardIndex>=bollardCount)break;
+      for(const side of [-1,1]){
+        if(bollardIndex>=bollardCount)break;
+        culvertDummy.position.set(x+side*7.0,.41,z);culvertDummy.rotation.set(0,0,0);culvertDummy.scale.set(1,1,1);culvertDummy.updateMatrix();
+        bollards.setMatrixAt(bollardIndex,culvertDummy.matrix);
+        culvertDummy.position.y=.84;culvertDummy.updateMatrix();bollardCaps.setMatrixAt(bollardIndex,culvertDummy.matrix);
+        bollardIndex++;
+      }
+    }
+  }
+  bollards.count=bollardIndex;bollards.instanceMatrix.needsUpdate=true;bollards.castShadow=!mobile;bollards.receiveShadow=true;scene.add(bollards);
+  bollardCaps.count=bollardIndex;bollardCaps.instanceMatrix.needsUpdate=true;scene.add(bollardCaps);
   const manholeMat=mat(0x555d60,.76,{metalness:.58});
   const manholeGeo=new THREE.CylinderGeometry(.58,.58,.055,20);
   const manholeCount=mobile?18:44,manholes=new THREE.InstancedMesh(manholeGeo,manholeMat,manholeCount);manholes.name='Sewer inspection covers';
@@ -2105,8 +2105,8 @@ export function createFreshWorld(host) {
         const loadPrimary=modelLoader.loadAsync(primaryUrl).catch(async primaryError=>{
           // Vite's relative BASE_URL can resolve under a nested game route on some mobile
           // clients. Retry the selected hero from the Pages origin before declaring it missing.
-          if(file==='ArtyBentley_Hero_Complete_Animations.glb'){
-            const absoluteUrl=window.location.origin+'/assets/models/'+encodeURIComponent(file);
+          if(file.endsWith('/ArtyBentley_Hero_Complete_Animations.glb')||file==='ArtyBentley_Hero_Complete_Animations.glb'){
+            const absoluteUrl=window.location.origin+'/assets/models/'+file.split('/').map(encodeURIComponent).join('/');
             console.warn('[ArtyWorld] Hero GLB relative URL failed; retrying absolute Pages asset URL.',primaryUrl,absoluteUrl,primaryError);
             return modelLoader.loadAsync(absoluteUrl);
           }
@@ -2773,6 +2773,17 @@ export function createFreshWorld(host) {
     }
     return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
   }
+  function attachArtyCombatActions(avatar,mixer,actions){
+    const combat=createArtyCombatAnimations(THREE,avatar);
+    const bind=(key,clipKey)=>{const clip=combat.actions[clipKey];if(clip)actions[key]=mixer.clipAction(clip);};
+    bind('punchJab','punchLeft');bind('punchCross','punchRight');bind('punchHook','punchHookRight');
+    bind('punch','punchLeft');bind('punchBoxing','punchLeft');
+    bind('kickFront','kickRight');bind('kickRoundhouse','kickLeft');bind('kick','kickRight');bind('taekwondoKick','kickLeft');
+    bind('cover','block');bind('hitReact','hit');
+    window.__artyFreshWorldCombatReport=combat.report;
+    window.dispatchEvent(new CustomEvent('game-hero-combat-animations-ready',{detail:combat.report}));
+    return combat.report;
+  }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return false;
     const action=playerActions[name];
@@ -2975,6 +2986,7 @@ export function createFreshWorld(host) {
       actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
       actions.kick=findAction([/kick/i,/front.*kick/i]);
       actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
+      attachArtyCombatActions(avatar,mixer,actions);
       actions.reload=actions.reloadPistol||actions.reloadRifle||findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i])||actions.reload;
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
@@ -3091,6 +3103,9 @@ export function createFreshWorld(host) {
       if(!playerActions.walk)playerActions.walk=playerActions.idle;
       if(!playerActions.run)playerActions.run=playerActions.walk;
       if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      // Combat clips are always attached to the real Arty rig, even when the
+      // optional downloaded CC0 animation manifest is unavailable.
+      attachArtyCombatActions(avatar,mixer,playerActions);
       if(!playerActions.jump)playerActions.jump=playerActions.idle;
       playerMixer=mixer;playerMixerRoot=avatar;
       if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
@@ -3114,7 +3129,7 @@ export function createFreshWorld(host) {
     setWorldBootProgress(4,'กำลังโหลดตัวละคร Arty ต้นฉบับ');
     // Arty Bentley always boots from the validated human GLB. Old profile.characterAsset
     // values are intentionally ignored because they can point to the retired blocky avatar.
-    const heroFile='ArtyBentley_Hero_Complete_Animations.glb';
+    const heroFile='characters/ArtyBentley_Hero_Complete_Animations.glb';
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady){
       fallbackAvatarGroup.visible=false;
@@ -4176,12 +4191,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดตำรวจ':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดช่าง':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดสตรีท':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดนักกีฬา':'characters/ArtyBentley_Hero_Complete_Animations.glb',
+    'ชุดกู้ภัย':'characters/ArtyBentley_Hero_Complete_Animations.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4582,9 +4597,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
-    // Use the exact static GLB supplied by the user. Rigging and animation will be
-    // connected in a later pass; do not substitute the similarly named rigged asset.
-    file='ArtyBentley_Hero_Complete_Animations.glb';
+    // Use the uploaded Arty Bentley GLB from the characters folder: this is the
+    // weighted 24-joint version with native locomotion clips. The root-level file
+    // is the static preview mesh and cannot play real limb animation.
+    file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     if(file==='procedural-arty-hero'){
       if(activePlayerAvatar){player.remove(activePlayerAvatar);if(playerMixer){playerMixer.stopAllAction();if(playerMixerRoot)playerMixer.uncacheRoot(playerMixerRoot);}activePlayerAvatar=null;playerMixer=null;playerMixerRoot=null;playerActions=Object.create(null);activePlayerAction=null;}
       activePlayerAvatarFile='procedural-arty-hero';applyAvatarProfile(profile);fallbackAvatarGroup.visible=false;equipWeaponVisual(activeWeaponId);
@@ -4609,8 +4625,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // animation clips. Do not filter its meshes or mix in the old low-poly donor.
     // Preserve the source humanoid proportions; do not widen the torso/legs at import.
     avatar.scale.x*=0.98;avatar.scale.z*=0.98;avatar.updateMatrixWorld(true);
-    // The user-selected source is intentionally a static GLB for this phase.
-    // Validate that it contains renderable geometry, not a donor skeleton.
+    // Validate the uploaded Arty model before attaching it; keep its original mesh,
+    // material groups, proportions and authored skin weights intact.
     let sourceMeshCount=0;
     avatar.traverse(node=>{if(node.isMesh&&node.geometry?.attributes?.position?.count)sourceMeshCount++;});
     if(!sourceMeshCount){
@@ -4618,13 +4634,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(!activePlayerAvatar)fallbackAvatarGroup.visible=false;
       return false;
     }
-    const isOriginalArtyBentley=file==='ArtyBentley_Hero_Complete_Animations.glb';
+    const isOriginalArtyBentley=file==='characters/ArtyBentley_Hero_Complete_Animations.glb';
     if(!isOriginalArtyBentley)styleImportedModel(avatar,file);
     if(isOriginalArtyBentley){
-      // Exact root-level GLB supplied by the user. Keep all original mesh groups,
+      // Exact uploaded Arty character GLB. Keep all original mesh groups,
       // materials, hair, clothing and proportions. No rig donor or generated overlays.
       avatar.userData.preserveOriginalArtyMaterials=true;
-      avatar.userData.staticSourceAvatar=true;
+      avatar.userData.staticSourceAvatar=false;
       // Restore neutral albedo on the supplied GLB while preserving all embedded PBR maps.
       // This prevents the authored material from rendering as a near-black silhouette outdoors.
       avatar.traverse(node=>{
@@ -4643,7 +4659,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           material.needsUpdate=true;
         }
       });
-      console.info('[ArtyWorld] Exact supplied static Arty GLB active; original appearance preserved; legacy polygon avatar and overlays disabled.');
+      console.info('[ArtyWorld] Uploaded rigged Arty Bentley GLB active; original appearance, weighted skeleton and native clips preserved.');
     }else{
       applyImportedAvatarProfile(avatar,profile);
       applyRiggedAvatarDetails(avatar);
@@ -4699,7 +4715,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);
     // Ignore saved appearance overlays; the supplied source GLB remains unchanged.
-    const file='ArtyBentley_Hero_Complete_Animations.glb';
+    const file='characters/ArtyBentley_Hero_Complete_Animations.glb';
     if(file!==activePlayerAvatarFile||!activePlayerAvatar)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
@@ -5313,7 +5329,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
-        else if(punchCooldown>0&&/^(?:punch|melee)/i.test(activePlayerActionName)){}
+        else if((punchCooldown>0||kickCooldown>0)&&/^(?:punch|melee|kick|taekwondo)/i.test(activePlayerActionName)){}
         else if(reloadCooldown>0&&/^reload/i.test(activePlayerActionName)){}
         else if(fireCooldown>0&&/^shoot/i.test(activePlayerActionName)){}
         else if(keys.ActionAim&&(playerActions.aimRifle||playerActions.aimPistol||playerActions.aim)){
