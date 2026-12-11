@@ -26,6 +26,22 @@ for(const attribute of ['JOINTS_0','WEIGHTS_0','NORMAL','TEXCOORD_0']){
 }
 const scene=gltf.scenes?.[gltf.scene||0];
 assert.ok(scene?.nodes?.includes(meshNodeIndex),'uploaded Arty mesh must be attached to the active scene');
+const calibrationIndex=(gltf.nodes||[]).findIndex(node=>node.name==='ArtyV4_ProportionCalibration');
+assert.ok(calibrationIndex>=0,'proportion calibration node must exist');
+assert.deepEqual(gltf.nodes[calibrationIndex].children,[skin.skeleton!==undefined?skin.skeleton:gltf.nodes[calibrationIndex].children[0]],
+  'calibration node must directly contain the original skeleton root');
+const parentOf=new Map();
+(gltf.nodes||[]).forEach((node,index)=>(node.children||[]).forEach(child=>parentOf.set(child,index)));
+const calibrationParent=parentOf.get(calibrationIndex);
+assert.ok(calibrationParent!==undefined||scene.nodes.includes(calibrationIndex),
+  'calibration node must be connected beneath its original parent or be an active scene root');
+assert.equal(parentOf.get(gltf.nodes[calibrationIndex].children[0]),calibrationIndex,
+  'original skeleton root must be parented under the calibration node');
+const reachable=new Set();
+const visit=index=>{if(reachable.has(index))return;reachable.add(index);for(const child of gltf.nodes[index]?.children||[])visit(child);};
+for(const rootIndex of scene.nodes||[])visit(rootIndex);
+assert.ok(reachable.has(calibrationIndex),'calibration node must be reachable from active scene');
+assert.ok(skin.joints.every(index=>reachable.has(index)),'every skinned joint must be reachable from active scene');
 
 const jointNames=skin.joints.map(index=>gltf.nodes?.[index]?.name||'');
 for(const name of [
