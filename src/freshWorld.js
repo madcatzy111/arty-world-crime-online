@@ -2080,7 +2080,7 @@ export function createFreshWorld(host) {
   let gameplayUnlocked = false;
   const modelLoader = new GLTFLoader();
   // Share the Android 10 image-loader fallback with the main scene's GLTF pipeline.
-  patchGLTFLoaderForAndroid10(modelLoader);
+  patchGLTFLoaderForAndroid10(modelLoader, THREE);
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
