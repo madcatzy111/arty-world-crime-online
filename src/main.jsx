@@ -2624,7 +2624,7 @@ function Game() {
     const onHeroGameplayAction=e=>{
       const d=e.detail||{};const action=String(d.action||'').toLowerCase();
       if(d.down===false){if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=false;return;}
-      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='fire'||action==='reload')heroFireMotion={active:true,elapsed:0,kind:action};if(action==='kick')heroKickMotion={active:true,elapsed:0};if(['punch','melee','punchleft','punchright','punchhookright','club','bat','knife'].includes(action))heroPunchMotion={active:true,elapsed:0,side:action==='punchleft'?'left':'right',hook:action==='punchhookright'||action==='club'||action==='bat'||action==='knife'};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
+      if(action==='aim'||action==='drivebyaim')window.__artyHeroAiming=true;if(action==='fire'||action==='reload')heroFireMotion={active:true,elapsed:0,kind:action};if(action==='kick')heroKickMotion={active:true,elapsed:0,side:d.side==='left'?'left':'right'};if(['punch','melee','punchleft','punchright','punchhookright','club','bat','knife'].includes(action))heroPunchMotion={active:true,elapsed:0,side:action==='punchleft'?'left':'right',hook:action==='punchhookright'||action==='club'||action==='bat'||action==='knife'};if(action==='cover')heroCovering=true;if(action==='uncover')heroCovering=false;if(action==='clearjam'){heroWeaponJammed=false;heroJamMotion={active:true,elapsed:0};}
       const punchCombo=['punchLeft','punchRight','punchHookRight'];
       const punchAction=action==='punch'?punchCombo[punchComboIndex%punchCombo.length]:action==='punchleft'?'punchLeft':action==='punchright'?'punchRight':action==='punchhookright'?'punchHookRight':null;
       if(action==='punch')punchComboIndex=(punchComboIndex+1)%punchCombo.length;
@@ -2911,10 +2911,10 @@ function Game() {
       heroThrowBones=rightUpper&&rightFore?{upper:rightUpper,fore:rightFore,upperRest:rightUpper.quaternion.clone(),foreRest:rightFore.quaternion.clone()}:null;
       heroAimBones=rightUpper&&rightFore&&leftUpper&&leftFore?{rightUpper,rightFore,leftUpper,leftFore}:null;
       heroPunchBones=heroAimBones;
-      heroCoverBones={hips:heroBones.find(b=>b.name==='Hips'),leftThigh:boneBindings.leftUpperLeg,rightThigh:boneBindings.rightUpperLeg,leftShin:boneBindings.leftLowerLeg,rightShin:boneBindings.rightLowerLeg};
-      const rightThigh=boneBindings.rightUpperLeg,rightShin=boneBindings.rightLowerLeg;
-      heroKickBones=rightThigh&&rightShin?{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()}:null;
-      window.__artyHeroBoneDiagnostics={...Object.fromEntries(Object.entries(boneBindings).map(([key,bone])=>[key,bone?.name||null])),throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones,punchPoseReady:!!heroPunchBones,crouchedWalkPoseReady:Object.values(heroCoverBones||{}).every(Boolean)};
+      heroCoverBones={hips:boneBindings.hips,leftThigh:boneBindings.leftUpperLeg,rightThigh:boneBindings.rightUpperLeg,leftShin:boneBindings.leftLowerLeg,rightShin:boneBindings.rightLowerLeg};
+      const rightThigh=boneBindings.rightUpperLeg,rightShin=boneBindings.rightLowerLeg,leftThigh=boneBindings.leftUpperLeg,leftShin=boneBindings.leftLowerLeg;
+      heroKickBones=rightThigh&&rightShin&&leftThigh&&leftShin?{right:{thigh:rightThigh,shin:rightShin,thighRest:rightThigh.quaternion.clone(),shinRest:rightShin.quaternion.clone()},left:{thigh:leftThigh,shin:leftShin,thighRest:leftThigh.quaternion.clone(),shinRest:leftShin.quaternion.clone()}}:null;
+      window.__artyHeroBoneDiagnostics={...Object.fromEntries(Object.entries(boneBindings).map(([key,bone])=>[key,bone?.name||null])),skeletonBoneCount:heroBones.length,visibleHeroMeshes:gltf.scene.children.filter(node=>node.isMesh||node.isSkinnedMesh).length,donorMeshAttached:false,throwPoseReady:!!heroThrowBones,twoHandAimReady:!!heroAimBones,kickPoseReady:!!heroKickBones,punchPoseReady:!!heroPunchBones,crouchedWalkPoseReady:Object.values(heroCoverBones||{}).every(Boolean)};
       if(heroHeldChairRequested)syncHeroHeldChair(true);
       {
         // Always create a mixer for the uploaded rig. The hero GLB may contain
@@ -4015,14 +4015,15 @@ function Game() {
         else if(!pose.active)heroFireMotion.active=false;
       }
       if(heroKickMotion.active){
-        heroKickMotion.elapsed+=dt;const pose=getKickPose(heroKickMotion.elapsed);
+        heroKickMotion.elapsed+=dt;const pose=getKickPose(heroKickMotion.elapsed,heroKickMotion.side||'right');
         if(heroKickBones&&pose.active){
+          const activeLeg=heroKickBones[pose.side]||heroKickBones.right;
           const thighOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.thighX,0,0,'XYZ'));
           const shinOffset=new THREE.Quaternion().setFromEuler(new THREE.Euler(pose.shinX,0,0,'XYZ'));
-          heroKickBones.thigh.quaternion.copy(heroKickBones.thighRest).multiply(thighOffset);
-          heroKickBones.shin.quaternion.copy(heroKickBones.shinRest).multiply(shinOffset);
+          activeLeg.thigh.quaternion.copy(activeLeg.thighRest).multiply(thighOffset);
+          activeLeg.shin.quaternion.copy(activeLeg.shinRest).multiply(shinOffset);
         }else if(!pose.active){
-          if(heroKickBones){heroKickBones.thigh.quaternion.copy(heroKickBones.thighRest);heroKickBones.shin.quaternion.copy(heroKickBones.shinRest);}
+          if(heroKickBones)Object.values(heroKickBones).forEach(leg=>{leg.thigh.quaternion.copy(leg.thighRest);leg.shin.quaternion.copy(leg.shinRest);});
           heroKickMotion.active=false;
         }
       }
