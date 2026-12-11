@@ -2446,46 +2446,49 @@ export function createFreshWorld(host) {
     return name;
   };
   function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
+    // Match bones by semantic name, then transfer source animation deltas relative to
+    // each rig's rest pose. Direct quaternion copying twists rigs with different local axes.
     const sourceBones=new Map(),targetBones=new Map();
-    sourceRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!sourceBones.has(key))sourceBones.set(key,node);}});
-    targetRoot.traverse(node=>{if(node.isBone){const key=canonicalHumanoidBoneName(node.name);if(key&&!targetBones.has(key))targetBones.set(key,node);}});
+    sourceRoot.updateMatrixWorld(true);targetRoot.updateMatrixWorld(true);
+    sourceRoot.traverse(node=>{if(node.isBone)sourceBones.set(normalizeBoneName(node.name),node);});
+    targetRoot.traverse(node=>{if(node.isBone)targetBones.set(normalizeBoneName(node.name),node);});
     const tracks=[],matchedBones=new Set();
+    const sourceRest=new THREE.Quaternion(),targetRest=new THREE.Quaternion();
+    const inverseSourceRest=new THREE.Quaternion(),animatedSource=new THREE.Quaternion();
+    const deltaRotation=new THREE.Quaternion(),retargeted=new THREE.Quaternion();
     for(const track of sourceClip.tracks){
       const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
       if(!match||match[2]!=='quaternion')continue;
       const path=match[1],bracket=path.match(/\[([^\]]+)\]$/);
       const sourceBoneName=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
-      const semanticName=canonicalHumanoidBoneName(sourceBoneName);
-      const sourceBone=sourceBones.get(semanticName),targetBone=targetBones.get(semanticName);
+      const boneKey=normalizeBoneName(sourceBoneName);
+      const sourceBone=sourceBones.get(boneKey),targetBone=targetBones.get(boneKey);
       if(!sourceBone||!targetBone)continue;
-      const cloned=track.clone();
-      cloned.name=targetBone.name+'.quaternion';
-      // Convert the source animation from its own bind/rest orientation into the
-      // target bone's rest orientation. Copying raw local quaternions is incorrect
-      // when the two rigs have different joint axes or a different neutral pose.
-      const sourceRest=sourceBone.quaternion.clone().normalize();
-      const targetRest=targetBone.quaternion.clone().normalize();
-      const sourceRestInverse=sourceRest.clone().invert();
-      const values=cloned.values;
-      let previous=null;
-      for(let offset=0;offset+3<values.length;offset+=4){
-        const animated=new THREE.Quaternion(values[offset],values[offset+1],values[offset+2],values[offset+3]).normalize();
-        const delta=sourceRestInverse.clone().multiply(animated).normalize();
-        const corrected=targetRest.clone().multiply(delta).normalize();
-        // Keep quaternion signs continuous so interpolation never takes the long arc.
-        if(previous&&previous.dot(corrected)<0)corrected.set(-corrected.x,-corrected.y,-corrected.z,-corrected.w);
-        values[offset]=corrected.x;values[offset+1]=corrected.y;values[offset+2]=corrected.z;values[offset+3]=corrected.w;
-        previous=corrected;
+      sourceRest.copy(sourceBone.quaternion).normalize();
+      targetRest.copy(targetBone.quaternion).normalize();
+      inverseSourceRest.copy(sourceRest).invert();
+      const cloned=track.clone(),values=cloned.values;
+      let valid=true;
+      for(let i=0;i+3<values.length;i+=4){
+        animatedSource.set(values[i],values[i+1],values[i+2],values[i+3]);
+        const lengthSq=animatedSource.lengthSq();
+        if(!Number.isFinite(lengthSq)||lengthSq<1e-10){valid=false;break;}
+        animatedSource.normalize();
+        deltaRotation.copy(inverseSourceRest).multiply(animatedSource);
+        retargeted.copy(targetRest).multiply(deltaRotation).normalize();
+        values[i]=retargeted.x;values[i+1]=retargeted.y;values[i+2]=retargeted.z;values[i+3]=retargeted.w;
       }
-      tracks.push(cloned);matchedBones.add(semanticName);
+      if(!valid)continue;
+      cloned.name=targetBone.name+'.quaternion';
+      tracks.push(cloned);matchedBones.add(boneKey);
     }
-    // A combat clip may animate only the upper body, so validate semantic coverage
-    // rather than requiring an arbitrary six tracks for every single animation.
-    if(tracks.length<3||matchedBones.size<3){
-      console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched semantic bones',Array.from(matchedBones));
+    // Skip sparse/mismatched clips rather than risking a partial pose that collapses
+    // the skinned avatar. Native clips remain preferred for the hero's core movement.
+    if(tracks.length<6||matchedBones.size<6){
+      console.warn('[ArtyWorld] Animation skeleton mismatch; clip safely skipped:',actionName,'matched tracks',tracks.length,'bones',matchedBones.size);
       return null;
     }
-    const clip=new THREE.AnimationClip(actionName,sourceClip.duration,tracks);clip.userData={retargetedBones:Array.from(matchedBones)};return clip;
+    return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
   }
   function setPlayerAction(name,oneShot=false,fade=0.16){
     if(!playerMixer)return;
