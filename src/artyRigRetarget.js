@@ -31,6 +31,7 @@ function roleOf(name) {
 }
 
 const TARGET_SEGMENTS = [
+  ['Hips','Spine','torso'],['Spine','Chest','torso'],['Chest','Neck','torso'],['Neck','Head','torso'],
   ['LeftShoulder','LeftUpperArm','arm'],['LeftUpperArm','LeftForearm','arm'],
   ['LeftForearm','LeftHand','arm'],['RightShoulder','RightUpperArm','arm'],
   ['RightUpperArm','RightForearm','arm'],['RightForearm','RightHand','arm'],
