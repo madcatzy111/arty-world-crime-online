@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 
 /**
- * Safe optional texture pipeline for the world surface maps.
+ * Safe optional texture pipeline for the world surface maps (reference-based rebuild).
  *
  * Network/decode failures return null and leave the procedural material in place.
  * This intentionally avoids THREE.TextureLoader/ImageLoader on optional maps:
