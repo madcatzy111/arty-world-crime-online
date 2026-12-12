@@ -468,7 +468,7 @@ function makeAsset(type,ghost=false){
   return group;
 }
 
-export function createWorldBuilder({scene,camera,renderer,host,player,loadModel}){
+export function createWorldBuilder({scene,camera,renderer,host,player,loadModel,mobile=false}){
   const storageKey='arty-world-builder-v3',legacyKey='arty-world-builder-v2';
   const placed=new Map(),existingByKey=new Map(),removedKeys=new Set(),removedBuildIds=new Set();
   let nextId=1,active=false,topDown=false,preview=null,selected=null,drag=null;
@@ -484,7 +484,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player,loadModel}
     streetlight:'quaternius/streetlight-single.glb',tree:'mint/palm-tree.glb'
   };
   const glbPrefabTemplates=new Map(),glbPrefabLoads=new Map();
-  let cameraHeight=115,panX=0,panZ=0;
+  let cameraHeight=115,panX=0,panZ=0,lastPrefabCull=0;
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
   const grid=new THREE.GridHelper(3000,150,0x55c9e7,0x365b70);grid.position.y=.025;grid.visible=false;scene.add(grid);
   const selectionBox=new THREE.Box3Helper(new THREE.Box3(),new THREE.Color(0x66e7ff));selectionBox.visible=false;scene.add(selectionBox);
@@ -535,7 +535,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player,loadModel}
     root.add(model);
     const collider=new THREE.Mesh(new THREE.BoxGeometry(def.w,def.h,def.d),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
     collider.position.y=def.h/2;collider.userData.builderCollisionProxy=true;root.add(collider);
-    root.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,editorHeight:def.h,worldSolid:true,walkIn:false,glbPrefab:true};
+    root.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,editorHeight:def.h,worldSolid:true,walkIn:false,glbPrefab:true,maxViewDistance:mobile?205:340};
     return root;
   };
   const replacePrefabObject=(old,type)=>{
@@ -782,7 +782,16 @@ export function createWorldBuilder({scene,camera,renderer,host,player,loadModel}
   const listeners=[['game-builder-reset-view',resetView],['game-builder-mode',setMode],['game-builder-view',setView],['game-builder-select',e=>choose(e.detail?.type)],['game-builder-transform',transform],['game-builder-export',exportMap],['game-builder-import',importMap],['game-builder-clear',clear]];
   listeners.forEach(([name,fn])=>window.addEventListener(name,fn));
   renderer.domElement.addEventListener('pointerdown',down);renderer.domElement.addEventListener('pointermove',move);renderer.domElement.addEventListener('pointerup',up);renderer.domElement.addEventListener('pointercancel',up);renderer.domElement.addEventListener('wheel',wheel,{passive:false});renderer.domElement.addEventListener('contextmenu',onContext);
-  const update=()=>{if(!active)return;if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}if(selected&&selectionBox.visible){selectionBox.box.setFromObject(selected);updateGizmo();}};
+  const update=()=>{
+    const now=performance.now();
+    if(now-lastPrefabCull>450){lastPrefabCull=now;for(const object of placed.values())if(object.userData.glbPrefab){
+      const distance=Math.hypot(object.position.x-player.position.x,object.position.z-player.position.z);
+      object.visible=(active&&topDown)||distance<=(object.userData.maxViewDistance||340)||selected===object;
+    }}
+    if(!active)return;
+    if(topDown){const targetX=player.position.x+panX,targetZ=player.position.z+panZ;camera.position.set(targetX,cameraHeight,targetZ+.001);camera.up.set(0,0,-1);camera.lookAt(targetX,0,targetZ);camera.up.set(0,1,0);}
+    if(selected&&selectionBox.visible){selectionBox.box.setFromObject(selected);updateGizmo();}
+  };
   const dispose=()=>{window.removeEventListener('game-builder-register',onRegister);listeners.forEach(([name,fn])=>window.removeEventListener(name,fn));renderer.domElement.removeEventListener('pointerdown',down);renderer.domElement.removeEventListener('pointermove',move);renderer.domElement.removeEventListener('pointerup',up);renderer.domElement.removeEventListener('pointercancel',up);renderer.domElement.removeEventListener('wheel',wheel);renderer.domElement.removeEventListener('contextmenu',onContext);grid.geometry.dispose();grid.material.dispose();scene.remove(grid,selectionBox,gizmoRoot);selectionBox.geometry.dispose();selectionBox.material.dispose();gizmoRoot.traverse(node=>{if(node.isMesh){node.geometry.dispose();if(node.material)node.material.dispose();}});for(const o of placed.values())if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);}removePreview();};
   return {update,dispose,get active(){return active;},get count(){return placed.size;},catalog:CATALOG};
 }
