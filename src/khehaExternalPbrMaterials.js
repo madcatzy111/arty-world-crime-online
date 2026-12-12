@@ -4,7 +4,7 @@ import * as THREE from 'three';
  * Photogrammetry-based CC0 surface maps from ambientCG.
  * Canvas maps remain the immediate startup fallback; external PBR replaces them after load.
  */
-export async function createKhehaExternalPbrMaterials({ asphalt, concrete, renderer } = {}) {
+export async function createKhehaExternalPbrMaterials({ asphalt, concrete, grass, renderer } = {}) {
   if (!asphalt || !concrete || !renderer) return { stats: { loaded: false }, dispose() {} };
   const root = import.meta.env.BASE_URL + 'assets/textures/ambientcg/';
   const loader = new THREE.TextureLoader();
@@ -20,16 +20,19 @@ export async function createKhehaExternalPbrMaterials({ asphalt, concrete, rende
     return texture;
   };
   try {
-    const [roadColor, roadNormal, roadRoughness, concreteColor, concreteNormal, concreteRoughness] = await Promise.all([
+    const [roadColor, roadNormal, roadRoughness, concreteColor, concreteNormal, concreteRoughness, grassColor, grassNormal, grassRoughness] = await Promise.all([
       load('asphalt032-color.jpg', true, [70, 2]),
       load('asphalt032-normalgl.jpg', false, [70, 2]),
       load('asphalt032-roughness.jpg', false, [70, 2]),
       load('concrete048-color.jpg', true, [30, 30]),
       load('concrete048-normalgl.jpg', false, [30, 30]),
-      load('concrete048-roughness.jpg', false, [30, 30])
+      load('concrete048-roughness.jpg', false, [30, 30]),
+      load('grass001-color.jpg', true, [90, 110]),
+      load('grass001-normalgl.jpg', false, [90, 110]),
+      load('grass001-roughness.jpg', false, [90, 110])
     ]);
     // Dispose the old procedural maps once the real maps are ready.
-    const oldMaps = new Set([asphalt.map, asphalt.bumpMap, asphalt.roughnessMap, concrete.map, concrete.bumpMap, concrete.roughnessMap]);
+    const oldMaps = new Set([asphalt.map, asphalt.bumpMap, asphalt.roughnessMap, concrete.map, concrete.bumpMap, concrete.roughnessMap, grass?.map, grass?.bumpMap, grass?.roughnessMap]);
     oldMaps.forEach((map) => map?.dispose?.());
     asphalt.map = roadColor;
     asphalt.normalMap = roadNormal;
@@ -44,11 +47,21 @@ export async function createKhehaExternalPbrMaterials({ asphalt, concrete, rende
     concrete.roughnessMap = concreteRoughness;
     concrete.bumpMap = null;
     concrete.needsUpdate = true;
+    if (grass) {
+      grass.map = grassColor;
+      grass.normalMap = grassNormal;
+      grass.normalScale.set(0.32, 0.32);
+      grass.roughnessMap = grassRoughness;
+      grass.bumpMap = null;
+      grass.bumpScale = 0;
+      grass.color.setHex(0xffffff);
+      grass.needsUpdate = true;
+    }
     const stats = {
       loaded: true,
-      source: 'ambientCG CC0 photogrammetry PBR',
-      materials: ['Asphalt032 1K JPG', 'Concrete048 1K JPG'],
-      maps: 6
+      source: 'ambientCG CC0 PBR surface materials',
+      materials: ['Asphalt032 1K JPG', 'Concrete048 1K JPG', 'Grass001 1K JPG'],
+      maps: 9
     };
     window.__artyKhehaExternalPbrStats = stats;
     window.dispatchEvent(new CustomEvent('game-kheha-external-pbr-ready', { detail: stats }));
