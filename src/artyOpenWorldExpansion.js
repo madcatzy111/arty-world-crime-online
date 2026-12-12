@@ -332,8 +332,34 @@ export function createArtyOpenWorldExpansion({
   }
   batch(new THREE.BoxGeometry(1,1,1),0xd8d6cb,.92,crossings);
 
+  // V7.2: connected outer districts, using the existing GLB parcel loader.
+  let outerDistrictLots=0;
+  const outerRows=[850,1110,1370,1850,2350,2850,3350];
+  const outerColumns=[1500,2100,2700,3300,3800];
+  const outerKinds=['house','apartment','shop','commercial','market','school','warehouse','police'];
+  for(const side of [-1,1]){
+    for(const z of outerRows){
+      const start=z<=1370?1120:1500;
+      addEditableRoad('ถนนวงแหวนเมือง','v72-outer-row-'+side+'-'+z,side*(start+3800)/2,z,3800-start,12);
+    }
+    for(const x of outerColumns){
+      addEditableRoad('ถนนเชื่อมชุมชน','v72-outer-column-'+side+'-'+x,side*x,2100,12,2500);
+    }
+    for(let row=0;row<outerRows.length-1;row++){
+      for(let col=0;col<outerColumns.length-1;col++){
+        const x=(outerColumns[col]+outerColumns[col+1])/2;
+        const z=(outerRows[row]+outerRows[row+1])/2;
+        for(const offset of [-65,65]){
+          lots.push({x:side*(x+offset),z,kind:outerKinds[(row*3+col+(offset>0?1:0)+(side<0?2:0))%outerKinds.length],index:70000+outerDistrictLots++,rotation:side<0?Math.PI:0});
+        }
+      }
+    }
+  }
+
   const stats = {
-    districts: 2,
+    districts: 4,
+    outerDistrictLots,
+    terrainExtentMeters: 8000,
     thaiLandmarks: assignedLandmarks,
     roadRows: roadRows.length,
     connectorStreetsPerDistrict: streetColumns.length,
