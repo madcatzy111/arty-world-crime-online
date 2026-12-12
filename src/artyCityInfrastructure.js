@@ -117,6 +117,37 @@ export async function createArtyCityInfrastructure({ scene, mobile = false, load
     }
   }
 
+  // V8.5 metropolitan loop: the existing GLB station/train assets serve the new eastern centre.
+  const loopStations=[[-1450,-1900],[-1450,-78],[-1450,1110],[-1450,2600],[1450,-1900],[1450,-78],[1450,1110],[1450,2600]];
+  if(stationSource)for(const [x,z] of loopStations){
+    const station=fitModel(stationSource,46,true);
+    station.position.set(x,9.5,z);station.rotation.y=0;
+    station.name='Metropolitan loop station GLB';
+    root.add(station);stationCount++;
+    makeEditor(station,'metroStation','สถานีรถไฟฟ้าวงแหวน','metro-loop:'+x+':'+z);
+  }
+  const loopPoints=[[-1450,-3300],[1450,-3300],[1450,3300],[-1450,3300]];
+  const loopLength=19000;
+  const loopPose=(distance)=>{
+    let d=((distance%loopLength)+loopLength)%loopLength;
+    for(let i=0;i<4;i++){
+      const a=loopPoints[i],b=loopPoints[(i+1)%4],dx=b[0]-a[0],dz=b[1]-a[1],length=Math.hypot(dx,dz);
+      if(d<=length)return {x:a[0]+dx*d/length,z:a[1]+dz*d/length,yaw:Math.atan2(dx,dz)};
+      d-=length;
+    }
+    return {x:-1450,z:-3300,yaw:Math.PI/2};
+  };
+  const loopTrains=[];
+  if(trainSource)for(let n=0;n<2;n++){
+    const train={distance:5700+n*9500,cars:[]};
+    for(let i=0;i<3;i++){
+      const car=fitModel(trainSource,18.5,true);
+      car.name='Metropolitan loop train GLB';
+      root.add(car);train.cars.push(car);
+      const pose=loopPose(train.distance-i*20.5);car.position.set(pose.x,11.2,pose.z);car.rotation.y=pose.yaw;
+    }
+    loopTrains.push(train);
+  }
   const busStopSource=await loadModel('mint/bus-stop-shelter.glb');
   if(busStopSource){
     const stops=[[-550,972,0],[550,988,Math.PI],[-890,1102,0],[890,1118,Math.PI],[-350,1232,0],[350,1248,Math.PI],[-890,1378,0],[890,1362,Math.PI]];
@@ -159,7 +190,7 @@ export async function createArtyCityInfrastructure({ scene, mobile = false, load
 
   const onBuilderMode=e=>{editorActive=!!e.detail?.active;};
   window.addEventListener('game-builder-mode',onBuilderMode);
-  const stats={source:'Mint CC0 GLB urban transit pack',elevatedMetroViaductMeters:endX-startX,metroStations:stationCount,trainCarriages:trainCars.length,busStopShelters:busStopCount,doubleArmStreetLights:lampCount,streetLampLightPools:lampPointLights.length,buildingWindowMaterials:'all imported PBR GLB building window/glass meshes'};
+  const stats={source:'Mint CC0 GLB urban transit pack',elevatedMetroViaductMeters:endX-startX,metroStations:stationCount,trainCarriages:trainCars.length+loopTrains.reduce((n,t)=>n+t.cars.length,0),loopMeters:loopLength,loopTrains:loopTrains.length,busStopShelters:busStopCount,doubleArmStreetLights:lampCount,streetLampLightPools:lampPointLights.length,buildingWindowMaterials:'all imported PBR GLB building window/glass meshes'};
   window.__artyCityInfrastructureStats=stats;
   window.dispatchEvent(new CustomEvent('game-city-infrastructure-ready',{detail:stats}));
 
@@ -169,7 +200,12 @@ export async function createArtyCityInfrastructure({ scene, mobile = false, load
     lampPointLights.forEach(light=>{light.intensity=amount*.62;});
   };
   const update=dt=>{
-    if(disposed||editorActive||!trainCars.length)return;
+    if(disposed||editorActive)return;
+    for(const train of loopTrains){
+      train.distance=(train.distance+Math.max(0,Math.min(.1,dt))*19)%loopLength;
+      train.cars.forEach((car,i)=>{const pose=loopPose(train.distance-i*20.5);car.position.set(pose.x,11.2,pose.z);car.rotation.y=pose.yaw;});
+    }
+    if(!trainCars.length)return;
     trainX+=trainDirection*Math.max(0,dt)*17;
     if(trainX>endX+35)trainDirection=-1;
     if(trainX<startX-35)trainDirection=1;
