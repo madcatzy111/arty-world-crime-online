@@ -1729,3 +1729,31 @@ transform:rotate(-9deg);opacity:.96}
   .gta-controls .vehicle-action-zone .vehicle-pedal.gas{grid-column:1!important;grid-row:2!important}
   .gta-controls .vehicle-action-zone .vehicle-pedal.brake{grid-column:2!important;grid-row:2!important}
 }
+
+
+/* Reference-inspired player HUD: weapon artwork card and readable minimap edge meters. */
+.weapon-current-label{
+  display:flex;align-items:center;justify-content:space-between;gap:8px;
+  min-width:174px;min-height:56px;padding:5px 9px 5px 11px;
+  border:0;border-left:3px solid #d8c17d;border-radius:2px;
+  color:#f7f4e9;background:linear-gradient(105deg,#0a1017ed,#202a32cf);
+  box-shadow:0 4px 14px #0009;text-align:left;backdrop-filter:blur(7px);
+  text-shadow:0 2px 4px #000;cursor:pointer;pointer-events:auto;
+}
+.weapon-current-copy{display:flex;flex-direction:column;gap:4px;min-width:64px}
+.weapon-current-copy b{font-size:11px;letter-spacing:.45px;white-space:nowrap}
+.weapon-current-copy small{font-size:9px;color:#e6d9b8;font-variant-numeric:tabular-nums}
+.weapon-current-label .weapon-model-preview{width:82px;height:46px;flex:0 0 82px;display:grid;place-items:center}
+.weapon-current-label .weapon-glyph{width:100%;height:100%;filter:drop-shadow(1px 2px 2px #000)}
+.minimap-gta .map-health-edge{left:7px;right:4px;bottom:3px;height:4px;background:#11191ccc;border:1px solid #dce7d966}
+.minimap-gta .map-health-edge i{height:100%;background:linear-gradient(90deg,#9bd46e,#e0ed9c);box-shadow:0 0 5px #c2ef84}
+.minimap-gta .map-health-edge b{position:absolute;left:4px;bottom:5px;font-size:7px;color:#e9ffe0;text-shadow:0 1px 3px #000}
+.minimap-gta .map-armor-edge{left:3px;top:5px;bottom:10px;width:4px;background:#101a22dd;border:1px solid #dbe9ef66}
+.minimap-gta .map-armor-edge i{width:100%;background:linear-gradient(180deg,#c9f2ff,#4ca5d3);box-shadow:0 0 5px #8ed9ee}
+.minimap-gta .map-armor-edge b{position:absolute;left:5px;top:0;font-size:6px;color:#d8f4ff;text-shadow:0 1px 3px #000}
+.floating-steering-pad{position:relative!important;overflow:visible!important;touch-action:none!important;user-select:none!important;-webkit-user-select:none!important}
+.floating-steering-pad .floating-steering-visual{position:absolute;z-index:2;transform:translate(-50%,-50%);width:106px;height:106px;pointer-events:none}
+.floating-steering-pad .floating-steering-ring{position:absolute;inset:0;border:1px solid #e4eee9a8;border-radius:50%;background:radial-gradient(circle,#26384255 0 29%,#111c2585 30% 62%,#0b141c9c 63%);box-shadow:inset 0 0 0 6px #ffffff0a,0 4px 14px #0009}
+.floating-steering-pad .floating-steering-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;transform:translate(-50%,-50%);border:1px solid #fff;border-radius:50%;background:radial-gradient(circle at 35% 28%,#9ba8a8,#42515a 55%,#17232b);box-shadow:0 4px 12px #000d,inset 0 1px 5px #ffffff75}
+.floating-steering-pad .floating-steering-visual small{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:7px;letter-spacing:1px;color:#fff;text-shadow:0 2px 4px #000}
+@media(max-width:760px){.weapon-current-label{min-width:132px;min-height:46px;padding:4px 6px;gap:5px}.weapon-current-copy b{font-size:9px}.weapon-current-copy small{font-size:8px}.weapon-current-label .weapon-model-preview{width:60px;height:36px;flex-basis:60px}}
