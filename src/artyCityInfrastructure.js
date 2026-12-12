@@ -40,8 +40,7 @@ export async function createArtyCityInfrastructure({ scene, mobile = false, load
   const concrete = new THREE.MeshStandardMaterial({ color: 0x777f80, roughness: 0.82, metalness: 0.12 });
   const track = new THREE.MeshStandardMaterial({ color: 0x343b3e, roughness: 0.66, metalness: 0.58 });
   const rail = new THREE.MeshStandardMaterial({ color: 0xaab2b3, roughness: 0.3, metalness: 0.82 });
-  const amber = new THREE.MeshStandardMaterial({ color: 0xffd8a1, emissive: 0xffa64d, emissiveIntensity: 0.38, roughness: 0.34 });
-  lampMaterials.push(amber);
+  const amber = new THREE.MeshStandardMaterial({ color: 0xffd8a1, emissive: 0xffa64d, emissiveIntensity: 0.04, roughness: 0.34 });
 
   const deckY = 9.4, lineZ = 980, startX = -1160, endX = 1160, segment = 42;
   const box = (w,h,d,mat,x,y,z,parent=root) => {
