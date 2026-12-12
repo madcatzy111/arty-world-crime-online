@@ -101,7 +101,8 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     const asset = selectAsset(lot.kind, lot.index);
     const template = await getTemplate(asset.file);
     if (!template) continue;
-    const scale = asset.height / template.size.y;
+    const requestedHeight = Number.isFinite(lot.height) ? Math.max(5,Math.min(48,lot.height)) : asset.height;
+    const scale = Math.min(requestedHeight / template.size.y, Number.isFinite(lot.height) ? 42 / Math.max(template.size.x,template.size.z,.01) : Infinity);
     const rotation = Number.isFinite(lot.rotation) ? lot.rotation : (lot.index % 2 ? Math.PI : 0);
     const cx = Math.floor(lot.x / chunkSize);
     const cz = Math.floor(lot.z / chunkSize);
@@ -237,7 +238,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       externalArchitecture: true,
       editorSelectable: true,
       editorKind: lot.kind === 'commercial' ? 'shop' : lot.kind === 'warehouse' || lot.kind === 'factory' ? 'warehouse' : lot.kind,
-      editorLabel: lot.kind === 'commercial' ? 'อาคารพาณิชย์ Kenney GLB (CC0)' :
+      editorLabel: lot.landmarkLabel || (lot.kind === 'commercial' ? 'อาคารพาณิชย์ Kenney GLB (CC0)' :
         lot.kind === 'shop' ? 'อาคารแถวร้านค้า 3 มิติ' :
         lot.kind === 'house' ? 'บ้านพักอาศัย 3 มิติ' :
         lot.kind === 'apartment' || lot.kind === 'tower' ? 'อพาร์ตเมนต์ 3 มิติ' :
@@ -245,7 +246,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
         lot.kind === 'school' ? 'โรงเรียน GLB' :
         lot.kind === 'gasStation' ? 'สถานีบริการน้ำมัน GLB' :
         lot.kind === 'police' ? 'สถานีตำรวจ GLB' :
-        lot.kind === 'market' ? 'ตลาดชุมชน GLB' : 'อาคารอุตสาหกรรม 3 มิติ',
+        lot.kind === 'market' ? 'ตลาดชุมชน GLB' : 'อาคารอุตสาหกรรม 3 มิติ'),
       editorKey: 'external-building:' + lot.asset.file + ':' + lot.index + ':' + lot.x + ':' + lot.z,
       editorWidth: size.x * lot.scale,
       editorDepth: size.z * lot.scale,
