@@ -1867,3 +1867,83 @@ transform:rotate(-9deg);opacity:.96}
 }
 @media(pointer:fine) and (min-width:901px){.camera-look-zone{display:none!important}}
 body:has(.builder-panel) .camera-look-zone{display:none!important}
+
+
+/* ArtyWorld reference HUD recovery: clear left-side vitals, map-edge meters and weapon artwork. */
+.gta-player-bars{
+  position:fixed!important;z-index:98!important;
+  left:max(10px,env(safe-area-inset-left))!important;
+  top:max(7px,env(safe-area-inset-top))!important;
+  display:grid!important;grid-template-columns:1fr!important;
+  gap:3px!important;width:clamp(150px,18vw,190px)!important;
+  pointer-events:none!important;text-shadow:0 2px 4px #000!important;
+}
+.gta-player-bar{
+  min-height:17px!important;display:grid!important;
+  grid-template-columns:13px 38px minmax(48px,1fr)!important;
+  align-items:center!important;gap:5px!important;padding:3px 6px!important;
+  border:1px solid #ffffff32!important;border-radius:3px!important;
+  background:rgba(5,12,18,.82)!important;box-shadow:0 2px 8px #0009!important;
+  -webkit-backdrop-filter:blur(5px);backdrop-filter:blur(5px);
+}
+.gta-player-bar>b{color:#ff8291!important;font-size:12px!important;line-height:1!important}
+.gta-player-bar>span{font-size:7px!important;letter-spacing:.7px!important;color:#f1f4f4!important;font-weight:900!important}
+.gta-player-bar>i{height:6px!important;border-radius:2px!important;background:#252d32!important;overflow:hidden!important}
+.gta-player-bar>i>em{display:block;height:100%;background:linear-gradient(90deg,#df405d,#ff9da6)!important;box-shadow:0 0 6px #ff7588!important}
+.gta-player-bar.armor>b{color:#8be1ff!important}
+.gta-player-bar.armor>i>em{background:linear-gradient(90deg,#2389c2,#9ce7ff)!important;box-shadow:0 0 6px #55caff!important}
+.minimap.minimap-gta{
+  top:max(58px,calc(env(safe-area-inset-top) + 50px))!important;
+  bottom:auto!important;left:max(10px,env(safe-area-inset-left))!important;right:auto!important;
+  width:clamp(150px,18vw,190px)!important;height:clamp(92px,14vh,122px)!important;
+  z-index:96!important;overflow:hidden!important;
+  border:1px solid rgba(220,232,229,.48)!important;border-radius:4px!important;
+  background:rgba(18,25,29,.48)!important;box-shadow:0 4px 15px #0009!important;
+}
+.minimap.minimap-gta .map-health-edge{
+  left:6px!important;right:5px!important;bottom:4px!important;height:5px!important;
+  background:#11191de8!important;border:1px solid #e7f3e955!important;z-index:8!important;
+}
+.minimap.minimap-gta .map-health-edge i{
+  height:100%!important;background:linear-gradient(90deg,#8fce6d,#e0f09b)!important;
+  box-shadow:0 0 6px #b8ec7c!important;
+}
+.minimap.minimap-gta .map-armor-edge{
+  left:3px!important;top:5px!important;bottom:12px!important;width:5px!important;
+  background:#111c24e8!important;border:1px solid #dbe9ef66!important;z-index:8!important;
+}
+.minimap.minimap-gta .map-armor-edge i{
+  width:100%!important;background:linear-gradient(180deg,#c7f1ff,#389bd1)!important;
+  box-shadow:0 0 6px #8ed9ee!important;
+}
+.gta-top-right .weapon-current-label{
+  min-width:clamp(128px,16vw,174px)!important;min-height:48px!important;
+  display:flex!important;align-items:center!important;justify-content:space-between!important;
+  gap:7px!important;padding:5px 8px 5px 10px!important;
+  border:0!important;border-left:3px solid #d8c17d!important;border-radius:2px!important;
+  background:linear-gradient(105deg,#0a1017ed,#202a32cf)!important;
+  box-shadow:0 4px 14px #0009!important;pointer-events:auto!important;
+}
+.gta-top-right .weapon-current-label .weapon-model-preview{
+  width:76px!important;height:40px!important;flex:0 0 76px!important;
+  display:grid!important;place-items:center!important;
+}
+.gta-top-right .weapon-current-label .weapon-glyph{
+  width:100%!important;height:100%!important;filter:drop-shadow(1px 2px 2px #000)!important;
+}
+@media(max-width:900px){
+  .gta-player-bars{left:max(8px,env(safe-area-inset-left))!important;top:max(5px,env(safe-area-inset-top))!important;width:clamp(132px,34vw,166px)!important}
+  .gta-player-bar{grid-template-columns:12px 34px minmax(42px,1fr)!important;padding:2px 5px!important;min-height:15px!important;gap:4px!important}
+  .gta-player-bar>span{font-size:6px!important}
+  .gta-player-bar>i{height:5px!important}
+  .minimap.minimap-gta{
+    top:max(48px,calc(env(safe-area-inset-top) + 42px))!important;
+    width:clamp(142px,32vw,172px)!important;height:clamp(82px,13vh,102px)!important;
+  }
+  .gta-top-right .weapon-current-label{min-width:clamp(118px,29vw,146px)!important;min-height:42px!important}
+  .gta-top-right .weapon-current-label .weapon-model-preview{width:60px!important;height:34px!important;flex-basis:60px!important}
+}
+@media(orientation:landscape) and (max-height:520px){
+  .gta-player-bars{top:4px!important;width:142px!important;gap:2px!important}
+  .minimap.minimap-gta{top:43px!important;width:132px!important;height:76px!important}
+}
