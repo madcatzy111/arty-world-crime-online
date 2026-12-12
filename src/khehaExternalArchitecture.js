@@ -48,6 +48,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
   const ownedGeometries = new Set();
   const dummy = new THREE.Object3D();
   let disposed = false;
+  let editorActive = false;
   let lastX = NaN, lastZ = NaN;
 
   const getTemplate = async (file) => {
@@ -189,7 +190,8 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       editorKey: 'external-building:' + lot.asset.file + ':' + lot.index + ':' + lot.x + ':' + lot.z,
       editorWidth: size.x * lot.scale,
       editorDepth: size.z * lot.scale,
-      editorHeight: size.y * lot.scale
+      editorHeight: size.y * lot.scale,
+      editorChunkKey: lot.chunkKey
     };
     const collider = new THREE.Mesh(
       new THREE.BoxGeometry(size.x * lot.scale, size.y * lot.scale, size.z * lot.scale),
@@ -240,24 +242,35 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
 
   const update = (position) => {
     if (disposed || !position) return;
+    if (editorActive) {
+      chunkGroups.forEach((chunk) => { chunk.root.visible = true; });
+      return;
+    }
     const dx = position.x - lastX, dz = position.z - lastZ;
     if (Number.isFinite(lastX) && dx * dx + dz * dz < 400) return;
     lastX = position.x; lastZ = position.z;
     const limitSq = viewDistance * viewDistance;
     chunkGroups.forEach((chunk) => {
       const x = position.x - chunk.centerX, z = position.z - chunk.centerZ;
-      chunk.root.visible = x * x + z * z <= limitSq;
+      const editedBuildingNear = collisionRoots.some((building) => {
+        if (building.userData.editorChunkKey !== chunk.key) return false;
+        const bx = position.x - building.position.x, bz = position.z - building.position.z;
+        return bx * bx + bz * bz <= limitSq;
+      });
+      chunk.root.visible = x * x + z * z <= limitSq || editedBuildingNear;
     });
   };
   update({ x: -9, z: 18 });
   const onBuilderMode = (event) => {
     if (disposed) return;
-    if (event.detail?.active) {
+    editorActive = !!event.detail?.active;
+    if (editorActive) {
       // Show every streamed district while the top-down Artygame Engine is open.
       chunkGroups.forEach((chunk) => { chunk.root.visible = true; });
     } else {
+      const position = { x: Number.isFinite(lastX) ? lastX : -9, z: Number.isFinite(lastZ) ? lastZ : 18 };
       lastX = NaN;
-      update({ x: Number.isFinite(lastX) ? lastX : -9, z: Number.isFinite(lastZ) ? lastZ : 18 });
+      update(position);
     }
   };
   window.addEventListener('game-builder-mode', onBuilderMode);
