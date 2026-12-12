@@ -6,3 +6,4 @@ dist
 !.env.example
 android/.gradle
 android/app/build
+riverline.sqlite*
