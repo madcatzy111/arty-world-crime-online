@@ -1660,7 +1660,7 @@ export function createFreshWorld(host) {
     // Vehicle spawning is available from the main vehicle menu for all local players.
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
-    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-960,960),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
+    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-1170,1170),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
     try{
       const vehicle=await addImportedModel(spec.file,spawnX,spawnZ,spec.height,heading,true);
       if(!vehicle){window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'โหลดโมเดลรถไม่สำเร็จ: '+spec.label}}));return;}
@@ -4537,7 +4537,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.035,4.4,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-980,980);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1200,1200);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const previousSurfaceY=vehicleSurfaceY;
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
@@ -4621,7 +4621,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else{
       player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     }
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-980,980);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-1200,1200);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;

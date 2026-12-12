@@ -44,3 +44,5 @@ The Artygame Engine world editor includes a GLB prefab catalogue, road drawing, 
 The east/west neighbourhood expansion uses Mint and Kenney CC0 GLB architecture with embedded materials preserved. Pedestrians are bundled Tevy GLB variants with route-following, idle pauses and walk-cycle resumption. Thai amber street lamps follow the day/night cycle; dusk/night environment fill and camera exposure are reduced to retain road-surface texture.
 
 Vehicle proportions remain based on real-world target lengths (sedan/taxi/delivery 5.25 m, police 5.35 m, pickup 5.9 m, SUV 5.3 m, motorcycle 2.4 m) with a modestly wider body fit for the 1.84 m player character. Touch steering now uses a dead-zone/expo response curve for easier low-angle turning.
+
+The east/west outer avenues are traversable: player and vehicle X bounds now reach ±1,200 m, matching the expanded street grid and the full-map/minimap coordinate projection.

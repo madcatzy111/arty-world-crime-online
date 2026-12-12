@@ -44,12 +44,12 @@ function BuilderThumbnail({ type }) {
 
 // In-game schematic of the planned district. No external satellite tiles or map imagery.
 function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
-  const mapX=x=>(x+1000)/2000*1000;
+  const mapX=x=>(x+1200)/2400*1000;
   const mapY=z=>(z+950)/2400*1200;
   const route3268X=z=>-980+160*((1250-z)/1510);
   const playerX=mapX(position.x),playerY=mapY(position.z);
   const playerRotation=(Number(position.yaw)||0)*180/Math.PI+180;
-  const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
+  const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
   const horizontalRoads=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const buildingLots=[];
   for(let rz=0;rz<horizontalRoads.length-1;rz++){
@@ -171,13 +171,13 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
   </div>;
 }
 function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
-  const x=v=>(v+1000)/2000*1000,y=v=>(v+950)/2400*1200;
+  const x=v=>(v+1200)/2400*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
   const viewSize=420;
   const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
   const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
-  const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-150,-75,0,75,150,300,600];
+  const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].sort((a,b)=>a-b);
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
   return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
