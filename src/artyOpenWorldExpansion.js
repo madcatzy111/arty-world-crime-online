@@ -455,8 +455,67 @@ export function createArtyOpenWorldExpansion({
       }
     }
   }
+  // V8.5: a new mixed-use metropolitan centre, rather than empty peripheral plots.
+  // Keep the original housing estate to the west, and rebuild the eastern centre on a finer street grid.
+  const cityXs=[1500,1700,1900,2100,2300,2500,2700],cityZs=[-500,-300,-78,100,200];
+  const cityLabels=[
+    ['ห้างสรรพสินค้า','mall'],['ตลาดและอาหารริมทาง','market'],['ศูนย์การค้า','department'],
+    ['สถานีตำรวจ','police'],['โรงพยาบาล','hospital'],['โรงเรียน','school'],
+    ['สถานีขนส่ง','busStation'],['ร้านอาหาร','fastFood'],['ร้านสะดวกซื้อ','shop'],
+    ['อาคารสำนักงาน','tower'],['อพาร์ตเมนต์','apartment'],['ชุมชนพักอาศัย','house']
+  ];
+  for(let i=lots.length-1;i>=0;i--){
+    const p=lots[i];
+    if(p.x>1500&&p.x<2700&&p.z>-500&&p.z<200&&p.index>=73000&&p.index<74000)lots.splice(i,1);
+  }
+  const cityLaneMarks=[],cityPavements=[],cityMedians=[];
+  for(const side of [-1,1]){
+    addEditableRoad('ถนนมหานคร 1006','v85-arterial-'+side,side*2355,-78,2890,34);
+    for(let x=930;x<3790;x+=24)for(const dz of [-8,8])cityLaneMarks.push([side*x,.035,-78+dz,9,.035,.17]);
+    for(const dz of [-.6,.6])cityMedians.push([side*2355,.035,-78+dz,2890,.035,.18]);
+  }
+  for(const z of [-300,100]){
+    addEditableRoad('ถนนย่านธุรกิจ','v85-city-avenue-'+z,2100,z,1200,22);
+    for(let x=1518;x<2690;x+=24)if(cityXs.every(a=>Math.abs(a-x)>16))cityLaneMarks.push([x,.035,z,9,.035,.18]);
+  }
+  for(const x of [1700,1900,2300,2500]){
+    addEditableRoad('ถนนเชื่อมชุมชนเมืองใหม่','v85-city-street-'+x,x,-150,16,700);
+    for(let z=-480;z<190;z+=22)if(cityZs.every(a=>Math.abs(a-z)>20))cityLaneMarks.push([x,.035,z,.17,.035,8]);
+  }
+  for(const z of cityZs){
+    const offset=z===-78?19:14;
+    for(let i=0;i<cityXs.length-1;i++)for(const sign of [-1,1]){
+      cityPavements.push([(cityXs[i]+cityXs[i+1])/2,.06,z+sign*offset,166,.18,3.4]);
+    }
+  }
+  batch(new THREE.BoxGeometry(1,1,1),0xe9e7da,.8,cityLaneMarks);
+  batch(new THREE.BoxGeometry(1,1,1),0xe4bb4e,.8,cityMedians);
+  batch(new THREE.BoxGeometry(1,1,1),0x98958c,.9,cityPavements);
+  let metropolitanLots=0;
+  for(let row=0;row<cityZs.length-1;row++)for(let col=0;col<cityXs.length-1;col++){
+    const x=(cityXs[col]+cityXs[col+1])/2,z=(cityZs[row]+cityZs[row+1])/2;
+    const landmark=cityLabels[(row*6+col)%cityLabels.length];
+    lots.push({x,z,kind:landmark[1],landmarkLabel:landmark[0],index:85000+metropolitanLots++,rotation:row%2?Math.PI:0,height:landmark[1]==='tower'?42:undefined});
+    for(const dx of [-55,55]){
+      const kind=row===1||row===2?(col%2?'tower':'shop'):(col%2?'house':'apartment');
+      lots.push({x:x+dx,z,kind,index:85000+metropolitanLots++,rotation:row%2?Math.PI:0,height:kind==='tower'?28+((col+row)%3)*7:undefined});
+    }
+  }
+  // Elevated expressway skyline over the business avenue. Visual structure only until ramp physics is added.
+  const highwayDeck=[],highwayPiers=[],highwayBarriers=[];
+  for(let x=1530;x<2700;x+=60){
+    highwayDeck.push([x,8.1,-300,60,.9,12]);
+    highwayPiers.push([x,3.8,-300,2.3,7.6,2.4]);
+    for(const dz of [-5.8,5.8])highwayBarriers.push([x,8.9,-300+dz,60,.8,.35]);
+  }
+  batch(new THREE.BoxGeometry(1,1,1),0x898d91,.87,highwayDeck);
+  batch(new THREE.BoxGeometry(1,1,1),0x727b80,.92,highwayPiers);
+  batch(new THREE.BoxGeometry(1,1,1),0xb0b2ac,.8,highwayBarriers);
+
   const stats = {
-    districts: 7,
+    districts: 8,
+    metropolitanLots,
+    expresswayVisualMeters: highwayDeck.length*60,
     boulevardLots,
     gasStationLots: serviceSites.length,
     fuelPumpProps: pumpBodies.length,
