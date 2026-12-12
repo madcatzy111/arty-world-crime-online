@@ -3064,22 +3064,26 @@ export function createFreshWorld(host) {
     makeCommunitySign(x,z,rot);
   }
 
-  // Parked vehicles establish scale and a recognisable street scene.
+  // All visible street traffic uses complete external textured GLB vehicles.
+  // No box-built/2D polygon traffic cars are generated in the world.
+  let trafficVehicleIndex=0;
   function makeCar(x,z,color) {
-    const g=new THREE.Group();g.userData.dynamic=true;
-    addBox(2.5,0.85,4.8,mat(color,0.48,{metalness:0.25}),0,0.9,0,g);
-    addBox(2.0,0.8,2.4,glass,0,1.65,-0.15,g);
-    const headlamp=mat(0xfff1c5,0.28,{emissive:0xffe5a0,emissiveIntensity:0.35});
-    const taillamp=mat(0xc52c25,0.3,{emissive:0x7d100d,emissiveIntensity:0.22});
-    for(const side of [-1,1]){
-      addBox(0.42,0.2,0.12,headlamp,side*0.82,1.05,2.38,g,false);
-      addBox(0.42,0.2,0.12,taillamp,side*0.82,1.05,-2.38,g,false);
-    }
-    for(const wx of [-1.22,1.22]) for(const wz of [-1.55,1.55]) {
-      const wheel=new THREE.Mesh(new THREE.CylinderGeometry(0.43,0.43,0.22,20),mat(0x171b20));
-      wheel.rotation.z=Math.PI/2;wheel.position.set(wx,0.48,wz);g.add(wheel);
-    }
-    g.position.set(x,0,z);scene.add(g);return g;
+    const g=new THREE.Group();g.userData.dynamic=true;g.userData.externalVehicle=true;
+    g.position.set(x,0,z);scene.add(g);
+    const models=['mint/sedan.glb','mint/pickup.glb','mint/police-car.glb'];
+    const file=models[trafficVehicleIndex++%models.length];
+    loadModel(file).then(source=>{
+      if(!source||!modelLoadActive||!g.parent)return;
+      const visual=fitModel(source,4.8,true);
+      styleImportedModel(visual,file);
+      visual.userData.contactShadow=true;
+      g.add(visual);
+      g.userData.vehicleAsset=file;
+      g.userData.driveable=false;
+      g.userData.vehicleType=file.includes('pickup')?'pickup':file.includes('police')?'police':'car';
+      g.traverse(node=>{if(node.isMesh){node.castShadow=renderer.shadowMap.enabled;node.receiveShadow=true;}});
+    }).catch(error=>console.warn('[ArtyWorld] Traffic GLB unavailable:',file,error));
+    return g;
   }
   makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
 
@@ -3093,8 +3097,8 @@ export function createFreshWorld(host) {
     {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]}
   ];
   trafficLanes.forEach((lane,laneIndex)=>{
-    for(let i=0;i<4;i++){
-      const x=lane.dir>0?-720+i*470:720-i*470;
+    for(let i=0;i<(mobile?1:2);i++){
+      const x=lane.dir>0?-720+i*720:720-i*720;
       const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
       car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
       const speed=lane.speed+(i%2)*1.2;
@@ -3114,7 +3118,7 @@ export function createFreshWorld(host) {
     {x:510,dir:1,colors:[0xc74b3c,0xe1e6e8]},
     {x:510,dir:-1,colors:[0x3675a2,0xd9bd57]}
   ];
-  for(const lane of neighbourhoodTrafficLanes){
+  for(const lane of neighbourhoodTrafficLanes.filter((_,index)=>!mobile||index%2===0)){
     const z=lane.dir>0?-520:520;
     const car=makeCar(lane.x+(lane.dir>0?-2.65:2.65),z,lane.colors[0]);
     car.rotation.y=lane.dir>0?0:Math.PI;
