@@ -79,7 +79,7 @@ export function createKhehaBangphliSignatureV5({ scene, mobile = false } = {}) {
   for (const side of [-1, 1]) {
     add(keepGeo(new THREE.PlaneGeometry(29, 2.7)), gateFace,
       'Kheha Gateway • bilingual identity sign',
-      [0, 11.0, gateZ + side * 1.56], [0, side * Math.PI, 0]);
+      [side * 1.56, 11.0, gateZ], [0, side > 0 ? Math.PI / 2 : -Math.PI / 2, 0]);
   }
 
   // 2) A roundabout replaces the visual monotony of the central four-way grid junction.
@@ -248,11 +248,11 @@ export function createKhehaBangphliSignatureV5({ scene, mobile = false } = {}) {
     'Canal Market • market floor', [mx, 0.3, mz]);
   // The open-sided gable roof uses two large sloped planes and a continuous ridge.
   add(keepGeo(new THREE.BoxGeometry(54, 0.5, 18.4)), roofRed,
-    'Canal Market • south roof plane', [mx, 8.9, mz - 7.1], [-0.34, 0, 0]);
+    'Canal Market • south roof plane', [mx, 10.3, mz - 7.1], [-0.34, 0, 0]);
   add(keepGeo(new THREE.BoxGeometry(54, 0.5, 18.4)), roofRed,
-    'Canal Market • north roof plane', [mx, 8.9, mz + 7.1], [0.34, 0, 0]);
+    'Canal Market • north roof plane', [mx, 10.3, mz + 7.1], [0.34, 0, 0]);
   add(keepGeo(new THREE.BoxGeometry(54, 0.42, 0.8)), gateGold,
-    'Canal Market • ridge cap', [mx, 12.0, mz]);
+    'Canal Market • ridge cap', [mx, 13.4, mz]);
   // Decorative gable fascia, deep eaves and the front canopy are clearly visible from the canal path.
   for (const side of [-1, 1]) {
     add(keepGeo(new THREE.BoxGeometry(54.6, 0.48, 0.55)), roofCream,
@@ -308,7 +308,7 @@ export function createKhehaBangphliSignatureV5({ scene, mobile = false } = {}) {
   for (const side of [-1, 1]) {
     add(keepGeo(new THREE.PlaneGeometry(27, 3.0)), marketSign,
       'Canal Market • bilingual gable sign',
-      [mx, 7.15, mz + side * 15.45], [0, side < 0 ? 0 : Math.PI, 0]);
+      [mx, 7.15, mz + side * 15.45], [0, side < 0 ? Math.PI : 0, 0]);
   }
   // Warm light bars under the eaves and a short row of globe lamps establish a night-time silhouette.
   for (const side of [-1, 1]) {
