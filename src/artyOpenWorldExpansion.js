@@ -437,8 +437,27 @@ export function createArtyOpenWorldExpansion({
   }
   addEditableRoad('ถนนบริการเขตราชการ','v74-prison-access',3500,-3475,10,350);
 
+  // Connect the original urban core to the outer grid at existing avenue heights.
+  for(const side of [-1,1]){
+    for(const z of [850,1110,1370]){
+      addEditableRoad('ถนนเชื่อมเขตมหานคร','v84-link-'+side+'-'+z,side*1310,z,380,12);
+    }
+    addEditableRoad('ถนนวงแหวนตะวันออกตะวันตก','v84-ring-'+side,side*1500,0,12,6600);
+  }
+  // A visible boulevard district closer to the original city, using existing GLB assets.
+  let boulevardLots=0;
+  for(const side of [-1,1]){
+    for(const z of [850,980,1110,1240,1370]){
+      for(const x of [1190,1270,1350,1430]){
+        const px=side*x,pz=z+32;
+        if(lots.some(l=>Math.hypot(l.x-px,l.z-pz)<32))continue;
+        lots.push({x:px,z:pz,kind:['shop','apartment','commercial','market'][boulevardLots%4],index:84000+boulevardLots++,rotation:side<0?Math.PI:0});
+      }
+    }
+  }
   const stats = {
-    districts: 6,
+    districts: 7,
+    boulevardLots,
     gasStationLots: serviceSites.length,
     fuelPumpProps: pumpBodies.length,
     atmProps: atmBodies.length,
