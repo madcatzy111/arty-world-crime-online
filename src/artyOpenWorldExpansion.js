@@ -1,0 +1,193 @@
+import * as THREE from 'three';
+
+/**
+ * Connected east/west city expansion for Arty World Crime Online.
+ * Roads stay on the existing southern grid; buildings are streamed as real GLB
+ * architecture by KhehaExternalArchitecture (Mint + Kenney CC0 packs).
+ */
+export function createArtyOpenWorldExpansion({
+  scene,
+  addBox,
+  asphalt,
+  concrete,
+  roadMark,
+  makeEditableMapGroup,
+  lots = [],
+  mobile = false
+} = {}) {
+  if (!scene || !addBox || !asphalt || !concrete || !roadMark ||
+      !makeEditableMapGroup || !Array.isArray(lots)) {
+    return { stats: { districts: 0, roads: 0, buildings: 0 } };
+  }
+
+  const roadRows = [850, 980, 1110, 1240, 1370];
+  const streetColumns = [720, 900, 1080, 1140];
+  const roadWidth = 9;
+  const sidewalkWidth = 2.35;
+  const sidewalkOffset = 7.35;
+  let roadCount = 0;
+  let sidewalkCount = 0;
+
+  const addEditableRoad = (label, key, x, z, width, depth) => {
+    const group = makeEditableMapGroup(label, key, x, z);
+    addBox(width, 0.22, depth, asphalt, 0, -0.13, 0, group, false);
+    roadCount += 1;
+    return group;
+  };
+
+  const addSidewalk = (label, key, x, z, width, depth) => {
+    const group = makeEditableMapGroup(label, key, x, z);
+    addBox(width, 0.14, depth, concrete, 0, 0.02, 0, group, false);
+    sidewalkCount += 1;
+  };
+
+  // Extend all five existing south-grid avenues east and west from Route 1006.
+  // They begin exactly at the current +/-540 m road ends, avoiding disconnected roads.
+  for (const side of [-1, 1]) {
+    const district = side < 0 ? 'ตะวันตก' : 'ตะวันออก';
+    const centreX = side * 830;
+    for (const z of roadRows) {
+      addEditableRoad(
+        'ถนนสายหลักเขตเมือง' + district,
+        'open-world-' + (side < 0 ? 'west' : 'east') + '-avenue-' + z,
+        centreX, z, 580, roadWidth
+      );
+      for (const offset of [-sidewalkOffset, sidewalkOffset]) {
+        addSidewalk(
+          'ฟุตบาทเขตเมือง' + district,
+          'open-world-' + (side < 0 ? 'west' : 'east') + '-avenue-walk-' + z + '-' + offset,
+          centreX, z + offset, 576, sidewalkWidth
+        );
+      }
+      for (let x = side * 552; side > 0 ? x <= 1110 : x >= -1110; x += side * 28) {
+        addBox(5.2, 0.035, 0.13, roadMark, x, 0.025, z, scene, false);
+      }
+    }
+
+    // Four north/south streets connect every avenue, with continuous pavements.
+    for (const x of streetColumns) {
+      const roadX = side * x;
+      addEditableRoad(
+        'ถนนซอยเชื่อมเขตเมือง' + district,
+        'open-world-' + (side < 0 ? 'west' : 'east') + '-connector-' + roadX,
+        roadX, 1110, roadWidth, 520
+      );
+      for (const offset of [-sidewalkOffset, sidewalkOffset]) {
+        addSidewalk(
+          'ทางเท้าถนนเชื่อมเขตเมือง' + district,
+          'open-world-' + (side < 0 ? 'west' : 'east') + '-connector-walk-' + roadX + '-' + offset,
+          roadX + offset, 1110, sidewalkWidth, 516
+        );
+      }
+      for (let z = 868; z <= 1352; z += 28) {
+        addBox(0.13, 0.035, 5.2, roadMark, roadX, 0.025, z, scene, false);
+      }
+    }
+  }
+
+  // Real GLB city parcels. Large anchors (hospital, school, fuel and police)
+  // are mixed with shops, apartments and Kenney commercial buildings.
+  const typeRows = [
+    ['commercial', 'shop', 'tower', 'commercial', 'apartment'],
+    ['house', 'commercial', 'hospital', 'shop', 'market'],
+    ['shop', 'commercial', 'apartment', 'market', 'tower'],
+    ['commercial', 'school', 'tower', 'police', 'house']
+  ];
+  let buildingIndex = 52000;
+  const initialLotCount = lots.length;
+
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < roadRows.length - 1; row++) {
+      const z = (roadRows[row] + roadRows[row + 1]) / 2;
+      const rowTypes = typeRows[row];
+      // The first narrow block abuts the existing logistics yards; keep one
+      // building on its outside edge so the warehouse service apron remains clear.
+      lots.push({
+        x: side * 674,
+        z,
+        kind: rowTypes[0],
+        index: buildingIndex++,
+        rotation: side < 0 ? Math.PI : 0
+      });
+
+      // Two buildings per wider parcel, staggered to leave a generous yard/access gap.
+      for (const [columnX, offsets] of [
+        [810, [-27, 27]],
+        [990, [-27, 27]]
+      ]) {
+        for (let i = 0; i < offsets.length; i++) {
+          const slot = columnX === 810 ? i + 1 : i + 3;
+          lots.push({
+            x: side * (columnX + (i === 0 ? -42 : 42)),
+            z: z + offsets[i],
+            kind: rowTypes[slot],
+            index: buildingIndex++,
+            rotation: side < 0 ? Math.PI : 0
+          });
+        }
+      }
+    }
+  }
+
+  // Add compact street furniture at the new intersections without using heavy
+  // dynamic lights on mobile; emissive heads remain visible in the day/night cycle.
+  const poleMaterial = new THREE.MeshStandardMaterial({
+    color: 0x53616a, roughness: 0.58, metalness: 0.62
+  });
+  const lampMaterial = new THREE.MeshStandardMaterial({
+    color: 0xffe2ad, emissive: 0xffb85a, emissiveIntensity: 1.65,
+    roughness: 0.38, metalness: 0.08
+  });
+  const poleGeometry = new THREE.CylinderGeometry(0.075, 0.12, 6.4, mobile ? 7 : 10);
+  const armGeometry = new THREE.BoxGeometry(1.05, 0.10, 0.10);
+  const lampGeometry = new THREE.BoxGeometry(0.62, 0.15, 0.32);
+  const poles = new THREE.InstancedMesh(poleGeometry, poleMaterial, 32);
+  const arms = new THREE.InstancedMesh(armGeometry, poleMaterial, 32);
+  const lamps = new THREE.InstancedMesh(lampGeometry, lampMaterial, 32);
+  const dummy = new THREE.Object3D();
+  let lampIndex = 0;
+  for (const side of [-1, 1]) {
+    for (const x of [720, 900, 1080, 1140]) {
+      for (const z of [915, 1175]) {
+        const px = side * (x + (side < 0 ? -7.8 : 7.8));
+        dummy.position.set(px, 3.2, z);
+        dummy.rotation.set(0, 0, 0);
+        dummy.scale.set(1, 1, 1);
+        dummy.updateMatrix();
+        poles.setMatrixAt(lampIndex, dummy.matrix);
+        dummy.position.set(px + (side < 0 ? 0.45 : -0.45), 6.25, z);
+        dummy.rotation.set(0, side < 0 ? Math.PI : 0, 0);
+        dummy.updateMatrix();
+        arms.setMatrixAt(lampIndex, dummy.matrix);
+        dummy.position.set(px + (side < 0 ? 0.95 : -0.95), 6.18, z);
+        dummy.updateMatrix();
+        lamps.setMatrixAt(lampIndex, dummy.matrix);
+        lampIndex++;
+      }
+    }
+  }
+  [poles, arms, lamps].forEach((mesh) => {
+    mesh.count = lampIndex;
+    mesh.castShadow = !mobile;
+    mesh.receiveShadow = true;
+    mesh.frustumCulled = true;
+    mesh.userData = { visualPack: 'Arty Open World Districts V1', decorative: true, worldSolid: false };
+    scene.add(mesh);
+  });
+
+  const stats = {
+    districts: 2,
+    roadRows: roadRows.length,
+    connectorStreetsPerDistrict: streetColumns.length,
+    roadSegments: roadCount,
+    sidewalkSegments: sidewalkCount,
+    addedBuildingLots: lots.length - initialLotCount,
+    commercialGlbPack: 'Kenney City Commercial Buildings A-J (CC0)',
+    architecturalGlbPack: 'Mint CC0 city architecture',
+    streetLights: lampIndex
+  };
+  window.__artyOpenWorldExpansionStats = stats;
+  window.dispatchEvent(new CustomEvent('game-open-world-districts-ready', { detail: stats }));
+  console.info('[ArtyWorld] East/west Open World districts prepared:', stats);
+  return { stats };
+}
