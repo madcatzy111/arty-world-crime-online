@@ -301,6 +301,7 @@ function Game() {
   const [trainingOpen,setTrainingOpen]=useState(false);
   const [rpActivity,setRpActivity]=useState(null);
   const rpActivityLock=useRef(false);
+  // Living City preview: activity rewards remain local until multiplayer is connected.
   const rpActivities=[
     {id:'gym',name:'ยกน้ำหนัก',icon:'🏋️',skill:'strength',seconds:20},
     {id:'run',name:'ฝึกความอึด',icon:'🏃',skill:'endurance',seconds:25},
