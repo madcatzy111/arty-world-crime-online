@@ -2635,6 +2635,15 @@ export function createFreshWorld(host) {
       ['tevy/city/telephone-booth-lod2.glb',650,365,2.31,Math.PI/2],
       ['tevy/city/telephone-booth-lod2.glb',-360,578,2.31,-Math.PI/2],
       ['tevy/city/telephone-booth-lod2.glb',360,928,2.31,Math.PI/2],
+      // Neighbourhood telephone booths and traffic signals in the new east/west grid.
+      ['tevy/city/telephone-booth-lod2.glb',-892.65,1045,2.31,Math.PI],
+      ['tevy/city/telephone-booth-lod2.glb',892.65,1045,2.31,0],
+      ['tevy/city/telephone-booth-lod2.glb',-1072.65,1175,2.31,Math.PI],
+      ['tevy/city/telephone-booth-lod2.glb',1072.65,1175,2.31,0],
+      ['quaternius/traffic-light.glb',892.65,842.65,4.5,0],
+      ['quaternius/traffic-light.glb',907.35,857.35,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-907.35,1102.65,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-892.65,1117.35,4.5,-Math.PI/2],
       // CC0 Mint palm GLBs form continuous green boulevards on the outer edges
       // of the new east/west districts without blocking sidewalks or drive lanes.
       ...[-1,1].flatMap(side=>[900,980,1060,1140,1220,1300].map(z=>[
@@ -2724,7 +2733,7 @@ export function createFreshWorld(host) {
       ['tevy/people/pit-crew-lod1.glb',367.35,1275,1.82,Math.PI]
     ];
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
-    const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople,...people.slice(-4)]:people;
+    const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople.slice(0,14),...people.slice(-4)]:people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
