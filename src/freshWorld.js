@@ -452,10 +452,10 @@ export function createFreshWorld(host) {
   // rather than being hidden underneath one uninterrupted ground plane.
   const creekPoints=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
   const terrainShape=new THREE.Shape();
-  terrainShape.moveTo(-2000,-2000);
-  terrainShape.lineTo(2000,-2000);
-  terrainShape.lineTo(2000,2000);
-  terrainShape.lineTo(-2000,2000);
+  terrainShape.moveTo(-4000,-4000);
+  terrainShape.lineTo(4000,-4000);
+  terrainShape.lineTo(4000,4000);
+  terrainShape.lineTo(-4000,4000);
   terrainShape.closePath();
   function addTerrainWaterHole(worldPoints){
     const localPoints=worldPoints.map(([x,z])=>[x,-z]);
@@ -489,7 +489,7 @@ export function createFreshWorld(host) {
   const terrainPositions=terrainGeometry.attributes.position;
   const terrainUvs=terrainGeometry.attributes.uv;
   for(let i=0;i<terrainPositions.count;i++){
-    terrainUvs.setXY(i,(terrainPositions.getX(i)+2000)/4000,(terrainPositions.getY(i)+2000)/4000);
+    terrainUvs.setXY(i,(terrainPositions.getX(i)+4000)/8000,(terrainPositions.getY(i)+4000)/8000);
   }
   terrainUvs.needsUpdate=true;
   const terrain = new THREE.Mesh(
@@ -506,7 +506,7 @@ export function createFreshWorld(host) {
   terrain.material.roughnessMap=grassReliefTexture;
   terrain.material.roughness=1;
   terrain.material.color.setHex(0xffffff);
-  terrain.material.map.repeat.set(400,400);
+  terrain.material.map.repeat.set(800,800);
   terrain.material.bumpMap.repeat.copy(terrain.material.map.repeat);
   terrain.material.roughnessMap.repeat.copy(terrain.material.map.repeat);
   terrain.name='Kheha Bang Phli V1.1 • textured ground surface';
@@ -900,7 +900,7 @@ export function createFreshWorld(host) {
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
       const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
-      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(2000,0.5,2000).setFriction(0.9),ground);
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(4000,0.5,4000).setFriction(0.9),ground);
       rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
