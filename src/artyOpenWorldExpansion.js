@@ -294,6 +294,23 @@ export function createArtyOpenWorldExpansion({
     rest.map(([x,z])=>[x+3.4,.36,z,1,1,1]));
   scene.add(furniture);
 
+  // V6 street detail: zebra markings at each connector intersection.
+  // Keep the markings inside the carriageway and clear of sidewalks.
+  const crossings = [];
+  for (const side of [-1, 1]) {
+    for (const x of streetColumns) {
+      for (const z of roadRows.slice(1,-1)) {
+        for (const approach of [-1,1]) {
+          for (let stripe=-3;stripe<=3;stripe++) {
+            crossings.push([side*x+stripe*1.05,.038,z+approach*5.8,.52,.018,1.8]);
+            crossings.push([side*x+approach*5.8,.038,z+stripe*1.05,1.8,.018,.52]);
+          }
+        }
+      }
+    }
+  }
+  batch(new THREE.BoxGeometry(1,1,1),0xd8d6cb,.92,crossings);
+
   const stats = {
     districts: 2,
     roadRows: roadRows.length,
@@ -310,6 +327,7 @@ export function createArtyOpenWorldExpansion({
     architecturalGlbPack: 'Mint CC0 city architecture',
     streetLights: lampIndex,
     outerNeighbourhoodLots: outerLots,
+    crosswalkStripes: crossings.length,
     roadsideTrees: slots.length,
     benches: rest.length,
     litterBins: rest.length
