@@ -132,13 +132,39 @@ export function createArtyOpenWorldExpansion({
     }
   }
 
+  // Second infill pass: occupy the centre of each wide city parcel with real GLB
+  // homes, shopfronts and apartments. 42 m separation keeps the GLB footprints clear.
+  const infillKinds = ['house','shop','commercial','apartment','market','tower','warehouse','shop'];
+  let infillIndex = 54000;
+  let infillCommercialIndex = 54000;
+  let addedInfillLots = 0;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < roadRows.length - 1; row++) {
+      const z = (roadRows[row] + roadRows[row + 1]) / 2;
+      for (const columnX of [810, 990]) {
+        for (const offset of [-27, 27]) {
+          const slot = (row * 4 + (columnX === 990 ? 2 : 0) + (offset > 0 ? 1 : 0) + (side < 0 ? 3 : 0)) % infillKinds.length;
+          const kind = infillKinds[slot];
+          lots.push({
+            x: side * columnX,
+            z: z + offset,
+            kind,
+            index: kind === 'commercial' ? infillCommercialIndex++ : infillIndex++,
+            rotation: side < 0 ? Math.PI : 0
+          });
+          addedInfillLots++;
+        }
+      }
+    }
+  }
+
   // Add compact street furniture at the new intersections without using heavy
   // dynamic lights on mobile; emissive heads remain visible in the day/night cycle.
   const poleMaterial = new THREE.MeshStandardMaterial({
     color: 0x53616a, roughness: 0.58, metalness: 0.62
   });
   const lampMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffd19a, emissive: 0xff963d, emissiveIntensity: 0.82,
+    color: 0xffd19a, emissive: 0xff963d, emissiveIntensity: 1.02,
     roughness: 0.38, metalness: 0.08
   });
   const poleGeometry = new THREE.CylinderGeometry(0.075, 0.12, 6.4, mobile ? 7 : 10);
@@ -151,7 +177,7 @@ export function createArtyOpenWorldExpansion({
   let lampIndex = 0;
   for (const side of [-1, 1]) {
     for (const x of [720, 900, 1080, 1140]) {
-      for (const z of [915, 1175]) {
+      for (const z of [915, 1045, 1175, 1305]) {
         const px = side * (x + (side < 0 ? -7.8 : 7.8));
         dummy.position.set(px, 3.2, z);
         dummy.rotation.set(0, 0, 0);
@@ -185,6 +211,7 @@ export function createArtyOpenWorldExpansion({
     roadSegments: roadCount,
     sidewalkSegments: sidewalkCount,
     addedBuildingLots: lots.length - initialLotCount,
+    additionalInfillBuildings: addedInfillLots,
     commercialGlbPack: 'Kenney City Commercial Buildings A-J (CC0)',
     commercialVariantsAssigned: commercialBuildingIndex - 52000,
     architecturalGlbPack: 'Mint CC0 city architecture',
