@@ -59,10 +59,18 @@ Runtime diagnostic: `window.__artyKhehaMapV1Stats` and the `game-kheha-map-v1-re
 
 The build workflow downloads and validates CC0 GLB assets, then verifies that required model files exist in the web build. Source URLs and licence records remain in `public/assets/models/SOURCES.md` and `public/assets/ASSET-CREDITS.md`. Do not add ripped commercial-game assets or models with unclear redistribution rights.
 
+## V1.1 ground-material pass
+
+- Asphalt keeps its existing high-resolution colour and bump detail and now uses the same greyscale relief in its roughness channel.
+- Concrete keeps its slab/grain texture and now varies roughness with the surface pattern.
+- Grass and the continuous terrain reuse the existing grass texture for subtle bump and roughness response.
+- The new material maps are disposed with the world; no additional network textures or GLB downloads are required.
+- This is a lightweight detail pass, not a claim of scanned photogrammetry or a full terrain displacement system.
+
 ## Next map stages
 
-1. V1: robust district foundation, real GLB foliage, chunked instancing and near/far LOD.
-2. V1.1: ground and road PBR material pass, wet asphalt variants, concrete / curb surface wear and terrain transitions.
+1. V1: district foundation, real GLB foliage, chunked instancing and near/far LOD.
+2. V1.1: asphalt, concrete and terrain material response using bump and roughness maps.
 3. V1.2: additional licensed Thai building variants, rooftops, fences, gates, signs and market frontage.
 4. V1.3: canal bridges, embankments, water treatment, reeds and vegetation clusters.
 5. V1.4: profile draw calls, triangles, texture memory and FPS on target Android devices before increasing density.

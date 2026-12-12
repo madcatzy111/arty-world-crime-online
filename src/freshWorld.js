@@ -194,6 +194,13 @@ export function createFreshWorld(host) {
   grassTexture.repeat.set(90,110);
   grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   grass.map=grassTexture;
+  // Map V1.1: reuse fine surface grain for bump and roughness response.
+  const grassReliefTexture=grassTexture.clone();
+  grassReliefTexture.colorSpace=THREE.NoColorSpace;
+  grassReliefTexture.needsUpdate=true;
+  grass.bumpMap=grassReliefTexture;
+  grass.bumpScale=0.012;
+  grass.roughnessMap=grassReliefTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
   const yellow = mat(0xf3c84e, 0.65);
@@ -244,6 +251,7 @@ export function createFreshWorld(host) {
   asphaltReliefTexture.needsUpdate=true;
   asphalt.bumpMap=asphaltReliefTexture;
   asphalt.bumpScale=0.022;
+  asphalt.roughnessMap=asphaltReliefTexture;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
   concreteCanvas.width=concreteCanvas.height=1024;
@@ -266,6 +274,7 @@ export function createFreshWorld(host) {
   concrete.map=concreteTexture;
   const concreteReliefTexture=concreteTexture.clone();concreteReliefTexture.colorSpace=THREE.NoColorSpace;concreteReliefTexture.needsUpdate=true;
   concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
+  concrete.roughnessMap=concreteReliefTexture;
   concrete.color.setHex(0xffffff);
   const facadeTextureCache=new Map();
   function getFacadeTexture(variant=0){
@@ -505,8 +514,16 @@ export function createFreshWorld(host) {
   terrain.receiveShadow = true;
   terrain.userData.groundCollider = true;
   terrain.material.map=grassTexture;
+  terrain.material.bumpMap=grassReliefTexture;
+  terrain.material.bumpScale=0.012;
+  terrain.material.roughnessMap=grassReliefTexture;
+  terrain.material.roughness=1;
   terrain.material.color.setHex(0xffffff);
   terrain.material.map.repeat.set(220,260);
+  terrain.material.bumpMap.repeat.copy(terrain.material.map.repeat);
+  terrain.material.roughnessMap.repeat.copy(terrain.material.map.repeat);
+  terrain.name='Kheha Bang Phli V1.1 • textured ground surface';
+  terrain.userData.mapVersion='V1.1';
   scene.add(terrain);
 
   // Dense 3D grass blades with a shared wind shader; instancing keeps draw calls low.
@@ -5053,7 +5070,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     khehaVisualUpgrade?.dispose();
     waterTexture.dispose();
     contactShadowTexture.dispose();
+    grassTexture.dispose();
+    grassReliefTexture.dispose();
+    asphaltTexture.dispose();
     asphaltReliefTexture.dispose();
+    concreteTexture.dispose();
+    concreteReliefTexture.dispose();
     foliageShadowTexture.dispose();
     rainGeometry.dispose();rainMaterial.dispose();
     renderer.dispose();
