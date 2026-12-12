@@ -16,6 +16,7 @@ import { createKhehaBangphliSignatureV5 } from './khehaBangphliSignatureV5.js';
 import { createKhehaExternalArchitecture } from './khehaExternalArchitecture.js';
 import { createKhehaExternalPbrMaterials } from './khehaExternalPbrMaterials.js';
 import { createArtyOpenWorldExpansion } from './artyOpenWorldExpansion.js';
+import { createArtyCityInfrastructure } from './artyCityInfrastructure.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -63,6 +64,7 @@ export function createFreshWorld(host) {
   let worldDisposed=false;
   let khehaBangphliMapV1=null;
   let khehaExternalArchitecture=null;
+  let artyCityInfrastructure=null;
   let khehaExternalPbr=null;
   let artyOpenWorldExpansion=null;
   const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
@@ -155,6 +157,7 @@ export function createFreshWorld(host) {
   }
   // Pink neon is primarily emissive geometry; only a few local lights are used to keep mobile GPU cost low.
   const cityNeonMaterials=[];
+  const cityBuildingWindowMaterials=[];
   const makeNeonMaterial=(color,intensity=2.6)=>{
     const material=new THREE.MeshStandardMaterial({color:0x241020,emissive:color,emissiveIntensity:intensity,roughness:0.34,metalness:0.16});
     cityNeonMaterials.push({material,intensity});return material;
@@ -168,7 +171,7 @@ export function createFreshWorld(host) {
     const [x,z]=neonLightPositions[i],light=new THREE.PointLight(0xff39b9,0,48,2);
     light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
   }
-  let worldElapsed=0,rainActive=false,lightningFlash=0;
+  let worldElapsed=0,rainActive=false,stormActive=false,lightningFlash=0,lightningCooldown=0;
 
   const materialCache=new Map();
   const materialKeyValue=value=>{
@@ -1647,6 +1650,8 @@ export function createFreshWorld(host) {
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
     sedan:{file:'mint/sedan.glb',height:5.25,label:'รถเก๋ง'},
+    tuktuk:{file:'mint/thai-tuk-tuk.glb',height:3.4,label:'รถตุ๊กตุ๊กไทย'},
+    bus:{file:'mint/city-transit-bus.glb',height:10.4,label:'รถเมล์ประจำทาง'},
     pickup:{file:'mint/pickup.glb',height:5.9,label:'รถกระบะ'},
     police:{file:'mint/police-car.glb',height:5.35,label:'รถตำรวจ'},
     motorcycle:{file:'mint/motorcycle.glb',height:2.4,label:'มอเตอร์ไซค์'},
@@ -1657,7 +1662,9 @@ export function createFreshWorld(host) {
     kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.65,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
-    // Vehicle spawning is available from the main vehicle menu for all local players.
+    if(!(window.__artyProfile?.role==='admin'||window.__artyProfile?.isAdmin===true)){
+      window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'ต้องใช้สิทธิ์ Admin เพื่อสร้างยานพาหนะ'}}));return;
+    }
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
     const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-1170,1170),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
@@ -1856,6 +1863,10 @@ export function createFreshWorld(host) {
         const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
+        if(preservePbr && /window|glass|glazing|windshield/i.test(label)){
+          material.emissive=new THREE.Color(0xffb85e); material.emissiveIntensity=.08;
+          if(!material.userData.artyBuildingWindowLight){material.userData.artyBuildingWindowLight=true;cityBuildingWindowMaterials.push({material,base:.08});}
+        }
         if(isArtyHero||isSamHero){
           // Generate runtime UVs and PBR maps only where the source GLB lacks them.
           // This keeps the original weighted skeleton and existing authored textures intact.
@@ -1997,24 +2008,24 @@ export function createFreshWorld(host) {
       model.userData.doorParts=doorParts;
       const path=file.toLowerCase();
       // Slightly wider cabins and wheelbase keep CC0 GLB vehicles proportionate to the 1.75 m hero.
-      const isVehicleAsset=path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('k-car-');
+      const isVehicleAsset=path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('mint/thai-tuk-tuk')||path.includes('mint/city-transit-bus')||path.includes('k-car-');
       if(isVehicleAsset){
         const widthBoost=path.includes('motorcycle')?1.07:1.11;
         const lengthBoost=path.includes('motorcycle')?1.035:1.04;
         model.scale.x*=widthBoost;model.scale.z*=lengthBoost;model.updateMatrixWorld(true);
         model.userData.artyVehicleProportionScale={width:widthBoost,length:lengthBoost};
       }
-      const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
-      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|overpass|fence|market.?stall|food.?cart|telephone|phone.?booth|fire.?extinguisher|hydrant|vending|mailbox/i.test(path)&&!/character|vehicle/i.test(path);
+      const isEditableBuilding=/house|building|storefront|supermarket|shopping-mall|department-store|fast-food|apartment|warehouse|factory|thai-stilt|bus-station/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
+      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|double-arm|bus-stop|bench|bridge|overpass|flyover|metro|rail|fence|market.?stall|food.?cart|telephone|phone.?booth|fire.?extinguisher|hydrant|vending|mailbox/i.test(path)&&!/character|vehicle/i.test(path);
       const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature){
         model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket|thai-stilt-house|apartment/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
         model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence/i.test(path)&&!isEditableNature);
         if(model.userData.worldSolid)registerWorldSolid(model);
-        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge|overpass/i.test(path)?'bridge':/telephone|phone.?booth/i.test(path)?'telephone':/fire.?extinguisher/i.test(path)?'fire-extinguisher':/fence/i.test(path)?'fence':'street';
+        const kind=isEditableBuilding?(/shopping-mall/i.test(path)?'mall':/department-store/i.test(path)?'department':/fast-food/i.test(path)?'fastFood':/supermarket/i.test(path)?'bigc':/bus-station/i.test(path)?'busStation':/apartment/i.test(path)?'apartment':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/metro|rail/i.test(path)?'metroStation':/bus-stop/i.test(path)?'busStop':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp|double-arm/i.test(path)?'streetlight':/flyover|bridge|overpass/i.test(path)?'bridge':/telephone|phone.?booth/i.test(path)?'telephone':/fire.?extinguisher/i.test(path)?'fire-extinguisher':/fence/i.test(path)?'fence':'street';
         model.userData.editorSelectable=true;model.userData.editorKind=kind;
-        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน GLB':kind==='telephone'?'ตู้โทรศัพท์ GLB':kind==='fire-extinguisher'?'ถังดับเพลิง GLB':'สิ่งตกแต่งถนน';
+        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='mall'?'ห้างสรรพสินค้า GLB':kind==='department'?'ห้าง/ดีพาร์ตเมนต์ GLB':kind==='fastFood'?'ร้านฟาสต์ฟู้ด GLB':kind==='busStation'?'สถานีรถเมล์ GLB':kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='metroStation'?'สถานีรถไฟฟ้า GLB':kind==='busStop'?'ศาลารถเมล์ GLB':kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน GLB':kind==='telephone'?'ตู้โทรศัพท์ GLB':kind==='fire-extinguisher'?'ถังดับเพลิง GLB':'สิ่งตกแต่งถนน';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
         model.userData.editorNoOverlap=!isEditableBuilding;
         const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
@@ -2030,7 +2041,7 @@ export function createFreshWorld(host) {
       scene.add(model);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
       if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
-      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('mint/thai-tuk-tuk')||path.includes('mint/city-transit-bus')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('tuk-tuk')?'tuktuk':path.includes('transit-bus')?'bus':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('tuk-tuk')?'รถตุ๊กตุ๊กไทย':path.includes('transit-bus')?'รถเมล์ไทย':path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
       console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
       return model;
     }).catch(error => {
@@ -2579,6 +2590,14 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     northIndustrialLots.forEach(([x,z],i)=>externalArchitectureLots.push({x,z,kind:i%3===0?'factory':'warehouse',index:8000+i,rotation:i%2?Math.PI:0}));
+    [
+      {x:560,z:1045,kind:'mall',index:61001,rotation:Math.PI},
+      {x:-560,z:1175,kind:'mall',index:61002,rotation:0},
+      {x:560,z:1305,kind:'department',index:61003,rotation:Math.PI},
+      {x:-560,z:915,kind:'department',index:61004,rotation:0},
+      {x:560,z:915,kind:'fastFood',index:61005,rotation:Math.PI},
+      {x:-560,z:1045,kind:'busStation',index:61006,rotation:0}
+    ].forEach(lot=>externalArchitectureLots.push(lot));
     // Four external GLB market clusters form the V5 canal-side market site.
     [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]].forEach(([dx,dz],i)=>externalArchitectureLots.push({x:270+dx,z:795+dz,kind:'market',index:50000+i,rotation:i%2?Math.PI:0}));
     // Expand the connected road grid east/west and add 40 new real-GLB building parcels.
@@ -2596,7 +2615,10 @@ export function createFreshWorld(host) {
       }
     }
 
-    const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
+    artyCityInfrastructure = await createArtyCityInfrastructure({ scene, mobile, loadModel });
+    if (!modelLoadActive) { artyCityInfrastructure?.dispose(); artyCityInfrastructure = null; return; }
+
+    const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting;
     await Promise.all(roads.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -2634,6 +2656,8 @@ export function createFreshWorld(host) {
       ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI],
       // CC0 GLB road overpass and steel-truss canal bridges. Existing decks remain driveable.
       ['tevy/city/concrete-overpass-lod1.glb',-203,-78,42,Math.PI/2,true],
+      ['tevy/city/concrete-overpass-lod1.glb',-900,980,48,Math.PI/2,true],
+      ['tevy/city/concrete-overpass-lod1.glb',900,1240,48,Math.PI/2,true],
       // Covered pedestrian footbridge with proper stair towers across the main arterial.
       ['tevy/city/track-footbridge-lod1.glb',420,-78,38,Math.PI/2,true],
       ['tevy/city/steel-truss-bridge-lod1.glb',-360,-245,44,Math.PI/2,true],
@@ -2645,6 +2669,12 @@ export function createFreshWorld(host) {
       ['tevy/city/telephone-booth-lod2.glb',650,365,2.31,Math.PI/2],
       ['tevy/city/telephone-booth-lod2.glb',-360,578,2.31,-Math.PI/2],
       ['tevy/city/telephone-booth-lod2.glb',360,928,2.31,Math.PI/2],
+      ['mint/thai-tuk-tuk.glb',-545,995,3.4,Math.PI/2,true],
+      ['mint/thai-tuk-tuk.glb',545,1125,3.4,-Math.PI/2,true],
+      ['mint/city-transit-bus.glb',-545,1255,10.4,Math.PI/2,true],
+      ['mint/city-transit-bus.glb',545,1385,10.4,-Math.PI/2,true],
+      ['mint/fast-food-restaurant.glb',-455,995,8.5,0],
+      ['mint/department-store.glb',455,1125,18,Math.PI],
       // Neighbourhood telephone booths and traffic signals in the new east/west grid.
       ['tevy/city/telephone-booth-lod2.glb',-892.65,1045,2.31,Math.PI],
       ['tevy/city/telephone-booth-lod2.glb',892.65,1045,2.31,0],
@@ -2742,8 +2772,26 @@ export function createFreshWorld(host) {
       ['tevy/people/dog-walker-lod1.glb',-532.65,1275,1.82,0],
       ['tevy/people/pit-crew-lod1.glb',367.35,1275,1.82,Math.PI]
     ];
+    people.push(
+      ['tevy/people/casual-walker-lod1.glb',-1082.65,922,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',1082.65,922,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-1082.65,1052,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',1082.65,1052,1.82,0],
+      ['tevy/people/hiker-lod1.glb',-1082.65,1182,1.82,Math.PI],
+      ['tevy/people/casual-walker-lod1.glb',1082.65,1182,1.82,0],
+      ['tevy/people/dog-walker-lod1.glb',-1082.65,1312,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',1082.65,1312,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-750,922,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',750,1052,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-750,1182,1.82,Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',750,1312,1.82,-Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',-930,962,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',930,1092,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',-930,1222,1.82,0],
+      ['tevy/people/hiker-lod1.glb',930,1352,1.82,Math.PI]
+    );
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
-    const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople.slice(0,14),...people.slice(-4)]:people;
+    const activePeople=mobile?[...people.slice(0,36),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -4357,7 +4405,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   if(khehaSignatureV5) console.info('[ArtyWorld] Kheha Bang Phli signature district V5:',khehaSignatureV5.stats);
 
   const clock=new THREE.Clock();
-  const rainCount=mobile?120:1000;
+  const rainCount=mobile?180:1400;
   const rainPositions=new Float32Array(rainCount*2*3);
   for(let i=0;i<rainCount;i++){
     const k=i*6,x=(Math.random()-.5)*72,z=(Math.random()-.5)*72,y=2+Math.random()*30;
@@ -4367,7 +4415,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const rainGeometry=new THREE.BufferGeometry();rainGeometry.setAttribute('position',new THREE.BufferAttribute(rainPositions,3));
   const rainMaterial=new THREE.LineBasicMaterial({color:0xb9d9ec,transparent:true,opacity:.42,depthWrite:false});
   const rainLines=new THREE.LineSegments(rainGeometry,rainMaterial);rainLines.visible=false;rainLines.frustumCulled=false;scene.add(rainLines);
-  const onWeatherChange=e=>{rainActive=!!e.detail?.rain;rainLines.visible=rainActive;scene.fog.near=rainActive?180:380;scene.fog.far=rainActive?1320:2600;};
+  const onWeatherChange=e=>{
+    const mode=String(e.detail?.mode||(e.detail?.rain?'rain':'clear'));
+    stormActive=mode==='storm'; rainActive=mode==='rain'||stormActive;
+    rainLines.visible=rainActive; rainMaterial.opacity=stormActive?.72:rainActive?.44:0;
+    scene.fog.near=stormActive?95:rainActive?180:380;
+    scene.fog.far=stormActive?820:rainActive?1320:2600;
+    if(stormActive)lightningCooldown=.2;
+  };
   window.addEventListener('game-weather-change',onWeatherChange);
   const resize=()=>{
     const w=Math.max(1,host.clientWidth||window.innerWidth),h=Math.max(1,host.clientHeight||window.innerHeight);
@@ -4423,6 +4478,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     worldElapsed+=dt;
     const adminTime=window.__artyAdminClock;
     const gameHours=adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours)||12,0,23.99):(21.2833+worldElapsed/60)%24;
+    if(stormActive){lightningCooldown-=dt;if(lightningCooldown<=0&&Math.random()<dt*.85){lightningFlash=1;lightningCooldown=3+Math.random()*8;}}
+    lightningFlash=Math.max(0,lightningFlash-dt*2.8);
+    const lightningAmount=lightningFlash;
     const sunAngle=(gameHours-6)/12*Math.PI;
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
@@ -4435,25 +4493,28 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.10+daylight*1.55;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.045+daylight*.48;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.16+daylight*1.68+lightningAmount*.95;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.10+daylight*.52+lightningAmount*2.4;
     // Lower HDR reflections after dusk so asphalt grain, road markings and PBR roughness remain visible.
-    scene.environmentIntensity=mobile?(0.14+daylight*0.44):(0.28+daylight*0.64);
+    scene.environmentIntensity=mobile?(0.20+daylight*0.50):(0.36+daylight*0.78);
     // Lower camera exposure after dusk so asphalt grain, lane paint and concrete
     // texture remain legible instead of being washed out by the sky/HDRI.
-    renderer.toneMappingExposure=1.04-night*.20;
+    renderer.toneMappingExposure=1.14-night*.18+lightningAmount*.38;
     utilityLampMat.emissiveIntensity=.06+night*.96;
     southLampMat.emissiveIntensity=.06+night*.96;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
-    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .18 : .30);
-    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.20:.34);
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .35 : .52);
+    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.24:.42);
+    for(const entry of cityBuildingWindowMaterials)entry.material.emissiveIntensity=entry.base+night*1.15;
     artyOpenWorldExpansion?.updateLighting?.(night);
+    khehaExternalArchitecture?.updateLighting?.(night);
+    artyCityInfrastructure?.updateLighting?.(night);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
       const attr=rainGeometry.attributes.position;const a=attr.array;
       for(let i=0;i<rainCount;i++){
-        const k=i*6;a[k+1]-=dt*25;a[k]-=dt*2.4;a[k+4]=a[k+1]-.85;a[k+3]=a[k]-.12;
+        const k=i*6;a[k+1]-=dt*(stormActive?40:25);a[k]-=dt*(stormActive?5.0:2.4);a[k+4]=a[k+1]-.85;a[k+3]=a[k]-.12;
         if(a[k+1]<.4){a[k]= (Math.random()-.5)*72;a[k+1]=20+Math.random()*16;a[k+2]=(Math.random()-.5)*72;a[k+3]=a[k]-.12;a[k+4]=a[k+1]-.85;a[k+5]=a[k+2]-.08;}
       }
       attr.needsUpdate=true;
@@ -4777,6 +4838,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     lookAt.x+=Math.sin(yaw)*2.05;lookAt.z+=Math.cos(yaw)*2.05;
     camera.lookAt(lookAt);
     worldBuilder.update();
+    artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
       if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
@@ -4876,6 +4938,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     khehaBangphliMapV1 = null;
     khehaExternalArchitecture?.dispose();
     khehaExternalArchitecture = null;
+    artyCityInfrastructure?.dispose();
+    artyCityInfrastructure = null;
     khehaExternalPbr?.dispose();
     khehaExternalPbr = null;
     window.removeEventListener('keydown',onKeyDown);
