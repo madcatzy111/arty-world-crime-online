@@ -241,12 +241,15 @@ export function createArtyOpenWorldExpansion({
     roadSegments: roadCount,
     sidewalkSegments: sidewalkCount,
     addedBuildingLots: lots.length - initialLotCount,
+    baseGridGlbLots: 40,
+    companionGlbLots: companionIndex - 53000,
     additionalInfillBuildings: addedInfillLots,
+    totalEastWestGlbLots: lots.length - initialLotCount,
     commercialGlbPack: 'Kenney City Commercial Buildings A-J (CC0)',
     commercialVariantsAssigned: commercialBuildingIndex - 52000,
     architecturalGlbPack: 'Mint CC0 city architecture',
     streetLights: lampIndex
-  };;
+  };
   window.__artyOpenWorldExpansionStats = stats;
   window.dispatchEvent(new CustomEvent('game-open-world-districts-ready', { detail: stats }));
   console.info('[ArtyWorld] East/west Open World districts prepared:', stats);
