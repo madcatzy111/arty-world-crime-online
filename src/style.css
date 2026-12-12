@@ -2101,3 +2101,22 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
  .gta-controls .vehicle-action-zone{grid-template-columns:repeat(3,44px)!important;grid-template-rows:32px 44px!important;width:140px!important}
  .gta-controls .vehicle-action-zone .vehicle-pedal.reverse{display:flex!important;width:44px!important;height:44px!important;min-width:44px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;touch-action:none!important}
 }
+
+/* Riverline • keep vitals on the map edge, leaving the left thumb area free */
+.game-shell .gta-player-bars {display:none!important}
+.game-shell .minimap.minimap-gta{top:max(10px,env(safe-area-inset-top))!important;bottom:auto!important;width:clamp(132px,20vw,224px)!important;height:clamp(86px,23vh,144px)!important;border:1px solid #97ececab!important;border-radius:12px!important}
+.game-shell .gta-top-right .weapon-current-label{border-radius:12px!important;border-left:3px solid #69f4df!important;background:linear-gradient(112deg,#0a1729ef,#261a35df)!important}
+.game-shell .gta-top-right .gta-menu-trigger{border-radius:12px!important;border-color:#73e6da88!important}
+.game-shell .gta-top-right .arrest-memory-hud[aria-valuenow="0"]{display:none!important}
+.game-shell .action-zone .action-btn{background:linear-gradient(160deg,#1b304ccc,#0c1223ac)!important;border:1px solid #bafbf99c!important;box-shadow:0 2px 9px #08172c66!important}
+.game-shell .action-zone .action-btn.interact{border:2px solid #6cf6df!important;color:#adfffa!important}
+.game-shell .action-zone .action-btn:active{background:#ab4779!important}
+.river-badge{position:fixed;top:max(10px,env(safe-area-inset-top));left:50%;transform:translateX(-50%);z-index:101;border:1px solid #fdb2da66;border-radius:22px;background:#0a1526e0;padding:6px 13px;font:bold 12px system-ui;color:#f7f7ff;white-space:nowrap;pointer-events:auto}
+.river-badge b{color:#70f3e2;margin-right:6px}
+.game-panel .river-panel{display:block!important;color:#e9f2f9;line-height:1.7;overflow-wrap:anywhere;overflow-y:auto;min-height:0}
+.river-panel small{color:#80eee1}
+.river-panel button,.river-panel input{padding:8px 12px;font:600 14px system-ui;border:1px solid #77efdf65;border-radius:9px;background:#163748;color:white;margin:3px 2px}
+.river-panel form{display:flex;margin:10px 0}
+.river-panel input{flex:1;min-width:0;background:#0b1725}
+.river-panel summary{cursor:pointer;margin-top:12px}
+@media(max-width:600px){.river-badge{left:10px;transform:none;top:calc(max(10px,env(safe-area-inset-top)) + clamp(86px,23vh,144px) + 6px);font-size:10px;padding:5px 7px}}

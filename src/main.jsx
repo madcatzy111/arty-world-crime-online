@@ -1,3 +1,5 @@
+import {CityBadge,RiverPanel,useCity} from './Riverline.jsx'
+import {avenues,spines,links} from './riverDistrict.js'
 import React, { useEffect, useRef, useState } from 'react';
 import nipplejs from 'nipplejs';
 import { createRoot } from 'react-dom/client';
@@ -43,7 +45,14 @@ function BuilderThumbnail({ type }) {
 
 
 // In-game schematic of the planned district. No external satellite tiles or map imagery.
-function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
+function RingMap({x,y,stop}){
+ return <>{[-1,1].map(side=><g key={side} stroke="#a8bdc0" strokeWidth="5">
+ <rect x={x(side<0?-1850:1200)} y="0" width="271" height="1200" fill="#243d40" stroke="none"/>
+ {spines.map(v=><path key={v} d={'M'+x(v*side)+' '+y(-858)+'V'+y(1370)}/>)}
+ {avenues.map(z=><path key={z} d={'M'+x((links.includes(z)?1120:1200)*side)+' '+y(z)+'H'+x(side*1740)}/>)}
+ </g>)}{stop&&<circle cx={x(stop[0])} cy={y(stop[1])} r="12" fill="#24ffd0" stroke="#172140" strokeWidth="4"/>}</>
+}
+function DistrictPlanMap({stop,position={x:-9,z:18,yaw:0}}){
   const mapX=x=>(x+1200)/2400*1000;
   const mapY=z=>(z+950)/2400*1200;
   const route3268X=z=>-980+160*((1250-z)/1510);
@@ -100,14 +109,14 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     {x:50,z:145,label:'AU',name:'ร้านทองและร้านค้า',kind:'retail'},
     {x:-50,z:345,label:'PH',name:'ร้านซ่อมโทรศัพท์',kind:'retail'}
   ];
-  const district=position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
+  const district=Math.abs(position.x)>1190?(position.x<0?'วงแหวนตะวันตก':'วงแหวนตะวันออก'):position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
   return <div className="district-plan">
     <div className="district-plan-header">
       <b>ARTY WORLD • KEHA BANG PHLI / CONNECTED CITY</b>
       <small>แผนที่อ้างอิงพิกัดโลกในเกมเดียวกัน • ทิศเหนืออยู่ด้านบน • แสดงตำแหน่งผู้เล่นแบบเรียลไทม์</small>
     </div>
     <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
-    <svg className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
+    <svg className="district-plan-svg live-city-map" viewBox="-270 0 1540 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
       <defs>
         <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54734e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
         <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#586e5c"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
@@ -154,6 +163,7 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
       <g opacity=".65">
         {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
       </g>
+      <RingMap x={mapX} y={mapY} stop={stop}/>
       {landmarks.map((item,i)=><g key={'landmark-'+i} className={'district-map-poi poi-'+item.kind} transform={'translate('+mapX(item.x)+' '+mapY(item.z)+')'}>
         <circle r="10.5" fill={item.kind==='retail'?'#555b60':item.kind==='medical'?'#777d81':item.kind==='home'?'#9a9fa2':item.kind==='service'?'#686e72':item.kind==='transport'?'#858b8e':item.kind==='industrial'?'#484e52':'#747a7e'} stroke="#f0f1f1" strokeWidth="1.7"/>
         <text y="3.5" fill="#fff" fontSize={item.label.length>1?7.5:10} fontWeight="900" textAnchor="middle" stroke="none">{item.label}</text>
@@ -170,12 +180,12 @@ function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
     <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
   </div>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
+function DistrictMiniMap({stop,position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
   const x=v=>(v+1200)/2400*1000,y=v=>(v+950)/2400*1200;
   // The radar follows the player and shows a readable neighbourhood window,
   // rather than shrinking the entire district into an indistinguishable grey disc.
   const viewSize=420;
-  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
+  const viewX=Math.max(-270,Math.min(1270-viewSize,x(position.x)-viewSize/2));
   const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].sort((a,b)=>a-b);
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
@@ -210,6 +220,7 @@ function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='d
         <path d={'M'+(x(cx-w/2)+1)+' '+(y(cz-h/2)+1.5)+'h'+Math.max(1,w*.5-2)} stroke="#d5c69a" strokeWidth="1" opacity=".9"/>
       </g>;
     }))}
+    <RingMap x={x} y={y} stop={stop}/>
     {pois.map(([px,pz,label],i)=>{
       const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
       return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
@@ -264,6 +275,7 @@ function Game() {
       return saved;
     } catch { return defaults; }
   });
+  const city=useCity(profile.characterName);
   const [activeMission, setActiveMission] = useState('');
   const [notice, setNotice] = useState('');
   const [weatherMode, setWeatherMode] = useState('clear');
@@ -2572,11 +2584,12 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
-    <div className="gta-player-bars" aria-label="สถานะสุขภาพและเกราะ">
+    {!panel&&!weaponWheelOpen&&<CityBadge city={city} position={playerMapPosition} open={()=>setPanel('online')}/>}
+    <div className="gta-player-bars"  aria-label="สถานะสุขภาพและเกราะ">
       <div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))+'%'}}/></i></div>
       <div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))+'%'}}/></i></div>
     </div>
-    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(18px, env(safe-area-inset-bottom))",width:"clamp(190px, 18vw, 270px)",height:"clamp(102px, 15vh, 138px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span><div className="map-health-edge" role="meter" aria-label={'สุขภาพ '+Math.round(playerHudVitals.health)+' เปอร์เซ็นต์'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))}><b>HP</b><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))+'%'}}/></i></div><div className="map-armor-edge" role="meter" aria-label={'เกราะ '+Math.round(playerHudVitals.armor)+' เปอร์เซ็นต์'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))}><b>AP</b><i><em style={{height:Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))+'%'}}/></i></div></div>
+    <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(18px, env(safe-area-inset-bottom))",width:"clamp(190px, 18vw, 270px)",height:"clamp(102px, 15vh, 138px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap stop={city.account?.room==='RP'?city.account.stop:null} position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span><div className="map-health-edge" role="meter" aria-label={'สุขภาพ '+Math.round(playerHudVitals.health)+' เปอร์เซ็นต์'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))}><b>HP</b><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))+'%'}}/></i></div><div className="map-armor-edge" role="meter" aria-label={'เกราะ '+Math.round(playerHudVitals.armor)+' เปอร์เซ็นต์'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))}><b>AP</b><i><em style={{height:Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))+'%'}}/></i></div></div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
       <button className="weapon-current-label" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}><span className="weapon-current-copy"><b>{activeWeapon.name}</b><small>{activeWeapon.kind==='melee'?'MELEE':(selectedWeapon==='unarmed'?'READY':((inventoryAmmo[selectedWeapon]??0)+' นัด'))}</small></span><span className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span></button>
@@ -2665,7 +2678,7 @@ renderer.render(scene,camera);
       {panel==='time' && isGameAdmin && <div className="panel-content"><div className="info-card"><b>🕒 ควบคุมเวลาโลก (Admin)</b><p>เลือกเวลาในเมืองและหยุดนาฬิกาไว้ตามต้องการ หรือกลับไปให้เวลาเดินอัตโนมัติ</p><label>เวลาในเกม</label><input type="time" value={String(Math.floor(adminClock.hours)).padStart(2,'0')+':'+String(Math.floor((adminClock.hours%1)*60)).padStart(2,'0')} onChange={e=>{const [h,m]=e.target.value.split(':').map(Number);const next={enabled:true,hours:h+m/60};setAdminClock(next);window.__artyAdminClock=next;}}/><div className="panel-grid"><button onClick={()=>{const next={enabled:true,hours:6};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 06:00 น.');}}>🌅 เช้า 06:00</button><button onClick={()=>{const next={enabled:true,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 12:00 น.');}}>☀️ กลางวัน 12:00</button><button onClick={()=>{const next={enabled:true,hours:18};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 18:00 น.');}}>🌇 เย็น 18:00</button><button onClick={()=>{const next={enabled:true,hours:21};setAdminClock(next);window.__artyAdminClock=next;setNotice('ตั้งเวลาเป็น 21:00 น.');}}>🌙 กลางคืน 21:00</button><button onClick={()=>{const next={enabled:false,hours:12};setAdminClock(next);window.__artyAdminClock=next;setNotice('เปิดเวลาเดินอัตโนมัติแล้ว');}}>▶ เวลาอัตโนมัติ</button></div><small>สถานะ: {adminClock.enabled?'หยุดเวลาไว้ตามเวลาที่เลือก':'เวลาเดินอัตโนมัติ'} • สิทธิ์แอดมินอ้างอิง role ในโปรไฟล์เกมปัจจุบัน</small></div></div>}
       {panel==='map' && <div className="panel-content map-panel-content">
         <div className="map-toolbar gta-map-toolbar"><div><b>KEHA BANG PHLI • THAILAND</b><small>LIVE CITY GRID • ถนน คลอง สะพาน ย่านชุมชน และจุดหมาย GPS</small></div><span className="map-live-pill">● LIVE GPS</span></div>
-        <DistrictPlanMap position={playerMapPosition}/>
+        <DistrictPlanMap stop={city.account?.room==='RP'?city.account.stop:null} position={playerMapPosition}/>
         <div className="gta-map-footer"><span>▲ ผู้เล่น</span><span>▰ ถนนหลัก</span><span>━ ถนนซอย</span><span>⌂ บ้าน</span><span>✚ โรงพยาบาล</span><span>▣ ร้านค้า</span><span>✦ ตำรวจ</span></div>
       </div>}
       {panel==='animations' && <div className="panel-content animation-library-panel">
@@ -2688,7 +2701,7 @@ renderer.render(scene,camera);
       {panel==='home' && <div className="panel-grid">{[['🏠','อพาร์ตเมนต์เมืองสยามเบย์',1500],['🏡','บ้านชั้นเดียว',12000],['🏢','ห้องชุดใจกลางเมือง',8000]].map(([ico,name,cost])=><button key={name} onClick={()=>buyHome(name,cost)}><b>{ico}</b>{name}<small>฿{cost.toLocaleString('th-TH')}</small></button>)}</div>}
       {panel==='wardrobe' && <div className="panel-content"><b>ชุดตัวละคร</b><div className="panel-grid">{[['👕','ชุดพลเมือง',0x315f78],['👮','ชุดตำรวจ',0x263f75],['🧑‍🔧','ชุดช่าง',0xc17a2c],['🧥','ชุดสตรีท',0x542d70],['🧢','ชุดนักกีฬา',0x2f805e],['🦺','ชุดกู้ภัย',0xc44b32]].map(([ico,name,color])=><button key={name} className={profile.outfit===name?'selected':''} onClick={()=>chooseOutfit(name,color)}><b>{ico}</b>{name}</button>)}</div><b>หมวก / อุปกรณ์พรางตัว</b><div className="panel-grid hat-choice-grid">{[['none','ไม่สวมหมวก','○'],['cap','หมวกแก๊ป','🧢'],['helmet','หมวกกันน็อก','⛑️'],['beanie','หมวกไหมพรม','🧶']].map(([id,label,ico])=><button key={id} className={(profile.avatarParts?.hat||'none')===id?'selected':''} onClick={()=>{const avatarParts={...(profile.avatarParts||{}),hat:id};changeProfile({avatarParts});window.dispatchEvent(new CustomEvent('game-avatar-customize',{detail:avatarParts}));setNotice('เปลี่ยน '+label+' แล้ว');}}><b>{ico}</b>{label}</button>)}</div><small>การเปลี่ยนชุด หมวก และรถ จะช่วยลดโอกาสที่ตำรวจจดจำตัวตนระหว่างการหลบหนี</small><b>โมเดลตัวละคร 3D จริง (CC0)</b><div className="panel-grid character-model-grid">{[['casual-walker','🧍','พลเมือง'],['hiker','🥾','นักเดินทาง'],['road-worker','🦺','เจ้าหน้าที่'],['dog-walker','🐕','สตรีท'],['cyclist','🚴','นักกีฬา'],['pit-crew','🧰','ช่างทีมแข่ง']].map(([id,icon,label])=><button key={id} className={(profile.characterAsset||'tevy/people/casual-walker-lod0.glb')===`tevy/people/${id}-lod0.glb`?'selected':''} onClick={()=>chooseCharacterAsset(`tevy/people/${id}-lod0.glb`)}><b>{icon}</b>{label}</button>)}</div><small>เลือกโมเดล rigged ที่มีโครงกระดูกและแอนิเมชันจริง • ปรับสีผิว สีผม และชุดได้ด้านล่าง</small><b>โทนสีผิว</b><div className="color-swatches">{[[0xc98f6d,'ธรรมชาติ'],[0x8d5b43,'แทน'],[0xe0b18d,'สว่าง'],[0x684331,'เข้ม']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('skinColor',c)}/>)}</div><b>สีผม</b><div className="color-swatches">{[[0x211b19,'ดำ'],[0x68452c,'น้ำตาล'],[0xb58a45,'ทอง'],[0x8a3545,'แดงไวน์'],[0x293d65,'น้ำเงิน']].map(([c,n])=><button key={n} title={n} style={{background:'#'+c.toString(16)}} onClick={()=>chooseCharacterColor('hairColor',c)}/>)}</div><b>ทรงผมและใบหน้า</b><div className="panel-grid"><button className={(profile.avatarParts?.hair||'mint-swept')==='mint-swept'?'selected':''} onClick={()=>chooseAvatarPart('hair','mint-swept')}>💠 ผมปัดเป๋สีฟ้ามิ้นต์</button><button className={profile.avatarParts?.hair==='black'?'selected':''} onClick={()=>chooseAvatarPart('hair','black')}>ผมสีดำ</button><button className={profile.avatarParts?.hair==='none'?'selected':''} onClick={()=>chooseAvatarPart('hair','none')}>ไม่ใส่ทรงผมเสริม</button><button className={profile.avatarParts?.beard!==false?'selected':''} onClick={()=>chooseAvatarPart('beard',!(profile.avatarParts?.beard!==false))}>หนวดเครา</button><button className={profile.avatarParts?.hat?'selected':''} onClick={()=>chooseAvatarPart('hat',!profile.avatarParts?.hat)}>🧢 หมวก</button></div><b>เสื้อผ้าและอุปกรณ์สวมใส่</b><div className="panel-grid"><button className={(profile.avatarParts?.jacket||'black')==='black'?'selected':''} onClick={()=>chooseAvatarPart('jacket','black')}>🧥 แจ็คเก็ตดำ</button><button className={profile.avatarParts?.jacket==='navy'?'selected':''} onClick={()=>chooseAvatarPart('jacket','navy')}>แจ็คเก็ตกรมท่า</button><button className={profile.avatarParts?.shirt==='black'?'selected':''} onClick={()=>chooseAvatarPart('shirt',profile.avatarParts?.shirt==='black'?'white':'black')}>เสื้อยืดขาว/ดำ</button><button className={profile.avatarParts?.pants==='denim'?'selected':''} onClick={()=>chooseAvatarPart('pants',profile.avatarParts?.pants==='denim'?'green':'denim')}>กางเกงเขียว/ยีนส์</button><button className={profile.avatarParts?.shoes==='black'?'selected':''} onClick={()=>chooseAvatarPart('shoes',profile.avatarParts?.shoes==='black'?'white':'black')}>รองเท้าขาว/ดำ</button><button className={profile.avatarParts?.backpack!==false?'selected':''} onClick={()=>chooseAvatarPart('backpack',!(profile.avatarParts?.backpack!==false))}>🎒 กระเป๋าเป้</button><button className={profile.avatarParts?.watch!==false?'selected':''} onClick={()=>chooseAvatarPart('watch',!(profile.avatarParts?.watch!==false))}>⌚ นาฬิกา</button><button className={profile.avatarParts?.chain!==false?'selected':''} onClick={()=>chooseAvatarPart('chain',!(profile.avatarParts?.chain!==false))}>สร้อยเลส</button><button className={profile.avatarParts?.ring!==false?'selected':''} onClick={()=>chooseAvatarPart('ring',!(profile.avatarParts?.ring!==false))}>💍 แหวน</button><button className={profile.avatarParts?.tattoo!==false?'selected':''} onClick={()=>chooseAvatarPart('tattoo',!(profile.avatarParts?.tattoo!==false))}>รอยสัก Old School</button></div><div className="free-color-customizers"><label>สีผมอิสระ<input aria-label="เลือกสีผม" type="color" value={'#'+Number(profile.hairColor??0x211b19).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('hairColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีเสื้อผ้าอิสระ<input aria-label="เลือกสีเสื้อผ้า" type="color" value={'#'+Number(profile.outfitColor??0x315f78).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('outfitColor',parseInt(e.target.value.slice(1),16))}/></label><label>สีผิวอิสระ<input aria-label="เลือกสีผิว" type="color" value={'#'+Number(profile.skinColor??0xc98f6d).toString(16).padStart(6,'0')} onChange={e=>chooseCharacterColor('skinColor',parseInt(e.target.value.slice(1),16))}/></label></div></div>}
       {panel==='builder' && <div className="panel-content"><div className="info-card"><b>ARTYGAME ENGINE • WORLD WORKBENCH</b><p>ตัวสร้างเมืองถูกแยกเป็นหน้าเว็บแบบเต็มจอแล้ว ไม่มี HUD เกมรบกวนการทำงาน</p><button onClick={()=>{window.location.assign(import.meta.env.BASE_URL+'engine.html');}}>เปิด Artygame Engine ↗</button></div></div>}
-      {panel==='online' && <div className="panel-content"><div className="info-card"><b>🌐 ห้องออนไลน์ — เตรียมระบบ</b><p>ตอนนี้เกมยังเป็นโหมดผู้เล่นคนเดียว ข้อมูลตัวละครและระบบเกมบันทึกในเครื่อง ยังไม่มีเซิร์ฟเวอร์ Multiplayer ที่เชื่อมผู้เล่นจริง</p><span className="connection-state">● LOCAL MODE</span></div><p>ขั้นตอนถัดไป: เชื่อมบัญชีผู้เล่น ห้องเกม ตำแหน่งเรียลไทม์ และระบบป้องกันโกงบนเซิร์ฟเวอร์</p></div>}
+      {panel==='online' && <RiverPanel city={city}/>}
       {notice&&<div className="game-notice">{notice}<button onClick={()=>setNotice('')}>ตกลง</button></div>}
     </section>}
 

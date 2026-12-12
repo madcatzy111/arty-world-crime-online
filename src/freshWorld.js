@@ -1,8 +1,12 @@
+import {riverDistrict,parcels,marketStreet,cityPalette} from './riverDistrict.js'
+import {cityPeers} from './cityPeers.js'
 import * as THREE from 'three';
 import { smoothVehicleSteering } from './vehicleSteering.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
+import { KTX2Loader } from 'three/addons/loaders/KTX2Loader.js';
+import { MeshoptDecoder } from 'three/addons/libs/meshopt_decoder.module.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -34,6 +38,7 @@ export function createFreshWorld(host) {
   const mobile = /Android|iPhone|iPad/i.test(navigator.userAgent) || window.matchMedia('(max-width: 760px)').matches;
   const deviceMemoryGB = navigator.deviceMemory || 4;
   const cpuThreads = navigator.hardwareConcurrency || 4;
+  if(mobile){camera.far=520;camera.updateProjectionMatrix();scene.fog.near=160;scene.fog.far=505;}
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
     antialias: !mobile || !mobilePerformanceTier,
@@ -447,15 +452,15 @@ export function createFreshWorld(host) {
   }
 
   // Continuous terrain: a broad green ground plane beneath the whole playable district.
-  // Its top surface is at y=-0.04; roads and segmented sidewalks sit slightly above it.
+  // Its top surface is at y=-0.10; roads and segmented sidewalks sit slightly above it.
   // Canal and creek footprints are cut out of the terrain so the water sits below the banks,
   // rather than being hidden underneath one uninterrupted ground plane.
   const creekPoints=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
   const terrainShape=new THREE.Shape();
-  terrainShape.moveTo(-1100,-1550);
-  terrainShape.lineTo(1100,-1550);
-  terrainShape.lineTo(1100,1050);
-  terrainShape.lineTo(-1100,1050);
+  terrainShape.moveTo(-1900,-1550);
+  terrainShape.lineTo(1900,-1550);
+  terrainShape.lineTo(1900,1050);
+  terrainShape.lineTo(-1900,1050);
   terrainShape.closePath();
   function addTerrainWaterHole(worldPoints){
     const localPoints=worldPoints.map(([x,z])=>[x,-z]);
@@ -489,7 +494,7 @@ export function createFreshWorld(host) {
   const terrainPositions=terrainGeometry.attributes.position;
   const terrainUvs=terrainGeometry.attributes.uv;
   for(let i=0;i<terrainPositions.count;i++){
-    terrainUvs.setXY(i,(terrainPositions.getX(i)+1100)/2200,(terrainPositions.getY(i)+1550)/2600);
+    terrainUvs.setXY(i,(terrainPositions.getX(i)+1900)/3800,(terrainPositions.getY(i)+1550)/2600);
   }
   terrainUvs.needsUpdate=true;
   const terrain = new THREE.Mesh(
@@ -497,7 +502,7 @@ export function createFreshWorld(host) {
     new THREE.MeshStandardMaterial({ color: 0x6f984d, roughness: 1, metalness: 0 })
   );
   terrain.rotation.x = -Math.PI / 2;
-  terrain.position.set(0, -0.04, 0);
+  terrain.position.set(0, -0.10, 0);
   terrain.receiveShadow = true;
   terrain.userData.groundCollider = true;
   terrain.material.map=grassTexture;
@@ -900,7 +905,7 @@ export function createFreshWorld(host) {
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
       const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
-      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1900,0.5,1500).setFriction(0.9),ground);
       rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
@@ -958,11 +963,13 @@ export function createFreshWorld(host) {
     return collided;
   }
   // The first frame starts with nearby downloaded architecture GLB chunks.
-  const initialSpawnX=-9,initialSpawnZ=18;
+  const initialSpawnX=-1,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
   // Repeating district buildings are now placed from external textured GLB assets.
   // The procedural box-building generator has been retired for standard city parcels.
   const externalArchitectureLots=[];
+  const marketLighting=marketStreet({scene,addBox,concrete,roadMark,makeEditableMapGroup});
+  const updateDistrict=riverDistrict({scene,addBox,asphalt,concrete,roadMark,makeEditableMapGroup});
   function makeBuilding(x,z,kind,index) {
     const safeKind = ['shop','apartment','tower','house','warehouse','factory','hospital','school','gasStation','police'].includes(kind) ? kind : 'shop';
     const rotation = index % 4 === 0 ? Math.PI / 2 : index % 4 === 2 ? -Math.PI / 2 : index % 2 ? Math.PI : 0;
@@ -1557,7 +1564,12 @@ export function createFreshWorld(host) {
   // Load bundled GLB models downloaded by the GitHub Actions build.
   // Local assets keep the world independent from third-party runtime hosts.
   let modelLoadActive = true;
-  const modelLoader = new GLTFLoader();
+  const decoder = new KTX2Loader()
+    .setTranscoderPath(import.meta.env.DEV ? '/node_modules/three/examples/jsm/libs/basis/' : import.meta.env.BASE_URL+'basis/')
+    .setWorkerLimit(mobile ? 1 : 3).detectSupport(renderer);
+  const palette=cityPalette();
+  const manager=new THREE.LoadingManager().setURLModifier(url=>url.includes('/kenney/')&&url.endsWith('Textures/colormap.png')?palette:url);
+  const modelLoader = new GLTFLoader(manager).setKTX2Loader(decoder).setMeshoptDecoder(MeshoptDecoder);
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
   const modelAnimations=new Map();
@@ -2532,6 +2544,8 @@ export function createFreshWorld(host) {
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Load the staged rigged Sam human hero as the default playable avatar.
     const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
+    void addImportedModel('mint/motorcycle.glb',-3.35,16,2.4,0,true);
+    void addImportedModel('mint/pickup.glb',3.2,26,5.4,0,true);
     const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
@@ -2613,6 +2627,7 @@ export function createFreshWorld(host) {
     // Expand the connected road grid east/west and add 40 new real-GLB building parcels.
     artyOpenWorldExpansion=createArtyOpenWorldExpansion({ scene, addBox, asphalt, concrete, roadMark, makeEditableMapGroup, lots: externalArchitectureLots, mobile });
 
+    externalArchitectureLots.push(...parcels());
     const externalArchitectureDisabled = new URLSearchParams(window.location.search).get('externalArchitecture') === '0';
     if (!externalArchitectureDisabled) {
       khehaExternalArchitecture = await createKhehaExternalArchitecture({
@@ -2708,6 +2723,9 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const people = [
+      ...[-1,1].flatMap(side=>[104,234,364,494,624,899,1029,1159,1289].map((z,i)=>['tevy/people/casual-walker-lod1.glb',side*(i%2?1390:1550),z,1.82,Math.PI/2])),
+      ['tevy/people/casual-walker-lod1.glb',5.6,36,1.82,0],
+      ['tevy/people/hiker-lod1.glb',-5.6,60,1.82,0],
       ['tevy/people/casual-walker-lod1.glb',-128,-48,1.82,Math.PI/2],
       ['tevy/people/hiker-lod1.glb',128,-28,1.82,-Math.PI/2],
       ['tevy/people/dog-walker-lod1.glb',-54,45,1.82,0],
@@ -2806,7 +2824,7 @@ export function createFreshWorld(host) {
       ['tevy/people/road-worker-lod1.glb',727.35,1362,1.82,0]
     );
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
-    const activePeople=mobile?[...people.slice(0,44),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
+    const activePeople=mobile?[...new Set([...people.slice(0,54),...outerDistrictPeople.slice(0,26),...people.slice(-8)])]:people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -2814,7 +2832,7 @@ export function createFreshWorld(host) {
       // Fuller real-world vehicle proportions: sedan 5.25 m, patrol 5.35 m, pickup 5.9 m.
       ['mint/sedan.glb',-145,-84,5.25,Math.PI/2,true],
       ['mint/sedan.glb',95,-72,5.25,-Math.PI/2,true],
-      ['mint/sedan.glb',-13,18,5.25,Math.PI/2,true],
+      ['mint/sedan.glb',-20,18,5.25,Math.PI/2,true],
       ['mint/police-car.glb',145,-84,5.35,-Math.PI/2,true],
       ['mint/sedan.glb',-90,395,5.25,Math.PI/2,true],
       ['mint/pickup.glb',90,595,5.9,-Math.PI/2,true],
@@ -2834,7 +2852,7 @@ export function createFreshWorld(host) {
       ['mint/motorcycle.glb',630,285,2.4,Math.PI/2,true],
       // Keep the immediate player area on full PBR Mint vehicles, not brightly tinted low-detail stand-ins.
       ['mint/sedan.glb',-34,58,4.95,Math.PI/2,true],
-      ['mint/pickup.glb',0,68,5.55,-Math.PI/2,true],
+      ['mint/pickup.glb',3,68,5.55,-Math.PI/2,true],
       ['mint/police-car.glb',34,58,5.05,Math.PI/2,true],
       ['mint/sedan.glb',-34,88,4.95,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.55,Math.PI/2,true]
@@ -3270,7 +3288,20 @@ export function createFreshWorld(host) {
 
   // Ambient traffic follows the four marked lanes on Route 1006.
   // These are lightweight local cars, independent of the player's drivable vehicles.
+  for(const [x,z,label,color] of [[-7,29,'ลูกชิ้นทอด','#d75c31'],[7,38,'กาแฟเย็น','#256863'],[-7,48,'ข้าวแกง','#bc393c'],[7,60,'ผลไม้สด','#388145']])makeSidecarVendor(x,z,label,color,x<0?Math.PI/2:-Math.PI/2);
   const ambientTraffic=[];
+  for(const side of [-1,1]){
+    for(const x of [1200,1380,1560,1740])for(const dir of [-1,1]){
+      const car=makeCar(x*side-dir*3,dir*450,0xffffff);
+      car.rotation.y=dir>0?0:Math.PI;
+      ambientTraffic.push({car,axis:'z',dir,speed:14,currentSpeed:14,min:-850,max:1365});
+    }
+    for(let i=0;i<4;i++){
+      const car=makeCar(-140+i*120,-78+side*2.75,0xffffff);
+      car.position.y=12.72;car.rotation.y=side*Math.PI/2;
+      ambientTraffic.push({car,dir:side,speed:23,currentSpeed:23,min:-145,max:325,elevated:true});
+    }
+  }
   const trafficLanes=[
     {z:-90.7,dir:1,speed:12.5,colors:[0xe5e8e7,0x3475a8,0xc74b3c]},
     {z:-82.2,dir:1,speed:16,colors:[0xd9bd57,0x68777b,0xe1e6e8]},
@@ -4273,7 +4304,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
+  player.position.set(-1,-0.1,18);scene.add(player);
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   populateImportedModels();
 
@@ -4427,6 +4458,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     : createKhehaBangphliSignatureV5({ scene, mobile });
   if(khehaSignatureV5) console.info('[ArtyWorld] Kheha Bang Phli signature district V5:',khehaSignatureV5.stats);
 
+  const peers=cityPeers(scene,loadModel,fitModel);
   const clock=new THREE.Clock();
   const rainCount=mobile?180:1400;
   const rainPositions=new Float32Array(rainCount*2*3);
@@ -4442,8 +4474,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const mode=String(e.detail?.mode||(e.detail?.rain?'rain':'clear'));
     stormActive=mode==='storm'; rainActive=mode==='rain'||stormActive;
     rainLines.visible=rainActive; rainMaterial.opacity=stormActive?.72:rainActive?.44:0;
-    scene.fog.near=stormActive?95:rainActive?180:380;
-    scene.fog.far=stormActive?820:rainActive?1320:2600;
+    scene.fog.near=stormActive?95:mobile?160:rainActive?180:380;
+    scene.fog.far=mobile?505:stormActive?820:rainActive?1320:2600;
     if(stormActive)lightningCooldown=.2;
   };
   window.addEventListener('game-weather-change',onWeatherChange);
@@ -4517,24 +4549,26 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(let i=thrownProps.length-1;i>=0;i--){const p=thrownProps[i];p.life-=dt;p.velocity.y-=9.8*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.rotation.z+=dt*3;if(p.mesh.position.y<.12){p.mesh.position.y=.12;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.x*=.62;p.velocity.z*=.62;}if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();thrownProps.splice(i,1);}}
     worldElapsed+=dt;
     const adminTime=window.__artyAdminClock;
-    const gameHours=adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours)||12,0,23.99):(21.2833+worldElapsed/60)%24;
+    const gameHours=peers.hour() ?? (adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours) || 0,0,23.99):(16.5+clock.elapsedTime/60)%24);
     if(stormActive){lightningCooldown-=dt;if(lightningCooldown<=0&&Math.random()<dt*.85){lightningFlash=1;lightningCooldown=3+Math.random()*8;}}
     lightningFlash=Math.max(0,lightningFlash-dt*2.8);
     const lightningAmount=lightningFlash;
     const sunAngle=(gameHours-6)/12*Math.PI;
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
+    updateDistrict(player.position,night);marketLighting(night);
+    peers.update(dt,player.position);
     const twilight=Math.max(0,1-Math.min(Math.abs(gameHours-6),Math.abs(gameHours-18))/2.4);
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
-    scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
+    skyDome.position.copy(player.position);scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
     sun.intensity=.055+daylight*2.38;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.28+daylight*1.82+lightningAmount*.95;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.18+daylight*.62+lightningAmount*2.4;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.68+daylight*1.42+lightningAmount*.95;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.36+daylight*.44+lightningAmount*2.4;
     // Lower HDR reflections after dusk so asphalt grain, road markings and PBR roughness remain visible.
     scene.environmentIntensity=mobile?(0.20+daylight*0.50):(0.36+daylight*0.78);
     // Lower camera exposure after dusk so asphalt grain, lane paint and concrete
@@ -4579,11 +4613,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const along=traffic.axis==='z'?'z':'x';
       const across=traffic.axis==='z'?'x':'z';
       const trafficAlong=traffic.car.position[along];
-      if(!activeVehicle){
+      if(!traffic.elevated&&!activeVehicle){
         const playerAhead=(player.position[along]-trafficAlong)*traffic.dir;
         if(playerAhead>0&&playerAhead<19&&Math.abs(player.position[across]-traffic.car.position[across])<2.6)blocked=true;
       }
-      if(!blocked){
+      if(!traffic.elevated&&!blocked){
         for(const npc of npcControllers){
           const ahead=(npc.model.position[along]-trafficAlong)*traffic.dir;
           if(ahead>0&&ahead<12&&Math.abs(npc.model.position[across]-traffic.car.position[across])<2.1){blocked=true;break;}
@@ -4591,9 +4625,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
       traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
-      const limit=traffic.axis==='z'?760:(Math.abs(traffic.car.position.z)>800?1320:820);
-      if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
-      else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
+      traffic.car.visible=traffic.car.position.distanceToSquared(player.position)<(mobile?90000:360000);
+      const limit=traffic.axis==='z'?760:(Math.abs(traffic.car.position.z)>800?1740:820),low=traffic.min??-limit,high=traffic.max??limit;
+      if(traffic.dir>0&&traffic.car.position[along]>high)traffic.car.position[along]=low;
+      else if(traffic.dir<0&&traffic.car.position[along]<low)traffic.car.position[along]=high;
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
@@ -4642,7 +4677,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,vehicleSteerInput*vehicleSpeed*.018,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1200,1200);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1800,1800);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
       const previousSurfaceY=vehicleSurfaceY;
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
@@ -4726,11 +4761,11 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else{
       player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     }
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-1200,1200);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-1800,1800);
     player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;
-    if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
+    if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,y:player.position.y,z:player.position.z,yaw:playerYaw,ride:activeVehicle?(activeVehicle.userData.vehicleType==='motorcycle'?'motorcycle':'car'):''}}));}
     const ridingMotorcycle=!!activeVehicle&&/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
     const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
     const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
@@ -4768,6 +4803,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(keys.ActionKick&&kickCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){keys.ActionKick=false;const kickChoices=activeKickStyle==='taekwondo'?['taekwondoKick','kickRoundhouse','kickSide','kickFront']:['kickFront','kick','kickSide','kickRoundhouse'];const kickPose=kickChoices.find((key,index)=>playerActions[key]&&((Math.floor(performance.now()/1000)+index)%2===0))||kickChoices.find(key=>playerActions[key])||'punch';setPlayerAction(kickPose,true,.07);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'kick',style:kickPose,amount:1}}));kickCooldown=Math.max(.7,playerActions[kickPose]?.getClip().duration||.85);}
     if(keys.ActionPunch&&punchCooldown<=0&&!activeVehicle&&!ragdollActive&&ragdollRecover<=0){
       keys.ActionPunch=false;
+      window.dispatchEvent(new Event('city-punch'));
       const punchChoices=activeMeleeStyle==='boxing'?['punchLeft','punchRight','uppercut','elbow','punchBoxing','meleeCombo']:['punch','punchLeft','punchRight','elbow','meleeCombo'];
       const punchPose=activeWeaponId==='bat'&&playerActions.batSwing?'batSwing':activeWeaponId==='katana'||activeWeaponId==='knife'? 'meleeWeaponSwing':punchChoices.find((key,index)=>playerActions[key]&&((Math.floor(performance.now()/700)+index)%3===0))||punchChoices.find(key=>playerActions[key])||'punch';
       setPlayerAction(punchPose,true,0.07);
@@ -4882,6 +4918,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.36,0));
     lookAt.x+=Math.sin(yaw)*2.05;lookAt.z+=Math.cos(yaw)*2.05;
     camera.lookAt(lookAt);
+    if(mobile){
+      const far=worldBuilder.active?3200:520;
+      if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
+    }
     worldBuilder.update();
     artyAudio.update({moving:isWalking&&speed>.55,running:speed>5.3,driving:!!activeVehicle,speed:activeVehicle?vehicleSpeed:speed});
     artyCityInfrastructure?.update?.(dt,player.position);
@@ -4970,7 +5010,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   animate();
 
   return ()=>{
-    worldDisposed=true;
+    worldDisposed=true;peers.dispose();decoder.dispose();
     if(rapierWorld){try{rapierWorld.free();}catch{}}
     if(hdriEnvironmentTarget)hdriEnvironmentTarget.dispose();
     pmremGenerator.dispose();

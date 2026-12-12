@@ -101,7 +101,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     const asset = selectAsset(lot.kind, lot.index);
     const template = await getTemplate(asset.file);
     if (!template) continue;
-    const scale = asset.height / template.size.y;
+    const scale = Math.min(asset.height / template.size.y, (lot.maxSpan ?? Infinity) / Math.max(template.size.x, template.size.z));
     const rotation = Number.isFinite(lot.rotation) ? lot.rotation : (lot.index % 2 ? Math.PI : 0);
     const cx = Math.floor(lot.x / chunkSize);
     const cz = Math.floor(lot.z / chunkSize);

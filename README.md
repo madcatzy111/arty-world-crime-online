@@ -1,5 +1,7 @@
 # Arty World Crime Online
 
+[เคหะบางพลี Riverline • วิธีเปิดเกมและเซิร์ฟเวอร์ RP / DM](docs/RIVERLINE.md)
+
 A standalone Thailand-inspired open-world TPS roleplay game. This project is independent from ArtyStorePOS and is not a minigame.
 
 ## Product direction
