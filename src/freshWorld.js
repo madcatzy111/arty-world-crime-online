@@ -10,6 +10,7 @@ import { addThaiTransitStops } from './thaiTransit.js';
 import { createKhehaBangphliVisualUpgrade } from './khehaBangphliVisualUpgrade.js';
 import { createKhehaBangphliCityDetailV3 } from './khehaBangphliCityDetailV3.js';
 import { createKhehaBangphliIndustrialV4 } from './khehaBangphliIndustrialV4.js';
+import { createKhehaBangphliMapV1 } from './khehaBangphliMapV1.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -1780,6 +1781,7 @@ export function createFreshWorld(host) {
   const modelLoader = new GLTFLoader();
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
+  let khehaBangphliMapV1 = null;
   const modelAnimations=new Map();
   let playerAnimationManifestPromise=null;
   const playerAnimationGltfCache=new Map();
@@ -2783,27 +2785,17 @@ export function createFreshWorld(host) {
     await Promise.all(roads.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
-    const trees = [];
-    for (const z of [-82,42,166,290,414,538]) {
-      trees.push(['mint/palm-tree.glb',-19,z,8.5,0]);
-      trees.push(['mint/palm-tree.glb',19,z+54,8.5,Math.PI]);
+    // Map V1 replaces one-object-per-tree imports with district InstancedMesh batches.
+    // The same licensed GLB sources are reused; near and far LOD groups follow the player.
+    const mapV1Disabled = new URLSearchParams(window.location.search).get('khehaMapV1') === '0';
+    if (!mapV1Disabled) {
+      khehaBangphliMapV1 = await createKhehaBangphliMapV1({ scene, mobile, loadModel });
+      if (!modelLoadActive) {
+        khehaBangphliMapV1?.dispose();
+        khehaBangphliMapV1 = null;
+        return;
+      }
     }
-    // Full 3D broadleaf tree assets fill the park and residential sois.
-    for(const [x,z] of [[-150,55],[150,155],[-150,255],[150,355],[-150,455],[150,555],[-75,345],[75,345]]){
-      trees.push(['quaternius/tree-1.glb',x,z,10,0]);
-      trees.push(['quaternius/tree-3.glb',x+12,z+12,9,0]);
-    }
-    // Add varied 3D shrubs along the outer greenbelt and creek margins, away from roads and plots.
-    for(const [i,p] of [[-790,130],[-790,310],[-790,490],[790,150],[790,330],[790,510],[700,850],[790,940],[880,1030],[950,1080]].entries()){
-      trees.push([i%2?'quaternius/bush-2.glb':'quaternius/bush-1.glb',p[0],p[1],i%2?2.4:2.0,(i%4)*Math.PI/2]);
-    }
-    // Full-size palms and broadleaf trees make the southern neighborhood and stadium feel planted, not bare.
-    for(const [x,z] of [[-520,890],[-350,890],[-170,890],[170,890],[350,890],[520,890],[-520,1215],[-350,1215],[-170,1215],[170,1215],[350,1215]]){
-      trees.push(['quaternius/tree-1.glb',x,z,9.5,(x%2)?Math.PI:0]);
-    }
-    for(const x of [-660,-480,-300,-120,120,300,480,660])trees.push(['mint/palm-tree.glb',x,760,8.5,Math.PI/2]);
-    await Promise.all(trees.map(args=>addImportedModel(...args)));
-    if (!modelLoadActive) return;
 
     const streetFurniture=[
       // Traffic signals are grouped at the Route 1006 / Route 3268 junction only.
@@ -5011,6 +5003,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         rapierLastPosition={x:physicsPosition.x,z:physicsPosition.z};
       }
     }
+    khehaBangphliMapV1?.update(player.position);
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
     }catch(error){
@@ -5031,6 +5024,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
     if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);
     modelLoadActive = false;
+    khehaBangphliMapV1?.dispose();
+    khehaBangphliMapV1 = null;
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
