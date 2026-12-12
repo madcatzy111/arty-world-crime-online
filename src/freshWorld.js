@@ -2877,6 +2877,28 @@ export function createFreshWorld(host) {
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
   }
+  // V8.1: visible outdoor activity stations matching the RPG venue coordinates.
+  const activitySteel=mat(0x303b42,.55),activityRubber=mat(0x25282a,.95),activityDeck=mat(0x596b65,.9);
+  for(const [x,z,label,color] of [[1509,1135,'ARTY FITNESS','#236b45'],[2109,1135,'SIMULATION CLUB','#384d78'],[1509,1880,'FOOD MARKET','#a13d32'],[2709,1135,'AUTO SERVICE','#4b535b']]){
+    // Keep the activity platform east of the road and within the 35m interaction radius.
+    const px=x+12;
+    addBox(12,.16,12,activityDeck,px,.08,z,scene,false);
+    for(const dx of [-5,5])addBox(.16,3,.16,activitySteel,px+dx,1.5,z-5,scene,false);
+    makeCitySign(px,2.7,z-5,9,1.15,label,color,'#ffffff','RPG ACTIVITY');
+    if(label==='ARTY FITNESS'){
+      for(const dz of [-3,0,3]){
+        addBox(2.1,.16,.65,activityRubber,px,.65,z+dz,scene,false);
+        for(const dx of [-.75,.75])addBox(.15,.65,.5,activitySteel,px+dx,.325,z+dz,scene,false);
+      }
+      for(const dx of [-3.8,-1.8])addBox(.13,2.4,.13,activitySteel,px+dx,1.2,z+3,scene,false);
+      addBox(2.1,.13,.13,activitySteel,px-2.8,2.35,z+3,scene,false);
+    }else{
+      for(const dz of [-2,2]){
+        addBox(3,.15,1.2,activitySteel,px,1,z+dz,scene,false);
+        for(const dx of [-1.2,1.2])addBox(.15,1,.8,activitySteel,px+dx,.5,z+dz,scene,false);
+      }
+    }
+  }
   function makeModelRetailAnchor(x,z,w,d,label,brandColor,subtitle,kind='shop'){
     // A raised, drained forecourt ties the imported structure into the sidewalk rather than
     // leaving a floating GLB on the terrain.
