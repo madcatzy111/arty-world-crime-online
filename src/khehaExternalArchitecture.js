@@ -41,7 +41,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     mall: [{ file: 'mint/modern-shopping-mall.glb', height: 25.0 }],
     department: [{ file: 'mint/department-store.glb', height: 18.0 }],
     fastFood: [{ file: 'mint/fast-food-restaurant.glb', height: 8.5 }],
-    busStation: [{ file: 'mint/bus-station.glb', height: 9.0 }]
+    busStation: [{ file: 'mint/bus-station.glb', height: 7.0 }]
   };
 
   const chunkSize = 320;
