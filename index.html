@@ -38,7 +38,7 @@
           if (event.target && (event.target.tagName === 'SCRIPT' || event.target.tagName === 'LINK')) {
             showBootError('โหลดไฟล์เกมไม่สำเร็จ', event.target.src || event.target.href || 'ไม่ทราบ URL');
           } else if (event.message) {
-            showBootError('เกิดข้อผิดพลาดระหว่างเริ่มเกม', event.message + (event.filename ? '\\n' + event.filename + ':' + event.lineno : ''));
+            showBootError('เกิดข้อผิดพลาดระหว่างเริ่มเกม', event.message + (event.filename ? '\n' + event.filename + ':' + event.lineno : ''));
           }
         }, true);
         window.addEventListener('unhandledrejection', event => {
@@ -54,11 +54,13 @@
         observer.observe(root, { childList: true });
         window.setTimeout(() => {
           if (root && !root.children.length) {
-            showBootError('เกมยังไม่เริ่มทำงาน', 'ครบ 12 วินาทีแล้วแต่ React ยังไม่แสดงหน้าจอเกม\\nตรวจสอบการโหลด JavaScript bundle และเส้นทาง GitHub Pages');
+            showBootError('เกมยังไม่เริ่มทำงาน', 'ครบ 12 วินาทีแล้วแต่ React ยังไม่แสดงหน้าจอเกม\nตรวจสอบการโหลด JavaScript bundle และเส้นทาง GitHub Pages');
           }
         }, 12000);
       })();
     </script>
+    <script type="module" src="/src/cityV88.js"></script>
     <script type="module" src="/src/main.jsx"></script>
+    <script type="module" src="/src/hudV88.js"></script>
   </body>
 </html>

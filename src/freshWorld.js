@@ -452,10 +452,10 @@ export function createFreshWorld(host) {
   // rather than being hidden underneath one uninterrupted ground plane.
   const creekPoints=[[790,770],[825,815],[865,875],[910,950],[945,1020],[980,1085],[1020,1180]];
   const terrainShape=new THREE.Shape();
-  terrainShape.moveTo(-1100,-1550);
-  terrainShape.lineTo(1100,-1550);
-  terrainShape.lineTo(1100,1050);
-  terrainShape.lineTo(-1100,1050);
+  terrainShape.moveTo(-4000,-4000);
+  terrainShape.lineTo(4000,-4000);
+  terrainShape.lineTo(4000,4000);
+  terrainShape.lineTo(-4000,4000);
   terrainShape.closePath();
   function addTerrainWaterHole(worldPoints){
     const localPoints=worldPoints.map(([x,z])=>[x,-z]);
@@ -485,11 +485,14 @@ export function createFreshWorld(host) {
   }
   addTerrainWaterHole([...creekLeft,...creekRight.reverse()]);
   addTerrainWaterHole([[745,1082],[835,1082],[835,1158],[745,1158]]);
+  addTerrainWaterHole([[3132,-2500],[3168,-2500],[3168,-1250],[3132,-1250]]);
+  // U-shaped depressed turnaround: two open approaches, joined beneath Route 1006.
+  addTerrainWaterHole([[2863,-88],[2917,-88],[2917,20],[2903,20],[2903,-61],[2877,-61],[2877,20],[2863,20]]);
   const terrainGeometry=new THREE.ShapeGeometry(terrainShape,2);
   const terrainPositions=terrainGeometry.attributes.position;
   const terrainUvs=terrainGeometry.attributes.uv;
   for(let i=0;i<terrainPositions.count;i++){
-    terrainUvs.setXY(i,(terrainPositions.getX(i)+1100)/2200,(terrainPositions.getY(i)+1550)/2600);
+    terrainUvs.setXY(i,(terrainPositions.getX(i)+4000)/8000,(terrainPositions.getY(i)+4000)/8000);
   }
   terrainUvs.needsUpdate=true;
   const terrain = new THREE.Mesh(
@@ -506,7 +509,7 @@ export function createFreshWorld(host) {
   terrain.material.roughnessMap=grassReliefTexture;
   terrain.material.roughness=1;
   terrain.material.color.setHex(0xffffff);
-  terrain.material.map.repeat.set(220,260);
+  terrain.material.map.repeat.set(800,800);
   terrain.material.bumpMap.repeat.copy(terrain.material.map.repeat);
   terrain.material.roughnessMap.repeat.copy(terrain.material.map.repeat);
   terrain.name='Kheha Bang Phli V1.1 • textured ground surface';
@@ -781,6 +784,11 @@ export function createFreshWorld(host) {
       addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
     }
   }
+  // Eastern canal: recessed visual water and embankments; road crossing remains at grade.
+  addBox(30,.55,1250,canalMat,3150,-.48,-1875,scene,false);
+  for(const side of [-1,1]){addBox(2.8,.6,1250,concrete,3150+side*17,-.2,-1875,scene,false);addBox(3,.16,1250,concrete,3150+side*20,.03,-1875,scene,false);}
+  addBox(42,.48,14,concrete,3150,-.02,-1900,scene,false);
+  for(const side of [-1,1])addBox(42,1,.32,concrete,3150,.6,-1900+side*6.8,scene,false);
   // Khlong Bang Pu south of Kheha Bang Phli: pedestrian canal walks, safety rails and pink guide lighting.
   // Walkway segments stop at each bridge approach so no path geometry overlaps bridge decks.
   const canalWalkMat=mat(0x777f7d,0.92),canalRailMat=mat(0x46545a,0.62,{metalness:0.48});
@@ -900,7 +908,7 @@ export function createFreshWorld(host) {
       rapierWorld=new RAPIER.World({x:0,y:-9.81,z:0});
       rapierWorld.timestep=1/60;
       const ground=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.fixed().setTranslation(0,-0.6,0));
-      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(1200,0.5,1500).setFriction(0.9),ground);
+      rapierWorld.createCollider(RAPIER.ColliderDesc.cuboid(4000,0.5,4000).setFriction(0.9),ground);
       rapierPlayerBody=rapierWorld.createRigidBody(RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(player.position.x,0.8,player.position.z));
       rapierPlayerCollider=rapierWorld.createCollider(RAPIER.ColliderDesc.capsule(0.55,0.32).setFriction(0.0),rapierPlayerBody);
       rapierController=rapierWorld.createCharacterController(0.025);
@@ -958,7 +966,7 @@ export function createFreshWorld(host) {
     return collided;
   }
   // The first frame starts with nearby downloaded architecture GLB chunks.
-  const initialSpawnX=-9,initialSpawnZ=18;
+  const initialSpawnX=1840,initialSpawnZ=-56;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
   // Repeating district buildings are now placed from external textured GLB assets.
   // The procedural box-building generator has been retired for standard city parcels.
@@ -1298,11 +1306,63 @@ export function createFreshWorld(host) {
   // Surface-height sampler: the raised sidewalk slabs are walkable/drivable surfaces.
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
-  const getDriveSurfaceHeight=(x,z)=>{
+  const expresswayHeight=8.55;
+  const tunnelDepth=-4.8;
+  const tunnelFloor=(z)=>tunnelDepth*THREE.MathUtils.clamp((20-z)/80,0,1);
+  function gradeSurface(x,z,previous=0){
+    if(Math.abs(z+300)<=5.45&&x>=1340&&x<=2860){
+      const y=expresswayHeight*Math.min(1,(x-1340)/160,(2860-x)/160);
+      if(Math.abs(y-previous)<.85)return y;
+    }
+    if(z>=-87&&z<=20){
+      const inApproach=(Math.abs(x-2870)<=6||Math.abs(x-2910)<=6);
+      const inTurn=z<=-73&&x>=2864&&x<=2916;
+      if(inApproach||inTurn){
+        const y=tunnelFloor(z);
+        if(Math.abs(y-previous)<.85)return y;
+      }
+    }
+    return null;
+  }
+  const getDriveSurfaceHeight=(x,z,previous=0)=>{
+    const grade=gradeSurface(x,z,previous);if(grade!==null)return grade;
     for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
     for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
     return 0;
   };
+  // Vehicle-grade geometry uses the same elevation profile as the movement controller.
+  const rampMaterial=mat(0x565b5d,.91),retainingMaterial=mat(0x9a9d96,.91),railMaterial=mat(0xb1b4af,.74);
+  const slopedRoad=(x1,z1,y1,x2,z2,y2,width)=>{
+    const dx=x2-x1,dz=z2-z1,dy=y2-y1,L=Math.hypot(dx,dz,dy);
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(width,.28,L),rampMaterial);
+    mesh.position.set((x1+x2)/2,(y1+y2)/2-.14,(z1+z2)/2);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(dx,dy,dz).normalize());
+    mesh.receiveShadow=true;scene.add(mesh);return mesh;
+  };
+  for(const [a,b,ha,hb] of [[1340,1500,0,expresswayHeight],[2700,2860,expresswayHeight,0]]){
+    slopedRoad(a,-300,ha,b,-300,hb,12);
+    for(const dz of [-5.8,5.8]){
+      const rail=slopedRoad(a,-300+dz,ha+.65,b,-300+dz,hb+.65,.32);
+      rail.material=railMaterial;
+    }
+  }
+  // Asphalt approaches and depressed U-turn beneath the ground-level arterial.
+  addBox(620,.2,12,asphalt,3000,-.12,35,scene,false);
+  for(const x of [2845,2935])addBox(12,.2,90,asphalt,x,-.12,-10,scene,false);
+  for(const x of [2870,2910]){
+    addBox(12,.2,15,asphalt,x,-.12,27.5,scene,false);
+    slopedRoad(x,20,0,x,-60,tunnelDepth,12);
+    slopedRoad(x,-60,tunnelDepth,x,-81,tunnelDepth,12);
+    for(const side of [-1,1]){
+      for(let z=-56;z<20;z+=8){
+        const bottom=tunnelFloor(z-4),h=Math.max(.4,-bottom+.3);
+        addBox(.45,h,8,retainingMaterial,x+side*6.25,bottom+h/2,z,scene,false);
+      }
+    }
+  }
+  addBox(52,.28,14,rampMaterial,2890,tunnelDepth-.14,-80,scene,false);
+  addBox(54,.5,1,retainingMaterial,2890,tunnelDepth+2.3,-87.5,scene,false);
+  for(const x of [2863,2917])addBox(.5,4.5,27,retainingMaterial,x,tunnelDepth+2.25,-74.5,scene,false);
   // Street infrastructure details keep the road and footpath from reading as flat planes.
   const drainMetal=mat(0x343b3e,.72,{metalness:.62});
   const drainGeometry=new THREE.BoxGeometry(1.25,.035,.42);
@@ -1618,7 +1678,16 @@ export function createFreshWorld(host) {
   const distanceManagedModels=[];
   const npcControllers=[];
   const driveableVehicles=[];
-  const VEHICLE_INTERACTION_RANGE=6.5;
+  const VEHICLE_INTERACTION_RANGE=8;
+  const findNearbyVehicle=()=>{
+    let vehicle=null,distance=VEHICLE_INTERACTION_RANGE;
+    for(const candidate of driveableVehicles){
+      if(!candidate?.parent||candidate.userData?.driveable!==true||Math.abs(candidate.position.y-player.position.y)>2.2)continue;
+      const d=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);
+      if(d<=distance){vehicle=candidate;distance=d;}
+    }
+    return {vehicle,distance};
+  };
   let activeVehicle=null;
   let vehicleProximityTimer=0,lastVehicleProximityKey='';
   let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSteerInput=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
@@ -1630,7 +1699,10 @@ export function createFreshWorld(host) {
   };
   const onToggleVehicle=()=>{
     autoWalkActive=false;
+    for(const code of ['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyR','ActionFire','ActionReload'])keys[code]=false;
+    analogMoveX=0;analogMoveY=0;
     if(activeVehicle){
+      if(Math.abs(vehicleSurfaceY)>.5){window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{message:'กรุณาลงจากทางด่วนหรืออุโมงค์ก่อนออกจากรถ'}}));return;}
       const exited=activeVehicle;
       animateVehicleDoors(exited,true,false);
       player.position.copy(exited.position);
@@ -1648,14 +1720,9 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=VEHICLE_INTERACTION_RANGE;
-    for(const vehicle of driveableVehicles){
-      if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
-      const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
-      if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
-    }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    const {vehicle:nearest}=findNearbyVehicle();
+    if(nearest){nearest.visible=true;activeVehicle=nearest;vehicleSurfaceY=nearest.position.y;vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 8 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
@@ -1677,7 +1744,7 @@ export function createFreshWorld(host) {
     }
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
-    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-1170,1170),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
+    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-3920,3920),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-3920,3920);
     try{
       const vehicle=await addImportedModel(spec.file,spawnX,spawnZ,spec.height,heading,true);
       if(!vehicle){window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'โหลดโมเดลรถไม่สำเร็จ: '+spec.label}}));return;}
@@ -1723,7 +1790,10 @@ export function createFreshWorld(host) {
     if(recovering){npc.ragdollRecover=Math.max(0,npc.ragdollRecover-dt);if(npc.ragdollRecover===0){
       for(const bone of npc.ragdollBones){bone.offset.set(0,0,0);bone.velocity.set(0,0,0);bone.node.quaternion.copy(bone.base);}
       npc.model.rotation.x=0;npc.model.rotation.z=0;npc.ragdollRootRotation.set(0,0);npc.ragdollRootVelocity.set(0,0);
-      npc.walkAction?.reset().play();
+      npc.idleAction?.stop();
+      npc.isIdleAction=false;
+      if(npc.mixer)npc.mixer.timeScale=1;
+      npc.walkAction?.reset().setEffectiveWeight(1).play();
     }}
     return true;
   }
@@ -1736,7 +1806,7 @@ export function createFreshWorld(host) {
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
       else {mixer.stopAllAction();mixer=null;}
     }
-    const idleClip=mixer?clips.find(v=>/idle|stand|rest|wait|sit/i.test(v.name)):null;
+    const idleClip=mixer?clips.find(v=>/idle|stand|rest|wait/i.test(v.name)&&!/sit|seated/i.test(v.name)):null;
     const idleAction=idleClip&&mixer?mixer.clipAction(idleClip):null;
     const bones=[],ragdollBones=[];
     model.traverse(node=>{
@@ -2269,14 +2339,21 @@ export function createFreshWorld(host) {
     const action=playerActions[name]||playerActions.idle||playerActions.walk;
     if(!action)return;
     if(activePlayerAction===action){
-      if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
+      if(oneShot||action.loop!==THREE.LoopRepeat){
+        action.reset().stopFading().stopWarping();
+        action.enabled=true;action.clampWhenFinished=oneShot;
+        action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
+        action.setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+      }
+      activePlayerActionName=name;
       return;
     }
     const previous=activePlayerAction;
-    action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.reset().stopFading().stopWarping();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.setEffectiveTimeScale(1).setEffectiveWeight(1);
     action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
     action.fadeIn(fade).play();
-    if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
+    if(previous&&previous!==action)previous.crossFadeTo(action,fade,false);
     activePlayerAction=action;activePlayerActionName=name;
   }
   const onGamePlayAnimation=e=>{
@@ -2431,6 +2508,7 @@ export function createFreshWorld(host) {
       actions.block=findAction([/block/i,/guard/i,/defend/i])||actions.cover;
       actions.dodgeLeft=findAction([/dodge.*left/i,/evade.*left/i,/roll.*left/i]);
       actions.dodgeRight=findAction([/dodge.*right/i,/evade.*right/i,/roll.*right/i]);
+      actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
       actions.weaponJam=findAction([/weapon.*jam/i,/clear.*jam/i,/malfunction/i])||actions.reload;
       actions.weaponJamClear=findAction([/clear.*malfunction/i,/clear.*jam/i,/tap.*rack/i,/reload.*pistol/i])||actions.reload;
       actions.reloadFast=findAction([/fast.*reload/i,/quick.*reload/i,/reload.*speed/i])||actions.reload;
@@ -2444,7 +2522,6 @@ export function createFreshWorld(host) {
       actions.draw=actions.draw||actions.aim;
       actions.holster=actions.holster||actions.idle;
       actions.throwObject=findAction([/throw.*object/i,/throw.*grenade/i,/overhand.*throw/i,/throw/i]);
-      actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
       actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
       actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
       actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
@@ -2528,6 +2605,11 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
+    // Priority starter cars load independently from the large city asset queue.
+    const starterVehicles=Promise.all([
+      addImportedModel('mint/sedan.glb',1845,-59,5.25,Math.PI/2,true),
+      addImportedModel('mint/pickup.glb',1854,-59,5.9,Math.PI/2,true)
+    ]);
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Load the staged rigged Sam human hero as the default playable avatar.
@@ -2700,6 +2782,20 @@ export function createFreshWorld(host) {
         'mint/palm-tree.glb',side*1164,z,8.5,side<0?Math.PI:0
       ]))
     ];
+    streetFurniture.push(
+      ['tevy/city/track-footbridge-lod1.glb',1850,-78,38,0,true],
+      ['tevy/city/track-footbridge-lod1.glb',2250,-78,38,0,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',3150,-1900,44,0,true],
+      ...[1700,1900,2100,2300,2500].flatMap(x=>[
+        ['quaternius/traffic-light.glb',x+12,-58,4.5,Math.PI],
+        ['quaternius/traffic-light.glb',x-12,-98,4.5,0],
+        ['mint/palm-tree.glb',x+32,-53,8.5,0],
+        ['mint/palm-tree.glb',x+65,-103,8.5,0],
+        ['mint/bus-stop-shelter.glb',x+38,-52,3.2,Math.PI]
+      ]),
+      ['tevy/city/telephone-booth-lod2.glb',1849,-48,2.31,0],
+      ['tevy/city/fire-extinguisher-lod2.glb',1855,-48,.53,0]
+    );
     await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
     const extinguisherSpots=[[212,260],[392,360],[-372,558],[570,260],[-570,360],[650,350],[205,560],[-450,930]];
@@ -2807,7 +2903,22 @@ export function createFreshWorld(host) {
     );
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
     const activePeople=mobile?[...people.slice(0,44),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
-    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
+    // V7.7: residents and municipal workers in the new satellite districts.
+    const satellitePeople=[];
+    const satelliteFiles=['casual-walker','hiker','road-worker','pit-crew'];
+    for(const side of [-1,1]){
+      for(const x of (mobile?[1500,2700]:[1500,2100,2700,3300])){
+        for(const z of (mobile?[-2600,-500,1850]:[-2600,-1200,200,1110,2350,2850])){
+          const file=satelliteFiles[satellitePeople.length%satelliteFiles.length];
+          satellitePeople.push(['tevy/people/'+file+'-lod1.glb',side*x+9,z+25,1.82,0]);
+        }
+      }
+    }
+    const metroPeople=[];
+    for(const x of [1740,1840,1940,2040,2240,2440]){
+      for(const z of (mobile?[-53]:[-53,-103]))metroPeople.push(['tevy/people/'+satelliteFiles[metroPeople.length%satelliteFiles.length]+'-lod1.glb',x,z,1.82,Math.PI/2]);
+    }
+    await Promise.all([...activePeople,...satellitePeople,...metroPeople].map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -2839,7 +2950,13 @@ export function createFreshWorld(host) {
       ['mint/sedan.glb',-34,88,4.95,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.55,Math.PI/2,true]
     ];
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    vehicles.push(
+      ['mint/pickup.glb',1950,-59,5.9,Math.PI/2,true],
+      ['mint/police-car.glb',2150,-59,5.35,Math.PI/2,true],
+      ['mint/motorcycle.glb',2340,-59,2.4,Math.PI/2,true],
+      ['mint/thai-tuk-tuk.glb',2460,-59,3.4,Math.PI/2,true]
+    );
+    await Promise.all([starterVehicles,...vehicles.map(args=>addImportedModel(...args))]);
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
@@ -2855,6 +2972,55 @@ export function createFreshWorld(host) {
   function makeCitySign(x,y,z,w,h,label,bg,fg='#ffffff',sub=''){
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
+  }
+  // New centre wayfinding, visible from the player spawn and main road.
+  makeCitySign(1840,3.4,-49,10,2,'เคหะมหานคร','#184c68','#ffffff','ARTYWORLD METROPOLITAN CITY');
+  for(const [x,z,label,sub] of [[1600,-400,'ห้างสรรพสินค้า','SHOPPING MALL'],[1800,-400,'ตลาดและอาหารริมทาง','FRESH MARKET'],[2000,-400,'ศูนย์การค้า','COMMERCIAL CENTRE'],[2200,-400,'สถานีตำรวจ','POLICE'],[2400,-400,'โรงพยาบาล','HOSPITAL'],[2600,-400,'โรงเรียน','SCHOOL'],[1600,-189,'สถานีขนส่ง','BUS TERMINAL'],[1800,-189,'ร้านอาหาร','FOOD COURT'],[2000,-189,'ร้านสะดวกซื้อ','MINI MART']]){
+    makeCitySign(x,3.2,z+30,12,1.6,label,'#244c61','#ffffff',sub);
+  }
+  makeCitySign(2870,2.8,23,9,1.45,'อุโมงค์กลับรถ','#214a62','#ffffff','U-TURN UNDERPASS');
+  makeCitySign(2910,2.8,23,9,1.45,'ทางขึ้นจากอุโมงค์','#214a62','#ffffff','UNDERPASS EXIT');
+  makeCitySign(1342,3.1,-290,12,1.5,'ทางขึ้นทางด่วน','#185943','#ffffff','EXPRESSWAY');
+  makeCitySign(2858,3.1,-290,12,1.5,'ทางขึ้นทางด่วน','#185943','#ffffff','EXPRESSWAY');
+  // V8.1: visible outdoor activity stations matching the RPG venue coordinates.
+  const activitySteel=mat(0x303b42,.55),activityRubber=mat(0x25282a,.95),activityDeck=mat(0x596b65,.9);
+  for(const [x,z,label,color] of [[1509,1135,'ARTY FITNESS','#236b45'],[2109,1135,'SIMULATION CLUB','#384d78'],[1509,1880,'FOOD MARKET','#a13d32'],[2709,1135,'AUTO SERVICE','#4b535b']]){
+    // Keep the activity platform east of the road and within the 35m interaction radius.
+    const px=x+12;
+    addBox(12,.16,12,activityDeck,px,.08,z,scene,false);
+    for(const dx of [-5,5])addBox(.16,3,.16,activitySteel,px+dx,1.5,z-5,scene,false);
+    makeCitySign(px,2.7,z-5,9,1.15,label,color,'#ffffff','RPG ACTIVITY');
+    if(label==='ARTY FITNESS'){
+      for(const dz of [-3,0,3]){
+        addBox(2.1,.16,.65,activityRubber,px,.65,z+dz,scene,false);
+        for(const dx of [-.75,.75])addBox(.15,.65,.5,activitySteel,px+dx,.325,z+dz,scene,false);
+      }
+      for(const dx of [-3.8,-1.8])addBox(.13,2.4,.13,activitySteel,px+dx,1.2,z+3,scene,false);
+      addBox(2.1,.13,.13,activitySteel,px-2.8,2.35,z+3,scene,false);
+      // Compact outdoor fitness props, kept within the existing activity platform.
+      const gymCylinder=(radius,height,material,x,y,z,rotation=0)=>{
+        const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,12),material);
+        mesh.position.set(x,y,z);mesh.rotation.z=rotation;scene.add(mesh);return mesh;
+      };
+      const bagMaterial=mat(0x8d302b,.85);
+      addBox(.15,2.8,.15,activitySteel,px+4.5,1.4,z-3,scene,false);
+      addBox(1.2,.15,.15,activitySteel,px+3.95,2.75,z-3,scene,false);
+      gymCylinder(.035,.45,activitySteel,px+3.4,2.45,z-3);
+      gymCylinder(.28,1.2,bagMaterial,px+3.4,1.62,z-3);
+      for(const dz of [-.35,.35]){
+        gymCylinder(.045,.48,activitySteel,px,.85,z+dz,Math.PI/2);
+        for(const dx of [-.24,.24])gymCylinder(.14,.1,activityRubber,px+dx,.85,z+dz,Math.PI/2);
+      }
+      addBox(1.1,.22,2.1,activityRubber,px+3.5,.27,z+2,scene,false);
+      for(const dx of [-.45,.45])addBox(.09,1.1,.09,activitySteel,px+3.5+dx,.7,z+1.2,scene,false);
+      addBox(1.05,.15,.28,activitySteel,px+3.5,1.25,z+1.2,scene,false);
+
+    }else{
+      for(const dz of [-2,2]){
+        addBox(3,.15,1.2,activitySteel,px,1,z+dz,scene,false);
+        for(const dx of [-1.2,1.2])addBox(.15,1,.8,activitySteel,px+dx,.5,z+dz,scene,false);
+      }
+    }
   }
   function makeModelRetailAnchor(x,z,w,d,label,brandColor,subtitle,kind='shop'){
     // A raised, drained forecourt ties the imported structure into the sidewalk rather than
@@ -3295,6 +3461,15 @@ export function createFreshWorld(host) {
     }
   });
 
+  // Metro traffic follows the new eastern arterial and returns at its own corridor boundary.
+  for(const lane of trafficLanes.slice(0,4)){
+    for(let i=0;i<(mobile?3:6);i++){
+      const x=lane.dir>0?1560+i*340:3760-i*340;
+      const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
+      car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
+      ambientTraffic.push({car,dir:lane.dir,speed:lane.speed,currentSpeed:lane.speed,min:910,max:3800});
+    }
+  }
   // Neighbourhood traffic: a small, mobile-safe stream travels both directions
   // along selected residential sois. Vehicles stay inside their marked lanes.
   const neighbourhoodTrafficLanes=[
@@ -3527,6 +3702,7 @@ export function createFreshWorld(host) {
     const count=Math.min(5,2+wantedLevel),t=performance.now()*.00016;
     return Array.from({length:count},(_,i)=>{const a=t+i*Math.PI*2/count;const r=wantedZone.radius*(.68+.09*Math.sin(t*2+i));return{x:wantedZone.x+Math.cos(a)*r,z:wantedZone.z+Math.sin(a)*r,heading:a+Math.PI/2};});
   };
+  let lastWantedHudEmit=-Infinity;
   const emitWantedState=escaped=>window.dispatchEvent(new CustomEvent('game-wanted-state',{detail:{level:wantedLevel,heat:wantedHeat,zone:wantedZone,police:policeBlipPositions(),escaped,disguise:Number(window.__artyDisguise?.score)||0}}));
   const raiseWanted=(reason='weapon-discharge')=>{
     const now=performance.now();lastCrimeAt=now;escapedElapsed=0;
@@ -3553,7 +3729,7 @@ export function createFreshWorld(host) {
         wantedHeat=Math.max(0,wantedHeat-dt*4.2);
         if(wantedHeat<=0)wantedHeat=0;
       }
-      if(Math.floor(performance.now()/300)%2===0)emitWantedState(false);
+      if(performance.now()-lastWantedHudEmit>=300){lastWantedHudEmit=performance.now();emitWantedState(false);}
       return;
     }
     const distance=Math.hypot(player.position.x-wantedZone.x,player.position.z-wantedZone.z);
@@ -3575,7 +3751,7 @@ export function createFreshWorld(host) {
     }
     wantedElapsed=Math.max(0,wantedElapsed-dt);
     if(wantedWorldRing&&wantedZone){wantedWorldRing.disk.position.set(wantedZone.x,.045,wantedZone.z);wantedWorldRing.edge.position.set(wantedZone.x,.055,wantedZone.z);wantedWorldRing.disk.scale.setScalar(wantedZone.radius);wantedWorldRing.edge.scale.setScalar(wantedZone.radius);}
-    if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
+    if(performance.now()-lastWantedHudEmit>=300){lastWantedHudEmit=performance.now();emitWantedState(escaped);}
   };
 let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0,weaponVisualToken=0;
   const artyWeaponSaved=(()=>{try{return JSON.parse(localStorage.getItem('arty-world-weapon-progress-v1')||'{}')||{};}catch{return {};}})();
@@ -4273,7 +4449,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
+  player.position.set(1840,-0.1,-56);scene.add(player);
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   populateImportedModels();
 
@@ -4357,12 +4533,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isEditing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if(isEditing)return;
     if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
-      const vehicleNearby=!!activeVehicle||driveableVehicles.some(vehicle=>vehicle?.visible&&vehicle.userData?.driveable!==false&&Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z)<VEHICLE_INTERACTION_RANGE);
-      if(vehicleNearby){onToggleVehicle();}
-      else if(!tryPickupWeapon()){onToggleVehicle();}
+      onToggleVehicle();
       e.preventDefault();e.stopImmediatePropagation?.();return;
     }
-    keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+    keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR'&&!activeVehicle)keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   };
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
@@ -4500,15 +4674,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     vehicleProximityTimer+=dt;
     if(vehicleProximityTimer>=0.22){
       vehicleProximityTimer=0;
-      let nearestVehicle=null,nearestVehicleDistance=14;
-      if(!activeVehicle){
-        for(const candidate of driveableVehicles){
-          if(!candidate?.visible||candidate.userData?.driveable===false)continue;
-          const distance=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);
-          if(distance<nearestVehicleDistance){nearestVehicle=candidate;nearestVehicleDistance=distance;}
-        }
-      }
-      const proximityKey=nearestVehicle?nearestVehicle.uuid+':'+String(nearestVehicle.userData?.vehicleLabel||nearestVehicle.userData?.vehicleType||'vehicle'):'none';
+      const nearby=activeVehicle?{vehicle:null,distance:0}:findNearbyVehicle();
+      const nearestVehicle=nearby.vehicle,nearestVehicleDistance=nearby.distance;
+      const proximityKey=nearestVehicle?nearestVehicle.uuid+':'+Math.round(nearestVehicleDistance):'none';
       if(proximityKey!==lastVehicleProximityKey){
         lastVehicleProximityKey=proximityKey;
         window.dispatchEvent(new CustomEvent('game-vehicle-proximity',{detail:nearestVehicle?{nearby:true,vehicle:nearestVehicle.userData?.vehicleLabel||nearestVehicle.userData?.vehicleType||'รถยนต์',distance:nearestVehicleDistance}:{nearby:false}}));
@@ -4589,18 +4757,32 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           if(ahead>0&&ahead<12&&Math.abs(npc.model.position[across]-traffic.car.position[across])<2.1){blocked=true;break;}
         }
       }
-      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
+      // Living City: follow slower vehicles and yield to the player's car.
+      let desiredSpeed=blocked?0:traffic.speed;
+      const follow=(other,otherSpeed=0)=>{
+        if(!other||other===traffic.car||!other.visible)return;
+        const gap=(other.position[along]-trafficAlong)*traffic.dir;
+        if(gap<=0||gap>25||Math.abs(other.position[across]-traffic.car.position[across])>2.4)return;
+        const safeSpeed=Math.max(0,otherSpeed+(gap-7)/1.5);
+        desiredSpeed=Math.min(desiredSpeed,gap<5?0:safeSpeed);
+      };
+      for(const other of ambientTraffic){
+        if(other!==traffic)follow(other.car,other.axis===traffic.axis&&other.dir===traffic.dir?other.currentSpeed:0);
+      }
+      if(activeVehicle)follow(activeVehicle,0);
+      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,desiredSpeed,desiredSpeed<traffic.currentSpeed?5.2:1.15,dt);
       traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
       const limit=traffic.axis==='z'?760:(Math.abs(traffic.car.position.z)>800?1320:820);
-      if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
-      else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
+      const min=traffic.min??-limit,max=traffic.max??limit;
+      if(traffic.dir>0&&traffic.car.position[along]>max)traffic.car.position[along]=min;
+      else if(traffic.dir<0&&traffic.car.position[along]<min)traffic.car.position[along]=max;
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
-    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
+    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward+Math.max(0,-analogMoveY),-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
     const keyboardTurn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
     const rawTurn=activeVehicle?THREE.MathUtils.clamp(keyboardTurn+analogMoveX,-1,1):0;
     const turn=activeVehicle?smoothVehicleSteering(rawTurn):0;
@@ -4615,9 +4797,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
       const brakeHeld=!!(keys.Space||keys.KeyS);
-      const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
+      const reverseRequested=!!(keys.KeyR||keys.ArrowDown||analogMoveY>.55);
       const handbrake=!!keys.Space;
-      const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
+      const maxForward=vehicleSurfaceY>3?23:11.5; // Higher cruising speed on the elevated motorway.
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
@@ -4642,13 +4824,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,vehicleSteerInput*vehicleSpeed*.018,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1200,1200);
-      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-3950,3950);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-3950,3950);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      let targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z,vehicleSurfaceY);
+      // Keep a car on its selected grade instead of snapping to the road below.
+      if(Math.abs(vehicleSurfaceY)>.9&&Math.abs(targetSurfaceY-vehicleSurfaceY)>1.2){
+        activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
+        targetSurfaceY=getDriveSurfaceHeight(previousVehicleX,previousVehicleZ,vehicleSurfaceY);
+        vehicleSpeed=0;vehicleLateralSpeed=0;
+      }
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
       vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,tunnelDepth-.08,expresswayHeight+.08);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
@@ -4726,8 +4914,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else{
       player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     }
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-1200,1200);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-3950,3950);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-3950,3950);
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
@@ -4753,7 +4941,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(keys.ActionDrop&&!activeVehicle&&activeWeaponId!=='unarmed'){
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
     }
-    if(keys.ActionFire&&fireCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'&&!keys.ActionReload){
+    if(keys.ActionFire&&fireCooldown<=0&&reloadCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'&&!keys.ActionReload){
       const inventory=window.__artyWeaponInventory;
       const hasTrackedAmmo=inventory?.items?.includes(activeWeaponId);
       const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
@@ -4761,7 +4949,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
       else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
     }
-    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
+    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&fireCooldown<=0&&reloadCooldown<=0)setPlayerAction('aim',false,.12);
     if(keys.ActionAim&&artyWeaponStats(activeWeaponId).scope){camera.fov=THREE.MathUtils.damp(camera.fov,42,9,dt);camera.updateProjectionMatrix();}else if(Math.abs(camera.fov-62)>.1){camera.fov=THREE.MathUtils.damp(camera.fov,62,7,dt);camera.updateProjectionMatrix();}
     punchCooldown=Math.max(0,punchCooldown-dt);
     kickCooldown=Math.max(0,kickCooldown-dt);
@@ -4781,7 +4969,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
         else if((punchCooldown>0&&/^(punch|punchBoxing|punchLeft|punchRight|uppercut|elbow|meleeCombo|meleeWeaponSwing|batSwing)$/.test(activePlayerActionName))||(kickCooldown>0&&/^(kick|kickFront|kickRoundhouse|kickSide|taekwondoKick)$/.test(activePlayerActionName))){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
-        else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
+        else if(fireCooldown>0&&/^(shoot|shootMilitary|shootDual|throw|throwObject)$/.test(activePlayerActionName)){}
         else if(isCovering&&keys.ActionAim&&playerActions.coverAim)setPlayerAction('coverAim',false,.1);
         else if(isCovering)setPlayerAction(isCoverWalking?(playerActions.coverWalk?'coverWalk':'walk'):'cover');
         else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');
@@ -4795,7 +4983,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       playerMixer.update(dt);
       // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
+      if(!isGrounded&&activePlayerAvatar&&!/^jump|^fall/i.test(activePlayerActionName)){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
@@ -4887,6 +5075,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
+      const npcDistanceSq=(npc.model.position.x-player.position.x)**2+(npc.model.position.z-player.position.z)**2;
+      if(npcDistanceSq>(mobile?180:260)**2)continue;
       if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
         const dx=npc.model.position.x-activeVehicle.position.x,dz=npc.model.position.z-activeVehicle.position.z;
         if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
@@ -4911,7 +5101,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
         const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
-        const targetSpeed=npc.speed*approachFactor;
+        // Yield to nearby pedestrians or the on-foot player without leaving the route.
+        let yieldFactor=1;
+        const aheadX=dx/distance,aheadZ=dz/distance;
+        const consider=(position)=>{
+          const ox=position.x-npc.model.position.x,oz=position.z-npc.model.position.z;
+          const forward=ox*aheadX+oz*aheadZ;
+          const lateral=Math.abs(ox*aheadZ-oz*aheadX);
+          if(forward>0&&forward<1.8&&lateral<.65)yieldFactor=Math.min(yieldFactor,THREE.MathUtils.clamp((forward-.55)/1.25,.18,1));
+        };
+        if(!activeVehicle)consider(player.position);
+        for(const other of npcControllers){if(other!==npc&&other.model.visible)consider(other.model.position);}
+        const targetSpeed=npc.speed*approachFactor*yieldFactor;
         npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,targetSpeed,3.2,dt);
         const step=Math.min(distance,npc.currentSpeed*dt);
         npc.model.position.x+=dx/distance*step;
@@ -4920,7 +5121,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const desiredYaw=Math.atan2(dx,dz);
         const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
         npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
-        npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
+        npc.model.position.y=npc.baseY+(npc.mixer?0:Math.abs(Math.sin(npc.phase))*0.012);
         if(npc.mixer){if(npc.isIdleAction&&npc.idleAction){npc.idleAction.fadeOut(.16);npc.walkAction?.reset().fadeIn(.16).play();npc.isIdleAction=false;}const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;if(npc.walkAction)npc.walkAction.timeScale=animationRate;}
         else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58)*THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
@@ -4936,7 +5137,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(!limitSq){limitSq=limit*limit;limits.set(limit,limitSq);}
         const dx=model.position.x-player.position.x;
         const dz=model.position.z-player.position.z;
-        model.visible=(dx*dx+dz*dz)<=limitSq;
+        model.visible=model===activeVehicle||(dx*dx+dz*dz)<=limitSq;
       }
     }
     if(rapierReady&&rapierWorld&&rapierController&&rapierPlayerBody&&rapierPlayerCollider){

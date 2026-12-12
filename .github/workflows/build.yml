@@ -7,7 +7,7 @@ concurrency:
 
 on:
   push:
-    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass']
+    branches: [main, 'feature/**', 'artyworld-hero-hd-surface-pass', 'living-city-v5']
   pull_request:
     branches: [main]
 
@@ -621,6 +621,24 @@ jobs:
         with:
           name: arty-world-crime-online-web
           path: source/dist
+      - name: Publish isolated Living City V5 static branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/living-city-v5'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -s source/dist/index.html
+          mkdir -p /tmp/living-city-preview
+          cp -a source/dist/. /tmp/living-city-preview/
+          cd /tmp/living-city-preview
+          touch .nojekyll
+          git init --object-format=sha256
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "Publish Living City V5 static preview"
+          git branch -M living-city-preview-dist
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" living-city-preview-dist
       - name: Publish Cloudflare Pages preview branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         env:

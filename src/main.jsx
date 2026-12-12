@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import nipplejs from 'nipplejs';
 import { createRoot } from 'react-dom/client';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
@@ -43,187 +42,56 @@ function BuilderThumbnail({ type }) {
 
 
 // In-game schematic of the planned district. No external satellite tiles or map imagery.
-function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
-  const mapX=x=>(x+1200)/2400*1000;
-  const mapY=z=>(z+950)/2400*1200;
-  const route3268X=z=>-980+160*((1250-z)/1510);
-  const playerX=mapX(position.x),playerY=mapY(position.z);
-  const playerRotation=(Number(position.yaw)||0)*180/Math.PI+180;
-  const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
-  const horizontalRoads=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
-  const buildingLots=[];
-  for(let rz=0;rz<horizontalRoads.length-1;rz++){
-    const z0=horizontalRoads[rz],z1=horizontalRoads[rz+1],gapZ=z1-z0,cz=(z0+z1)/2;
-    if(gapZ<26||Math.abs(cz+245)<28||Math.abs(cz-735)<30||Math.abs(cz+78)<22||cz< -640||cz>1480)continue;
-    const routeX=route3268X(cz);
-    for(let cx=0;cx<verticalRoads.length-1;cx++){
-      const x0=verticalRoads[cx],x1=verticalRoads[cx+1],gapX=x1-x0;
-      if(gapX<24)continue;
-      const countX=gapX>105?3:gapX>65?2:1,countZ=gapZ>150?2:1;
-      for(let ix=0;ix<countX;ix++)for(let iz=0;iz<countZ;iz++){
-        const px=x0+gapX*(ix+.5)/countX,pz=z0+gapZ*(iz+.5)/countZ;
-        if(Math.abs(px-routeX)<24)continue;
-        const width=Math.min(15,gapX/countX*.58),depth=Math.min(17,gapZ/countZ*.58);
-        buildingLots.push({x:px-width/2,z:pz-depth/2,w:width,h:depth,tone:(rz*13+cx*7+ix*3+iz)%5});
-      }
-    }
-  }
-  const landmarks=[
-    {x:202.5,z:245,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:382.5,z:45,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:-202.5,z:245,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:562.5,z:545,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:-562.5,z:645,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:382.5,z:345,label:'BC',name:'Big C',kind:'retail'},
-    {x:-382.5,z:245,label:'BC',name:'Big C',kind:'retail'},
-    {x:-382.5,z:545,label:'L',name:'Lotus’s',kind:'retail'},
-    {x:202.5,z:545,label:'L',name:'Lotus’s',kind:'retail'},
-    {x:-607.5,z:545,label:'ST',name:'สนามกีฬา',kind:'civic'},
-    {x:150,z:645,label:'ST',name:'สนามกีฬา',kind:'civic'},
-    {x:450,z:1305,label:'ST',name:'สนามกีฬาใหม่',kind:'civic'},
-    {x:562.5,z:245,label:'M',name:'ตลาดสด',kind:'civic'},
-    {x:-202.5,z:545,label:'M',name:'ตลาดสด',kind:'civic'},
-    {x:-562.5,z:345,label:'P',name:'สถานีตำรวจ',kind:'civic'},
-    {x:-517.5,z:545,label:'S',name:'โรงเรียน',kind:'civic'},
-    {x:500,z:345,label:'H',name:'โรงพยาบาล',kind:'medical'},
-    {x:650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
-    {x:-650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
-    {x:650,z:645,label:'W',name:'ร้านซักอบรีด',kind:'service'},
-    {x:-150,z:845,label:'HM',name:'หมู่บ้านและบ้านพัก',kind:'home'},
-    {x:350,z:945,label:'HM',name:'ชุมชนบ้านพัก',kind:'home'},
-    {x:-350,z:945,label:'RM',name:'ห้องเช่า',kind:'home'},
-    {x:50,z:445,label:'FIX',name:'อู่ซ่อมรถ',kind:'service'},
-    {x:750,z:445,label:'TX',name:'จุดจอดแท็กซี่',kind:'transport'},
-    {x:-750,z:445,label:'TX',name:'จุดจอดรถสองแถว',kind:'transport'},
-    {x:250,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
-    {x:-550,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
-    {x:50,z:145,label:'AU',name:'ร้านทองและร้านค้า',kind:'retail'},
-    {x:-50,z:345,label:'PH',name:'ร้านซ่อมโทรศัพท์',kind:'retail'}
-  ];
-  const district=position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
-  return <div className="district-plan">
-    <div className="district-plan-header">
-      <b>ARTY WORLD • KEHA BANG PHLI / CONNECTED CITY</b>
-      <small>แผนที่อ้างอิงพิกัดโลกในเกมเดียวกัน • ทิศเหนืออยู่ด้านบน • แสดงตำแหน่งผู้เล่นแบบเรียลไทม์</small>
-    </div>
-    <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
-    <svg className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
-      <defs>
-        <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54734e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
-        <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#586e5c"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
-        <filter id="live-player-glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <rect width="1000" height="1200" fill="url(#live-map-ground)"/>
-      <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#a8bd82" opacity=".24"/>
-      <rect x="0" y={mapY(-910)} width="1000" height={mapY(-650)-mapY(-910)} fill="url(#live-map-industrial)" opacity=".76"/>
-      {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#71816d" stroke="#c7d0b1" strokeWidth="1.5"/>))}
-      {horizontalRoads.map((z,i)=><g key={'hr-'+i}><rect x="0" y={mapY(z)-3.4} width="1000" height="6.8" fill="#30383b"/><path d={'M0 '+mapY(z)+'H1000'} stroke="#c9c9b9" strokeWidth=".8" strokeDasharray="12 12"/></g>)}
-      {verticalRoads.map((x,i)=><g key={'vr-'+i}><rect x={mapX(x)-2.8} y="0" width="5.6" height="1200" fill="#30383b"/><path d={'M'+mapX(x)+' 0V1200'} stroke="#b9b9aa" strokeWidth=".7" strokeDasharray="9 12"/></g>)}
-      {[-600,-300,0,300,600].map((x,i)=><rect key={'factory-road-'+i} x={mapX(x)-4.5} y={mapY(-910)} width="9" height={mapY(-650)-mapY(-910)} fill="#333c40"/>)}
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#c7cbce" strokeWidth="23" fill="none"/>
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
-      <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9dcdd" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
-      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
-      <path d={'M'+mapX(route3268X(-78))+' '+mapY(-78)+'L'+mapX(route3268X(-78)+34)+' '+mapY(-78)} stroke="#343b40" strokeWidth="9" fill="none"/>
-      <text x={mapX(route3268X(520))+18} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลัก</text>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#153f54" strokeWidth="26" fill="none"/>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#2588a5" strokeWidth="18" fill="none"/>
-      <text x="500" y={mapY(-245)-10} fill="#e7ffff" fontSize="14" fontWeight="bold" textAnchor="middle">คลองหัวเกลือ • คลองด้านเหนือ</text>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#153f54" strokeWidth="32" fill="none"/>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#2588a5" strokeWidth="22" fill="none"/>
-      <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู</text>
-      {/* Draw Route 3268 after the canal so the map clearly shows the road crossing over it. */}
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d5d8da" strokeWidth="29" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#303a40" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e8dfc2" strokeWidth="1.5" strokeDasharray="18 14" fill="none"/>
-      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
-      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#414b50" strokeWidth="24" fill="none"/>
-      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
-      <text x={mapX(route3268X(735))+20} y={mapY(735)-12} fill="#fff3bb" fontSize="11" fontWeight="bold">สะพานถนน 3268</text>
-      <text x={mapX(route3268X(520))+18} y={mapY(520)-8} fill="#fff3bb" fontSize="12" fontWeight="bold">ถนน 3268</text>
-      <g className="map-building-lots">
-        {buildingLots.map((lot,i)=><g key={'lot-'+i}>
-          <rect x={mapX(lot.x)} y={mapY(lot.z)} width={lot.w*.5} height={lot.h*.5} rx="1.2" fill={['#d7c39e','#b6c9bd','#d7d0bf','#aebfc2','#c7b6a3'][lot.tone]} stroke="#eef0f1" strokeWidth=".85"/>
-          <path d={'M'+(mapX(lot.x)+1.4)+' '+(mapY(lot.z)+1.7)+'h'+Math.max(1,lot.w*.5-3)} stroke="#7e878c" strokeWidth=".65" opacity=".8"/>
-        </g>)}
-      </g>
-      <g opacity=".65">
-        {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
-      </g>
-      {landmarks.map((item,i)=><g key={'landmark-'+i} className={'district-map-poi poi-'+item.kind} transform={'translate('+mapX(item.x)+' '+mapY(item.z)+')'}>
-        <circle r="10.5" fill={item.kind==='retail'?'#555b60':item.kind==='medical'?'#777d81':item.kind==='home'?'#9a9fa2':item.kind==='service'?'#686e72':item.kind==='transport'?'#858b8e':item.kind==='industrial'?'#484e52':'#747a7e'} stroke="#f0f1f1" strokeWidth="1.7"/>
-        <text y="3.5" fill="#fff" fontSize={item.label.length>1?7.5:10} fontWeight="900" textAnchor="middle" stroke="none">{item.label}</text>
-        <title>{item.name}</title>
-      </g>)}
-      <g transform={'translate('+playerX+' '+playerY+')'} filter="url(#live-player-glow)">
-        <circle r="18" fill="#55dcff" opacity=".25"/>
-        <circle r="9" fill="#0b1b25" stroke="#fff" strokeWidth="2.5"/>
-        <path d="M0 -15L9 9L0 5L-9 9Z" fill="#fff35c" stroke="#101d24" strokeWidth="1.5" transform={'rotate('+playerRotation+')'}/>
-      </g>
-      <g transform="translate(945 48)"><circle r="25" fill="#0c1c23" stroke="#e7f5e6" strokeWidth="2"/><path d="M0 -18L7 7L0 3L-7 7Z" fill="#fff"/><text x="0" y="-29" fill="#fff" fontSize="12" textAnchor="middle" fontWeight="bold">N</text></g>
-      <text x="18" y="28" fill="#fff" fontSize="12" fontWeight="bold">NORTH • BANG PHLI</text>
-    </svg>
-    <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
-  </div>;
+// V8.5 maps share the same world metre coordinate system as the driving engine.
+const metroMapPOIs=[
+ [1600,-400,'M','ห้างสรรพสินค้า'],[1800,-400,'ตลาด','ตลาดและอาหารริมทาง'],[2000,-400,'C','ศูนย์การค้า'],[2200,-400,'P','สถานีตำรวจ'],[2400,-400,'H','โรงพยาบาล'],[2600,-400,'S','โรงเรียน'],
+ [1600,-189,'BUS','สถานีขนส่ง'],[1800,-189,'F','ร้านอาหาร'],[2000,-189,'7','ร้านสะดวกซื้อ'],
+ [2870,20,'U','อุโมงค์กลับรถ'],[1340,-300,'EX','ทางขึ้นทางด่วน'],[2860,-300,'EX','ทางขึ้นทางด่วน'],
+ [1450,-78,'MRT','สถานีรถไฟฟ้า'],[-1450,-78,'MRT','สถานีรถไฟฟ้า'],[3500,-3650,'J','เรือนจำ'],
+ [-562.5,345,'P','สถานีตำรวจเดิม'],[500,345,'H','โรงพยาบาลเดิม'],[382.5,345,'BC','ศูนย์การค้า'],[202.5,245,'7','ร้านสะดวกซื้อ'],[-382.5,545,'L','ห้าง'],[562.5,245,'M','ตลาดสด'],[650,45,'G','ปั๊มน้ำมัน'],[50,445,'FIX','อู่ซ่อมรถ'],[1509,1135,'GYM','ศูนย์ฝึกออกกำลังกาย']
+];
+function MetroMapLayers({position,wantedState={},mini=false}){
+ const roads=[];
+ const road=(x1,z1,x2,z2,w=12)=>roads.push([x1,z1,x2,z2,w]);
+ road(-3800,-78,3800,-78,34);road(-820,-260,-980,1250,28);
+ for(const z of [-590,-490,-420,-300,-145,-5,95,195,295,395,495,595,695])road(-720,z,720,z,10);
+ for(let x=-720;x<=720;x+=45)road(x,-590,x,695,8);
+ for(const z of [850,980,1110,1240,1370])road(-1120,z,1120,z,9);
+ for(const side of [-1,1]){
+   for(const x of [720,900,1080,1140])road(side*x,850,side*x,1370,9);
+   for(const z of [850,1110,1370,1850,2350,2850,3350])road(side*(z<=1370?1120:1500),z,side*3800,z,12);
+   for(const z of [-3300,-2600,-1900,-1200,-500,200])road(side*1500,z,side*3800,z,12);
+   for(const x of [1500,2100,2700,3300,3800])road(side*x,-3300,side*x,3350,12);
+ }
+ for(const z of [-300,100])road(1500,z,2700,z,22);
+ for(const x of [1700,1900,2300,2500])road(x,-500,x,200,16);
+ const blocks=[];
+ for(let row=0;row<4;row++)for(let col=0;col<6;col++){
+   const zs=[-500,-300,-78,100,200],x=1600+200*col,z=(zs[row]+zs[row+1])/2;
+   for(const dx of [-55,0,55])blocks.push([x+dx,z]);
+ }
+ const marker=mini?15:48,poiSize=mini?12:38;
+ return <>
+  <rect x="-4000" y="-4000" width="8000" height="8000" fill="#34483c"/>
+  <rect x="1500" y="-500" width="1200" height="700" fill="#646b60" opacity=".8"/>
+  <path d="M-760 -245H760 M-760 735H760 M3150 -2500V-1250" stroke="#298aa5" strokeWidth="36" fill="none"/>
+  {blocks.map(([x,z],i)=><rect key={'block'+i} x={x-17} y={z-17} width="34" height="34" rx="3" fill="#acafa0" stroke="#52615a" strokeWidth="2"/>)}
+  {roads.map(([x,z,x2,z2,w],i)=><g key={'road'+i}><path d={'M'+x+' '+z+'L'+x2+' '+z2} stroke="#283338" strokeWidth={w+5} fill="none"/><path d={'M'+x+' '+z+'L'+x2+' '+z2} stroke={w>25?'#e2b05d':'#c1c6c0'} strokeWidth={w} fill="none"/></g>)}
+  <path d="M-1450 -3300H1450V3300H-1450Z M-1160 980H1160" stroke="#67c7f3" strokeWidth={mini?5:15} strokeDasharray="30 14" fill="none"/>
+  <path d="M1340 -300H2860" stroke="#e7c47b" strokeWidth={mini?6:17} fill="none"/>
+  <path d="M2870 20V-80H2910V20" stroke="#b4a8ed" strokeWidth={mini?5:12} strokeDasharray="10 6" fill="none"/>
+  {metroMapPOIs.map(([x,z,label,name],i)=><g key={'poi'+i} transform={'translate('+x+' '+z+')'}><title>{name}</title><circle r={poiSize} fill={label==='H'?'#bb4145':label==='P'?'#397dc2':'#293e4a'} stroke="#fff" strokeWidth={mini?1.5:4}/><text y={poiSize*.32} fontSize={poiSize*(label.length>2?.62:.85)} textAnchor="middle" fill="#fff" fontWeight="bold">{label}</text></g>)}
+  {wantedState.level>0&&wantedState.zone&&<circle cx={wantedState.zone.x} cy={wantedState.zone.z} r={wantedState.zone.radius} fill="#ed2525" fillOpacity=".22" stroke="#ff4b48" strokeWidth="5"/>}
+  {(wantedState.police||[]).map((p,i)=><circle key={'police'+i} cx={p.x} cy={p.z} r={marker*.65} fill="#ff4b48" stroke="#fff" strokeWidth="2"/>)}
+  <g transform={'translate('+position.x+' '+position.z+') rotate('+(position.yaw*180/Math.PI+180)+')'}><circle r={marker*1.3} fill="#41d9ff" opacity=".23"/><path d={'M0 '+(-marker)+'L'+(marker*.63)+' '+(marker*.65)+'L0 '+(marker*.3)+'L'+(-marker*.63)+' '+(marker*.65)+'Z'} fill="#fff" stroke="#172c39" strokeWidth={mini?2:5}/></g>
+ </>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
-  const x=v=>(v+1200)/2400*1000,y=v=>(v+950)/2400*1200;
-  // The radar follows the player and shows a readable neighbourhood window,
-  // rather than shrinking the entire district into an indistinguishable grey disc.
-  const viewSize=420;
-  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
-  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
-  const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].sort((a,b)=>a-b);
-  const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
-  const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
-    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
-    {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#1b3030" strokeWidth="11" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#d4d0bf" strokeWidth="6" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#f1eee2" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
-    </g>)}
-    {vertical.map((v,i)=><g key={'mv'+i}>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#1b3030" strokeWidth="10" fill="none"/>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#d4d0bf" strokeWidth="5.5" fill="none"/>
-    </g>)}
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#493a25" strokeWidth="20" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#f0bd55" strokeWidth="14" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#fff0bb" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#1b3030" strokeWidth="24" fill="none"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#e9c36e" strokeWidth="15" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#123f54" strokeWidth="26" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#2795ad" strokeWidth="17" fill="none"/>
-    {vertical.slice(0,-1).map((vx,i)=>horizontal.slice(0,-1).map((hz,j)=>{
-      const nx=vertical[i+1],nz=horizontal[j+1],gx=nx-vx,gz=nz-hz,cx=(vx+nx)/2,cz=(hz+nz)/2;
-      if(gx<24||gz<26||Math.abs(cz+245)<34||Math.abs(cz-735)<36||Math.abs(cz+78)<28||Math.abs(cx-(-980+160*((1250-cz)/1510)))<28)return null;
-      const w=Math.min(14,gx*.54),h=Math.min(15,gz*.54);
-      const palette=['#263d35','#405447','#665b48','#4d6250','#75634d'];
-      const fill=palette[(i*3+j*7)%palette.length];
-      return <g key={'mini-lot-'+i+'-'+j}>
-        <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.5" fill={fill} stroke="#c4c5a9" strokeWidth="1.5"/>
-        <path d={'M'+(x(cx-w/2)+1)+' '+(y(cz-h/2)+1.5)+'h'+Math.max(1,w*.5-2)} stroke="#d5c69a" strokeWidth="1" opacity=".9"/>
-      </g>;
-    }))}
-    {pois.map(([px,pz,label],i)=>{
-      const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
-      return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
-        <circle r="17" fill={color} stroke="#fff7dc" strokeWidth="4"/>
-        <text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text>
-      </g>;
-    })}
-    {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".2" stroke="#ff4b48" strokeWidth="7" strokeDasharray="16 10"/>}
-    {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#e04a4a" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
-    <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}>
-      <circle r="25" fill="#35d9ff" fillOpacity=".24" stroke="#b7f5ff" strokeWidth="2"/>
-      <path d="M0 -25L15 16L0 9L-15 16Z" fill="#f7fbff" stroke="#087b9d" strokeWidth="4"/>
-    </g>
-  </svg></div>;
+function DistrictPlanMap({position={x:1840,z:-56,yaw:0}}){
+ return <div className="district-plan"><div className="district-plan-header"><b>ARTYWORLD • KEHA METROPOLITAN CITY</b><small>ผังเมืองเกม 8 × 8 กิโลเมตร • ทิศเหนือด้านบน</small></div><div className="map-live-readout"><b>GPS</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div><svg className="district-plan-svg live-city-map" viewBox="-4000 -4000 8000 8000" role="img" aria-label="ผังเมืองมหานครและรถไฟฟ้าวงแหวน"><MetroMapLayers position={position}/></svg><div className="district-plan-legend"><span>━ ถนนสายหลัก</span><span>┄ รถไฟฟ้า</span><span>▣ สถานที่สำคัญ</span><span>▲ ตำแหน่งผู้เล่น</span></div></div>;
+}
+function DistrictMiniMap({position={x:1840,z:-56,yaw:0},wantedState={},className='district-minimap-svg'}){
+ const size=520;
+ return <div className={className}><svg className="minimap-live-svg" viewBox={(position.x-size/2)+' '+(position.z-size/2)+' '+size+' '+size} preserveAspectRatio="xMidYMid slice" aria-hidden="true"><MetroMapLayers position={position} wantedState={wantedState} mini/></svg></div>;
 }
 function WeaponGlyph({type='pistol',weaponId=''}){
   const previewMap={colt:'pistol.png',glock17:'pistol.png',eagle:'pistol.png',revolver38:'revolver.png',uzi:'uzi.png',mini_uzi:'uzi-long.png',mp5:'submachinegun.png',ak47:'assault-rifle-a.png',m4a1:'assault-rifle-b.png',m16:'assault-rifle-a.png',shotgun:'shotgun.png',combat_shotgun:'combat-shotgun.png',sniper:'sniper-rifle.png',rpg:'rocket-launcher.png',grenade:'grenade.png',flashbang:'flashbang.png',knife:'knife.png',minigun:'machinegun.png'};
@@ -267,7 +135,7 @@ function Game() {
   const [activeMission, setActiveMission] = useState('');
   const [notice, setNotice] = useState('');
   const [weatherMode, setWeatherMode] = useState('clear');
-  const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
+  const [playerMapPosition,setPlayerMapPosition]=useState({x:1840,z:-56,yaw:0});
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
   const [survival,setSurvival]=useState(()=>{try{return {...{hunger:100,thirst:100,energy:100,health:100},...JSON.parse(localStorage.getItem('arty-survival-state')||'{}')};}catch{return {hunger:100,thirst:100,energy:100,health:100};}});
   const [vehicleIdentity,setVehicleIdentity]=useState('เดินเท้า');
@@ -282,8 +150,6 @@ function Game() {
   const analogOriginRef=useRef({x:70,y:70});
   const analogPointer=useRef(null);
   const nippleZoneRef=useRef(null);
-  const lookZoneRef=useRef(null);
-  const [lookStick,setLookStick]=useState({active:false,x:70,y:70,dx:0,dy:0});
   const [playerHudVitals,setPlayerHudVitals]=useState({health:100,armor:0});
   const [weaponWheelOpen,setWeaponWheelOpen]=useState(false);
   const [stamina,setStamina]=useState(100);
@@ -299,6 +165,41 @@ function Game() {
   const useBagItem=()=>{const item=bagItems[selectedBagItem];if(!item||item.quantity<=0)return;window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:item.kind,amount:item.amount||0}}));setBagItems(v=>v.map((x,i)=>i===selectedBagItem?{...x,quantity:Math.max(0,x.quantity-1)}:x));setHint('ใช้งาน '+item.name+' แล้ว • '+item.duration);};
   const dropBagItem=()=>{const item=bagItems[selectedBagItem];if(!item)return;setBagItems(v=>v.map((x,i)=>i===selectedBagItem?{...x,quantity:0}:x));setHint('ทิ้ง '+item.name+' แล้ว');};
   const [trainingOpen,setTrainingOpen]=useState(false);
+  const [rpActivity,setRpActivity]=useState(null);
+  const rpActivityLock=useRef(false);
+  // Living City preview: activity rewards remain local until multiplayer is connected.
+  const rpActivities=[
+    {id:'gym',name:'ยกน้ำหนัก',icon:'🏋️',skill:'strength',seconds:20},
+    {id:'run',name:'ฝึกความอึด',icon:'🏃',skill:'endurance',seconds:25},
+    {id:'boxing',name:'ฝึกชกกระสอบ (มินิเกม)',icon:'🥊',skill:'melee',seconds:20},
+    {id:'kick',name:'ฝึกเตะ (มินิเกม)',icon:'🥋',skill:'kick',seconds:20},
+    {id:'target',name:'ฝึกเป้าจำลอง (มินิเกม)',icon:'🎯',skill:'fire',seconds:25},
+    {id:'cooking',name:'ฝึกทำอาหาร',icon:'🍳',skill:'cooking',seconds:20},
+    {id:'repair',name:'ฝึกงานช่าง',icon:'🔧',skill:'mechanic',seconds:25}
+  ];
+  const rpVenues={gym:{x:1509,z:1135,name:'ARTY FITNESS'},run:{x:1509,z:1135,name:'ARTY FITNESS'},boxing:{x:1509,z:1135,name:'ARTY FITNESS'},kick:{x:1509,z:1135,name:'ARTY FITNESS'},target:{x:2109,z:1135,name:'SIMULATION CLUB'},cooking:{x:1509,z:1880,name:'FOOD MARKET'},repair:{x:2709,z:1135,name:'AUTO SERVICE'}};
+  const rpVenueDistance=activity=>{const v=rpVenues[activity.id];return Math.hypot(playerMapPosition.x-v.x,playerMapPosition.z-v.z);};
+  const beginRpActivity=activity=>{
+    if(rpVenueDistance(activity)>35){setNotice('เดินทางไป '+rpVenues[activity.id].name+' ก่อนเริ่มกิจกรรม');return;}
+    if(rpActivityLock.current||driving||Math.min(survival.hunger,survival.thirst,survival.energy)<25)return;
+    rpActivityLock.current=true;
+    setRpActivity({...activity,remaining:activity.seconds});
+  };
+  useEffect(()=>{
+    if(!rpActivity)return;
+    if(!trainingOpen||!weaponWheelOpen||driving||rpVenueDistance(rpActivity)>35){rpActivityLock.current=false;setRpActivity(null);return;}
+    const timer=window.setTimeout(()=>{
+      if(rpActivity.remaining>1){setRpActivity(a=>a?{...a,remaining:a.remaining-1}:null);return;}
+      setCombatSkills(v=>({...v,[rpActivity.skill]:Math.min(300,(Number(v[rpActivity.skill])||0)+3)}));
+      setSurvival(v=>({...v,hunger:Math.max(0,v.hunger-3),thirst:Math.max(0,v.thirst-5),energy:Math.max(0,v.energy-6)}));
+      setProfile(p=>{const xp=(Number(p.xp)||0)+25;const physical=['gym','run','boxing','kick'].includes(rpActivity.id);return {...p,xp,level:Math.max(Number(p.level)||1,1+Math.floor(xp/250)),fitness:Math.min(100,(Number(p.fitness)||0)+(physical?1:0)),endurance:Math.min(100,(Number(p.endurance)||0)+(rpActivity.id==='run'?2:0))};});
+      setNotice('กิจกรรมสำเร็จ +25 XP');
+      rpActivityLock.current=false;setRpActivity(null);
+    },1000);
+    return()=>window.clearTimeout(timer);
+  },[rpActivity,trainingOpen,weaponWheelOpen,driving]);
+  useEffect(()=>{if(rpActivity&&rpVenueDistance(rpActivity)>35){rpActivityLock.current=false;setRpActivity(null);}},[playerMapPosition.x,playerMapPosition.z,rpActivity]);
+
   const [combatSkills,setCombatSkills]=useState(()=>{try{return JSON.parse(localStorage.getItem('arty-combat-skills')||'{"fire":0,"sidearm":0,"melee":0,"kick":0}');}catch{return {fire:0,sidearm:0,melee:0,kick:0};}});
   const weaponCatalog=[
     {id:'unarmed',name:'หมัดเปล่า',icon:'fist',ammo:'∞',kind:'melee'},
@@ -2477,10 +2378,10 @@ renderer.render(scene,camera);
     return ()=>{cancelAnimationFrame(frame);if(ro)ro.disconnect();else window.removeEventListener('resize',onResize);window.removeEventListener('game-weather-change',onWeatherChange);window.removeEventListener('game-start-mission',onStartMission);window.removeEventListener('keydown',kd);window.removeEventListener('keyup',ku);window.removeEventListener('game-camera-drag',onCameraDrag);window.removeEventListener('game-toggle-vehicle',onToggleVehicle);window.removeEventListener('game-change-outfit',onOutfitChange);window.removeEventListener('game-change-character',onCharacterChange);window.removeEventListener('game-avatar-customize',onAvatarCustomize);host.removeEventListener('pointerdown',onBuilderDown);host.removeEventListener('pointermove',onBuilderMove);host.removeEventListener('pointerup',onBuilderUp);host.removeEventListener('pointercancel',onBuilderUp);host.removeEventListener('contextmenu',onBuilderContextMenu);host.removeEventListener('wheel',onBuilderWheel);window.removeEventListener('game-builder-mode',onBuilderMode);window.removeEventListener('game-builder-view',onBuilderView);window.removeEventListener('game-builder-reset-view',onBuilderResetView);window.removeEventListener('game-builder-select',onBuilderSelect);window.removeEventListener('game-builder-transform',onBuilderTransform);window.removeEventListener('game-builder-clear',onBuilderClear);window.removeEventListener('game-builder-export',onBuilderExport);window.removeEventListener('game-builder-import',onBuilderImport);window.removeEventListener('game-graphics-change',onGraphicsChange);renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);document.removeEventListener('visibilitychange',onVisibilityResume);window.removeEventListener('pageshow',onVisibilityResume);if(contextLostPanel&&host.contains(contextLostPanel))host.removeChild(contextLostPanel);renderer.dispose();if(host.contains(renderer.domElement))host.removeChild(renderer.domElement);};
   },[]);
 
-  useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);setNearbyVehicle(null);if(active){setVehicleIdentity(e.detail?.vehicle||'รถไม่ทราบรุ่น');setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}else setVehicleIdentity('เดินเท้า');setHint(active?'กำลังขับรถ • ใช้ปุ่มเลี้ยวซ้าย/ขวา':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
+  useEffect(()=>{const onVehicleState=e=>{const active=!!e.detail?.driving;drivingRef.current=active;setDriving(active);setNearbyVehicle(null);if(active){setVehicleIdentity(e.detail?.vehicle||'รถไม่ทราบรุ่น');setAutoWalking(false);window.dispatchEvent(new Event('game-stop-walk'));}else setVehicleIdentity('เดินเท้า');setHint(active?'กำลังขับรถ • จอยซ้ายเลี้ยว • GAS / BRAKE / REV':'ลงจากรถแล้ว');};window.addEventListener('game-vehicle-state',onVehicleState);return()=>window.removeEventListener('game-vehicle-state',onVehicleState);},[]);
   useEffect(()=>{const onProximity=e=>setNearbyVehicle(e.detail?.nearby?e.detail:null);window.addEventListener('game-vehicle-proximity',onProximity);return()=>window.removeEventListener('game-vehicle-proximity',onProximity);},[]);
   useEffect(()=>{const onRagdoll=()=>setAutoWalking(false);window.addEventListener('game-player-ragdoll',onRagdoll);return()=>window.removeEventListener('game-player-ragdoll',onRagdoll);},[]);
-  const toggleVehicle=()=>window.dispatchEvent(new Event('game-toggle-vehicle'));
+  const toggleVehicle=()=>{if(panel||weaponWheelOpen)return;window.dispatchEvent(new Event('game-toggle-vehicle'));};
   const spawnAdminVehicle=kind=>{if(!isGameAdmin)return;window.dispatchEvent(new CustomEvent('game-admin-spawn-vehicle',{detail:{kind}}));setNotice('กำลังโหลดโมเดล GLB และสร้างยานพาหนะด้านหน้าตัวละคร...');};
   const spawnAdminWeapon=id=>{if(!isGameAdmin)return;const def=weaponCatalog.find(w=>w.id===id);if(!def)return;const ammo=def.kind==='melee'?0:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:3}[def.kind]||1);window.dispatchEvent(new CustomEvent('game-admin-spawn-weapon',{detail:{weapon:id,ammo}}));setNotice('กำลังสร้าง '+def.name+' เป็นโมเดล 3D ด้านหน้าตัวละคร...');};
   useEffect(()=>{const onAdminWeapon=e=>setNotice(e.detail?.ok?'สร้างอาวุธ '+(weaponCatalog.find(w=>w.id===e.detail.weapon)?.name||e.detail.weapon)+' สำเร็จ • เดินไปกด PICK UP เพื่อเก็บ':(e.detail?.message||'สร้างอาวุธไม่สำเร็จ'));window.addEventListener('game-admin-weapon-spawned',onAdminWeapon);return()=>window.removeEventListener('game-admin-weapon-spawned',onAdminWeapon);},[]);
@@ -2493,51 +2394,9 @@ renderer.render(scene,camera);
   const tapAction=action=>emitFreshAction(action,true);
   const pressMove=(key,e)=>{e.preventDefault();e.stopPropagation();e.currentTarget.setPointerCapture?.(e.pointerId);input.current[key]=true;emitFreshInput(({forward:'KeyW',back:'KeyS',left:'ArrowLeft',right:'ArrowRight',sprint:'ShiftLeft',gas:'KeyW',brake:'Space',reverse:'KeyR',jump:'Space'})[key]||key,true);};
   const updateAnalog=(e,origin=analogOriginRef.current)=>{const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),dx=(e.clientX-r.left-origin.x)/radius,dy=(e.clientY-r.top-origin.y)/radius,len=Math.hypot(dx,dy),k=len>1?1/len:1,x=dx*k,y=dy*k;setAnalogStick({x,y});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));};
-  const startAnalog=e=>{e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),origin={x:Math.max(radius,Math.min(r.width-radius,e.clientX-r.left)),y:Math.max(radius,Math.min(r.height-radius,e.clientY-r.top))};analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e,origin);};
+  const startAnalog=e=>{if(analogPointer.current!==null)return;e.preventDefault();e.stopPropagation();const r=e.currentTarget.getBoundingClientRect(),radius=Math.max(34,Math.min(r.width,r.height)*.34),origin={x:e.clientX-r.left,y:e.clientY-r.top};analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);analogPointer.current=e.pointerId;e.currentTarget.setPointerCapture?.(e.pointerId);updateAnalog(e,origin);};
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogActive(false);setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
-  useEffect(()=>{
-    const moveZone=nippleZoneRef.current,lookZone=lookZoneRef.current;
-    if(!moveZone)return;
-    let moveManager,lookManager;
-    const sendVector=(x=0,y=0)=>window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));
-    const sendLook=(x=0,y=0)=>window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx:x,dy:y}}));
-    const clamp=v=>Math.max(-1,Math.min(1,Number(v)||0));
-    try{
-      moveManager=nipplejs.create({zone:moveZone,mode:'dynamic',dataOnly:true,size:124,threshold:.055,fadeTime:75,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.22});
-      moveManager.on('start',(evt,data)=>{
-        const payload=data??evt?.data??evt;
-        const rect=moveZone.getBoundingClientRect(),p=payload?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
-        const origin={x:Math.max(42,Math.min(rect.width-42,p.x-rect.left)),y:Math.max(42,Math.min(rect.height-42,p.y-rect.top))};
-        analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);
-      });
-      moveManager.on('move',(evt,data)=>{
-        const payload=data??evt?.data??evt;
-        const x=clamp(payload?.vector?.x),y=-clamp(payload?.vector?.y);
-        setAnalogStick({x,y});sendVector(x,y);
-      });
-      moveManager.on('end',()=>{setAnalogActive(false);setAnalogStick({x:0,y:0});sendVector(0,0);});
-
-      // Independent right-hand camera/steering-look stick: it uses the same open-source
-      // NippleJS library but a second touch zone, so movement and turning can run together.
-      if(lookZone){
-        lookManager=nipplejs.create({zone:lookZone,mode:'dynamic',dataOnly:true,size:148,threshold:.025,fadeTime:65,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.18});
-        lookManager.on('start',(evt,data)=>{
-          const payload=data??evt?.data??evt;
-          const rect=lookZone.getBoundingClientRect(),p=payload?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
-          setLookStick({active:true,x:Math.max(42,Math.min(rect.width-42,p.x-rect.left)),y:Math.max(42,Math.min(rect.height-42,p.y-rect.top)),dx:0,dy:0});
-        });
-        lookManager.on('move',(evt,data)=>{
-          const payload=data??evt?.data??evt;
-          const x=clamp(payload?.vector?.x),y=-clamp(payload?.vector?.y);
-          setLookStick(v=>({...v,active:true,dx:x,dy:y}));
-          sendLook(x*8.4,y*6.0);
-        });
-        lookManager.on('end',()=>setLookStick(v=>({...v,active:false,dx:0,dy:0})));
-      }
-    }catch(error){console.warn('[ArtyWorld] NippleJS touch controls unavailable; native touch fallback remains active.',error);}
-    return()=>{moveManager?.destroy();lookManager?.destroy();sendVector(0,0);};
-  },[]);
   const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);};
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
   const buyWeaponBag=()=>{if(weaponInventory.bag){setHint('มีกระเป๋าเก็บอาวุธแล้ว');return;}if(profile.cash<2500){setHint('เงินไม่เพียงพอ • กระเป๋าราคา ฿2,500');return;}changeProfile({cash:profile.cash-2500});setWeaponInventory(v=>({...v,bag:true}));setHint('ซื้อกระเป๋าเก็บอาวุธแล้ว • ความจุเพิ่มเป็น 8 ช่อง');};
@@ -2550,6 +2409,7 @@ renderer.render(scene,camera);
   // Prevent stuck movement/run inputs when Android interrupts a pointer or the tab loses focus.
   useEffect(()=>{
     const releaseAll=()=>{
+      analogPointer.current=null;setAnalogActive(false);setAnalogStick({x:0,y:0});cameraDrag.current.active=false;
       input.current={forward:false,back:false,left:false,right:false,sprint:false,gas:false,brake:false,jump:false};
       setAutoWalking(false);
       window.dispatchEvent(new Event('game-stop-walk'));
@@ -2565,13 +2425,13 @@ renderer.render(scene,camera);
     };
   },[]);
 
-  const startLook=e=>{if(builderModeRef.current)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(touchMode&&e.clientX<window.innerWidth*0.46)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
-  const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
-  const stopLook=()=>{cameraDrag.current.active=false;};
+  const startLook=e=>{if(builderModeRef.current||cameraDrag.current.active)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(touchMode&&e.clientX<window.innerWidth*0.46)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,pointerId:e.pointerId,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
+  const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active||cameraDrag.current.pointerId!==e.pointerId)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
+  const stopLook=e=>{if(e&&cameraDrag.current.pointerId!==e.pointerId)return;cameraDrag.current.active=false;};
   const policeMemory=Math.max(0,Math.min(100,Math.round((Number(wantedState.heat)||0)/6)));
 
   return <main className="game-shell">
-    <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
+    <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook(e);if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
     <div className="gta-player-bars" aria-label="สถานะสุขภาพและเกราะ">
       <div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))+'%'}}/></i></div>
       <div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))+'%'}}/></i></div>
@@ -2580,25 +2440,29 @@ renderer.render(scene,camera);
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
       <button className="weapon-current-label" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}><span className="weapon-current-copy"><b>{activeWeapon.name}</b><small>{activeWeapon.kind==='melee'?'MELEE':(selectedWeapon==='unarmed'?'READY':((inventoryAmmo[selectedWeapon]??0)+' นัด'))}</small></span><span className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span></button>
-      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.key==='hunger'||x.value<78).map(x=><div key={x.key} className={'survival-circle stat-'+x.key+' '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
-      <div className="arrest-memory-hud" role="meter" aria-label={"ค่าการจดจำการจับกุม "+policeMemory+" เปอร์เซ็นต์"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={policeMemory} title="ค่านี้คำนวณจากระดับการไล่ล่าและความร้อนของคดีปัจจุบัน">
-        <div><span>ARREST MEMORY</span><b>{policeMemory}%</b></div>
-        <i><em style={{width:policeMemory+'%'}}/></i>
-        <small>ค่าการจดจำการจับกุม</small>
-      </div>
+      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'ความเหนื่อย (พลังงานคงเหลือ)',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle stat-'+x.key+' '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
+      {(wantedState.level>0||policeMemory>0)&&<div className="rp-recognition" aria-label="Police recognition">
+        <small>POLICE RECOGNITION</small>
+        <div className="rp-recognition-items">{[
+          {key:'outfit',label:'ชุด',icon:'shirt',weight:12},
+          {key:'hat',label:'หมวก',icon:'hat',weight:8},
+          {key:'vehicle',label:'รถ',icon:'car',weight:15}
+        ].map(item=>{
+          const changed=Date.now()-(identityChangeRef.current.times[item.key]||0)<120000;
+          const value=Math.max(0,policeMemory-(changed?item.weight:0));
+          return <div key={item.key} className="rp-recognition-item" title={item.label+' '+value+'%'}><div className="rp-recognition-ring" style={{background:'conic-gradient(#ff3548 '+value*3.6+'deg,#52212a 0)'}}><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#f4e8e8" stroke="#ffadb5" strokeWidth=".7">{item.icon==='shirt'?<path d="M11 5 5 8 1 15 7 19 10 15 10 28 22 28 22 15 25 19 31 15 27 8 21 5Q16 12 11 5Z"/>:item.icon==='hat'?<path d="M4 20Q3 7 16 7Q27 7 27 19L31 23Q20 27 4 23Z"/>:<><path d="M3 15 7 8H25L29 15 30 24H2Z"/><path fill="#632832" d="M8 10H24L26 15H6Z"/><circle cx="7" cy="24" r="3"/><circle cx="25" cy="24" r="3"/></>}</g></svg></div><b>{value}%</b><small>{item.label}</small></div>;
+        })}</div>
+      </div>}
       {wantedState.level>0&&<div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small><small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small></div>}
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเมือง" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
-    {nearbyVehicle?.nearby&&!driving&&!panel&&!weaponWheelOpen&&<div className="vehicle-proximity-prompt" role="status" aria-live="polite">
-      <kbd>E</kbd><span><b>ขึ้นรถ</b><small>{nearbyVehicle.vehicle||'ยานพาหนะ'} • กด E หรือแตะ ENTER</small></span>
-    </div>}
-    <div className="mobile-controls gta-controls">
-      <div ref={nippleZoneRef} className="direction-pad floating-steering-pad" aria-label={driving?'จอยหมุนเลี้ยวรถ':'จอยควบคุมการเดิน'}>
+    {nearbyVehicle?.nearby&&!driving&&!panel&&!weaponWheelOpen&&<button className="vehicle-proximity-prompt" onClick={toggleVehicle} aria-label="ขึ้นรถที่อยู่ใกล้">
+      <kbd>E</kbd><span><b>ขึ้นรถ</b><small>{nearbyVehicle.vehicle||'ยานพาหนะ'} • {Math.round(nearbyVehicle.distance||0)} ม. • แตะ E</small></span>
+    </button>}
+    <div className={'mobile-controls gta-controls '+(driving?'hud-driving':'hud-walking')}>
+      <div ref={nippleZoneRef} onPointerDown={startAnalog} onPointerMove={moveAnalog} onPointerUp={stopAnalog} onPointerCancel={stopAnalog} onLostPointerCapture={stopAnalog} className="direction-pad floating-steering-pad" aria-label={driving?'จอยหมุนเลี้ยวรถ':'จอยควบคุมการเดิน'}>
          {analogActive&&<div className="floating-steering-visual" style={{left:analogOrigin.x,top:analogOrigin.y}}><div className="floating-steering-ring"/><div className="floating-steering-knob" style={{left:analogStick.x*38,top:analogStick.y*38}}/><small>{driving?'STEER':'MOVE'}</small></div>}
        </div>
-      <div ref={lookZoneRef} className={"camera-look-zone "+(panel==='builder'?'camera-look-zone-disabled':'')} aria-label="จอยหมุนกล้องและเลี้ยว">
-        {lookStick.active&&<div className="camera-look-visual" style={{left:lookStick.x,top:lookStick.y}}><div className="camera-look-ring"/><div className="camera-look-knob" style={{left:lookStick.dx*31,top:lookStick.dy*31}}/><small>LOOK</small></div>}
-      </div>
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
         {driving?<><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="vehicle-pedal gas" aria-label="คันเร่ง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button><button className="vehicle-pedal reverse" aria-label="เกียร์ถอยหลัง" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)} onLostPointerCapture={e=>releaseMove('reverse',e)}>▼<small>REV</small></button></>:<>
           <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>
@@ -2607,7 +2471,7 @@ renderer.render(scene,camera);
           <button className="action-btn gta-action-punch" aria-label="ต่อย" onPointerDown={e=>pressAction('punch',e)} onPointerUp={e=>releaseAction('punch',e)} onPointerCancel={e=>releaseAction('punch',e)} onLostPointerCapture={e=>releaseAction('punch',e)}><span><WeaponGlyph type="fist"/></span><small>PUNCH</small></button>
           <button className="action-btn gta-action-kick" aria-label="เตะ" onPointerDown={e=>pressAction('kick',e)} onPointerUp={e=>releaseAction('kick',e)} onPointerCancel={e=>releaseAction('kick',e)} onLostPointerCapture={e=>releaseAction('kick',e)}><span>➤</span><small>KICK</small></button>
           <button className="action-btn gta-action-pickup" aria-label="หยิบอาวุธหรือสิ่งของ" onClick={()=>window.dispatchEvent(new Event('game-pickup-nearest'))}><span>＋</span><small>PICK UP</small></button>
-          <button className="action-btn interact gta-enter-btn" onClick={toggleVehicle}>E<small>ENTER</small></button>
+          <button className="action-btn interact gta-enter-btn" aria-label="ขึ้นรถ (E)" onClick={toggleVehicle}>E<small>ENTER</small></button>
 
           <button className="action-btn gta-action-weapon-select" aria-label="เลือกอาวุธ" title="เลือกอาวุธ" onClick={()=>{setInventoryPage(false);setWeaponShopOpen(false);setTrainingOpen(false);setWeaponWheelOpen(true);}}><span>⚔</span><small>WEAPON</small></button>
           <button className="action-btn gta-action-bag" aria-label="เปิดกระเป๋าสัมภาระ" title="กระเป๋าสัมภาระ" onClick={()=>{setWeaponShopOpen(false);setTrainingOpen(false);setInventoryPage(true);setWeaponWheelOpen(true);}}><span>🎒</span><small>BAG</small></button>
@@ -2617,7 +2481,7 @@ renderer.render(scene,camera);
     {weaponWheelOpen&&!driving&&<div className="weapon-wheel-backdrop" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}><section className={'weapon-wheel weapon-wheel-expanded weapon-inventory-wheel '+(!inventoryPage&&!weaponShopOpen&&!trainingOpen?'weapon-wheel-quick':'')} onClick={e=>e.stopPropagation()}>
       {!(!inventoryPage&&!weaponShopOpen&&!trainingOpen)&&<header className="weapon-wheel-head"><b>WEAPON WHEEL • {ownedWeapons.length}/{weaponCapacity}</b><span>{weaponInventory.bag?'BAG EQUIPPED':'NO WEAPON BAG'}</span></header>}
       {!(!inventoryPage&&!weaponShopOpen&&!trainingOpen)&&<nav className="inventory-tabs"><button className={!inventoryPage&&!weaponShopOpen&&!trainingOpen?'active':''} onClick={()=>{setInventoryPage(false);setWeaponShopOpen(false);setTrainingOpen(false);}}>วงล้ออาวุธ</button><button className={inventoryPage?'active':''} onClick={()=>{setInventoryPage(true);setWeaponShopOpen(false);setTrainingOpen(false);}}>สัมภาระ 20 ช่อง</button><button className={weaponShopOpen?'active':''} onClick={()=>{setInventoryPage(false);setWeaponShopOpen(true);setTrainingOpen(false);}}>ร้านค้า</button><button className={trainingOpen?'active':''} onClick={()=>{setInventoryPage(false);setTrainingOpen(true);setWeaponShopOpen(false);}}>ฝึกทักษะ</button></nav>}
-      {inventoryPage?<div className="player-inventory-page"><div className="player-inventory-hero"><div className="inventory-character-preview"><span>🧍🏻‍♂️</span><small>PLAYER</small></div><div><b>ARTY BENTLEY</b><small>STANDARD BAG • 20 SLOTS</small><small>ช่องอาวุธ 4 ช่องแยกจากสัมภาระ</small><strong>{bagItems.reduce((n,item)=>n+Math.max(0,Number(item.quantity)||0),0)} ITEMS</strong></div></div><div className="player-inventory-grid">{Array.from({length:20},(_,i)=>{const item=bagItems[i];return <button key={i} className={selectedBagItem===i&&item?'selected':''} onClick={()=>setSelectedBagItem(i)}>{item&&item.quantity>0?<><b>{item.icon}</b><small>{item.name}</small><em>×{item.quantity}</em></>:<><b className="inventory-empty-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}</div><div className="player-inventory-details">{bagItems[selectedBagItem]&&bagItems[selectedBagItem].quantity>0?<><div><b>{bagItems[selectedBagItem].icon} {bagItems[selectedBagItem].name}</b><small>{bagItems[selectedBagItem].description}</small><small>ระยะเวลาใช้งาน: {bagItems[selectedBagItem].duration} • จำนวน {bagItems[selectedBagItem].quantity}</small></div><button onClick={useBagItem}>ใช้งาน</button><button onClick={dropBagItem}>ทิ้งไอเทม</button></>:<small>เลือกช่องที่มีไอเทมเพื่อดูรายละเอียด หรือใช้งานสิ่งของ</small>}</div></div>:trainingOpen?<div className="combat-training"><h3>COMBAT TRAINING</h3><p>ฝึกจากการใช้งานจริงเพื่อปลดล็อกท่าทางใหม่</p><div><b>การยิง</b><span>ยิงรวม {combatSkills.fire}/100 • ปืนพก {combatSkills.sidearm||0}/200 • {skillStyle==='dual'?'ยิงคู่ปลดล็อกแล้ว':skillStyle==='military'?'ท่ายิงทหารปลดล็อกแล้ว':'ฝึกต่อเพื่อปลดล็อกท่ายิงทหาร'}</span><i><em style={{width:Math.min(100,combatSkills.fire)+'%'}}/></i></div><div><b>การต่อย</b><span>{combatSkills.melee}/120 • {meleeStyle==='boxing'?'ท่านักมวยปลดล็อกแล้ว':meleeStyle==='trained'?'พื้นฐานนักมวยผ่านแล้ว':'ฝึกต่อยเพื่อพัฒนาทักษะ'}</span><i><em style={{width:Math.min(100,combatSkills.melee/1.2)+'%'}}/></i></div><div><b>การเตะ</b><span>{combatSkills.kick}/100 • {kickStyle==='taekwondo'?'ท่าเทควันโดปลดล็อกแล้ว':'ฝึกเตะเพื่อปลดล็อกเทควันโด'}</span><i><em style={{width:combatSkills.kick+'%'}}/></i></div><small>ท่ายิง: ปกติ → ทหารเมื่อฝึกครบ 100 → ยิงคู่เมื่อครบ 200 (ปืนพก) • ท่าต่อย: นักมวย 60 • เทควันโด 100</small></div>
+      {inventoryPage?<div className="player-inventory-page"><div className="player-inventory-hero"><div className="inventory-character-preview"><span>🧍🏻‍♂️</span><small>PLAYER</small></div><div><b>ARTY BENTLEY</b><small>STANDARD BAG • 20 SLOTS</small><small>ช่องอาวุธ 4 ช่องแยกจากสัมภาระ</small><strong>{bagItems.reduce((n,item)=>n+Math.max(0,Number(item.quantity)||0),0)} ITEMS</strong></div></div><div className="player-inventory-grid">{Array.from({length:20},(_,i)=>{const item=bagItems[i];return <button key={i} className={selectedBagItem===i&&item?'selected':''} onClick={()=>setSelectedBagItem(i)}>{item&&item.quantity>0?<><b>{item.icon}</b><small>{item.name}</small><em>×{item.quantity}</em></>:<><b className="inventory-empty-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}</div><div className="player-inventory-details">{bagItems[selectedBagItem]&&bagItems[selectedBagItem].quantity>0?<><div><b>{bagItems[selectedBagItem].icon} {bagItems[selectedBagItem].name}</b><small>{bagItems[selectedBagItem].description}</small><small>ระยะเวลาใช้งาน: {bagItems[selectedBagItem].duration} • จำนวน {bagItems[selectedBagItem].quantity}</small></div><button onClick={useBagItem}>ใช้งาน</button><button onClick={dropBagItem}>ทิ้งไอเทม</button></>:<small>เลือกช่องที่มีไอเทมเพื่อดูรายละเอียด หรือใช้งานสิ่งของ</small>}</div></div>:trainingOpen?<div className="combat-training"><h3>COMBAT TRAINING</h3><h3>MMORPG • LIFE ACTIVITIES</h3><p>LEVEL {profile.level||1} • {profile.xp||0} XP</p><div className="panel-grid">{rpActivities.map(a=><button key={a.id} disabled={!!rpActivity||driving||Math.min(survival.hunger,survival.thirst,survival.energy)<25} onClick={()=>beginRpActivity(a)}><b>{a.icon} {a.name}</b><small>{rpVenues[a.id].name} • {Math.round(rpVenueDistance(a))} m • {a.seconds} วินาที • Skill {Math.round(Number(combatSkills[a.skill])||0)}/300</small></button>)}</div>{rpActivity&&<div role="status"><b>{rpActivity.name} • {rpActivity.remaining}s</b><i><em style={{width:(1-rpActivity.remaining/rpActivity.seconds)*100+'%'}}/></i><button onClick={()=>{rpActivityLock.current=false;setRpActivity(null);}}>ยกเลิก</button></div>}<p>ฝึกจากการใช้งานจริงเพื่อปลดล็อกท่าทางใหม่</p><div><b>การยิง</b><span>ยิงรวม {combatSkills.fire}/100 • ปืนพก {combatSkills.sidearm||0}/200 • {skillStyle==='dual'?'ยิงคู่ปลดล็อกแล้ว':skillStyle==='military'?'ท่ายิงทหารปลดล็อกแล้ว':'ฝึกต่อเพื่อปลดล็อกท่ายิงทหาร'}</span><i><em style={{width:Math.min(100,combatSkills.fire)+'%'}}/></i></div><div><b>การต่อย</b><span>{combatSkills.melee}/120 • {meleeStyle==='boxing'?'ท่านักมวยปลดล็อกแล้ว':meleeStyle==='trained'?'พื้นฐานนักมวยผ่านแล้ว':'ฝึกต่อยเพื่อพัฒนาทักษะ'}</span><i><em style={{width:Math.min(100,combatSkills.melee/1.2)+'%'}}/></i></div><div><b>การเตะ</b><span>{combatSkills.kick}/100 • {kickStyle==='taekwondo'?'ท่าเทควันโดปลดล็อกแล้ว':'ฝึกเตะเพื่อปลดล็อกเทควันโด'}</span><i><em style={{width:combatSkills.kick+'%'}}/></i></div><small>ท่ายิง: ปกติ → ทหารเมื่อฝึกครบ 100 → ยิงคู่เมื่อครบ 200 (ปืนพก) • ท่าต่อย: นักมวย 60 • เทควันโด 100</small></div>
       :weaponShopOpen?<div className="weapon-shop-list"><div className="weapon-bag-offer"><div><b>กระเป๋าเก็บอาวุธ</b><small>เพิ่มความจุจาก 4 เป็น 8 ช่อง</small></div><button disabled={weaponInventory.bag||profile.cash<2500} onClick={buyWeaponBag}>{weaponInventory.bag?'ซื้อแล้ว':'ซื้อ ฿2,500'}</button></div><div className="weapon-shop-grid">{weaponCatalog.filter(w=>w.id!=='unarmed'&&!ownedWeapons.some(x=>x.id===w.id)).map(w=><button key={w.id} onClick={()=>buyWeapon(w.id)} disabled={ownedWeapons.length>=weaponCapacity||profile.cash<(weaponPrices[w.id]||500)}><WeaponGlyph type={w.icon} weaponId={w.id}/><span>{w.name}</span><b>฿{(weaponPrices[w.id]||500).toLocaleString('th-TH')}</b></button>)}</div></div>
       :<><div className={'weapon-wheel-grid inventory-slots '+(weaponCapacity===4?'four-slots':'eight-slots')}>{weaponPageItems.map((item,i)=>{const w=item?weaponCatalog.find(x=>x.id===item.id):null;return <button key={i} className={'weapon-slot slot-'+i+(w&&selectedWeapon===w.id?' selected':'')+(w?'':' empty-slot')} onClick={()=>w?chooseWeapon(w.id):setHint('ช่องว่าง • ซื้ออาวุธหรือเก็บอาวุธจากพื้น')}>{w?<><b className="weapon-wheel-model"><WeaponGlyph type={w.icon} weaponId={w.id}/></b><small>{w.name}</small>{w.kind!=='melee'&&w.id!=='unarmed'&&<em>{item.ammo??0} นัด</em>}</>:<><b className="empty-slot-plus">＋</b><small>ช่องว่าง</small></>}</button>;})}<div className="weapon-wheel-center"><b>{activeWeapon.name.toUpperCase()}</b><small>{activeWeapon.kind?.toUpperCase()||'MELEE'} • {selectedWeapon==='unarmed'?'∞':(inventoryAmmo[selectedWeapon]??0)+' นัด'}</small></div></div><div className="inventory-actions"><button onClick={dropWeapon} disabled={selectedWeapon==='unarmed'}>ทิ้งอาวุธที่เลือก</button><button onClick={()=>setWeaponShopOpen(true)}>ซื้อ / เพิ่มอาวุธ</button><small>เลือกแล้วเปลี่ยนอาวุธทันที • กระสุนหมดจะทิ้งอัตโนมัติ</small></div></>}
       <button className="weapon-wheel-close" onClick={()=>{setWeaponWheelOpen(false);setTrainingOpen(false);setWeaponShopOpen(false);}}>✕</button></section></div>}
@@ -2657,7 +2521,7 @@ renderer.render(scene,camera);
         <div className="survival-stats-grid"><div><span>ความหิว</span><b>{Math.round(survival.hunger)}%</b><i><em style={{width:survival.hunger+'%'}}/></i></div><div><span>กระหายน้ำ</span><b>{Math.round(survival.thirst)}%</b><i><em style={{width:survival.thirst+'%'}}/></i></div><div><span>พลังงาน</span><b>{Math.round(survival.energy)}%</b><i><em style={{width:survival.energy+'%'}}/></i></div><div><span>สุขภาพ</span><b>{Math.round(survival.health)}%</b><i><em style={{width:survival.health+'%'}}/></i></div></div>
         <div className="survival-consumables"><button onClick={()=>{if(profile.cash<60){setNotice("เงินไม่พอซื้ออาหาร");return;}changeProfile({cash:profile.cash-60});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'food',amount:38,energy:8}}));setNotice("รับประทานอาหารแล้ว • ความหิวลดลง");}}>🍛 ซื้ออาหาร ฿60</button><button onClick={()=>{if(profile.cash<25){setNotice("เงินไม่พอซื้อน้ำ");return;}changeProfile({cash:profile.cash-25});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'drink',amount:45}}));setNotice("ดื่มน้ำแล้ว • ความกระหายลดลง");}}>🥤 ซื้อน้ำ ฿25</button><button onClick={()=>{if(profile.cash<180){setNotice("เงินไม่พอซื้อชุดปฐมพยาบาล");return;}changeProfile({cash:profile.cash-180});window.dispatchEvent(new CustomEvent('game-survival-consume',{detail:{kind:'medkit',amount:30}}));setNotice("ใช้ชุดปฐมพยาบาลแล้ว • ฟื้นฟูสุขภาพ 30%");}}>🩹 ชุดปฐมพยาบาล ฿180</button><button onClick={()=>{if(driving){setNotice("ต้องลงจากรถก่อนพัก");return;}window.dispatchEvent(new Event('game-player-rest'));setNotice("พักฟื้นแล้ว • ฟื้นฟูพลังงานและความเหนื่อย");}}>🛏️ พักฟื้น</button></div>
         <div className="stats-facts"><div><small>อาชีพ</small><b>{profile.job||'อิสระ'}</b></div><div><small>บ้าน</small><b>{profile.home||'ยังไม่มีบ้าน'}</b></div><div><small>ภารกิจสำเร็จ</small><b>{profile.completed||0}</b></div><div><small>ทักษะต่อย</small><b>{meleeStyle==='boxing'?'นักมวย':meleeStyle==='trained'?'ฝึกแล้ว':'พื้นฐาน'}</b></div><div><small>ทักษะยิง</small><b>{skillStyle==='dual'?'ปืนคู่':skillStyle==='military'?'ท่าทหาร':'ปกติ'}</b></div><div><small>ทักษะเตะ</small><b>{kickStyle==='taekwondo'?'เทควันโด้':'พื้นฐาน'}</b></div><div><small>ยานพาหนะล่าสุด</small><b>{vehicleIdentity}</b></div><div><small>การพรางตัว</small><b>{identityMask}%</b></div></div>
-        <button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
+        <div className="survival-stats-grid" aria-label="Character RPG skills">{[['ความแข็งแรง','strength'],['ความอึด','endurance'],['มวย','melee'],['ทักษะเตะ','kick'],['ทำอาหาร','cooking'],['งานช่าง','mechanic']].map(([label,key])=>{const value=Math.max(0,Math.min(300,Number(combatSkills[key])||0));return <div key={key}><span>{label}</span><b>{Math.round(value)}/300</b><i><em style={{width:value/3+'%'}}/></i></div>;})}</div><button className="stats-training-link" onClick={()=>{setPanel('main');setTrainingOpen(true);setWeaponWheelOpen(true);}}>🎯 ไปยังระบบฝึกทักษะ</button>
       </div>}
       {panel==='brief' && <div className="panel-content"><div className="info-card"><b>BRIEF • บันทึกภารกิจ</b><p>{activeMission?'ภารกิจปัจจุบัน: '+activeMission:'ยังไม่มีภารกิจที่กำลังดำเนินการ'}</p><small>ภารกิจสำเร็จแล้ว {profile.completed||0} รายการ • เขตปัจจุบัน เคหะบางพลี</small></div><div className="panel-grid"><button onClick={()=>setPanel('missions')}>📋 ภารกิจทั้งหมด</button><button onClick={()=>setPanel('stats')}>📊 สถานะตัวละคร</button></div></div>}
       {panel==='admin-money' && isGameAdmin && <div className="panel-content admin-money-panel"><div className="info-card"><b>฿ ADMIN MONEY CONTROL</b><p>เพิ่มเงินทดสอบในโปรไฟล์เกมบนอุปกรณ์นี้เท่านั้น ยังไม่ใช่ยอดเงินจริงและไม่ได้เขียนยอดเงินฝั่งเซิร์ฟเวอร์</p><strong className="admin-money-balance">฿{Number(profile.cash||0).toLocaleString('th-TH')}</strong></div><div className="admin-money-grid">{[[1000,'฿1,000'],[10000,'฿10,000'],[50000,'฿50,000'],[100000,'฿100,000'],[500000,'฿500,000'],[1000000,'฿1,000,000']].map(([amount,label])=><button key={amount} onClick={()=>grantAdminCash(amount)}><b>{label}</b><small>เพิ่มเข้ากระเป๋าทดสอบ</small></button>)}</div></div>}
