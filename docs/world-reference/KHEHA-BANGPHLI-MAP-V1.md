@@ -25,7 +25,7 @@ A high-quality real-time 3D look inspired by modern Unreal / Unity open-world pr
 - PBR GLB architecture and foliage, with source textures/material maps preserved.
 - Tropical trees, palms and shrubs placed around park strips, canal banks and residential greenbelts.
 - Midnight-blue road material, marked lanes, curbs, concrete sidewalks, drainage details and weathered surfaces.
-- Thai shopfronts, apartments, warehouses, rooftop tanks, air conditioners, utility poles, overhead wires, bridges and neighbourhood signs.
+- Thai shopfronts with varied market awnings, support posts, planters, apartments, warehouses, rooftop tanks, HVAC units, antennas, utility poles, overhead wires, bridges and neighbourhood signs.
 - Deep teal water, visible banks, restrained reflections and warm shop / street lighting.
 - The camera, minimap and third-person gameplay remain in the existing runtime.
 
@@ -74,3 +74,11 @@ The build workflow downloads and validates CC0 GLB assets, then verifies that re
 3. V1.2: additional licensed Thai building variants, rooftops, fences, gates, signs and market frontage.
 4. V1.3: canal bridges, embankments, water treatment, reeds and vegetation clusters.
 5. V1.4: profile draw calls, triangles, texture memory and FPS on target Android devices before increasing density.
+
+
+## V1.2 building frontage and rooftop pass
+
+- Shop buildings now have varied market-colour awnings, slim canopy ribs, support posts and paired street planters to make the ground floor read as a usable neighbourhood frontage.
+- Building roofs receive compact HVAC/service units and selected antenna masts with crossbars; the existing water tanks remain in place.
+- Repeated small details use the existing cached box geometry and static mesh batching path; they do not create new network requests or change building footprints/colliders.
+- This is a procedural art pass using the existing building system, not a replacement with survey-accurate scanned architecture.

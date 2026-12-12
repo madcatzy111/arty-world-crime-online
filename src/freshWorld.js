@@ -1020,6 +1020,22 @@ export function createFreshWorld(host) {
     const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
     tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
     addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
+    // Map V1.2: varied rooftop service equipment breaks the repeated roof silhouette.
+    const roofServiceMat=mat(0x858d8c,0.82,{metalness:0.12});
+    const roofDarkMat=mat(0x4c5557,0.88,{metalness:0.18});
+    for(let unit=0;unit<2+(index%2);unit++){
+      const ux=-width*0.28+unit*2.65,uz=-depth*0.24+(unit%2)*2.4;
+      addBox(1.55,0.82,1.12,roofServiceMat,ux,height+0.72,uz,group,false);
+      addBox(1.2,0.12,0.82,roofDarkMat,ux,height+1.19,uz,group,false);
+      addBox(0.09,0.5,0.09,roofDarkMat,ux-0.48,height+1.42,uz,group,false);
+    }
+    // A compact antenna mast and cross bars give apartment roofs a recognisable Thai skyline.
+    if(index%3!==1){
+      const mastX=-width*0.34,mastZ=depth*0.28;
+      addBox(0.075,3.2,0.075,roofDarkMat,mastX,height+1.8,mastZ,group,false);
+      addBox(1.55,0.07,0.07,roofDarkMat,mastX,height+2.55,mastZ,group,false);
+      addBox(0.95,0.07,0.07,roofDarkMat,mastX,height+3.0,mastZ,group,false);
+    }
     if(isShop){
       const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=180;
       const ctx=signCanvas.getContext('2d');
@@ -1035,6 +1051,22 @@ export function createFreshWorld(host) {
       addBox(width*0.64,2.25,0.16,darkGlass,0,1.18,depth/2+0.18,group,false);
       addBox(width*0.58,1.82,0.045,neonWindowWarm,0,1.2,depth/2+0.27,group,false);
       addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
+      // Distinct market awning, support posts and planters make the shop row feel occupied.
+      const awningPalette=[0xc65d45,0x2f7884,0xd0a34d,0x4c7958];
+      const awningMat=mat(awningPalette[index%awningPalette.length],0.72);
+      addBox(width*0.94,0.18,1.55,awningMat,0,2.72,depth/2+1.02,group,true);
+      addBox(width*0.94,0.12,0.12,mat(0xf0e8d7),0,2.61,depth/2+1.78,group,false);
+      for(const side of [-1,1]){
+        const postX=side*(width*0.43);
+        addBox(0.16,2.62,0.16,mat(0xd9d2c2),postX,1.34,depth/2+1.55,group,false);
+        addBox(1.65,0.48,0.72,mat(0x657b55,0.96),side*(width*0.36),0.42,depth/2+0.88,group,false);
+        addBox(1.42,0.12,0.5,mat(0x4c6844,1),side*(width*0.36),0.72,depth/2+0.88,group,false);
+      }
+      // Narrow canopy ribs add believable construction detail without a separate mesh per slat.
+      for(let rib=0;rib<7;rib++){
+        const rx=-width*0.42+rib*(width*0.84/6);
+        addBox(0.055,0.045,1.42,mat(0xe9d9bb,0.78),rx,2.83,depth/2+1.02,group,false);
+      }
     }else{
       for(let f=0;f<Math.min(floors,5);f++){
         const y=1.5+f*floorHeight;
