@@ -237,7 +237,7 @@ jobs:
           download_mint "thai-tuk-tuk" "https://cdn.mint.gg/owned-artifacts/daa5c08153d1e6b570f7ed98817df3df5e7558d385badd008fdd63da63425c56" 10000
           download_mint "city-transit-bus" "https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a" 10000
           download_mint "bus-stop-shelter" "https://cdn.mint.gg/owned-artifacts/135ca8f584c8edbf710d5bb8fcd0940e06cf64cc5926019d4fe48b31e63e1e63" 10000
-          download_mint "double-arm-street-lamp" "https://cdn.mint.gg/owned-artifacts/b6020ec5bb6423fbd2a24bb745bedcfca675434206800f81020baad36bed54184" 10000
+          download_mint "double-arm-street-lamp" "https://cdn.mint.gg/owned-artifacts/b6020ec5bb6423fbd2a24bb745bedcfca675434206800f81020baad36ed54184" 10000
           download_mint "flyover-bridge" "https://cdn.mint.gg/owned-artifacts/6621eee7f15ef11ca90b85183d684dc706ebd68758ed75821dc3cabaab234a81" 10000
           python3 - <<'PY'
           import json, struct
