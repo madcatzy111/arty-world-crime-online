@@ -138,7 +138,7 @@ export function createArtyOpenWorldExpansion({
     color: 0x53616a, roughness: 0.58, metalness: 0.62
   });
   const lampMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffe2ad, emissive: 0xffb85a, emissiveIntensity: 1.65,
+    color: 0xffd19a, emissive: 0xff963d, emissiveIntensity: 0.82,
     roughness: 0.38, metalness: 0.08
   });
   const poleGeometry = new THREE.CylinderGeometry(0.075, 0.12, 6.4, mobile ? 7 : 10);
