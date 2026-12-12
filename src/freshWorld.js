@@ -2817,7 +2817,18 @@ export function createFreshWorld(host) {
     );
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
     const activePeople=mobile?[...people.slice(0,44),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
-    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
+    // V7.7: residents and municipal workers in the new satellite districts.
+    const satellitePeople=[];
+    const satelliteFiles=['casual-walker','hiker','road-worker','pit-crew'];
+    for(const side of [-1,1]){
+      for(const x of (mobile?[1500,2700]:[1500,2100,2700,3300])){
+        for(const z of (mobile?[-2600,-500,1850]:[-2600,-1200,200,1110,2350,2850])){
+          const file=satelliteFiles[satellitePeople.length%satelliteFiles.length];
+          satellitePeople.push(['tevy/people/'+file+'-lod1.glb',side*x+9,z+25,1.82,0]);
+        }
+      }
+    }
+    await Promise.all([...activePeople,...satellitePeople].map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -4910,6 +4921,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
+      const npcDistanceSq=(npc.model.position.x-player.position.x)**2+(npc.model.position.z-player.position.z)**2;
+      if(npcDistanceSq>(mobile?180:260)**2)continue;
       if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
         const dx=npc.model.position.x-activeVehicle.position.x,dz=npc.model.position.z-activeVehicle.position.z;
         if(dx*dx+dz*dz<7.2){const sign=vehicleSpeed>=0?1:-1;startNpcRagdoll(npc,Math.cos(activeVehicle.rotation.y)*sign*vehicleSpeed,Math.sin(activeVehicle.rotation.y)*sign*vehicleSpeed);}
