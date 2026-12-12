@@ -158,6 +158,36 @@ export function createArtyOpenWorldExpansion({
     }
   }
 
+  // Fill the unused half of every parcel with a second CC0 GLB structure.
+  // These companion lots sit in the complementary half of each 54 m block,
+  // leaving the carriageways, sidewalks and junction sight lines clear.
+  const companionRows = [
+    ['house', 'shop', 'apartment', 'house'],
+    ['market', 'apartment', 'house', 'shop'],
+    ['shop', 'house', 'market', 'apartment'],
+    ['apartment', 'shop', 'house', 'market']
+  ];
+  let companionIndex = 53000;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < roadRows.length - 1; row++) {
+      const z = (roadRows[row] + roadRows[row + 1]) / 2;
+      const kinds = companionRows[row];
+      const companionSlots = [
+        [768, z + 27], [852, z - 27], [948, z + 27], [1032, z - 27]
+      ];
+      companionSlots.forEach(([x, lotZ], index) => {
+        const kind = kinds[index];
+        lots.push({
+          x: side * x,
+          z: lotZ,
+          kind,
+          index: companionIndex++,
+          rotation: side < 0 ? Math.PI : 0
+        });
+      });
+    }
+  }
+
   // Add compact street furniture at the new intersections without using heavy
   // dynamic lights on mobile; emissive heads remain visible in the day/night cycle.
   const poleMaterial = new THREE.MeshStandardMaterial({
@@ -210,7 +240,7 @@ export function createArtyOpenWorldExpansion({
     connectorStreetsPerDistrict: streetColumns.length,
     roadSegments: roadCount,
     sidewalkSegments: sidewalkCount,
-    addedBuildingLots: lots.length - initialLotCount,
+    addedBuildingLots: lots.length - initialLotCount,\n    companionGlbLots: companionIndex - 53000,\n    totalEastWestGlbLots: lots.length - initialLotCount,
     additionalInfillBuildings: addedInfillLots,
     commercialGlbPack: 'Kenney City Commercial Buildings A-J (CC0)',
     commercialVariantsAssigned: commercialBuildingIndex - 52000,
