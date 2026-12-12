@@ -3548,6 +3548,7 @@ export function createFreshWorld(host) {
     const count=Math.min(5,2+wantedLevel),t=performance.now()*.00016;
     return Array.from({length:count},(_,i)=>{const a=t+i*Math.PI*2/count;const r=wantedZone.radius*(.68+.09*Math.sin(t*2+i));return{x:wantedZone.x+Math.cos(a)*r,z:wantedZone.z+Math.sin(a)*r,heading:a+Math.PI/2};});
   };
+  let lastWantedHudEmit=-Infinity;
   const emitWantedState=escaped=>window.dispatchEvent(new CustomEvent('game-wanted-state',{detail:{level:wantedLevel,heat:wantedHeat,zone:wantedZone,police:policeBlipPositions(),escaped,disguise:Number(window.__artyDisguise?.score)||0}}));
   const raiseWanted=(reason='weapon-discharge')=>{
     const now=performance.now();lastCrimeAt=now;escapedElapsed=0;
@@ -3574,7 +3575,7 @@ export function createFreshWorld(host) {
         wantedHeat=Math.max(0,wantedHeat-dt*4.2);
         if(wantedHeat<=0)wantedHeat=0;
       }
-      if(Math.floor(performance.now()/300)%2===0)emitWantedState(false);
+      if(performance.now()-lastWantedHudEmit>=300){lastWantedHudEmit=performance.now();emitWantedState(false);}
       return;
     }
     const distance=Math.hypot(player.position.x-wantedZone.x,player.position.z-wantedZone.z);
@@ -3596,7 +3597,7 @@ export function createFreshWorld(host) {
     }
     wantedElapsed=Math.max(0,wantedElapsed-dt);
     if(wantedWorldRing&&wantedZone){wantedWorldRing.disk.position.set(wantedZone.x,.045,wantedZone.z);wantedWorldRing.edge.position.set(wantedZone.x,.055,wantedZone.z);wantedWorldRing.disk.scale.setScalar(wantedZone.radius);wantedWorldRing.edge.scale.setScalar(wantedZone.radius);}
-    if(Math.floor(performance.now()/300)%2===0)emitWantedState(escaped);
+    if(performance.now()-lastWantedHudEmit>=300){lastWantedHudEmit=performance.now();emitWantedState(escaped);}
   };
 let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,playerMixerRoot=null,activeWeaponId='unarmed',equippedWeaponVisual=null,equippedOffhandVisual=null,activeFireStyle='normal',activeMeleeStyle='normal',activeKickStyle='normal',kickCooldown=0,weaponVisualToken=0;
   const artyWeaponSaved=(()=>{try{return JSON.parse(localStorage.getItem('arty-world-weapon-progress-v1')||'{}')||{};}catch{return {};}})();
