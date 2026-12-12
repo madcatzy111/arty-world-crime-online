@@ -5046,9 +5046,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const disposedGeometries=new Set(),disposedMaterials=new Set();
     scene.traverse(o=>{
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
-    khehaCityDetailV3?.dispose();
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
+    khehaCityDetailV3?.dispose();
     khehaVisualUpgrade?.dispose();
     waterTexture.dispose();
     contactShadowTexture.dispose();

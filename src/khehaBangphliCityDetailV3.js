@@ -29,7 +29,7 @@ export function createKhehaBangphliCityDetailV3({scene,mobile=false}){
  locations.forEach((p,i)=>{
   dummy.position.set(p.x,4.4,p.z);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();poles.setMatrixAt(i,dummy.matrix);
   dummy.position.set(p.x,8.45,p.z);dummy.rotation.set(0,p.axis==='v'?Math.PI/2:0,0);dummy.updateMatrix();arms.setMatrixAt(i,dummy.matrix);
-  for(let w=0;w<3;w++){const off=(w-1)*.78;dummy.position.set(p.x+(p.axis==='v'?0:off),8.55,p.z+(p.axis==='v'?off:0));dummy.rotation.set(0,0,Math.PI/2);dummy.updateMatrix();insulators.setMatrixAt(i*3+w,dummy.matrix);}
+  for(let w=0;w<3;w++){const off=(w-1)*.78;dummy.position.set(p.x+(p.axis==='v'?0:off),8.55,p.z+(p.axis==='v'?off:0));dummy.rotation.set(0,0,0);dummy.updateMatrix();insulators.setMatrixAt(i*3+w,dummy.matrix);}
   if(i%5===2){dummy.position.set(p.x,7.15,p.z);dummy.rotation.set(0,0,0);dummy.updateMatrix();transformers.setMatrixAt(transformerCount++,dummy.matrix);for(let f=0;f<4;f++){dummy.position.set(p.x+(f-1.5)*.18,7.15,p.z+.43);dummy.updateMatrix();fins.setMatrixAt(finCount++,dummy.matrix);}}
  });
  transformers.count=transformerCount;fins.count=finCount;
