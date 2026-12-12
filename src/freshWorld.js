@@ -2729,7 +2729,7 @@ export function createFreshWorld(host) {
     if (!modelLoadActive) return;
 
     const vehicles = [
-      // Slightly fuller real-world proportions: sedan 4.95 m, patrol 5.05 m, pickup 5.55 m.
+      // Fuller real-world vehicle proportions: sedan 5.25 m, patrol 5.35 m, pickup 5.9 m.
       ['mint/sedan.glb',-145,-84,5.25,Math.PI/2,true],
       ['mint/sedan.glb',95,-72,5.25,-Math.PI/2,true],
       ['mint/sedan.glb',-13,18,5.25,Math.PI/2,true],
@@ -4465,7 +4465,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
       traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
-      const limit=traffic.axis==='z'?760:820;
+      const limit=traffic.axis==='z'?760:(Math.abs(traffic.car.position.z)>800?1320:820);
       if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
       else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
     }
