@@ -2301,8 +2301,8 @@ export function createFreshWorld(host) {
       const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
       if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
     };
-    bindBootstrap('idle',/^arty[_ -]?idle$/i);
-    bindBootstrap('walk',/^arty[_ -]?walk$/i);
+    bindBootstrap('idle',/^(?:arty[_ -]?)?idle$/i);
+    bindBootstrap('walk',/^(?:arty[_ -]?)?walk$/i);
     bindBootstrap('run',/^arty[_ -]?run$/i);
     bindBootstrap('jump',/^arty[_ -]?jump$/i);
     bindBootstrap('crouch',/^arty[_ -]?crouch$/i);
@@ -3506,12 +3506,12 @@ export function createFreshWorld(host) {
     avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
   };
   const playerOutfitAssets={
-    'ชุดพลเมือง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดตำรวจ':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดช่าง':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดสตรีท':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดนักกีฬา':'ArtyBentley_Hero_Complete_Animations.glb',
-    'ชุดกู้ภัย':'ArtyBentley_Hero_Complete_Animations.glb'
+    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
+    'ชุดตำรวจ':'tevy/people/arty-hero-lod0.glb',
+    'ชุดช่าง':'tevy/people/arty-hero-lod0.glb',
+    'ชุดสตรีท':'tevy/people/arty-hero-lod0.glb',
+    'ชุดนักกีฬา':'tevy/people/arty-hero-lod0.glb',
+    'ชุดกู้ภัย':'tevy/people/arty-hero-lod0.glb'
   };
   let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
   const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
@@ -4196,12 +4196,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   async function setPlayerAvatar(file,profile=window.__artyProfile||{}){
     const token=++playerAvatarLoadToken;
     if(!file)file=profile.characterAsset||playerOutfitAssets[profile.outfit]||'procedural-arty-hero';
-    if(file==='mint/pedestrian.glb')file='procedural-arty-hero';
-    // Always prefer the custom Arty hero built to match the supplied mint-haired jacket reference.
-    // This prevents the unrelated green Mint pedestrian from silently replacing the player.
-    // Never use the block-built Roblox-like placeholder as the playable hero.
-    // Every wardrobe preset keeps the same weighted, textured Sam human rig.
-    if(file==='procedural-arty-hero'||file==='mint/pedestrian.glb'||file==='tevy/people/arty-hero-lod0.glb')file='ArtyBentley_Hero_Complete_Animations.glb';
+    // Use the 55-joint CC0 Arty hero candidate: weighted skin, UVs and embedded PBR maps.
+    // Legacy default profiles are migrated to this rig; other explicitly selected Tevy rigs remain selectable.
+    if(file==='mint/pedestrian.glb'||file==='procedural-arty-hero'||file==='ArtyBentley_Hero_Complete_Animations.glb'||file==='characters/ArtyBentley_Hero_Complete_Animations.glb')file='tevy/people/arty-hero-lod0.glb';
     if(file===activePlayerAvatarFile&&activePlayerAvatar){applyImportedAvatarProfile(activePlayerAvatar,profile);return true;}
     const source=await loadModel(file);
     if(!modelLoadActive||token!==playerAvatarLoadToken)return false;
@@ -4269,7 +4266,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onAvatarProfile=e=>{
     const profile=e.detail||window.__artyProfile||{};
     applyAvatarProfile(profile);applyImportedAvatarProfile(activePlayerAvatar,profile);
-    const file=profile.characterAsset==='mint/pedestrian.glb'?'ArtyBentley_Hero_Complete_Animations.glb':(profile.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb');
+    const legacyHeroFiles=['mint/pedestrian.glb','procedural-arty-hero','ArtyBentley_Hero_Complete_Animations.glb','characters/ArtyBentley_Hero_Complete_Animations.glb'];
+    const requestedFile=profile.characterAsset||'tevy/people/arty-hero-lod0.glb';
+    const file=legacyHeroFiles.includes(requestedFile)?'tevy/people/arty-hero-lod0.glb':requestedFile;
     if(file!==activePlayerAvatarFile)void setPlayerAvatar(file,profile);
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);

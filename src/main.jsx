@@ -257,9 +257,12 @@ function Game() {
   const [cashHudVisible,setCashHudVisible]=useState(false);
   const cashHudTimer=useRef(null);
   const [profile, setProfile] = useState(() => {
-    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'characters/ArtyBentley_Hero_Complete_Animations.glb',completed:0};
-    try { return {...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')}; }
-    catch { return defaults; }
+    const defaults={cash:5000,level:1,xp:0,respect:0,endurance:0,fitness:0,lungCapacity:0,job:'อิสระ',home:'ยังไม่มีบ้าน',outfit:'ชุดพลเมือง',outfitColor:0x39434d,skinColor:0xc98f6d,hairColor:0x211b19,characterAsset:'tevy/people/arty-hero-lod0.glb',completed:0};
+    try {
+      const saved={...defaults,...JSON.parse(localStorage.getItem('arty-world-profile')||'{}')};
+      if(['characters/ArtyBentley_Hero_Complete_Animations.glb','ArtyBentley_Hero_Complete_Animations.glb','mint/pedestrian.glb','procedural-arty-hero'].includes(saved.characterAsset))saved.characterAsset='tevy/people/arty-hero-lod0.glb';
+      return saved;
+    } catch { return defaults; }
   });
   const [activeMission, setActiveMission] = useState('');
   const [notice, setNotice] = useState('');
