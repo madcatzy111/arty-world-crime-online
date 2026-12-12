@@ -13,7 +13,9 @@ const CATALOG = {
   fence:{label:'รั้วชุมชน',w:12,d:1,h:1.8,kind:'road'},
   water:{label:'บ่อน้ำ',w:24,d:18,h:.2,kind:'water'},
   bridge:{label:'สะพานข้ามคลอง',w:18,d:34,h:1,kind:'bridge'},
+  house:{label:'บ้านไทยยกพื้น',w:12,d:14,h:8.2,kind:'home'},
   townhouse:{label:'ตึกแถวไทย',w:9,d:13,h:12,kind:'shop'},
+
   shop:{label:'ร้านค้าชุมชน',w:10,d:9,h:8,kind:'shop'},
   seven:{label:'ร้านสะดวกซื้อ 24 ชม.',w:22,d:16,h:7,kind:'market'},
   bigc:{label:'ไฮเปอร์มาร์เก็ต',w:42,d:30,h:12,kind:'market'},
@@ -466,10 +468,22 @@ function makeAsset(type,ghost=false){
   return group;
 }
 
-export function createWorldBuilder({scene,camera,renderer,host,player}){
+export function createWorldBuilder({scene,camera,renderer,host,player,loadModel}){
   const storageKey='arty-world-builder-v3',legacyKey='arty-world-builder-v2';
   const placed=new Map(),existingByKey=new Map(),removedKeys=new Set(),removedBuildIds=new Set();
   let nextId=1,active=false,topDown=false,preview=null,selected=null,drag=null;
+  let roadDrawActive=false,roadStroke=null;
+  const glbPrefabPaths={
+    house:'mint/thai-stilt-house.glb',townhouse:'mint/townhouse-row.glb',shop:'mint/asian-shophouse-row.glb',
+    seven:'mint/supermarket.glb',bigc:'mint/supermarket.glb',lotus:'mint/supermarket.glb',
+    goldshop:'mint/asian-shophouse-row.glb',phone:'mint/asian-shophouse-row.glb',laundry:'mint/asian-shophouse-row.glb',restaurant:'mint/asian-shophouse-row.glb',
+    clothing:'mint/asian-shophouse-row.glb',barber:'mint/asian-shophouse-row.glb',gunshop:'mint/asian-shophouse-row.glb',
+    apartment:'mint/modern-apartment-building.glb',tower:'mint/modern-apartment-building.glb',factory:'mint/modern-factory-building.glb',
+    warehouse:'mint/industrial-metal-warehouse.glb',gasstation:'mint/modern-gas-station.glb',hospital:'mint/hospital-building.glb',
+    police:'mint/police-station-building.glb',school:'mint/modern-school-building.glb',freshmarket:'mint/open-air-street-market.glb',
+    streetlight:'quaternius/streetlight-single.glb',tree:'mint/palm-tree.glb'
+  };
+  const glbPrefabTemplates=new Map(),glbPrefabLoads=new Map();
   let cameraHeight=115,panX=0,panZ=0;
   const raycaster=new THREE.Raycaster(),pointer=new THREE.Vector2(),ground=new THREE.Plane(new THREE.Vector3(0,1,0),0),hit=new THREE.Vector3();
   const grid=new THREE.GridHelper(3000,150,0x55c9e7,0x365b70);grid.position.y=.025;grid.visible=false;scene.add(grid);
@@ -506,8 +520,55 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   };
 
   const getPoint=e=>{const r=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-r.left)/r.width*2-1;pointer.y=-(e.clientY-r.top)/r.height*2+1;raycaster.setFromCamera(pointer,camera);return raycaster.ray.intersectPlane(ground,hit)?hit.clone():null;};
-  const disposeObject=object=>{object.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap']){const map=material[key];if(map&&!sharedProceduralTextures.has(map))map.dispose();}material.dispose();}});};
+  const disposeObject=object=>{if(object?.userData?.glbPrefab)return;object.traverse(node=>{if(node.geometry)node.geometry.dispose();if(node.material)for(const material of Array.isArray(node.material)?node.material:[node.material]){for(const key of ['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap']){const map=material[key];if(map&&!sharedProceduralTextures.has(map))map.dispose();}material.dispose();}});};
   const removePreview=()=>{if(preview){scene.remove(preview);disposeObject(preview);preview=null;}};
+  const makeGlbPrefab=(type,ghost=false)=>{
+    const template=glbPrefabTemplates.get(type),def=CATALOG[type];
+    if(!template||!def)return makeAsset(type,ghost);
+    const root=new THREE.Group(),model=template.clone(true);
+    model.updateMatrixWorld(true);
+    const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+    const fit=Math.min(def.w/Math.max(size.x,.01),def.h/Math.max(size.y,.01),def.d/Math.max(size.z,.01));
+    model.scale.setScalar(fit);
+    model.position.set(-center.x*fit,-bounds.min.y*fit,-center.z*fit);
+    model.traverse(node=>{if(!node.isMesh)return;node.castShadow=!ghost;node.receiveShadow=!ghost;if(ghost&&node.material){node.material=Array.isArray(node.material)?node.material.map(m=>m.clone()):node.material.clone();for(const material of Array.isArray(node.material)?node.material:[node.material]){material.transparent=true;material.opacity=.55;material.depthWrite=false;material.color?.lerp(new THREE.Color(0x9bd7ed),.42);}}});
+    root.add(model);
+    const collider=new THREE.Mesh(new THREE.BoxGeometry(def.w,def.h,def.d),new THREE.MeshBasicMaterial({transparent:true,opacity:0,depthWrite:false,colorWrite:false}));
+    collider.position.y=def.h/2;collider.userData.builderCollisionProxy=true;root.add(collider);
+    root.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,editorHeight:def.h,worldSolid:true,walkIn:false,glbPrefab:true};
+    return root;
+  };
+  const replacePrefabObject=(old,type)=>{
+    if(!old?.parent||old.userData?.glbPrefab)return old;
+    const replacement=makeGlbPrefab(type,false);
+    replacement.position.copy(old.position);replacement.rotation.copy(old.rotation);replacement.scale.copy(old.scale);
+    replacement.userData.buildId=old.userData.buildId;replacement.userData.editorSource=old.userData.editorSource;
+    replacement.userData.editorKey=old.userData.editorKey;replacement.userData.editorProxy=old.userData.editorProxy;
+    scene.add(replacement);scene.remove(old);disposeObject(old);
+    if(replacement.userData.editorProxy)replacement.userData.editorProxy.userData.editorRoot=replacement;
+    if(selected===old)selected=replacement;
+    if(placed.has(replacement.userData.buildId))placed.set(replacement.userData.buildId,replacement);
+    window.dispatchEvent(new CustomEvent('game-world-collider-register',{detail:{object:replacement}}));
+    window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:replacement}}));
+    return replacement;
+  };
+  const ensureGlbPrefab=type=>{
+    const path=glbPrefabPaths[type];
+    if(!path||!loadModel||glbPrefabTemplates.has(type))return Promise.resolve(glbPrefabTemplates.get(type)||null);
+    if(glbPrefabLoads.has(type))return glbPrefabLoads.get(type);
+    const request=loadModel(path).then(template=>{
+      if(!template)return null;
+      glbPrefabTemplates.set(type,template);
+      for(const [id,object] of [...placed])if(object.userData.type===type&&!object.userData.glbPrefab)replacePrefabObject(object,type);
+      if(preview?.userData.type===type&&!preview.userData.glbPrefab){
+        const old=preview,next=makeGlbPrefab(type,true);next.position.copy(old.position);next.rotation.copy(old.rotation);next.scale.copy(old.scale);
+        scene.add(next);scene.remove(old);disposeObject(old);preview=next;
+      }
+      return template;
+    }).catch(error=>{console.warn('[Artygame Engine] Optional GLB prefab unavailable:',path,error);return null;});
+    glbPrefabLoads.set(type,request);return request;
+  };
+  const makeBuilderAsset=(type,ghost=false)=>glbPrefabTemplates.has(type)?makeGlbPrefab(type,ghost):makeAsset(type,ghost);
   const tint=(object,valid)=>{object.traverse(o=>{if(o.isMesh&&o.material?.emissive){o.material.emissive.set(valid?0x123d24:0x5a1010);}});};
   const syncProxy=object=>{const proxy=object?.userData?.editorProxy;if(!proxy)return;proxy.position.set(object.position.x,object.position.y+(object.userData.editorHeight||0)*object.scale.y/2,object.position.z);proxy.rotation.y=object.rotation.y;proxy.scale.copy(object.scale);};
   const overlaps=(object,exclude=null)=>{
@@ -524,7 +585,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   };
   const record=o=>({id:o.userData.buildId,type:o.userData.type||'shop',x:o.position.x,y:o.position.y,z:o.position.z,rotation:o.rotation.y,scale:o.scale.x,source:o.userData.editorSource||'custom',editorKey:o.userData.editorKey||null});
   const save=()=>{try{localStorage.setItem(storageKey,JSON.stringify({version:3,items:[...placed.values()].map(record),removed:[...removedKeys],removedItems:[...removedBuildIds]}));}catch{}};
-  const add=(item)=>{if(!CATALOG[item.type])return;const object=makeAsset(item.type);object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));object.userData.buildId=Number(item.id)||nextId++;object.userData.editorSource=item.source||'custom';nextId=Math.max(nextId,object.userData.buildId+1);scene.add(object);window.dispatchEvent(new CustomEvent('game-world-collider-register',{detail:{object}}));placed.set(object.userData.buildId,object);return object;};
+  const add=(item)=>{if(!CATALOG[item.type])return;const object=makeBuilderAsset(item.type);object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));object.userData.buildId=Number(item.id)||nextId++;object.userData.editorSource=item.source||'custom';nextId=Math.max(nextId,object.userData.buildId+1);scene.add(object);window.dispatchEvent(new CustomEvent('game-world-collider-register',{detail:{object}}));placed.set(object.userData.buildId,object);if(glbPrefabPaths[item.type]&&!glbPrefabTemplates.has(item.type))ensureGlbPrefab(item.type);return object;};
   // Register the buildings already generated by the city. Their low-detail proxy is linked
   // to the same editable root so both representations move, rotate, scale and delete together.
   let saved=null;
@@ -646,8 +707,8 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     }
     return null;
   };
-  const choose=type=>{removePreview();if(!CATALOG[type])return;preview=makeAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();};
-  const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;gizmoRoot.visible=false;drag=null;announceSelection();}};
+  const choose=type=>{removePreview();if(!CATALOG[type])return;roadDrawActive=type==='road';preview=makeBuilderAsset(type,true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);if(glbPrefabPaths[type])ensureGlbPrefab(type);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();};
+  const setMode=e=>{active=!!e.detail?.active;grid.visible=active;if(!active){removePreview();selected=null;selectionBox.visible=false;gizmoRoot.visible=false;drag=null;roadStroke=null;roadDrawActive=false;announceSelection();}};
   const setView=e=>{topDown=!!e.detail?.topDown;};
   const removeSelected=()=>{if(!selected)return;const key=selected.userData.editorKey;if(key){removedKeys.add(key);existingByKey.delete(key);}if(selected.userData.editorSource==='seed')removedBuildIds.add(selected.userData.buildId);if(selected.userData.editorProxy)scene.remove(selected.userData.editorProxy);scene.remove(selected);placed.delete(selected.userData.buildId);selected=null;selectionBox.visible=false;gizmoRoot.visible=false;save();announceSelection();};
   const transform=e=>{if(!active)return;const action=e.detail?.action;if(action==='deselect'){selected=null;selectionBox.visible=false;gizmoRoot.visible=false;announceSelection();return;}if(action==='duplicate'&&selected){const type=selected.userData.editorKind||selected.userData.type;if(CATALOG[type]){selected=add({id:nextId++,type,x:selected.position.x+20,y:selected.position.y,z:selected.position.z+12,rotation:selected.rotation.y,scale:selected.scale.x});selectionBox.visible=true;selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}return;}const object=selected||preview;if(!object)return;const before={rotation:object.rotation.y,scale:object.scale.x,y:object.position.y,x:object.position.x,z:object.position.z};if(action==='setPosition'&&['x','y','z'].includes(e.detail?.axis)){const value=Number(e.detail.value);if(Number.isFinite(value))object.position[e.detail.axis]=e.detail.axis==='y'?Math.max(0,Math.min(120,value)):THREE.MathUtils.clamp(value,-1400,1400);}if(action==='setRotation'){const value=Number(e.detail.value);if(Number.isFinite(value))object.rotation.y=value*Math.PI/180;}if(action==='setScale'){const value=Number(e.detail.value);if(Number.isFinite(value))object.scale.setScalar(THREE.MathUtils.clamp(value,.25,8));}if(action==='rotate')object.rotation.y+=Number(e.detail.delta)||Math.PI/12;if(action==='rotate90')object.rotation.y+=Math.PI/2;if(action==='scale')object.scale.setScalar(THREE.MathUtils.clamp(object.scale.x+(Number(e.detail.delta)||.1),.35,4));if(action==='raise')object.position.y=Math.min(80,object.position.y+1);if(action==='lower')object.position.y=Math.max(0,object.position.y-1);if(action==='reset'){object.rotation.y=0;object.scale.setScalar(1);object.position.y=0;}if(action==='delete'&&selected){removeSelected();return;}if(selected&&overlaps(selected,selected)){object.rotation.y=before.rotation;object.scale.setScalar(before.scale);object.position.set(before.x,before.y,before.z);}if(selected){syncProxy(selected);selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}};
@@ -674,6 +735,11 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
       }
     }
     const point=getPoint(e);if(!point)return;e.preventDefault();e.stopImmediatePropagation();renderer.domElement.setPointerCapture?.(e.pointerId);
+    if(roadDrawActive){
+      const x=snap(point.x),z=snap(point.z),object=add({id:nextId++,type:'road',x,z,rotation:0});
+      roadStroke={lastX:x,lastZ:z,first:object,last:object,oriented:false};selected=null;selectionBox.visible=false;gizmoRoot.visible=false;
+      removePreview();drag={id:e.pointerId,mode:'road'};return;
+    }
     const hitObject=raycaster.intersectObjects(pickRoots(),true).find(h=>resolveEditorRoot(h.object));
     if(hitObject){
       let root=resolveEditorRoot(hitObject.object);
@@ -686,6 +752,18 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
   const move=e=>{
     if(!active||!drag||drag.id!==e.pointerId)return;
     if(drag.mode==='pan'){const scale=cameraHeight/renderer.domElement.clientHeight;panX=drag.originX-(e.clientX-drag.startX)*scale;panZ=drag.originZ+(e.clientY-drag.startY)*scale;return;}
+    if(drag.mode==='road'){
+      const point=getPoint(e);if(!point||!roadStroke)return;
+      const dx=point.x-roadStroke.lastX,dz=point.z-roadStroke.lastZ,distance=Math.hypot(dx,dz);
+      if(distance>.65){const angle=Math.atan2(dz,dx);if(!roadStroke.oriented){roadStroke.first.rotation.y=-angle;roadStroke.oriented=true;}
+        while(Math.hypot(point.x-roadStroke.lastX,point.z-roadStroke.lastZ)>=15.4){
+          const stepX=Math.cos(angle)*15.4,stepZ=Math.sin(angle)*15.4;
+          roadStroke.lastX+=stepX;roadStroke.lastZ+=stepZ;
+          roadStroke.last=add({id:nextId++,type:'road',x:snap(roadStroke.lastX),z:snap(roadStroke.lastZ),rotation:-angle});
+        }
+      }
+      return;
+    }
     if(drag.mode==='axis'){
       const rect=renderer.domElement.getBoundingClientRect();pointer.x=(e.clientX-rect.left)/rect.width*2-1;pointer.y=-(e.clientY-rect.top)/rect.height*2+1;raycaster.setFromCamera(pointer,camera);
       const point=raycaster.ray.intersectPlane(drag.plane,new THREE.Vector3());
@@ -694,7 +772,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player}){
     }
     const point=getPoint(e);if(point&&selected){selected.position.x=snap(point.x+drag.offset.x);selected.position.z=snap(point.z+drag.offset.z);syncProxy(selected);selectionBox.box.setFromObject(selected);tint(selected,!overlaps(selected,selected));updateGizmo();}
   };
-  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if((drag.mode==='move'||drag.mode==='axis')&&selected){if(overlaps(selected,selected)){if(drag.mode==='axis')selected.position.copy(drag.origin);else{selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;}syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}drag=null;};
+  const up=e=>{if(!drag||drag.id!==e.pointerId)return;if(drag.mode==='road'){save();roadStroke=null;drag=null;if(roadDrawActive){preview=makeBuilderAsset('road',true);preview.position.set(snap(player.position.x+28),0,snap(player.position.z-28));scene.add(preview);}announceSelection();return;}if((drag.mode==='move'||drag.mode==='axis')&&selected){if(overlaps(selected,selected)){if(drag.mode==='axis')selected.position.copy(drag.origin);else{selected.position.x=drag.origin.x;selected.position.z=drag.origin.z;}syncProxy(selected);tint(selected,true);}else tint(selected,true);selectionBox.box.setFromObject(selected);updateGizmo();save();announceSelection();}drag=null;};
   const wheel=e=>{if(active&&topDown){e.preventDefault();cameraHeight=THREE.MathUtils.clamp(cameraHeight+Math.sign(e.deltaY)*8,32,320);}};
   const exportMap=()=>{const data={format:'arty-world-map',version:3,items:[...placed.values()].map(record),removed:[...removedKeys]};const blob=new Blob([JSON.stringify(data,null,2)],{type:'application/json'});const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='arty-world-map.json';a.click();URL.revokeObjectURL(url);};
   const importMap=e=>{const items=e.detail?.items||e.detail?.buildings;if(!Array.isArray(items))return;for(const [id,o] of [...placed]){if(o.userData.editorSource==='custom'){scene.remove(o);disposeObject(o);placed.delete(id);}}for(const item of items.slice(0,700)){if(item.source==='world'&&item.editorKey){const object=existingByKey.get(item.editorKey);if(object){object.position.set(Number(item.x)||0,Math.max(0,Number(item.y)||0),Number(item.z)||0);object.rotation.y=Number(item.rotation)||0;object.scale.setScalar(THREE.MathUtils.clamp(Number(item.scale)||1,.5,3));syncProxy(object);}}else if(CATALOG[item.type])add(item);}selected=null;save();};
