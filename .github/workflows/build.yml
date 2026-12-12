@@ -438,13 +438,21 @@ jobs:
           path: source/dist
       - name: Publish Cloudflare Pages preview branch
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: peaceiris/actions-gh-pages@v4
-        with:
-          github_token: ${{ secrets.GITHUB_TOKEN }}
-          publish_dir: source/dist
-          publish_branch: preview-dist
-          force_orphan: true
-          commit_message: "Publish game preview build"
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          test -s source/dist/index.html
+          mkdir -p /tmp/arty-preview-publish
+          cp -a source/dist/. /tmp/arty-preview-publish/
+          cd /tmp/arty-preview-publish
+          git init
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add --all
+          git commit -m "Publish game preview build"
+          git branch -M preview-dist
+          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" preview-dist
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
