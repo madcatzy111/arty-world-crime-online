@@ -373,11 +373,13 @@
         "elevatedMetro": "2,320 m elevated viaduct along the eastern city avenue, three moving blue metro GLB carriages and one elevated station GLB",
         "overpasses": "New concrete GLB highway overpasses in outer districts, in addition to existing canal and pedestrian bridges",
         "busStops": "8 bus-stop shelter GLBs",
-        "ThaiTraffic": "Thai Tuk Tuk GLB and City Transit Bus GLB"
+        "ThaiTraffic": "Thai Tuk Tuk GLB and City Transit Bus GLB",
+        "busStation": "Mint CC0 Bus Station GLB (2.2 MB, embedded textures) used in the east-side transit parcel, with 8 dedicated bus-stop shelter GLBs along the avenue."
       },
       "landmarks": "New GLB shopping malls, department stores, fast-food restaurants and bus-terminal landmarks.",
       "weather": "Clear, rain and storm modes with stronger rain opacity/fog/clouds and random lightning.",
-      "npcPopulation": "More route-following residents, dog walkers, cyclists and municipal workers across east/west streets; mobile pedestrian target is raised to 64 active models."
+      "npcPopulation": "More route-following residents, dog walkers, cyclists and municipal workers across east/west streets; mobile pedestrian target is raised to 64 active models.",
+      "mintGlbAssetCount": 31
     },
     "vehicles": {
       "proportionalPass": "PBR GLB target lengths: sedan/taxi/delivery 5.25 m, patrol 5.35 m, SUV 5.3 m, pickup 5.9 m, motorcycle 2.4 m; admin vehicle spawner uses matching dimensions",
@@ -416,6 +418,9 @@
       "instancedBuildingEditing": "Collision footprint transforms synchronize with every source GLB InstancedMesh part; delete hides corresponding visual instances; all streamed district chunks are visible while editor is active"
     },
     "nightSurfaceReadability": "undefined; dynamic exposure falls to 0.84 at full night while amber lamp emissive heads remain visible",
-    "adminWorldTools": "New city dashboard/navigation replaces the old pause-menu presentation, with separate Admin pages for GLB vehicle spawning, weapon spawning, local test money, clear/rain/storm weather, time and Artygame Engine. Money is local-only prototype profile data."
+    "adminWorldTools": "New city dashboard/navigation replaces the old pause-menu presentation, with separate Admin pages for GLB vehicle spawning, weapon spawning, local test money, clear/rain/storm weather, time and Artygame Engine. Money is local-only prototype profile data.",
+    "mobilePerformance": {
+      "metroRendering": "Long viaduct beams and InstancedMesh sleepers/support piers reduce mesh draw calls across the 2.32 km rail line."
+    }
   }
 }
