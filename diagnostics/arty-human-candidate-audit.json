@@ -1,0 +1,34 @@
+{
+  "file": "public/assets/models/mint/pedestrian.glb",
+  "bytes": 1459244,
+  "meshes": 1,
+  "nodes": 1,
+  "nodesWithMeshes": 1,
+  "estimatedTriangles": 19204,
+  "images": 3,
+  "textures": 3,
+  "meshNames": [
+    "unnamed"
+  ],
+  "primitives": 1,
+  "materials": 1,
+  "skins": [],
+  "weightedPrimitives": 0,
+  "uvPrimitives": 1,
+  "baseColorTextures": 1,
+  "normalTextures": 1,
+  "metallicRoughnessTextures": 1,
+  "clips": [],
+  "clipGroups": {
+    "idle": [],
+    "walk": [],
+    "jogRun": [],
+    "jumpFallRecovery": [],
+    "crouchCover": [],
+    "weaponCombat": [],
+    "vehicle": []
+  },
+  "candidateOnly": true,
+  "geometryOnly": true,
+  "decision": "Audit inventory only. This report does not prove anatomy, hierarchy compatibility, skin deformation, animation quality, or runtime readiness."
+}

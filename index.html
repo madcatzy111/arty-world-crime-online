@@ -1,0 +1,65 @@
+<!doctype html>
+<html lang="th">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="theme-color" content="#101923" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="description" content="The Darkside Crime — Khaha Bangphil City | Thailand Open World Roleplay" />
+    <title>The Darkside Crime — Khaha Bangphil City</title>
+    <script type="module" crossorigin src="./assets/index-DlQgn4SU.js"></script>
+    <link rel="stylesheet" crossorigin href="./assets/index-BpHZrRee.css">
+  </head>
+  <body>
+    <div id="root"></div>
+    <script>
+      (() => {
+        const root = document.getElementById('root');
+        const showBootError = (title, detail) => {
+          if (!root || root.children.length) return;
+          let panel = document.getElementById('boot-failure');
+          if (!panel) {
+            panel = document.createElement('section');
+            panel.id = 'boot-failure';
+            panel.style.cssText = 'position:fixed;z-index:2147483647;inset:12px;padding:18px;border:1px solid #ff9a65;border-radius:14px;background:#101923;color:#fff;font:14px/1.6 system-ui,sans-serif;overflow:auto;box-shadow:0 8px 36px #000b';
+            document.body.appendChild(panel);
+          }
+          const heading = document.createElement('h2');
+          heading.textContent = title;
+          heading.style.cssText = 'margin:0 0 10px;color:#ffd09c;font-size:18px';
+          const message = document.createElement('pre');
+          message.textContent = String(detail || 'ไม่พบรายละเอียดเพิ่มเติม');
+          message.style.cssText = 'white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 monospace;color:#d7e8f2';
+          const note = document.createElement('p');
+          note.textContent = 'ระบบตรวจพบว่าเกมยังไม่เริ่มทำงาน กรุณาถ่ายภาพหน้าจอนี้ส่งให้ทีมพัฒนา';
+          panel.replaceChildren(heading, message, note);
+        };
+        window.addEventListener('error', event => {
+          if (event.target && (event.target.tagName === 'SCRIPT' || event.target.tagName === 'LINK')) {
+            showBootError('โหลดไฟล์เกมไม่สำเร็จ', event.target.src || event.target.href || 'ไม่ทราบ URL');
+          } else if (event.message) {
+            showBootError('เกิดข้อผิดพลาดระหว่างเริ่มเกม', event.message + (event.filename ? '\\n' + event.filename + ':' + event.lineno : ''));
+          }
+        }, true);
+        window.addEventListener('unhandledrejection', event => {
+          showBootError('ระบบเริ่มเกมพบข้อผิดพลาด', event.reason && (event.reason.stack || event.reason.message) || event.reason);
+        });
+        const observer = new MutationObserver(() => {
+          if (root && root.children.length) {
+            const panel = document.getElementById('boot-failure');
+            if (panel) panel.remove();
+            observer.disconnect();
+          }
+        });
+        observer.observe(root, { childList: true });
+        window.setTimeout(() => {
+          if (root && !root.children.length) {
+            showBootError('เกมยังไม่เริ่มทำงาน', 'ครบ 12 วินาทีแล้วแต่ React ยังไม่แสดงหน้าจอเกม\\nตรวจสอบการโหลด JavaScript bundle และเส้นทาง GitHub Pages');
+          }
+        }, 12000);
+      })();
+    </script>
+  </body>
+</html>

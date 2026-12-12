@@ -1,0 +1,150 @@
+{
+  "license": "CC0-1.0",
+  "source": "KinemIQ / Quaternius Universal Animation Library",
+  "files": [
+    {
+      "name": "Action_dance",
+      "file": "GLB/Action_dance.glb"
+    },
+    {
+      "name": "Action_interact",
+      "file": "GLB/Action_interact.glb"
+    },
+    {
+      "name": "Action_pick_up_from_a_table",
+      "file": "GLB/Action_pick_up_from_a_table.glb"
+    },
+    {
+      "name": "Action_sit_down",
+      "file": "GLB/Action_sit_down.glb"
+    },
+    {
+      "name": "Action_stand_up_from_sitting",
+      "file": "GLB/Action_stand_up_from_sitting.glb"
+    },
+    {
+      "name": "Block_with_the_sword",
+      "file": "GLB/Block_with_the_sword.glb"
+    },
+    {
+      "name": "Death_fall_backwards",
+      "file": "GLB/Death_fall_backwards.glb"
+    },
+    {
+      "name": "Dodge_roll",
+      "file": "GLB/Dodge_roll.glb"
+    },
+    {
+      "name": "Hit_knockback",
+      "file": "GLB/Hit_knockback.glb"
+    },
+    {
+      "name": "Hit_to_the_chest",
+      "file": "GLB/Hit_to_the_chest.glb"
+    },
+    {
+      "name": "Hit_to_the_head",
+      "file": "GLB/Hit_to_the_head.glb"
+    },
+    {
+      "name": "Idle_arms_folded_waiting",
+      "file": "GLB/Idle_arms_folded_waiting.glb"
+    },
+    {
+      "name": "Idle_crouching",
+      "file": "GLB/Idle_crouching.glb"
+    },
+    {
+      "name": "Idle_relaxed",
+      "file": "GLB/Idle_relaxed.glb"
+    },
+    {
+      "name": "Idle_sitting",
+      "file": "GLB/Idle_sitting.glb"
+    },
+    {
+      "name": "Idle_talking",
+      "file": "GLB/Idle_talking.glb"
+    },
+    {
+      "name": "Idle_with_a_sword",
+      "file": "GLB/Idle_with_a_sword.glb"
+    },
+    {
+      "name": "Idle_zombie",
+      "file": "GLB/Idle_zombie.glb"
+    },
+    {
+      "name": "Jump_in_the_air",
+      "file": "GLB/Jump_in_the_air.glb"
+    },
+    {
+      "name": "Jump_landing",
+      "file": "GLB/Jump_landing.glb"
+    },
+    {
+      "name": "Jump_take_off",
+      "file": "GLB/Jump_take_off.glb"
+    },
+    {
+      "name": "Move_climb_up_1_m",
+      "file": "GLB/Move_climb_up_1_m.glb"
+    },
+    {
+      "name": "Move_get_up_from_the_ground",
+      "file": "GLB/Move_get_up_from_the_ground.glb"
+    },
+    {
+      "name": "Punch_cross_right_2",
+      "file": "GLB/Punch_cross_right_2.glb"
+    },
+    {
+      "name": "Punch_hook_right_2",
+      "file": "GLB/Punch_hook_right_2.glb"
+    },
+    {
+      "name": "Punch_jab_left_2",
+      "file": "GLB/Punch_jab_left_2.glb"
+    },
+    {
+      "name": "Run_jog_forwards",
+      "file": "GLB/Run_jog_forwards.glb"
+    },
+    {
+      "name": "Run_sprint",
+      "file": "GLB/Run_sprint.glb"
+    },
+    {
+      "name": "Strike_zombie_scratch",
+      "file": "GLB/Strike_zombie_scratch.glb"
+    },
+    {
+      "name": "Sword_slash",
+      "file": "GLB/Sword_slash.glb"
+    },
+    {
+      "name": "Walk_carrying",
+      "file": "GLB/Walk_carrying.glb"
+    },
+    {
+      "name": "Walk_crouched_forwards",
+      "file": "GLB/Walk_crouched_forwards.glb"
+    },
+    {
+      "name": "Walk_formal",
+      "file": "GLB/Walk_formal.glb"
+    },
+    {
+      "name": "Walk_forwards",
+      "file": "GLB/Walk_forwards.glb"
+    },
+    {
+      "name": "Walk_zombie_forwards",
+      "file": "GLB/Walk_zombie_forwards.glb"
+    },
+    {
+      "name": "KinemIQ_Mannequin",
+      "file": "KinemIQ_Mannequin.glb"
+    }
+  ]
+}

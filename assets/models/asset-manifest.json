@@ -1,0 +1,248 @@
+{
+  "schemaVersion": 1,
+  "format": "glTF 2.0 binary",
+  "runtime": "Three.js GLTFLoader",
+  "assets": {
+    "player": {
+      "path": "/assets/models/ArtyBentley_Hero_Complete_Animations.glb",
+      "runtimeId": "arty-bentley-custom-hero-complete-animations",
+      "format": "glTF 2.0 binary",
+      "status": "Authored Arty Bentley hero GLB selected for the playable character; verified weighted SkinnedMesh with 24 joints and 7 native clips",
+      "targetHeightMeters": 1.84,
+      "appearance": "Mint swept hair, black jacket, white shirt, pants, shoes, skin, eyes and gold accessory material groups are authored in the GLB; runtime PBR enhancement preserves the model materials",
+      "source": "Bundled ArtyBentley_Hero_Complete_Animations.glb",
+      "required": "SkinnedMesh with 24-joint humanoid skeleton, skinIndex/skinWeight and native locomotion clips; runtime validates weighted skeleton",
+      "animations": [
+        "Arty_Idle",
+        "Arty_Walk",
+        "Arty_Run",
+        "Arty_Jump",
+        "Arty_Crouch",
+        "Arty_Aim",
+        "Arty_Ride"
+      ],
+      "validation": "Verified GLB metadata: one mesh, one 24-joint skin, 7 authored animation clips, 10 named material groups; runtime rejects files without weighted SkinnedMesh"
+    },
+    "sedan": {
+      "path": "/assets/models/sedan.glb",
+      "targetLengthMeters": 4.45,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "source": "https://mint.gg/free-3d-models/black-sedan-car",
+      "license": "CC0-1.0",
+      "triangles": 19884
+    },
+    "motorcycle": {
+      "path": "/assets/models/motorcycle.glb",
+      "source": "https://mint.gg/free-3d-models/adventure-touring-motorcycle",
+      "license": "CC0-1.0",
+      "targetLengthMeters": 2.25,
+      "triangles": 18762
+    },
+    "pickup": {
+      "path": "/assets/models/pickup.glb",
+      "source": "https://mint.gg/free-3d-models/blue-pickup-truck",
+      "license": "CC0-1.0",
+      "targetLengthMeters": 5.25,
+      "triangles": 18960
+    },
+    "policeCar": {
+      "path": "/assets/models/police-car.glb",
+      "targetLengthMeters": 4.85,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "source": "https://mint.gg/free-3d-models/black-and-white-police-car",
+      "license": "CC0-1.0",
+      "triangles": 19778
+    },
+    "pedestrian": {
+      "path": "/assets/models/pedestrian.glb",
+      "targetHeightMeters": 2.12,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "animations": "Runtime checks available clips; procedural movement fallback remains",
+      "source": "https://mint.gg/free-3d-models/walking-pedestrian-man",
+      "license": "CC0-1.0",
+      "triangles": 19204
+    },
+    "thaiStiltHouse": {
+      "path": "/assets/models/thai-stilt-house.glb",
+      "targetHeightMeters": 8.2,
+      "source": "https://mint.gg/free-3d-models/thai-stilt-house",
+      "license": "CC0-1.0",
+      "sourceModelHeightMeters": 1.92,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "placement": "Kheha village extension"
+    },
+    "thaiShophouse": {
+      "path": "/assets/models/thai-shophouse.glb",
+      "targetHeightMeters": 11,
+      "source": "https://mint.gg/free-3d-models/downtown-storefront-row",
+      "license": "CC0-1.0",
+      "sourceDimensionsMeters": [
+        8.6,
+        9.6,
+        11
+      ],
+      "triangleCount": 1690,
+      "mobileTextureMax": 512,
+      "desktopTextureMax": 2048,
+      "placement": "Kheha commercial strip",
+      "triangles": 19120,
+      "description": "Downtown Storefront Row used for the commercial strip"
+    },
+    "supermarket": {
+      "path": "/assets/models/supermarket.glb",
+      "source": "https://mint.gg/free-3d-models/supermarket-building",
+      "license": "CC0-1.0",
+      "targetHeightMeters": 12,
+      "triangles": 19690
+    },
+    "apartment": {
+      "path": "/assets/models/apartment.glb",
+      "source": "https://mint.gg/free-3d-models/apartment-tower-block",
+      "license": "CC0-1.0",
+      "targetHeightMeters": 28,
+      "triangles": 19944
+    },
+    "palmTree": {
+      "path": "/assets/models/palm-tree.glb",
+      "source": "https://mint.gg/free-3d-models/palm-tree",
+      "license": "CC0-1.0",
+      "targetHeightMeters": 9,
+      "triangles": 19100
+    }
+  },
+  "mobileProfiles": {
+    "lowEnd": {
+      "textureMax": 512,
+      "anisotropy": 2,
+      "shadows": false,
+      "distanceLod": true
+    },
+    "standard": {
+      "textureMax": 768,
+      "anisotropy": 2,
+      "shadows": false,
+      "distanceLod": true
+    },
+    "desktop": {
+      "textureMax": 2048,
+      "anisotropy": 8,
+      "shadows": true,
+      "distanceLod": true
+    }
+  },
+  "assetPolicy": {
+    "licenseRequired": true,
+    "embeddedTextures": true,
+    "preferPbr": true,
+    "noCommercialGameRips": true,
+    "heroCharacter": "The current rigged CC0 base is a temporary playable hero. Replace it with a custom licensed Arty Bentley GLB only after full skeleton, animation, mobile-memory and in-game tests."
+  },
+  "realisticCitySet": {
+    "runtimeFolder": "/assets/models/mint/",
+    "format": "GLB (glTF 2.0 binary)",
+    "license": "CC0-1.0 Universal",
+    "textures": "Embedded PBR textures preserved by Three.js GLTFLoader",
+    "assets": {
+      "playerAndPedestrians": {
+        "file": "pedestrian.glb",
+        "source": "https://mint.gg/free-3d-models/walking-pedestrian-man",
+        "triangles": 19204,
+        "targetHeightMeters": 1.9
+      },
+      "trafficSedan": {
+        "file": "sedan.glb",
+        "source": "https://mint.gg/free-3d-models/black-sedan-car",
+        "triangles": 19884,
+        "targetLengthMeters": 4.45
+      },
+      "shopFrontage": {
+        "file": "storefront-row.glb",
+        "source": "https://mint.gg/free-3d-models/downtown-storefront-row",
+        "triangles": 19120
+      },
+      "supermarket": {
+        "file": "supermarket.glb",
+        "source": "https://mint.gg/free-3d-models/supermarket-building",
+        "triangles": 19690,
+        "targetHeightMeters": 12
+      },
+      "apartment": {
+        "file": "apartment.glb",
+        "source": "https://mint.gg/free-3d-models/apartment-tower-block",
+        "triangles": 19944,
+        "targetHeightMeters": 28
+      },
+      "thaiStiltHouse": {
+        "file": "thai-stilt-house.glb",
+        "source": "https://mint.gg/free-3d-models/thai-stilt-house",
+        "triangles": 19598,
+        "targetHeightMeters": 8.2
+      },
+      "palmTree": {
+        "file": "palm-tree.glb",
+        "source": "https://mint.gg/free-3d-models/palm-tree",
+        "triangles": 19100,
+        "targetHeightMeters": 8.5
+      }
+    },
+    "mobilePolicy": {
+      "renderPixelRatio": "Capped by reported device memory",
+      "visibilityCulling": "Per-model distance culling for buildings, vehicles, pedestrians and trees",
+      "fallback": "Procedural character and city assets remain available if an optional GLB fails to load"
+    },
+    "vehicleFleet": {
+      "primaryPbr": [
+        {
+          "file": "mint/sedan.glb",
+          "role": "sedan traffic and player vehicle",
+          "targetLengthMeters": 4.7,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/pickup.glb",
+          "role": "pickup truck",
+          "targetLengthMeters": 5.3,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/police-car.glb",
+          "role": "police sedan",
+          "targetLengthMeters": 4.9,
+          "license": "CC0-1.0"
+        },
+        {
+          "file": "mint/motorcycle.glb",
+          "role": "motorcycle",
+          "targetLengthMeters": 2.25,
+          "license": "CC0-1.0"
+        }
+      ],
+      "supplementaryCC0": [
+        {
+          "file": "kenney/vehicles/k-car-sedan.glb",
+          "role": "sedan"
+        },
+        {
+          "file": "kenney/vehicles/k-car-taxi.glb",
+          "role": "taxi"
+        },
+        {
+          "file": "kenney/vehicles/k-car-police.glb",
+          "role": "police car"
+        },
+        {
+          "file": "kenney/vehicles/k-car-suv.glb",
+          "role": "SUV"
+        },
+        {
+          "file": "kenney/vehicles/k-car-delivery.glb",
+          "role": "delivery van"
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,19 @@
+Architecture models (GLB with embedded textures): Mint free 3D model library
+License: CC0 1.0 Universal. Commercial use, modification and redistribution allowed.
+Note: Mint models are detailed game-asset models produced with Mint Modeler, not photogrammetry scans.
+Asian Shophouse Row: https://mint.gg/free-3d-models/asian-shophouse-row
+Modern Apartment Building: https://mint.gg/free-3d-models/modern-apartment-building
+Modern Factory Building: https://mint.gg/free-3d-models/modern-factory-building
+Industrial Metal Warehouse: https://mint.gg/free-3d-models/industrial-metal-warehouse
+Modern School Building: https://mint.gg/free-3d-models/modern-school-building
+Townhouse Row: https://mint.gg/free-3d-models/townhouse-row
+Hospital Building: https://mint.gg/free-3d-models/hospital-building
+Modern Gas Station: https://mint.gg/free-3d-models/modern-gas-station
+Police Station Building: https://mint.gg/free-3d-models/police-station-building
+Open-Air Street Market: https://mint.gg/free-3d-models/open-air-street-market
+
+Surface materials: ambientCG
+License: CC0 1.0 Universal. Raw maps may be included in games and redistributed.
+Asphalt032 (1K JPG): https://ambientcg.com/view?id=Asphalt032
+Concrete048 (1K JPG): https://ambientcg.com/view?id=Concrete048
+Grass001 (1K JPG): https://ambientcg.com/view?id=Grass001
