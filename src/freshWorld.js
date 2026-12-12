@@ -143,17 +143,23 @@ export function createFreshWorld(host) {
   const fogDayColor=new THREE.Color(0xb9d7e3),fogNightColor=new THREE.Color(0x131d2b);
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
+  // Warm Thai sodium-style lighting is distributed across residential, retail and civic districts.
+  // Emissive window materials illuminate every imported building without allocating a point light per window.
   const cityLightPositions=[
-    [-820,-92],[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],
-    [720,250],[-650,180],[-280,390],[160,590],[620,680],[-590,930],[0,1110],[560,1240],[400,700],
-    [-532,915],[367,915],[-172,1110],[547,1110],[-532,1305],[367,1305],[-907,980],[907,1240]
+    [-1080,-90],[-900,-90],[-720,-92],[-540,-92],[-360,-92],[-180,-92],[0,-92],[180,-92],[360,-92],[540,-92],[720,-92],[900,-92],[1080,-92],
+    [-1080,180],[-900,180],[-720,180],[-540,180],[-360,180],[-180,180],[0,180],[180,180],[360,180],[540,180],[720,180],[900,180],[1080,180],
+    [-900,390],[-600,390],[-300,390],[0,390],[300,390],[600,390],[900,390],
+    [-900,650],[-600,650],[-300,650],[0,650],[300,650],[600,650],[900,650],
+    [-1080,930],[-810,930],[-540,930],[-270,930],[0,930],[270,930],[540,930],[810,930],[1080,930],
+    [-810,1170],[-540,1170],[-270,1170],[0,1170],[270,1170],[540,1170],[810,1170],
+    [-810,1380],[-540,1380],[-270,1380],[0,1380],[270,1380],[540,1380],[810,1380]
   ];
   const activeCityLightPositions=mobile
     ? [...cityLightPositions.slice(0,6),...cityLightPositions.slice(-8)]
     : cityLightPositions;
   for(const [x,z] of activeCityLightPositions){
-    const glow=new THREE.PointLight(0xffad59,0,112,2.1);
-    glow.position.set(x,7.4,z);scene.add(glow);cityLightFixtures.push(glow);
+    const glow=new THREE.PointLight(0xffad59,0,148,1.85);
+    glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
   }
   // Pink neon is primarily emissive geometry; only a few local lights are used to keep mobile GPU cost low.
   const cityNeonMaterials=[];
@@ -1864,8 +1870,8 @@ export function createFreshWorld(host) {
         if(!material.color)material.color=new THREE.Color(0xffffff);
         const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
         if(preservePbr && /window|glass|glazing|windshield/i.test(label)){
-          material.emissive=new THREE.Color(0xffb85e); material.emissiveIntensity=.08;
-          if(!material.userData.artyBuildingWindowLight){material.userData.artyBuildingWindowLight=true;cityBuildingWindowMaterials.push({material,base:.08});}
+          material.emissive=new THREE.Color(0xffb85e); material.emissiveIntensity=.22;
+          if(!material.userData.artyBuildingWindowLight){material.userData.artyBuildingWindowLight=true;cityBuildingWindowMaterials.push({material,base:.22});}
         }
         if(isArtyHero||isSamHero){
           // Generate runtime UVs and PBR maps only where the source GLB lacks them.
@@ -4493,19 +4499,19 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.16+daylight*1.68+lightningAmount*.95;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.10+daylight*.52+lightningAmount*2.4;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.28+daylight*1.82+lightningAmount*.95;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.18+daylight*.62+lightningAmount*2.4;
     // Lower HDR reflections after dusk so asphalt grain, road markings and PBR roughness remain visible.
     scene.environmentIntensity=mobile?(0.20+daylight*0.50):(0.36+daylight*0.78);
     // Lower camera exposure after dusk so asphalt grain, lane paint and concrete
     // texture remain legible instead of being washed out by the sky/HDRI.
-    renderer.toneMappingExposure=1.14-night*.18+lightningAmount*.38;
+    renderer.toneMappingExposure=1.20-night*.10+lightningAmount*.38;
     utilityLampMat.emissiveIntensity=.06+night*.96;
     southLampMat.emissiveIntensity=.06+night*.96;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
-    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .35 : .52);
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .48 : .78);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.24:.42);
-    for(const entry of cityBuildingWindowMaterials)entry.material.emissiveIntensity=entry.base+night*1.15;
+    for(const entry of cityBuildingWindowMaterials)entry.material.emissiveIntensity=entry.base+night*1.42;
     artyOpenWorldExpansion?.updateLighting?.(night);
     khehaExternalArchitecture?.updateLighting?.(night);
     artyCityInfrastructure?.updateLighting?.(night);

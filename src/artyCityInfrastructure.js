@@ -32,7 +32,7 @@ function makeEditor(object, kind, label, key) {
 export async function createArtyCityInfrastructure({ scene, mobile = false, loadModel } = {}) {
   if (!scene || !loadModel) return { stats: {}, update() {}, updateLighting() {}, dispose() {} };
   let disposed = false, editorActive = false, trainX = -340, trainDirection = 1;
-  const attached = [], trainCars = [], lampMaterials = [];
+  const attached = [], trainCars = [], lampMaterials = [], lampPointLights = [];
   const root = new THREE.Group();
   root.name = 'ArtyWorld elevated metro viaduct and Thai city transport';
   scene.add(root); attached.push(root);
@@ -149,18 +149,24 @@ export async function createArtyCityInfrastructure({ scene, mobile = false, load
       });
       if(i%6===0)makeEditor(lamp,'streetlight','เสาไฟถนนสองกิ่ง GLB','arty-streetlamp-'+i);
       scene.add(lamp);attached.push(lamp);lampCount++;
+      if(!mobile||i%2===0){
+        const pool=new THREE.PointLight(0xffb765,0,34,2.1);
+        pool.position.set(lamp.position.x,5.8,lamp.position.z);
+        pool.castShadow=false;scene.add(pool);attached.push(pool);lampPointLights.push(pool);
+      }
     });
   }
 
   const onBuilderMode=e=>{editorActive=!!e.detail?.active;};
   window.addEventListener('game-builder-mode',onBuilderMode);
-  const stats={source:'Mint CC0 GLB urban transit pack',elevatedMetroViaductMeters:endX-startX,metroStations:stationCount,trainCarriages:trainCars.length,busStopShelters:busStopCount,doubleArmStreetLights:lampCount};
+  const stats={source:'Mint CC0 GLB urban transit pack',elevatedMetroViaductMeters:endX-startX,metroStations:stationCount,trainCarriages:trainCars.length,busStopShelters:busStopCount,doubleArmStreetLights:lampCount,streetLampLightPools:lampPointLights.length,buildingWindowMaterials:'all imported PBR GLB building window/glass meshes'};
   window.__artyCityInfrastructureStats=stats;
   window.dispatchEvent(new CustomEvent('game-city-infrastructure-ready',{detail:stats}));
 
   const updateLighting=night=>{
     const amount=Math.max(0,Math.min(1,Number(night)||0));
-    lampMaterials.forEach(mat=>{mat.emissiveIntensity=.24+amount*1.0;});
+    lampMaterials.forEach(mat=>{mat.emissiveIntensity=.28+amount*1.18;});
+    lampPointLights.forEach(light=>{light.intensity=amount*.62;});
   };
   const update=dt=>{
     if(disposed||editorActive||!trainCars.length)return;

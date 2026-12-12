@@ -64,3 +64,11 @@ The gameplay HUD keeps a left-side district minimap, health/armour meters on its
 The pause menu has been replaced with a compact city dashboard and a dedicated Admin navigation row. Admin pages include vehicle GLB spawning (including the Thai Tuk Tuk and city bus), weapon spawning, local test-cash adjustment, weather selection (clear/rain/storm with lightning), time control and the Artygame Engine city editor. Test cash remains client-side profile data; it is not a server-authoritative online balance.
 
 The city transit bundle also includes the Mint CC0 Bus Station GLB (2.2 MB, 19,824 triangles, with three embedded textures). The elevated metro line uses instanced sleepers and supports to limit draw calls on mobile.
+
+
+## December 2026 city illumination pass
+- Expanded warm amber city-light distribution across the north/south and east/west residential, retail and civic districts.
+- Every imported PBR GLB building mesh identified as window/glass/glazing receives warm emissive window lighting, including dusk/night intensity updates.
+- Increased ambient and hemisphere fill light while retaining asphalt/concrete texture detail.
+- Added warm point-light pools to the real double-arm street-lamp GLB assets; mobile mode uses a reduced light count.
+- The elevated metro line, stations, train carriages, bus shelters, bridges and street-prop GLB pipeline remains bundled locally.
