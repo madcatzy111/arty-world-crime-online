@@ -309,5 +309,38 @@
       "normalScale": 0.4
     },
     "note": "Higher-frequency tiling and normal detail tuned for the expanded outdoor city."
+  },
+  "openWorldDistrictExpansion": {
+    "version": "1.0",
+    "districts": [
+      "East Extension",
+      "West Extension"
+    ],
+    "roadGrid": {
+      "horizontalRoads": [
+        850,
+        980,
+        1110,
+        1240,
+        1370
+      ],
+      "verticalRoads": [
+        -1140,
+        -1080,
+        -900,
+        -720,
+        720,
+        900,
+        1080,
+        1140
+      ],
+      "surface": "ambientCG Asphalt032 and Concrete048 PBR"
+    },
+    "buildingLots": 40,
+    "commercialModels": "kenney/buildings/k-city-commercial-building-a.glb through k-city-commercial-building-j.glb",
+    "commercialSource": "https://github.com/Touhid-HZ/shooter-asset-library",
+    "commercialLicense": "CC0-1.0",
+    "architecture": "Mint CC0 GLB houses, shops, apartments, towers, hospital, school, police, and market models",
+    "rendering": "320 metre GLB chunks with distance visibility and instanced source meshes"
   }
 }
