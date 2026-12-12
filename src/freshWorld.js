@@ -135,8 +135,8 @@ export function createFreshWorld(host) {
   sun.shadow.camera.top = 180;
   sun.shadow.camera.bottom = -180;
   scene.add(sun);
-  const skyDayColor=new THREE.Color(0xb2dcf5),skySunsetColor=new THREE.Color(0xe49b78),skyNightColor=new THREE.Color(0x17243b);
-  const fogDayColor=new THREE.Color(0xb9d7e3),fogNightColor=new THREE.Color(0x202d43);
+  const skyDayColor=new THREE.Color(0xb2dcf5),skySunsetColor=new THREE.Color(0xe49b78),skyNightColor=new THREE.Color(0x101a2a);
+  const fogDayColor=new THREE.Color(0xb9d7e3),fogNightColor=new THREE.Color(0x131d2b);
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
   const cityLightPositions=[
@@ -1419,7 +1419,7 @@ export function createFreshWorld(host) {
     addBox(10,0.22,270,asphalt,x,-0.13,-780,scene,false);
     for(let z=-900;z<=-660;z+=20)addBox(0.14,0.025,3.2,roadMark,x,0.012,z,scene,false);
   }
-  const northIndustrialLots=[[-450,-715],[-150,-715],[150,-715],[-450,-845],[-150,-845],[150,-845]];
+  const northIndustrialLots=[[-450,-715],[-150,-715],[150,-715],[450,-715],[-450,-845],[-150,-845],[150,-845]];
   //  // Large warehouses and factories run in ordered rows above Route 1006, with service roads.
   for(const z of [-275,-300,-420,-490,-590])addBox(1500,0.2,9,asphalt,0,-0.13,z,scene,false);
   for(let x=-700;x<=700;x+=230)addBox(9,0.2,540,asphalt,x,-0.13,-370,scene,false);
@@ -1994,6 +1994,13 @@ export function createFreshWorld(host) {
       model.traverse(node=>{if(node.isMesh&&/door|porte|tuer|puerta/i.test(node.name||'')){const side=/left|_l\b|\.l\b/i.test(node.name||'')?-1:1;doorParts.push({node,base:node.rotation.y,side});}});
       model.userData.doorParts=doorParts;
       const path=file.toLowerCase();
+      // Slightly wider cabins and wheelbase keep CC0 GLB vehicles proportionate to the 1.75 m hero.
+      if(path.includes('/vehicles/')||/mint\\/(sedan|pickup|motorcycle|police-car|auto-rickshaw)|k-car-/.test(path)){
+        const widthBoost=path.includes('motorcycle')?1.035:1.065;
+        const lengthBoost=path.includes('motorcycle')?1.025:1.04;
+        model.scale.x*=widthBoost;model.scale.z*=lengthBoost;model.updateMatrixWorld(true);
+        model.userData.artyVehicleProportionScale={width:widthBoost,length:lengthBoost};
+      }
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
       const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|overpass|fence|market.?stall|food.?cart|telephone|phone.?booth|fire.?extinguisher|hydrant|vending|mailbox/i.test(path)&&!/character|vehicle/i.test(path);
       const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
@@ -4420,18 +4427,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
-    sun.intensity=.12+daylight*2.38;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
+    sun.intensity=.055+daylight*2.38;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.55;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.13+daylight*.48;
-    utilityLampMat.emissiveIntensity=.06+night*1.24;
-    southLampMat.emissiveIntensity=.05+night*1.18;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.10+daylight*1.55;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.045+daylight*.48;
+    // Lower HDR reflections after dusk so asphalt grain, road markings and PBR roughness remain visible.
+    scene.environmentIntensity=mobile?(0.20+daylight*0.44):(0.38+daylight*0.64);
+    utilityLampMat.emissiveIntensity=.04+night*.82;
+    southLampMat.emissiveIntensity=.04+night*.82;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
-    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .34 : .48);
-    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.32:.46);
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .18 : .30);
+    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.20:.34);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
