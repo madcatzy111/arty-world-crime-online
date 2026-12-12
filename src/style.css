@@ -2125,3 +2125,6 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
   .gta-controls .on-foot-action-zone .gta-action-bag{right:calc(max(12px,env(safe-area-inset-right)) + var(--hud-btn) + 8px)!important}
   .gta-controls .on-foot-action-zone .gta-action-weapon-select{right:max(12px,env(safe-area-inset-right))!important}
 }
+
+/* V7.6 contextual recognition HUD */
+.rp-recognition{display:flex;flex-direction:column;align-items:flex-end;gap:4px;color:#ffe8e9;pointer-events:none;text-shadow:0 1px 3px #000}.rp-recognition>small{font-size:9px;font-weight:800;letter-spacing:.08em}.rp-recognition-items{display:flex;gap:7px}.rp-recognition-item{display:grid;justify-items:center;gap:1px;font-size:10px}.rp-recognition-ring{width:clamp(30px,4vw,44px);aspect-ratio:1;border-radius:50%;padding:3px;box-sizing:border-box;box-shadow:0 0 7px #ff354855}.rp-recognition-ring svg{display:block;width:100%;height:100%;box-sizing:border-box;padding:5px;background:#29161c;border-radius:50%}.rp-recognition-item b{color:#ff7884;font-size:10px}.rp-recognition-item small{font-size:9px}
