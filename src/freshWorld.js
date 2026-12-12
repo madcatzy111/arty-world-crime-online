@@ -141,7 +141,7 @@ export function createFreshWorld(host) {
   const cityLightFixtures=[];
   const cityLightPositions=[[-820,-92],[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[720,250],[-650,180],[-280,390],[160,590],[620,680],[-590,930],[0,1110],[560,1240],[400,700]];
   for(let i=0;i<(mobile?7:cityLightPositions.length);i++){
-    const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
+    const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffa24f,0,98,2);
     glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
   }
   // Pink neon is primarily emissive geometry; only a few local lights are used to keep mobile GPU cost low.
@@ -627,7 +627,7 @@ export function createFreshWorld(host) {
   const utilityMetal=mat(0x485158,0.58,{metalness:0.42});
   const utilityConcrete=mat(0x858982,0.92);
   const utilityWire=mat(0x252d31,0.52,{metalness:0.62});
-  const utilityLampMat=mat(0xffe9b5,0.42,{emissive:0xffc66b,emissiveIntensity:0.72});
+  const utilityLampMat=mat(0xffd49a,0.48,{emissive:0xff9a3c,emissiveIntensity:0.62});
   function addPowerPole(x,z,rotation=0,lampDirection=null){
     const pole=new THREE.Group();
     const shaft=new THREE.Mesh(new THREE.CylinderGeometry(0.16,0.23,9.2,9),utilityConcrete);
@@ -1637,15 +1637,15 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.7,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.3,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:4.9,label:'รถตำรวจ'},
-    motorcycle:{file:'mint/motorcycle.glb',height:2.25,label:'มอเตอร์ไซค์'},
-    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.7,label:'รถแท็กซี่'},
-    suv:{file:'kenney/vehicles/k-car-suv.glb',height:4.8,label:'รถ SUV'},
-    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.7,label:'รถส่งของ'},
-    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.1,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.1,label:'รถตำรวจสำรอง'}
+    sedan:{file:'mint/sedan.glb',height:4.95,label:'รถเก๋ง'},
+    pickup:{file:'mint/pickup.glb',height:5.55,label:'รถกระบะ'},
+    police:{file:'mint/police-car.glb',height:5.05,label:'รถตำรวจ'},
+    motorcycle:{file:'mint/motorcycle.glb',height:2.4,label:'มอเตอร์ไซค์'},
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.95,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:5.0,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.95,label:'รถส่งของ'},
+    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.35,label:'รถเก๋งสำรอง'},
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.35,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
@@ -1706,9 +1706,12 @@ export function createFreshWorld(host) {
     let mixer=clips.length?new THREE.AnimationMixer(model):null;
     let walkAction=null;
     if(mixer){
-      const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
+        const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
       else {mixer.stopAllAction();mixer=null;}
+    }
+    const idleClip=mixer?clips.find(v=>/idle|stand|rest|wait|sit/i.test(v.name)):null;
+    const idleAction=idleClip&&mixer?mixer.clipAction(idleClip):null;
     }
     const bones=[],ragdollBones=[];
     model.traverse(node=>{
@@ -1721,11 +1724,15 @@ export function createFreshWorld(host) {
     });
     const sign=index%2?1:-1;
     npcControllers.push({
-      model,mixer,walkAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,
+      const role=/road-worker/i.test(file)?'municipal-worker':/pit-crew/i.test(file)?'mechanic':/dog-walker/i.test(file)?'dog-walker':/cyclist/i.test(file)?'cyclist':'resident';
+    const lane=role==='cyclist'?sign*1.5:sign*.8,span=role==='municipal-worker'?5.5:role==='mechanic'?7.5:role==='dog-walker'?9:role==='cyclist'?16:12;
+    npcControllers.push({
+      model,mixer,walkAction,idleAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,role,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
-      phase:index*1.7,speed:0.72+(index%4)*0.12,currentSpeed:0,
-      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+sign*0.8,0,z+7),new THREE.Vector3(x+sign*0.8,0,z+14),new THREE.Vector3(x,0,z+21)],
-      point:0,wait:0,baseY:model.position.y
+      phase:index*1.7,speed:(role==='cyclist'?1.16:role==='municipal-worker'?.5:0.72)+(index%4)*0.12,currentSpeed:0,
+      stopDuration:role==='municipal-worker'?3.2:role==='mechanic'?2.8:role==='dog-walker'?1.8:role==='cyclist'?.55:1.25,
+      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+lane,0,z+span),new THREE.Vector3(x+lane*.6,0,z+span*2),new THREE.Vector3(x,0,z+span*3)],
+      point:0,wait:0,baseY:model.position.y,isIdleAction:false
     });
   }
 
@@ -2658,40 +2665,50 @@ export function createFreshWorld(host) {
       ['tevy/people/dog-walker-lod1.glb',640,365,1.82,Math.PI],
       ['tevy/people/cyclist-lod1.glb',-380,565,1.82,Math.PI/2],
       ['tevy/people/road-worker-lod1.glb',420,925,1.82,Math.PI],
-      ['tevy/people/pit-crew-lod1.glb',-220,1185,1.82,-Math.PI/2]
+      ['tevy/people/pit-crew-lod1.glb',-220,1185,1.82,-Math.PI/2],
+      // Outer sois: residents, cyclists and municipal workers continue through the new east/west districts.
+      ['tevy/people/casual-walker-lod1.glb',-817.35,915,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',817.35,915,1.82,0],
+      ['tevy/people/dog-walker-lod1.glb',-817.35,1045,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',817.35,1045,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',-817.35,1175,1.82,Math.PI],
+      ['tevy/people/pit-crew-lod1.glb',817.35,1175,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-817.35,1305,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',817.35,1305,1.82,0]
     ];
-    const activePeople=people.slice(0,mobile?30:people.length);
+    const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
+    const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople]:people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
-      // Correct real-world vehicle lengths: 4.7 m sedan, 4.9 m patrol car, 5.3 m pickup.
-      ['mint/sedan.glb',-145,-84,4.7,Math.PI/2,true],
-      ['mint/sedan.glb',95,-72,4.7,-Math.PI/2,true],
-      ['mint/sedan.glb',-13,18,4.7,Math.PI/2,true],
-      ['mint/police-car.glb',145,-84,4.9,-Math.PI/2,true],
-      ['mint/sedan.glb',-90,395,4.7,Math.PI/2,true],
-      ['mint/pickup.glb',90,595,5.3,-Math.PI/2,true],
-      ['mint/pickup.glb',-30,195,5.3,Math.PI/2,true],
-      ['mint/motorcycle.glb',30,295,2.25,-Math.PI/2,true],
-      ['mint/police-car.glb',30,495,4.9,Math.PI/2,true],
+      // Slightly fuller real-world proportions: sedan 4.95 m, patrol 5.05 m, pickup 5.55 m.
+      ['mint/sedan.glb',-145,-84,4.95,Math.PI/2,true],
+      ['mint/sedan.glb',95,-72,4.95,-Math.PI/2,true],
+      ['mint/sedan.glb',-13,18,4.95,Math.PI/2,true],
+      ['mint/police-car.glb',145,-84,5.05,-Math.PI/2,true],
+      ['mint/sedan.glb',-90,395,4.95,Math.PI/2,true],
+      ['mint/pickup.glb',90,595,5.55,-Math.PI/2,true],
+      ['mint/pickup.glb',-30,195,5.55,Math.PI/2,true],
+      ['mint/motorcycle.glb',30,295,2.4,-Math.PI/2,true],
+      ['mint/police-car.glb',30,495,5.05,Math.PI/2,true],
       // Supplementary taxis, SUVs and delivery traffic are loaded from the verified CC0 vehicle pack.
-      ['kenney/vehicles/k-car-taxi.glb',-430,295,4.7,Math.PI/2,true],
-      ['kenney/vehicles/k-car-suv.glb',430,495,4.8,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',-430,695,4.7,Math.PI/2,true],
+      ['kenney/vehicles/k-car-taxi.glb',-430,295,4.95,Math.PI/2,true],
+      ['kenney/vehicles/k-car-suv.glb',430,495,5.0,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',-430,695,4.95,Math.PI/2,true],
       // Parked PBR vehicles give the new stadium car park and southern shops believable street life.
-      ['mint/sedan.glb',430,1340,4.45,Math.PI/2,true],
-      ['mint/pickup.glb',470,1340,5.1,-Math.PI/2,true],
-      ['mint/motorcycle.glb',405,1345,2.1,Math.PI/2,true],
-      ['mint/motorcycle.glb',495,1345,2.1,-Math.PI/2,true],
-      ['mint/sedan.glb',630,270,4.45,Math.PI/2,true],
-      ['mint/motorcycle.glb',630,285,2.1,Math.PI/2,true],
+      ['mint/sedan.glb',430,1340,4.95,Math.PI/2,true],
+      ['mint/pickup.glb',470,1340,5.55,-Math.PI/2,true],
+      ['mint/motorcycle.glb',405,1345,2.4,Math.PI/2,true],
+      ['mint/motorcycle.glb',495,1345,2.4,-Math.PI/2,true],
+      ['mint/sedan.glb',630,270,4.95,Math.PI/2,true],
+      ['mint/motorcycle.glb',630,285,2.4,Math.PI/2,true],
       // Keep the immediate player area on full PBR Mint vehicles, not brightly tinted low-detail stand-ins.
-      ['mint/sedan.glb',-34,58,4.45,Math.PI/2,true],
-      ['mint/pickup.glb',0,68,5.1,-Math.PI/2,true],
-      ['mint/police-car.glb',34,58,4.45,Math.PI/2,true],
-      ['mint/sedan.glb',-34,88,4.45,-Math.PI/2,true],
-      ['mint/pickup.glb',34,88,5.1,Math.PI/2,true]
+      ['mint/sedan.glb',-34,58,4.95,Math.PI/2,true],
+      ['mint/pickup.glb',0,68,5.55,-Math.PI/2,true],
+      ['mint/police-car.glb',34,58,5.05,Math.PI/2,true],
+      ['mint/sedan.glb',-34,88,4.95,-Math.PI/2,true],
+      ['mint/pickup.glb',34,88,5.55,Math.PI/2,true]
     ];
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
@@ -4242,7 +4259,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     : createKhehaBangphliVisualUpgrade({scene,mobile,asphalt,renderer});
   if(khehaVisualUpgrade) console.info('[ArtyWorld] Kheha Bang Phli visual pack V2:',khehaVisualUpgrade.stats);
 
-  const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
+  const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player,loadModel,mobile});
 
   // Flush repeated boxes first, then batch the remaining static city props across parent groups.
   flushBoxBatches();
@@ -4346,10 +4363,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.4+daylight*1.55;
     const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.32+daylight*.46;
-    utilityLampMat.emissiveIntensity=.12+night*2.25;
-    for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
-    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 1.05 : 1.95);
-    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?1.15:1.85);
+    utilityLampMat.emissiveIntensity=.08+night*1.12;
+    for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .38 : .62);
+    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.38:.58);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
@@ -4697,8 +4714,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const target=npc.points[npc.point];
       const dx=target.x-npc.model.position.x,dz=target.z-npc.model.position.z;
       const distance=Math.hypot(dx,dz);
-      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=0.55+(npc.point%3)*0.35;if(npc.mixer)npc.mixer.timeScale=0;}
-      else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer)npc.mixer.timeScale=0;}
+      if(distance<0.45){npc.point=(npc.point+1)%npc.points.length;npc.wait=npc.stopDuration*(.82+(npc.point%3)*.2);npc.currentSpeed=0;if(npc.mixer&&npc.idleAction&&!npc.isIdleAction){npc.walkAction?.fadeOut(.18);npc.idleAction.reset().fadeIn(.18).play();npc.isIdleAction=true;}else if(npc.mixer&&!npc.idleAction)npc.mixer.timeScale=0;}
+      else if(npc.wait>0){npc.wait-=dt;npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,0,5,dt);if(npc.mixer&&!npc.idleAction)npc.mixer.timeScale=0;}
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
         const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
@@ -4712,7 +4729,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
         npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
         npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
-        if(npc.mixer){const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;const action=npc.mixer._actions?.[0];if(action)action.timeScale=animationRate;}
+        if(npc.mixer){if(npc.isIdleAction&&npc.idleAction){npc.idleAction.fadeOut(.16);npc.walkAction?.reset().fadeIn(.16).play();npc.isIdleAction=false;}const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;if(npc.walkAction)npc.walkAction.timeScale=animationRate;}
         else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58)*THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
     }
