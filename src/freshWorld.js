@@ -1924,7 +1924,7 @@ export function createFreshWorld(host) {
           if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
           texture.needsUpdate=true;
         }
-        const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup');
+        const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/police-car');
         if(isVehicleAsset){
           if(/window|glass|windshield|lens/.test(label)){
             if('roughness' in material)material.roughness=Math.min(material.roughness??.24,.22);
