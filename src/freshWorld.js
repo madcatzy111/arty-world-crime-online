@@ -2862,6 +2862,7 @@ export function createFreshWorld(host) {
     addBox(0.9,0.15,0.9,mat(0x24282b),0,1.65,-1.65,g,false);
     g.position.set(x,0,z);g.rotation.y=Math.PI/2;scene.add(g);return g;
   }
+  let trafficVehicleIndex=0;
   const terminalTaxi=makeCar(640,352,0xe3bd38);terminalTaxi.rotation.y=Math.PI/2;
   makeSongthaew(661,352);
   // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
@@ -3066,7 +3067,6 @@ export function createFreshWorld(host) {
 
   // All visible street traffic uses complete external textured GLB vehicles.
   // No box-built/2D polygon traffic cars are generated in the world.
-  let trafficVehicleIndex=0;
   function makeCar(x,z,color) {
     const g=new THREE.Group();g.userData.dynamic=true;g.userData.externalVehicle=true;
     g.position.set(x,0,z);scene.add(g);
