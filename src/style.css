@@ -1757,3 +1757,41 @@ transform:rotate(-9deg);opacity:.96}
 .floating-steering-pad .floating-steering-knob{position:absolute;left:50%;top:50%;width:42%;height:42%;transform:translate(-50%,-50%);border:1px solid #fff;border-radius:50%;background:radial-gradient(circle at 35% 28%,#9ba8a8,#42515a 55%,#17232b);box-shadow:0 4px 12px #000d,inset 0 1px 5px #ffffff75}
 .floating-steering-pad .floating-steering-visual small{position:absolute;bottom:6px;left:50%;transform:translateX(-50%);font-size:7px;letter-spacing:1px;color:#fff;text-shadow:0 2px 4px #000}
 @media(max-width:760px){.weapon-current-label{min-width:132px;min-height:46px;padding:4px 6px;gap:5px}.weapon-current-copy b{font-size:9px}.weapon-current-copy small{font-size:8px}.weapon-current-label .weapon-model-preview{width:60px;height:36px;flex-basis:60px}}
+
+
+
+/* Arty World HUD reference layout: readable left minimap with health/armour edge meters. */
+.minimap.minimap-gta{
+  top:max(46px,calc(env(safe-area-inset-top) + 38px))!important;
+  bottom:auto!important;
+  left:max(10px,env(safe-area-inset-left))!important;
+  right:auto!important;
+  width:clamp(176px,18vw,208px)!important;
+  height:clamp(112px,14vh,136px)!important;
+  overflow:hidden!important;
+}
+.minimap-gta .map-health-edge{
+  z-index:8!important;left:9px!important;right:6px!important;bottom:5px!important;
+  height:6px!important;border:1px solid #f2f4e7a8!important;
+  background:#11171cdd!important;box-shadow:0 1px 4px #000a!important;
+}
+.minimap-gta .map-health-edge i{
+  height:100%!important;min-width:0!important;
+  background:linear-gradient(90deg,#7fc65d,#c5e78d)!important;
+  box-shadow:0 0 7px #b5e889!important;
+}
+.minimap-gta .map-health-edge b{z-index:9!important;bottom:7px!important;left:4px!important;font-size:8px!important}
+.minimap-gta .map-armor-edge{
+  z-index:8!important;left:4px!important;top:7px!important;bottom:14px!important;
+  width:5px!important;border:1px solid #d9efff99!important;background:#101a22e8!important;
+}
+.minimap-gta .map-armor-edge i{width:100%!important;background:linear-gradient(180deg,#d5f5ff,#429bce)!important;box-shadow:0 0 6px #8ed9ee!important}
+.minimap-gta .map-armor-edge b{left:7px!important;top:1px!important;font-size:7px!important}
+@media(max-width:760px){
+  .minimap.minimap-gta{top:max(48px,calc(env(safe-area-inset-top) + 40px))!important;left:max(8px,env(safe-area-inset-left))!important;right:auto!important;bottom:auto!important;width:clamp(152px,39vw,188px)!important;height:clamp(98px,15vh,118px)!important}
+}
+@media(orientation:portrait){
+  .minimap.minimap-gta{top:max(48px,calc(env(safe-area-inset-top) + 40px))!important;left:max(8px,env(safe-area-inset-left))!important;right:auto!important;bottom:auto!important}
+}
+.weapon-current-label{display:flex!important;visibility:visible!important;opacity:1!important;pointer-events:auto!important}
+.gta-top-right{z-index:76!important}
