@@ -2503,7 +2503,7 @@ renderer.render(scene,camera);
       // Independent right-hand camera/steering-look stick: it uses the same open-source
       // NippleJS library but a second touch zone, so movement and turning can run together.
       if(lookZone){
-        lookManager=nipplejs.create({zone:lookZone,mode:'dynamic',dataOnly:true,size:112,threshold:.035,fadeTime:65,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.18});
+        lookManager=nipplejs.create({zone:lookZone,mode:'dynamic',dataOnly:true,size:132,threshold:.025,fadeTime:65,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.18});
         lookManager.on('start',(evt,data)=>{
           const payload=data??evt?.data??evt;
           const rect=lookZone.getBoundingClientRect(),p=payload?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
@@ -2513,7 +2513,7 @@ renderer.render(scene,camera);
           const payload=data??evt?.data??evt;
           const x=clamp(payload?.vector?.x),y=-clamp(payload?.vector?.y);
           setLookStick(v=>({...v,active:true,dx:x,dy:y}));
-          sendLook(x*7.5,y*5.5);
+          sendLook(x*8.0,y*5.8);
         });
         lookManager.on('end',()=>setLookStick(v=>({...v,active:false,dx:0,dy:0})));
       }
