@@ -1996,7 +1996,8 @@ export function createFreshWorld(host) {
       model.userData.doorParts=doorParts;
       const path=file.toLowerCase();
       // Slightly wider cabins and wheelbase keep CC0 GLB vehicles proportionate to the 1.75 m hero.
-      if(path.includes('/vehicles/')||/mint\\/(sedan|pickup|motorcycle|police-car|auto-rickshaw)|k-car-/.test(path)){
+      const isVehicleAsset=path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('k-car-');
+      if(isVehicleAsset){
         const widthBoost=path.includes('motorcycle')?1.035:1.065;
         const lengthBoost=path.includes('motorcycle')?1.025:1.04;
         model.scale.x*=widthBoost;model.scale.z*=lengthBoost;model.updateMatrixWorld(true);
