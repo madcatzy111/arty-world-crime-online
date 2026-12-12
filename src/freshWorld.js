@@ -2272,14 +2272,21 @@ export function createFreshWorld(host) {
     const action=playerActions[name]||playerActions.idle||playerActions.walk;
     if(!action)return;
     if(activePlayerAction===action){
-      if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
+      if(oneShot||action.loop!==THREE.LoopRepeat){
+        action.reset().stopFading().stopWarping();
+        action.enabled=true;action.clampWhenFinished=oneShot;
+        action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
+        action.setEffectiveTimeScale(1).setEffectiveWeight(1).play();
+      }
+      activePlayerActionName=name;
       return;
     }
     const previous=activePlayerAction;
-    action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.reset().stopFading().stopWarping();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.setEffectiveTimeScale(1).setEffectiveWeight(1);
     action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
     action.fadeIn(fade).play();
-    if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
+    if(previous&&previous!==action)previous.crossFadeTo(action,fade,false);
     activePlayerAction=action;activePlayerActionName=name;
   }
   const onGamePlayAnimation=e=>{
@@ -4811,7 +4818,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
       playerMixer.update(dt);
       // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
+      if(!isGrounded&&activePlayerAvatar&&!/^jump|^fall/i.test(activePlayerActionName)){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
