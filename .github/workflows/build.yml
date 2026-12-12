@@ -1,8 +1,9 @@
 name: Build game client
 
 concurrency:
-  group: game-preview-publish-${{ github.event.pull_request.number || github.sha }}
-  cancel-in-progress: true
+  # Serialize all builds that write preview-dist for the same branch.
+  group: game-preview-publish-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: false
 
 on:
   push:
@@ -636,7 +637,20 @@ jobs:
           git add --all
           git commit -m "Publish game preview build"
           git branch -M preview-dist
-          git push --force "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git" preview-dist
+          preview_url="https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
+          # Concurrent builds from older workflow revisions may still finish publishing.
+          # Retry the force update after the previous ref lock has been released.
+          for attempt in 1 2 3 4 5; do
+            if git push --force "${preview_url}" preview-dist; then
+              exit 0
+            fi
+            if [ "${attempt}" -lt 5 ]; then
+              git fetch "${preview_url}" preview-dist || true
+              sleep $((attempt * 2))
+            fi
+          done
+          echo "Could not publish preview-dist after five attempts." >&2
+          exit 1
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3
