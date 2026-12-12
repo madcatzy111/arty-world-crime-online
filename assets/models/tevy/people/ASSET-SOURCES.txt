@@ -1,0 +1,8 @@
+Tevy CC0 humanoid characters
+https://tevy.dev/models/casual-walker
+https://tevy.dev/models/hiker
+https://tevy.dev/models/road-worker
+https://tevy.dev/models/dog-walker
+https://tevy.dev/models/cyclist
+https://tevy.dev/models/pit-crew
+Each model page declares CC0 1.0. Pinned v1 GLB files are used.

@@ -1,0 +1,200 @@
+/* ARTYWORLD CRIME V8.8 — final HUD layout layer
+   Loaded after the application bundle so older experimental declarations cannot overlap it. */
+:root{
+  --v88-edge-r:max(9px,env(safe-area-inset-right));
+  --v88-edge-l:max(9px,env(safe-area-inset-left));
+  --v88-bottom:max(8px,env(safe-area-inset-bottom));
+  --v88-action:clamp(38px,11.5vh,58px);
+  --v88-gap:clamp(4px,1.4vh,7px);
+  --v88-util:clamp(34px,9.5vh,45px);
+  --v88-map-w:clamp(108px,22vw,190px);
+  --v88-map-h:clamp(68px,21vh,112px);
+}
+.game-shell .game-view{touch-action:none!important;}
+.game-shell .mobile-controls.gta-controls{position:fixed!important;inset:0!important;padding:0!important;pointer-events:none!important;z-index:88!important;}
+
+/* Compact walking actions: exactly two rows, three buttons per row. */
+.game-shell .gta-controls .on-foot-action-zone{
+  position:fixed!important;
+  right:var(--v88-edge-r)!important;
+  bottom:var(--v88-bottom)!important;
+  left:auto!important;
+  top:auto!important;
+  display:grid!important;
+  grid-template-columns:repeat(3,var(--v88-action))!important;
+  grid-template-rows:repeat(2,var(--v88-action))!important;
+  gap:var(--v88-gap)!important;
+  width:auto!important;height:auto!important;
+  max-width:none!important;max-height:none!important;
+  padding:0!important;margin:0!important;
+  transform:none!important;
+  pointer-events:none!important;
+  z-index:94!important;
+}
+.game-shell .gta-controls .on-foot-action-zone>button{
+  position:static!important;inset:auto!important;
+  width:var(--v88-action)!important;height:var(--v88-action)!important;
+  min-width:0!important;min-height:0!important;
+  margin:0!important;padding:2px!important;
+  border-radius:50%!important;
+  display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;
+  gap:2px!important;box-sizing:border-box!important;
+  pointer-events:auto!important;touch-action:none!important;
+  border:1px solid #dce9eea8!important;
+  background:radial-gradient(circle at 27% 20%,#6c7d87e8,#17242ded 78%)!important;
+  box-shadow:0 4px 12px #000a,inset 0 1px 4px #ffffff21!important;
+  transform:none!important;
+}
+.game-shell .gta-controls .on-foot-action-zone>button:active{filter:brightness(1.26)!important;transform:scale(.95)!important;}
+.game-shell .gta-controls .on-foot-action-zone>button small{font-size:clamp(6px,1.55vh,9px)!important;line-height:1!important;white-space:nowrap!important;letter-spacing:0!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-crouch{grid-area:1/1!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-jump{grid-area:1/2!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-fire{grid-area:1/3!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-kick{grid-area:2/1!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-punch{grid-area:2/2!important;background:radial-gradient(circle at 27% 20%,#977566,#3b2d28ed 78%)!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-pickup{grid-area:2/3!important;}
+
+/* The permanent E button is redundant. A contextual, clickable E prompt appears near a vehicle. */
+.game-shell .gta-controls .on-foot-action-zone .gta-enter-btn{display:none!important;}
+
+/* Utility buttons sit in their own row above the action grid, never inside it. */
+.game-shell .gta-controls .on-foot-action-zone .gta-action-bag,
+.game-shell .gta-controls .on-foot-action-zone .gta-action-weapon-select{
+  position:fixed!important;
+  top:auto!important;
+  bottom:calc(var(--v88-bottom) + 2 * var(--v88-action) + var(--v88-gap) + 9px)!important;
+  width:var(--v88-util)!important;height:var(--v88-util)!important;
+  min-width:var(--v88-util)!important;min-height:var(--v88-util)!important;
+  border-radius:12px!important;
+  z-index:96!important;
+}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-weapon-select{right:calc(var(--v88-edge-r) + var(--v88-util) + 7px)!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-bag{right:var(--v88-edge-r)!important;}
+
+/* Vehicle mode: a clear two-by-two cluster. */
+.game-shell .gta-controls .vehicle-action-zone{
+  position:fixed!important;
+  right:var(--v88-edge-r)!important;
+  bottom:var(--v88-bottom)!important;
+  left:auto!important;top:auto!important;
+  display:grid!important;
+  grid-template-columns:repeat(2,var(--v88-action))!important;
+  grid-template-rows:repeat(2,var(--v88-action))!important;
+  gap:var(--v88-gap)!important;
+  width:auto!important;height:auto!important;
+  padding:0!important;margin:0!important;
+  transform:none!important;
+  pointer-events:none!important;
+  z-index:94!important;
+}
+.game-shell .gta-controls .vehicle-action-zone>button{
+  position:static!important;inset:auto!important;
+  width:var(--v88-action)!important;height:var(--v88-action)!important;
+  min-width:0!important;min-height:0!important;
+  margin:0!important;padding:2px!important;
+  display:flex!important;flex-direction:column!important;
+  align-items:center!important;justify-content:center!important;
+  border-radius:16px!important;
+  pointer-events:auto!important;touch-action:none!important;
+  border:1px solid #dce9eea8!important;
+  background:linear-gradient(145deg,#465861ef,#16242ced)!important;
+  color:#fff!important;
+}
+.game-shell .gta-controls .vehicle-action-zone .action-btn.interact{grid-area:1/1!important;background:linear-gradient(145deg,#825d42,#35251d)!important;}
+.game-shell .gta-controls .vehicle-action-zone .vehicle-pedal.reverse{grid-area:1/2!important;background:linear-gradient(145deg,#385a78,#172b3d)!important;}
+.game-shell .gta-controls .vehicle-action-zone .vehicle-pedal.brake{grid-area:2/1!important;background:linear-gradient(145deg,#81524d,#382321)!important;}
+.game-shell .gta-controls .vehicle-action-zone .vehicle-pedal.gas{grid-area:2/2!important;background:linear-gradient(145deg,#4d7958,#1d3824)!important;}
+.game-shell .gta-controls .vehicle-action-zone>button small{font-size:clamp(6px,1.6vh,9px)!important;line-height:1!important;}
+
+/* Contextual vehicle prompt is placed in clear centre space and is touchable. */
+.game-shell .vehicle-proximity-prompt{
+  pointer-events:auto!important;
+  left:50%!important;right:auto!important;
+  top:auto!important;
+  bottom:calc(var(--v88-bottom) + 2 * var(--v88-action) + 18px)!important;
+  transform:translateX(-50%)!important;
+  max-width:min(52vw,280px)!important;
+  min-height:42px!important;
+  border-radius:10px!important;
+  cursor:pointer!important;
+  z-index:112!important;
+}
+
+/* Left side: GPS at the bottom, joystick beside it, health above the GPS. */
+@media(pointer:coarse){
+  .game-shell .minimap.minimap-gta{
+    left:var(--v88-edge-l)!important;right:auto!important;
+    bottom:var(--v88-bottom)!important;top:auto!important;
+    width:var(--v88-map-w)!important;height:var(--v88-map-h)!important;
+    z-index:72!important;
+  }
+  .game-shell .gta-player-bars{
+    left:var(--v88-edge-l)!important;right:auto!important;
+    top:auto!important;
+    bottom:calc(var(--v88-bottom) + var(--v88-map-h) + 5px)!important;
+    width:var(--v88-map-w)!important;
+    z-index:74!important;
+  }
+  .game-shell .gta-controls .floating-steering-pad{
+    display:block!important;
+    position:fixed!important;
+    left:calc(var(--v88-edge-l) + var(--v88-map-w) + 10px)!important;
+    right:auto!important;
+    top:auto!important;
+    bottom:var(--v88-bottom)!important;
+    width:clamp(82px,27vh,126px)!important;
+    height:clamp(82px,27vh,126px)!important;
+    transform:none!important;
+    z-index:91!important;
+    pointer-events:auto!important;
+    touch-action:none!important;
+  }
+}
+
+/* Right status stack remains readable without covering the action grid. */
+.game-shell .gta-top-right{
+  position:fixed!important;
+  top:max(6px,env(safe-area-inset-top))!important;
+  right:var(--v88-edge-r)!important;
+  left:auto!important;
+  width:min(48vw,270px)!important;
+  max-height:45vh!important;
+  overflow:visible!important;
+  display:flex!important;
+  flex-direction:column!important;
+  align-items:flex-end!important;
+  gap:3px!important;
+  z-index:100!important;
+  pointer-events:none!important;
+}
+.game-shell .gta-top-right>button{pointer-events:auto!important;}
+.game-shell .gta-top-right .weapon-current-label{min-width:118px!important;max-width:190px!important;min-height:36px!important;}
+.game-shell .gta-top-right .survival-circles{max-width:190px!important;flex-wrap:wrap!important;justify-content:flex-end!important;}
+.game-shell .gta-top-right .survival-circle{width:clamp(25px,7vh,35px)!important;height:clamp(25px,7vh,35px)!important;}
+.game-shell .gta-top-right .rp-recognition{max-width:190px!important;}
+.game-shell .gta-top-right .rp-recognition-items{gap:4px!important;}
+.game-shell .gta-top-right .rp-recognition-ring{width:clamp(23px,6.7vh,34px)!important;}
+.game-shell .gta-top-right .gta-menu-trigger{width:30px!important;height:30px!important;}
+
+/* Very short phone screens receive a smaller but still usable layout. */
+@media(max-height:390px) and (orientation:landscape){
+  :root{--v88-action:clamp(34px,10.5vh,42px);--v88-util:34px;--v88-gap:3px;--v88-map-w:clamp(92px,19vw,145px);--v88-map-h:clamp(54px,18vh,78px);}
+  .game-shell .gta-top-right{width:min(43vw,220px)!important;max-height:42vh!important;}
+  .game-shell .gta-top-right .weapon-current-label{min-height:31px!important;max-width:150px!important;}
+  .game-shell .gta-top-right .weapon-current-label .weapon-model-preview{width:52px!important;height:28px!important;flex-basis:52px!important;}
+  .game-shell .gta-top-right .rp-recognition>small,
+  .game-shell .gta-top-right .rp-recognition-item small{font-size:6px!important;}
+}
+
+/* Portrait remains functional for users who have not rotated yet. */
+@media(pointer:coarse) and (orientation:portrait){
+  :root{--v88-action:clamp(42px,12vw,56px);--v88-map-w:clamp(118px,35vw,170px);--v88-map-h:clamp(76px,18vh,112px);}
+  .game-shell .gta-controls .floating-steering-pad{left:var(--v88-edge-l)!important;bottom:calc(var(--v88-bottom) + var(--v88-map-h) + 48px)!important;}
+  .game-shell .gta-top-right{width:58vw!important;}
+}
+
+@media(pointer:fine) and (min-width:901px){
+  .game-shell .gta-controls .action-zone,
+  .game-shell .gta-controls .floating-steering-pad{display:none!important;}
+}
