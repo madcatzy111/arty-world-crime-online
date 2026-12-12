@@ -46,6 +46,10 @@ const CATALOG = {
   dealer:{label:'โชว์รูมขายรถ',w:34,d:26,h:9,kind:'service'},
   freshmarket:{label:'ตลาดสด',w:32,d:28,h:8,kind:'market'},
   foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
+  sedan:{label:'รถเก๋ง 3D GLB',w:5.25,d:2.05,h:1.68,kind:'vehicle'},
+  pickup:{label:'รถกระบะ 3D GLB',w:5.9,d:2.18,h:1.92,kind:'vehicle'},
+  motorcycle:{label:'มอเตอร์ไซค์ 3D GLB',w:2.4,d:.92,h:1.55,kind:'vehicle'},
+  taxi:{label:'รถแท็กซี่ 3D GLB',w:5.25,d:2.05,h:1.68,kind:'vehicle'},
   school:{label:'โรงเรียน',w:24,d:30,h:13,kind:'service'},
   carwash:{label:'ศูนย์ล้างรถ',w:28,d:22,h:8,kind:'service'},
   sportsfield:{label:'สนามกีฬาและอัฒจันทร์',w:30,d:28,h:1,kind:'green'}
@@ -217,6 +221,37 @@ function makeAsset(type,ghost=false){
     box(group,def.w*.72,.035,def.d*.62,trim,0,.25,0);
     for(const x of [-def.w*.36,def.w*.36])for(const z of [-def.d*.31,def.d*.31])box(group,.15,2,.15,trim,x,1,z);
     for(const side of [-1,1]){box(group,def.w*.72,1.8,.3,mat(0x6c7478),0,.9,side*def.d*.42);for(let row=0;row<3;row++)box(group,def.w*.68,.35,.5,mat(0x386b9a),0,2+row*.45,side*(def.d*.42+row*.42));}
+  } else if(['sedan','pickup','motorcycle','taxi'].includes(type)){
+    const paint=new THREE.MeshStandardMaterial({color:ghost?0x9bd7ed:(type==='taxi'?0xe2c23e:type==='pickup'?0x486f8e:0x7d3338),roughness:.42,metalness:.18,transparent:ghost,opacity:fade});
+    const glassMat=new THREE.MeshStandardMaterial({color:ghost?0xbceeff:0x38545d,roughness:.18,metalness:.22,transparent:true,opacity:ghost?.42:.84});
+    const rubber=mat(0x15191c,.96),chrome=mat(0xaeb8b8,.34,.62);
+    if(type==='motorcycle'){
+      box(group,1.45,.36,.42,paint,0,.82,0);box(group,.48,.34,.42,mat(0x252b30,.7),0,1.12,-.08);
+      for(const z of [-.72,.72]){
+        const wheel=new THREE.Mesh(new THREE.TorusGeometry(.36,.095,10,20),rubber);
+        wheel.rotation.y=Math.PI/2;wheel.position.set(0,.38,z);group.add(wheel);
+        const hub=new THREE.Mesh(new THREE.CylinderGeometry(.12,.12,.08,16),chrome);
+        hub.rotation.z=Math.PI/2;hub.position.set(0,.38,z);group.add(hub);
+      }
+      box(group,.62,.12,.12,chrome,0,1.35,.46);box(group,.08,.48,.08,chrome,0,1.22,.3);
+    }else{
+      box(group,def.w*.84,.58,def.d*.82,paint,0,.66,0);
+      box(group,def.w*.48,.63,def.d*.72,paint,0,1.22,-def.d*.035);
+      box(group,def.w*.42,.42,.08,glassMat,0,1.25,def.d*.34);
+      box(group,def.w*.38,.38,.08,glassMat,0,1.25,-def.d*.34);
+      for(const side of [-1,1])box(group,.08,.38,def.d*.42,glassMat,side*def.w*.24,1.24,0);
+      if(type==='pickup')box(group,def.w*.46,.48,def.d*.36,mat(0x303a40,.78),0,.98,-def.d*.29);
+      for(const x of [-1,1])for(const z of [-1,1]){
+        const wheel=new THREE.Mesh(new THREE.CylinderGeometry(.38,.38,.22,20),rubber);
+        wheel.rotation.z=Math.PI/2;wheel.position.set(x*def.w*.32,.39,z*def.d*.29);wheel.castShadow=!ghost;group.add(wheel);
+        const hub=new THREE.Mesh(new THREE.CylinderGeometry(.16,.16,.235,16),chrome);
+        hub.rotation.z=Math.PI/2;hub.position.copy(wheel.position);group.add(hub);
+      }
+      const headlight=new THREE.MeshStandardMaterial({color:0xffe2a4,roughness:.38,emissive:0xffc36b,emissiveIntensity:ghost?0:.35});
+      box(group,.18,.16,.12,headlight,-def.w*.22,.78,def.d*.43);box(group,.18,.16,.12,headlight,def.w*.22,.78,def.d*.43);
+      if(type==='taxi')box(group,.58,.18,.3,mat(0xffdd4a,.5),0,1.7,0);
+    }
+    group.userData.worldSolid=true;group.userData.walkIn=false;
   } else if(type==='streetlight'){
     box(group,.24,def.h,.24,dark,0,def.h/2,0);box(group,2,.16,.2,trim,.85,def.h-.2,0);box(group,.75,.18,.5,mat(0xffe3a1,.3),1.4,def.h-.28,0);
   } else if(type==='tree'){
@@ -481,6 +516,7 @@ export function createWorldBuilder({scene,camera,renderer,host,player,loadModel,
     apartment:'mint/modern-apartment-building.glb',tower:'mint/modern-apartment-building.glb',factory:'mint/modern-factory-building.glb',
     warehouse:'mint/industrial-metal-warehouse.glb',gasstation:'mint/modern-gas-station.glb',hospital:'mint/hospital-building.glb',
     police:'mint/police-station-building.glb',school:'mint/modern-school-building.glb',freshmarket:'mint/open-air-street-market.glb',
+    sedan:'mint/sedan.glb',pickup:'mint/pickup.glb',motorcycle:'mint/motorcycle.glb',taxi:'kenney/vehicles/k-car-taxi.glb',
     streetlight:'quaternius/streetlight-single.glb',tree:'mint/palm-tree.glb'
   };
   const glbPrefabTemplates=new Map(),glbPrefabLoads=new Map();

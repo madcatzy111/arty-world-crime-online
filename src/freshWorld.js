@@ -4323,7 +4323,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   window.addEventListener('game-fresh-release',onFreshRelease);
   window.addEventListener('keydown',onKeyDown);
   window.addEventListener('keyup',onKeyUp);
-  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0028,-0.16,0.42);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
+  const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0051;pitch=THREE.MathUtils.clamp(pitch-dy*0.0030,-0.18,0.48);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
   window.addEventListener('game-camera-drag',onCameraDrag);
 
   // Additive Kheha Bang Phli visual pass. The existing world and game systems remain intact.
