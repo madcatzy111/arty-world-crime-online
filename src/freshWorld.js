@@ -2606,7 +2606,12 @@ export function createFreshWorld(host) {
       ['tevy/city/telephone-booth-lod2.glb',-590,378,2.31,Math.PI],
       ['tevy/city/telephone-booth-lod2.glb',650,365,2.31,Math.PI/2],
       ['tevy/city/telephone-booth-lod2.glb',-360,578,2.31,-Math.PI/2],
-      ['tevy/city/telephone-booth-lod2.glb',360,928,2.31,Math.PI/2]
+      ['tevy/city/telephone-booth-lod2.glb',360,928,2.31,Math.PI/2],
+      // CC0 Mint palm GLBs form continuous green boulevards on the outer edges
+      // of the new east/west districts without blocking sidewalks or drive lanes.
+      ...[-1,1].flatMap(side=>[900,980,1060,1140,1220,1300].map(z=>[
+        'mint/palm-tree.glb',side*1164,z,8.5,side<0?Math.PI:0
+      ]))
     ];
     await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
