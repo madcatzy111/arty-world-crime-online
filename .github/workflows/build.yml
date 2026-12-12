@@ -18,6 +18,9 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
+      pages: write
     steps:
       - name: Download source archive
         run: |
@@ -433,6 +436,15 @@ jobs:
         with:
           name: arty-world-crime-online-web
           path: source/dist
+      - name: Publish Cloudflare Pages preview branch
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: source/dist
+          publish_branch: preview-dist
+          force_orphan: true
+          commit_message: "Publish game preview build"
       - name: Upload GitHub Pages artifact
         if: github.event_name == 'push' && github.ref == 'refs/heads/main'
         uses: actions/upload-pages-artifact@v3

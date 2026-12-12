@@ -82,3 +82,16 @@ The build workflow downloads and validates CC0 GLB assets, then verifies that re
 - Building roofs receive compact HVAC/service units and selected antenna masts with crossbars; the existing water tanks remain in place.
 - Repeated small details use the existing cached box geometry and static mesh batching path; they do not create new network requests or change building footprints/colliders.
 - This is a procedural art pass using the existing building system, not a replacement with survey-accurate scanned architecture.
+
+
+## V1.3 signature city redesign
+
+- Added a bilingual entrance gateway across Route 1006, with illuminated teal/gold pylons and a full-span identity beam.
+- Reworked the central grid junction at (0, 295) into a landmark clock-tower roundabout with a circular traffic lane, stone apron and zebra crossings.
+- Added a raised landscaped median and eight instanced tropical palms to give Route 1006 the profile of a planted city boulevard.
+- Added a large open-sided gable-roof canal market hall at (270, 795), with ten coloured vendor stalls, bilingual fascia and warm eave lighting.
+- The new pack is additive and can be disabled for diagnostics with `?khehaV5=0`. It does not alter player spawn, existing building placement, vehicles, road collision or Rapier physics.
+
+## Preview publishing correction
+
+- The Cloudflare Pages preview is fed from the `preview-dist` branch. The main-branch build workflow now publishes `source/dist` to that branch on every successful main push so the preview host receives the current build rather than a stale snapshot.

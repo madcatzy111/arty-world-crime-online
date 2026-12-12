@@ -11,6 +11,7 @@ import { createKhehaBangphliVisualUpgrade } from './khehaBangphliVisualUpgrade.j
 import { createKhehaBangphliCityDetailV3 } from './khehaBangphliCityDetailV3.js';
 import { createKhehaBangphliIndustrialV4 } from './khehaBangphliIndustrialV4.js';
 import { createKhehaBangphliMapV1 } from './khehaBangphliMapV1.js';
+import { createKhehaBangphliSignatureV5 } from './khehaBangphliSignatureV5.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -4556,6 +4557,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const khehaIndustrialV4 = new URLSearchParams(window.location.search).get('khehaV4') === '0' ? null : createKhehaBangphliIndustrialV4({scene,mobile});
   if(khehaIndustrialV4) console.info('[ArtyWorld] Kheha Bang Phli industrial V4:',khehaIndustrialV4.stats);
 
+  // V5 is the new visible city identity pass: gateway, clock-plaza roundabout,
+  // tree-lined arterial median and a distinct canal-side market hall.
+  const khehaSignatureV5 = new URLSearchParams(window.location.search).get('khehaV5') === '0'
+    ? null
+    : createKhehaBangphliSignatureV5({ scene, mobile });
+  if(khehaSignatureV5) console.info('[ArtyWorld] Kheha Bang Phli signature district V5:',khehaSignatureV5.stats);
+
   const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
   const rainPositions=new Float32Array(rainCount*2*3);
@@ -5099,6 +5107,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     });
     khehaCityDetailV3?.dispose();
     khehaIndustrialV4?.dispose();
+    khehaSignatureV5?.dispose();
     khehaVisualUpgrade?.dispose();
     waterTexture.dispose();
     contactShadowTexture.dispose();
