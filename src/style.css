@@ -2015,3 +2015,17 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
   .minimap.minimap-gta{top:max(52px,calc(env(safe-area-inset-top) + 44px))!important}
   .camera-look-zone{top:39%!important;width:138px!important;height:138px!important}
 }
+
+
+/* Artygame Engine / reference HUD alignment: health and armour sit directly above the left minimap. */
+.gta-player-bars{
+  width:clamp(190px,24vw,285px)!important;
+  bottom:calc(max(16px,env(safe-area-inset-bottom)) + clamp(132px,19vh,178px) + 9px)!important;
+}
+@media(max-width:760px){
+  .gta-player-bars{
+    left:8px!important;
+    width:clamp(156px,40vw,220px)!important;
+    bottom:calc(max(8px,env(safe-area-inset-bottom)) + clamp(108px,20vh,142px) + 7px)!important;
+  }
+}

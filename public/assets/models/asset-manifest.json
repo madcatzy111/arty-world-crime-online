@@ -371,7 +371,8 @@
     },
     "vehicles": {
       "proportionalPass": "PBR GLB target lengths: sedan/taxi/delivery 5.25 m, patrol 5.35 m, SUV 5.3 m, pickup 5.9 m, motorcycle 2.4 m; admin vehicle spawner uses matching dimensions",
-      "motorcycle": "Original scale retained"
+      "motorcycle": "Original scale retained",
+      "widthFit": "11% additional body width for cars and 7% for motorcycles; modest length correction retained"
     },
     "mobileControls": {
       "package": "nipplejs",
@@ -379,7 +380,8 @@
       "upstream": "https://github.com/yoannmoinet/nipplejs",
       "license": "MIT",
       "existingDependency": "Uses the project's existing NippleJS dependency; no external runtime CDN required",
-      "hud": "Reference-style left minimap with HEALTH/ARMOR bars above, weapon artwork/name/ammo on the top-right"
+      "hud": "Reference-style left minimap with HEALTH/ARMOR bars above, weapon artwork/name/ammo on the top-right",
+      "steeringResponse": "Bundled nipplejs touch input with dead-zone/exponential steering response; no runtime CDN"
     },
     "adminWorldEditor": {
       "name": "Artygame Engine",
@@ -396,7 +398,9 @@
         "Delete",
         "Import/export map JSON",
         "Local editor save"
-      ]
-    }
+      ],
+      "instancedBuildingEditing": "Collision footprint transforms synchronize with every source GLB InstancedMesh part; delete hides corresponding visual instances; all streamed district chunks are visible while editor is active"
+    },
+    "nightSurfaceReadability": "undefined; dynamic exposure falls to 0.84 at full night while amber lamp emissive heads remain visible"
   }
 }

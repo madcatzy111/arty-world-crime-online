@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { smoothVehicleSteering } from './vehicleSteering.js';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { RGBELoader } from 'three/addons/loaders/RGBELoader.js';
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js';
@@ -1998,8 +1999,8 @@ export function createFreshWorld(host) {
       // Slightly wider cabins and wheelbase keep CC0 GLB vehicles proportionate to the 1.75 m hero.
       const isVehicleAsset=path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('k-car-');
       if(isVehicleAsset){
-        const widthBoost=path.includes('motorcycle')?1.035:1.065;
-        const lengthBoost=path.includes('motorcycle')?1.025:1.04;
+        const widthBoost=path.includes('motorcycle')?1.07:1.11;
+        const lengthBoost=path.includes('motorcycle')?1.035:1.04;
         model.scale.x*=widthBoost;model.scale.z*=lengthBoost;model.updateMatrixWorld(true);
         model.userData.artyVehicleProportionScale={width:widthBoost,length:lengthBoost};
       }
@@ -4437,9 +4438,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.10+daylight*1.55;
     const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.045+daylight*.48;
     // Lower HDR reflections after dusk so asphalt grain, road markings and PBR roughness remain visible.
-    scene.environmentIntensity=mobile?(0.20+daylight*0.44):(0.38+daylight*0.64);
-    utilityLampMat.emissiveIntensity=.04+night*.82;
-    southLampMat.emissiveIntensity=.04+night*.82;
+    scene.environmentIntensity=mobile?(0.14+daylight*0.44):(0.28+daylight*0.64);
+    // Lower camera exposure after dusk so asphalt grain, lane paint and concrete
+    // texture remain legible instead of being washed out by the sky/HDRI.
+    renderer.toneMappingExposure=1.04-night*.20;
+    utilityLampMat.emissiveIntensity=.06+night*.96;
+    southLampMat.emissiveIntensity=.06+night*.96;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .18 : .30);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.20:.34);
@@ -4497,7 +4501,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
     const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
     const keyboardTurn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
-    const turn=activeVehicle?THREE.MathUtils.clamp(keyboardTurn+analogMoveX,-1,1):0;
+    const rawTurn=activeVehicle?THREE.MathUtils.clamp(keyboardTurn+analogMoveX,-1,1):0;
+    const turn=activeVehicle?smoothVehicleSteering(rawTurn):0;
     const forward=forwardInput;
     const isCrouching=!!keys.ActionCrouch,isCovering=!!keys.ActionCover;
     const sprinting=!!(keys.ShiftLeft||keys.ShiftRight);
@@ -4523,7 +4528,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(Math.abs(vehicleSpeed)<0.08)vehicleSpeed=0;
       const speedFactor=THREE.MathUtils.clamp(Math.abs(vehicleSpeed)/18,0,1);
       const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
-      const steering=turn*(isMotorcycle?1.12:0.78)*(0.2+0.8*speedFactor);
+      // Low thumbstick deflection remains responsive, while the speed curve keeps
+      // urban cornering controllable on touch screens and keyboards.
+      const steering=turn*(isMotorcycle?1.28:0.98)*(0.34+0.66*speedFactor);
       activeVehicle.rotation.y+=steering*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));

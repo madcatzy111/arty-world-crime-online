@@ -33,3 +33,14 @@ Cloudflare Pages preview project: https://arty-world-crime-online.pages.dev
 
 ## Preview publishing
 The main-branch build also publishes the compiled `dist` files to the `preview-dist` branch for the standalone preview host.
+
+
+## Artygame Engine and city simulation
+
+The left-side gameplay HUD includes a live district minimap, health/armour edge meters and a weapon artwork card. Mobile steering uses the bundled MIT-licensed NippleJS library; it is not loaded from a runtime CDN.
+
+The Artygame Engine world editor includes a GLB prefab catalogue, road drawing, top-down placement, drag movement, XYZ transforms, rotation, scale, duplication, deletion and local JSON import/export. Instanced CC0 GLB buildings now synchronize their visible mesh transforms with the editable building footprints, including saved transforms and deletion. Opening the editor reveals the streamed east/west district chunks so existing buildings can be selected across the expanded city.
+
+The east/west neighbourhood expansion uses Mint and Kenney CC0 GLB architecture with embedded materials preserved. Pedestrians are bundled Tevy GLB variants with route-following, idle pauses and walk-cycle resumption. Thai amber street lamps follow the day/night cycle; dusk/night environment fill and camera exposure are reduced to retain road-surface texture.
+
+Vehicle proportions remain based on real-world target lengths (sedan/taxi/delivery 5.25 m, police 5.35 m, pickup 5.9 m, SUV 5.3 m, motorcycle 2.4 m) with a modestly wider body fit for the 1.84 m player character. Touch steering now uses a dead-zone/expo response curve for easier low-angle turning.

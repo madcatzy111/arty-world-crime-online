@@ -112,6 +112,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     }
     const chunk = chunkBuckets.get(chunkKey);
     chunk.lotCount++;
+    const chosenLot = { ...lot, asset, template, scale, rotation, chunkKey, instanceRefs: [] };
     template.parts.forEach((part, partIndex) => {
       const partKey = asset.file + ':' + partIndex;
       if (!chunk.parts.has(partKey)) {
@@ -121,12 +122,16 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       dummy.rotation.set(0, rotation, 0);
       dummy.scale.setScalar(scale);
       dummy.updateMatrix();
-      chunk.parts.get(partKey).matrices.push(dummy.matrix.clone());
+      const batch = chunk.parts.get(partKey);
+      const instanceIndex = batch.matrices.length;
+      batch.matrices.push(dummy.matrix.clone());
+      chosenLot.instanceRefs.push({ partKey, instanceIndex });
     });
-    chosenLots.push({ ...lot, asset, template, scale, rotation });
+    chosenLots.push(chosenLot);
   }
 
   const chunkGroups = [];
+  const chunkMeshMaps = new Map();
   let meshBatches = 0;
   for (const chunk of chunkBuckets.values()) {
     const root = new THREE.Group();
@@ -137,7 +142,8 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       buildingCount: chunk.lotCount,
       decorative: false
     };
-    for (const batch of chunk.parts.values()) {
+    const meshesByPart = new Map();
+    for (const [partKey, batch] of chunk.parts) {
       const mesh = new THREE.InstancedMesh(batch.part.geometry, batch.part.material, batch.matrices.length);
       mesh.name = 'External GLB architecture • ' + batch.file;
       mesh.count = batch.matrices.length;
@@ -145,14 +151,18 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       mesh.instanceMatrix.needsUpdate = true;
       mesh.castShadow = !mobile;
       mesh.receiveShadow = true;
-      mesh.frustumCulled = true;
+      // The containing district chunk handles distance culling. Disabling per-batch
+      // frustum culling keeps moved editor instances visible even after leaving their source lot.
+      mesh.frustumCulled = false;
       mesh.userData = { externalAsset: batch.file, sourceTexturesPreserved: true };
       root.add(mesh);
+      meshesByPart.set(partKey, mesh);
       meshBatches++;
     }
     scene.add(root);
     chunkGroups.push(chunk);
     chunk.root = root;
+    chunkMeshMaps.set(chunk.key, meshesByPart);
   }
 
   // Invisible collision footprints match the downloaded model dimensions; visuals remain the GLB meshes.
@@ -188,6 +198,40 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     collider.position.y = size.y * lot.scale * 0.5;
     collider.visible = false;
     root.add(collider);
+    const instanceDummy = new THREE.Object3D();
+    const instanceRefs = (lot.instanceRefs || []).map((ref) => ({
+      mesh: chunkMeshMaps.get(lot.chunkKey)?.get(ref.partKey),
+      index: ref.instanceIndex
+    })).filter((ref) => !!ref.mesh);
+    root.userData.editorSync = () => {
+      const changedMeshes = new Set();
+      for (const ref of instanceRefs) {
+        instanceDummy.position.copy(root.position);
+        instanceDummy.rotation.copy(root.rotation);
+        instanceDummy.scale.set(
+          lot.scale * root.scale.x,
+          lot.scale * root.scale.y,
+          lot.scale * root.scale.z
+        );
+        instanceDummy.updateMatrix();
+        ref.mesh.setMatrixAt(ref.index, instanceDummy.matrix);
+        changedMeshes.add(ref.mesh);
+      }
+      changedMeshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+    };
+    root.userData.editorRemove = () => {
+      const changedMeshes = new Set();
+      for (const ref of instanceRefs) {
+        instanceDummy.position.set(root.position.x, -10000, root.position.z);
+        instanceDummy.rotation.set(0, 0, 0);
+        instanceDummy.scale.setScalar(0);
+        instanceDummy.updateMatrix();
+        ref.mesh.setMatrixAt(ref.index, instanceDummy.matrix);
+        changedMeshes.add(ref.mesh);
+      }
+      changedMeshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
+    };
+    root.userData.editorSync();
     scene.add(root);
     collisionRoots.push(root);
     window.dispatchEvent(new CustomEvent('game-world-collider-register', { detail: { object: root } }));
@@ -206,6 +250,17 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     });
   };
   update({ x: -9, z: 18 });
+  const onBuilderMode = (event) => {
+    if (disposed) return;
+    if (event.detail?.active) {
+      // Show every streamed district while the top-down Artygame Engine is open.
+      chunkGroups.forEach((chunk) => { chunk.root.visible = true; });
+    } else {
+      lastX = NaN;
+      update({ x: Number.isFinite(lastX) ? lastX : -9, z: Number.isFinite(lastZ) ? lastZ : 18 });
+    }
+  };
+  window.addEventListener('game-builder-mode', onBuilderMode);
 
   const stats = {
     source: 'Mint CC0 GLB architecture',
@@ -227,6 +282,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     dispose() {
       if (disposed) return;
       disposed = true;
+      window.removeEventListener('game-builder-mode', onBuilderMode);
       chunkGroups.forEach((chunk) => scene.remove(chunk.root));
       collisionRoots.forEach((root) => {
         if (root.parent) root.parent.remove(root);
