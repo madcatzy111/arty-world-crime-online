@@ -62,3 +62,5 @@ The admin money tool is a local test-profile adjustment only. It is not a server
 The gameplay HUD keeps a left-side district minimap, health/armour meters on its edge and the upper-right weapon artwork card. Secondary stamina/survival/cash widgets are hidden for a cleaner reference-inspired presentation.
 
 The pause menu has been replaced with a compact city dashboard and a dedicated Admin navigation row. Admin pages include vehicle GLB spawning (including the Thai Tuk Tuk and city bus), weapon spawning, local test-cash adjustment, weather selection (clear/rain/storm with lightning), time control and the Artygame Engine city editor. Test cash remains client-side profile data; it is not a server-authoritative online balance.
+
+The city transit bundle also includes the Mint CC0 Bus Station GLB (2.2 MB, 19,824 triangles, with three embedded textures). The elevated metro line uses instanced sleepers and supports to limit draw calls on mobile.
