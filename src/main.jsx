@@ -278,6 +278,8 @@ function Game() {
   const analogOriginRef=useRef({x:70,y:70});
   const analogPointer=useRef(null);
   const nippleZoneRef=useRef(null);
+  const lookZoneRef=useRef(null);
+  const [lookStick,setLookStick]=useState({active:false,x:70,y:70,dx:0,dy:0});
   const [playerHudVitals,setPlayerHudVitals]=useState({health:100,armor:0});
   const [weaponWheelOpen,setWeaponWheelOpen]=useState(false);
   const [stamina,setStamina]=useState(100);
@@ -2477,25 +2479,42 @@ renderer.render(scene,camera);
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogActive(false);setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
   useEffect(()=>{
-    const zone=nippleZoneRef.current;
-    if(!zone)return;
-    let manager;
+    const moveZone=nippleZoneRef.current,lookZone=lookZoneRef.current;
+    if(!moveZone)return;
+    let moveManager,lookManager;
     const sendVector=(x=0,y=0)=>window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));
+    const sendLook=(x=0,y=0)=>window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx:x,dy:y}}));
     const clamp=v=>Math.max(-1,Math.min(1,Number(v)||0));
     try{
-      manager=nipplejs.create({zone,mode:'dynamic',dataOnly:true,size:120,threshold:.07,fadeTime:90,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true});
-      manager.on('start',(evt,data)=>{
-        const rect=zone.getBoundingClientRect(),p=data?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+      moveManager=nipplejs.create({zone:moveZone,mode:'dynamic',dataOnly:true,size:124,threshold:.055,fadeTime:75,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.22});
+      moveManager.on('start',(evt,data)=>{
+        const rect=moveZone.getBoundingClientRect(),p=data?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
         const origin={x:Math.max(42,Math.min(rect.width-42,p.x-rect.left)),y:Math.max(42,Math.min(rect.height-42,p.y-rect.top))};
         analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);
       });
-      manager.on('move',(evt,data)=>{
+      moveManager.on('move',(evt,data)=>{
         const x=clamp(data?.vector?.x),y=-clamp(data?.vector?.y);
         setAnalogStick({x,y});sendVector(x,y);
       });
-      manager.on('end',()=>{setAnalogActive(false);setAnalogStick({x:0,y:0});sendVector(0,0);});
-    }catch(error){console.warn('[ArtyWorld] NippleJS joystick unavailable; using built-in touch controller.',error);}
-    return()=>{manager?.destroy();sendVector(0,0);};
+      moveManager.on('end',()=>{setAnalogActive(false);setAnalogStick({x:0,y:0});sendVector(0,0);});
+
+      // Independent right-hand camera/steering-look stick: it uses the same open-source
+      // NippleJS library but a second touch zone, so movement and turning can run together.
+      if(lookZone){
+        lookManager=nipplejs.create({zone:lookZone,mode:'dynamic',dataOnly:true,size:112,threshold:.035,fadeTime:65,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.18});
+        lookManager.on('start',(evt,data)=>{
+          const rect=lookZone.getBoundingClientRect(),p=data?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+          setLookStick({active:true,x:Math.max(42,Math.min(rect.width-42,p.x-rect.left)),y:Math.max(42,Math.min(rect.height-42,p.y-rect.top)),dx:0,dy:0});
+        });
+        lookManager.on('move',(evt,data)=>{
+          const x=clamp(data?.vector?.x),y=-clamp(data?.vector?.y);
+          setLookStick(v=>({...v,active:true,dx:x,dy:y}));
+          sendLook(x*7.5,y*5.5);
+        });
+        lookManager.on('end',()=>setLookStick(v=>({...v,active:false,dx:0,dy:0})));
+      }
+    }catch(error){console.warn('[ArtyWorld] NippleJS touch controls unavailable; native touch fallback remains active.',error);}
+    return()=>{moveManager?.destroy();lookManager?.destroy();sendVector(0,0);};
   },[]);
   const chooseWeapon=id=>{if(!ownedWeapons.some(x=>x.id===id))return;setSelectedWeapon(id);window.dispatchEvent(new CustomEvent('game-weapon-change',{detail:{weapon:id}}));setWeaponWheelOpen(false);};
   const buyWeapon=id=>{const def=weaponCatalog.find(w=>w.id===id),cost=weaponPrices[id]||500;if(!def||id==='unarmed')return;if(ownedWeapons.length>=weaponCapacity){setHint('ช่องเก็บอาวุธเต็ม • ทิ้งอาวุธก่อนซื้อ');return;}if(profile.cash<cost){setHint('เงินไม่เพียงพอสำหรับซื้อ'+def.name);return;}const ammo=def.kind==='melee'?null:({sidearm:60,smg:120,rifle:180,shotgun:48,heavy:24,throwable:id==='bottle'||id==='rock'?1:3}[def.kind]||1);changeProfile({cash:profile.cash-cost});window.dispatchEvent(new CustomEvent('game-drop-weapon',{detail:{weapon:id,ammo}}));setHint('ซื้อ '+def.name+' แล้ว • ไปหยิบที่จุดรับของด้วยปุ่ม PICK UP');};
@@ -2543,6 +2562,9 @@ renderer.render(scene,camera);
       <div ref={nippleZoneRef} className="direction-pad floating-steering-pad" aria-label={driving?'จอยหมุนเลี้ยวรถ':'จอยควบคุมการเดิน'}>
          {analogActive&&<div className="floating-steering-visual" style={{left:analogOrigin.x,top:analogOrigin.y}}><div className="floating-steering-ring"/><div className="floating-steering-knob" style={{left:analogStick.x*38,top:analogStick.y*38}}/><small>{driving?'STEER':'MOVE'}</small></div>}
        </div>
+      <div ref={lookZoneRef} className={"camera-look-zone "+(panel==='builder'?'camera-look-zone-disabled':'')} aria-label="จอยหมุนกล้องและเลี้ยว">
+        {lookStick.active&&<div className="camera-look-visual" style={{left:lookStick.x,top:lookStick.y}}><div className="camera-look-ring"/><div className="camera-look-knob" style={{left:lookStick.dx*31,top:lookStick.dy*31}}/><small>LOOK</small></div>}
+      </div>
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
         {driving?<><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="vehicle-pedal gas" aria-label="คันเร่ง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button></>:<>
           <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>
