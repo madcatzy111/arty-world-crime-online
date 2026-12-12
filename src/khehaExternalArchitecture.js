@@ -13,6 +13,18 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       { file: 'mint/asian-shophouse-row.glb', height: 12.0 },
       { file: 'mint/townhouse-row.glb', height: 10.0 }
     ],
+    commercial: [
+      { file: 'kenney/buildings/k-city-commercial-building-a.glb', height: 13.5 },
+      { file: 'kenney/buildings/k-city-commercial-building-b.glb', height: 14.0 },
+      { file: 'kenney/buildings/k-city-commercial-building-c.glb', height: 12.5 },
+      { file: 'kenney/buildings/k-city-commercial-building-d.glb', height: 15.0 },
+      { file: 'kenney/buildings/k-city-commercial-building-e.glb', height: 13.0 },
+      { file: 'kenney/buildings/k-city-commercial-building-f.glb', height: 14.5 },
+      { file: 'kenney/buildings/k-city-commercial-building-g.glb', height: 12.0 },
+      { file: 'kenney/buildings/k-city-commercial-building-h.glb', height: 15.5 },
+      { file: 'kenney/buildings/k-city-commercial-building-i.glb', height: 13.5 },
+      { file: 'kenney/buildings/k-city-commercial-building-j.glb', height: 14.0 }
+    ],
     apartment: [{ file: 'mint/modern-apartment-building.glb', height: 21.0 }],
     tower: [{ file: 'mint/modern-apartment-building.glb', height: 26.0 }],
     house: [
@@ -154,8 +166,9 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       worldSolid: true,
       externalArchitecture: true,
       editorSelectable: true,
-      editorKind: lot.kind === 'warehouse' || lot.kind === 'factory' ? 'warehouse' : lot.kind,
-      editorLabel: lot.kind === 'shop' ? 'อาคารแถวร้านค้า 3 มิติ' :
+      editorKind: lot.kind === 'commercial' ? 'shop' : lot.kind === 'warehouse' || lot.kind === 'factory' ? 'warehouse' : lot.kind,
+      editorLabel: lot.kind === 'commercial' ? 'อาคารพาณิชย์ Kenney GLB (CC0)' :
+        lot.kind === 'shop' ? 'อาคารแถวร้านค้า 3 มิติ' :
         lot.kind === 'house' ? 'บ้านพักอาศัย 3 มิติ' :
         lot.kind === 'apartment' || lot.kind === 'tower' ? 'อพาร์ตเมนต์ 3 มิติ' :
         lot.kind === 'hospital' ? 'โรงพยาบาล GLB' :
