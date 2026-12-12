@@ -233,100 +233,18 @@ export function createKhehaBangphliSignatureV5({ scene, mobile = false } = {}) {
     scene.add(mesh);
   });
 
-  // 3) Canal Night Market: a genuinely new open-sided Thai market hall, not another box shop.
+  // 3) Canal Night Market plaza. Stall structures are loaded as external CC0 GLB assets.
   const mx = 270, mz = 795;
   const marketConcrete = makeMat(0xbab9ad, 0.94);
-  const marketSteel = makeMat(0x46565d, 0.52, { metalness: 0.58 });
-  const roofRed = makeMat(0x9f493b, 0.58, { metalness: 0.18 });
-  const roofCream = makeMat(0xe0c99d, 0.72);
-  const marketGlow = keepMat(new THREE.MeshStandardMaterial({
-    color: 0xffe4ad, emissive: 0xffa84c, emissiveIntensity: 1.15, roughness: 0.42
-  }));
   add(keepGeo(new THREE.BoxGeometry(56, 0.34, 34)), marketConcrete,
-    'Canal Market • raised forecourt', [mx, 0.02, mz]);
-  add(keepGeo(new THREE.BoxGeometry(52, 0.22, 30)), paleStone,
-    'Canal Market • market floor', [mx, 0.3, mz]);
-  // The open-sided gable roof uses two large sloped planes and a continuous ridge.
-  add(keepGeo(new THREE.BoxGeometry(54, 0.5, 18.4)), roofRed,
-    'Canal Market • south roof plane', [mx, 10.3, mz - 7.1], [-0.34, 0, 0]);
-  add(keepGeo(new THREE.BoxGeometry(54, 0.5, 18.4)), roofRed,
-    'Canal Market • north roof plane', [mx, 10.3, mz + 7.1], [0.34, 0, 0]);
-  add(keepGeo(new THREE.BoxGeometry(54, 0.42, 0.8)), gateGold,
-    'Canal Market • ridge cap', [mx, 13.4, mz]);
-  // Decorative gable fascia, deep eaves and the front canopy are clearly visible from the canal path.
-  for (const side of [-1, 1]) {
-    add(keepGeo(new THREE.BoxGeometry(54.6, 0.48, 0.55)), roofCream,
-      'Canal Market • eave fascia', [mx, 8.65, mz + side * 15.1]);
-  }
-  const columnGeo = keepGeo(new THREE.CylinderGeometry(0.28, 0.38, 8.2, 10));
-  const columns = new THREE.InstancedMesh(columnGeo, marketSteel, 12);
-  columns.name = 'Canal Market • steel columns';
-  let col = 0;
-  for (const xSide of [-1, 0, 1]) for (const zSide of [-1, 1]) {
-    for (const offset of (xSide === 0 ? [-13, 13] : [0])) {
-      dummy.position.set(mx + xSide * 21, 4.1, mz + zSide * offset);
-      dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-      columns.setMatrixAt(col++, dummy.matrix);
-    }
-  }
-  columns.count = col; columns.castShadow = !mobile; columns.receiveShadow = true;
-  columns.userData = { visualPack: 'Kheha Bang Phli Signature V5', decorative: true, worldSolid: false };
-  scene.add(columns);
-
-  // Ten bright market stalls in two long rows. Different canopies make the building read as a market.
-  const stallCounterGeo = keepGeo(new THREE.BoxGeometry(4.5, 1.05, 3.25));
-  const stallRoofGeo = keepGeo(new THREE.BoxGeometry(5.2, 0.26, 4.05));
-  const stallFrameGeo = keepGeo(new THREE.BoxGeometry(0.12, 2.25, 0.12));
-  const stallBaseMat = makeMat(0x8a6745, 0.88);
-  const stallRoofMat = keepMat(new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.62 }));
-  const stalls = new THREE.InstancedMesh(stallCounterGeo, stallBaseMat, 10);
-  const stallRoofs = new THREE.InstancedMesh(stallRoofGeo, stallRoofMat, 10);
-  const stallFrames = new THREE.InstancedMesh(stallFrameGeo, marketSteel, 40);
-  stalls.name = 'Canal Market • vendor counters';
-  stallRoofs.name = 'Canal Market • colourful vendor canopies';
-  stallFrames.name = 'Canal Market • canopy supports';
-  const stallColors = [0xc85345, 0x3d8b76, 0xe0b74e, 0x477fa3, 0x9a638b];
-  let frameIndex = 0;
-  for (let row = 0; row < 2; row++) for (let i = 0; i < 5; i++) {
-    const x = mx - 18 + i * 9, z = mz + (row ? 7.2 : -7.2);
-    dummy.position.set(x, 0.98, z); dummy.rotation.set(0, 0, 0); dummy.scale.set(1, 1, 1); dummy.updateMatrix();
-    stalls.setMatrixAt(row * 5 + i, dummy.matrix);
-    stallRoofs.setColorAt(row * 5 + i, new THREE.Color(stallColors[(i + row * 2) % stallColors.length]));
-    dummy.position.set(x, 3.55, z); dummy.updateMatrix(); stallRoofs.setMatrixAt(row * 5 + i, dummy.matrix);
-    for (const sx of [-2.35, 2.35]) for (const sz of [-1.8, 1.8]) {
-      dummy.position.set(x + sx, 2.35, z + sz); dummy.updateMatrix();
-      stallFrames.setMatrixAt(frameIndex++, dummy.matrix);
-    }
-  }
-  stallFrames.count = frameIndex;
-  [stalls, stallRoofs, stallFrames].forEach(mesh => {
-    mesh.castShadow = !mobile; mesh.receiveShadow = true;
-    mesh.userData = { visualPack: 'Kheha Bang Phli Signature V5', decorative: true, worldSolid: false };
-    scene.add(mesh);
-  });
+    'Canal Market • paved forecourt', [mx, 0.02, mz]);
+  add(keepGeo(new THREE.BoxGeometry(52, 0.12, 30)), paleStone,
+    'Canal Market • market paving', [mx, 0.24, mz]);
   const marketSign = signMat('ตลาดริมคลอง', 'CANAL NIGHT MARKET • KHEHA BANG PHLI', '#edc56f');
-  for (const side of [-1, 1]) {
-    add(keepGeo(new THREE.PlaneGeometry(27, 3.0)), marketSign,
-      'Canal Market • bilingual gable sign',
-      [mx, 7.15, mz + side * 15.45], [0, side < 0 ? Math.PI : 0, 0]);
-  }
-  // Warm light bars under the eaves and a short row of globe lamps establish a night-time silhouette.
-  for (const side of [-1, 1]) {
-    add(keepGeo(new THREE.BoxGeometry(46, 0.12, 0.12)), marketGlow,
-      'Canal Market • warm eave lighting', [mx, 7.9, mz + side * 14.7]);
-  }
-  const bulbGeo = keepGeo(new THREE.SphereGeometry(0.16, mobile ? 7 : 10, mobile ? 6 : 8));
-  const bulbCount = mobile ? 12 : 20;
-  const bulbs = new THREE.InstancedMesh(bulbGeo, marketGlow, bulbCount);
-  bulbs.name = 'Canal Market • warm hanging bulbs';
-  for (let i = 0; i < bulbCount; i++) {
-    const t = i / (bulbCount - 1);
-    dummy.position.set(mx - 21 + t * 42, 7.5 - Math.sin(t * Math.PI) * 0.72, mz);
-    dummy.scale.set(1, 1, 1); dummy.rotation.set(0, 0, 0); dummy.updateMatrix();
-    bulbs.setMatrixAt(i, dummy.matrix);
-  }
-  bulbs.castShadow = false; bulbs.userData = { visualPack: 'Kheha Bang Phli Signature V5', decorative: true, worldSolid: false };
-  scene.add(bulbs);
+  add(keepGeo(new THREE.PlaneGeometry(24, 2.4)), marketSign,
+    'Canal Market • bilingual identity sign', [mx, 5.2, mz + 12.5]);
+  add(keepGeo(new THREE.PlaneGeometry(24, 2.4)), marketSign,
+    'Canal Market • bilingual identity sign rear', [mx, 5.2, mz - 12.5], [0, Math.PI, 0]);
 
   const stats = {
     arterialGatewayPylons: 2,
@@ -335,8 +253,8 @@ export function createKhehaBangphliSignatureV5({ scene, mobile = false } = {}) {
     clockTowerHeight: 14.5,
     boulevardMedianSections: medianSections.length,
     medianPalms: palmXs.length,
-    canalMarketHall: '56m x 34m open-sided gable hall at 270,795',
-    marketVendorStalls: 10,
+    canalMarketHall: 'External CC0 Open-Air Street Market GLB clusters at 270,795',
+    marketVendorStalls: '4 imported GLB clusters, 4 stalls per asset',
     instancedDrawGroups: 8
   };
   window.__artyKhehaSignatureV5Stats = stats;

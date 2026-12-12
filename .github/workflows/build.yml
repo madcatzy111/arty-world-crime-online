@@ -217,6 +217,91 @@ jobs:
           download_mint "pickup" "https://cdn.mint.gg/owned-artifacts/94cdd5d52a8cc9f94a3f8f31dc74f6e0e10eb6575ed735cc589f81312bd512d8" 10000
           download_mint "motorcycle" "https://cdn.mint.gg/owned-artifacts/fd947c68bb3914a6dfb0c84f60284df45349e7534b0dd989edda188a7177f212" 10000
           download_mint "police-car" "https://cdn.mint.gg/owned-artifacts/4ca9977517ee4cd3c8c1a12a44be9796942fc34b1e3f9334f9b6e0ca58af716c" 10000
+          # External realistic architectural GLBs: all CC0, with embedded source textures.
+          download_mint "asian-shophouse-row" "https://cdn.mint.gg/owned-artifacts/ceee40086ce72b9ffffaa1a3a99d2d7f8d11c3b4a502c3463d8b0fd5b3a56daf" 2100000
+          download_mint "modern-apartment-building" "https://cdn.mint.gg/owned-artifacts/6023ae2d514a445951aad8bdb6e796e9c606302a8f38ab305e0a274d6867666a" 1800000
+          download_mint "modern-factory-building" "https://cdn.mint.gg/owned-artifacts/cbb016918b7ea0ec611c0370957f2c1f4b887fa1110685be0c4a641d733b695f" 2000000
+          download_mint "industrial-metal-warehouse" "https://cdn.mint.gg/owned-artifacts/1362ea0e251fc8d42c38025e6acfee6ef4029f38a0058409a5dd23436cc2d3f3" 2200000
+          download_mint "modern-school-building" "https://cdn.mint.gg/owned-artifacts/4e0a384df94c63ab28cd6e3188426d125eb013ec6656a7ebf2b2572cdd4a6d01" 2200000
+          download_mint "townhouse-row" "https://cdn.mint.gg/owned-artifacts/1ffaa4d716d56df971facf8bf43558aa987ae38d800a8a5652ba5672955ed234" 3000000
+          download_mint "hospital-building" "https://cdn.mint.gg/owned-artifacts/7145cfefcea5448e0b982084d66776ac8f4704b14d091b013fff5e789a679ba0" 2100000
+          download_mint "modern-gas-station" "https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85" 1800000
+          download_mint "police-station-building" "https://cdn.mint.gg/owned-artifacts/3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f" 1800000
+          download_mint "open-air-street-market" "https://cdn.mint.gg/owned-artifacts/934567d2b6e1183eaa988813cb248558993f06e48f2f267de465963963bdbb27" 2593320
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          root=Path("source/public/assets/models/mint")
+          names=[
+            "asian-shophouse-row","modern-apartment-building","modern-factory-building",
+            "industrial-metal-warehouse","modern-school-building","townhouse-row",
+            "hospital-building","modern-gas-station","police-station-building","open-air-street-market"
+          ]
+          for name in names:
+              path=root/(name+".glb")
+              data=path.read_bytes()
+              if data[:4] != b"glTF":
+                  raise SystemExit(f"Invalid GLB header: {path}")
+              version,total=struct.unpack_from("<II",data,4)
+              if version != 2 or total != len(data):
+                  raise SystemExit(f"Invalid GLB v2 length: {path}")
+              length,kind=struct.unpack_from("<I4s",data,12)
+              if kind != b"JSON":
+                  raise SystemExit(f"GLB JSON chunk missing: {path}")
+              doc=json.loads(data[20:20+length].decode("utf-8").rstrip("\x00 "))
+              if not doc.get("meshes") or not doc.get("materials") or not doc.get("textures") or not doc.get("images"):
+                  raise SystemExit(f"Expected textured PBR architecture GLB: {path}")
+              embedded=[image for image in doc["images"] if "bufferView" in image or str(image.get("uri","")).startswith("data:")]
+              if not embedded:
+                  raise SystemExit(f"GLB textures are not self-contained: {path}")
+              pbr=sum(1 for material in doc["materials"] if material.get("pbrMetallicRoughness"))
+              if not pbr:
+                  raise SystemExit(f"No glTF PBR material found: {path}")
+              print(f"Verified textured architecture GLB: {name} | meshes={len(doc['meshes'])} | PBR={pbr} | embedded images={len(embedded)}")
+          PY
+          cat > "$root/EXTERNAL-ARCHITECTURE-CREDITS.txt" <<'EOF'
+          Architecture models (GLB with embedded textures): Mint free 3D model library
+          License: CC0 1.0 Universal. Commercial use, modification and redistribution allowed.
+          Note: Mint models are detailed game-asset models produced with Mint Modeler, not photogrammetry scans.
+          Asian Shophouse Row: https://mint.gg/free-3d-models/asian-shophouse-row
+          Modern Apartment Building: https://mint.gg/free-3d-models/modern-apartment-building
+          Modern Factory Building: https://mint.gg/free-3d-models/modern-factory-building
+          Industrial Metal Warehouse: https://mint.gg/free-3d-models/industrial-metal-warehouse
+          Modern School Building: https://mint.gg/free-3d-models/modern-school-building
+          Townhouse Row: https://mint.gg/free-3d-models/townhouse-row
+          Hospital Building: https://mint.gg/free-3d-models/hospital-building
+          Modern Gas Station: https://mint.gg/free-3d-models/modern-gas-station
+          Police Station Building: https://mint.gg/free-3d-models/police-station-building
+          Open-Air Street Market: https://mint.gg/free-3d-models/open-air-street-market
+
+          Surface materials: ambientCG
+          License: CC0 1.0 Universal. Raw maps may be included in games and redistributed.
+          Asphalt032 (1K JPG): https://ambientcg.com/view?id=Asphalt032
+          Concrete048 (1K JPG): https://ambientcg.com/view?id=Concrete048
+          EOF
+
+      - name: Download CC0 ambientCG photogrammetry road and concrete PBR materials
+        run: |
+          set -euo pipefail
+          root="source/public/assets/textures/ambientcg"
+          mkdir -p "$root"
+          fetch_material() {
+            asset="$1"; slug="$2"
+            archive="/tmp/${asset}_1K-JPG.zip"
+            curl -fL --retry 4 --retry-delay 2 "https://ambientcg.com/get?file=${asset}_1K-JPG.zip" -o "$archive"
+            unzip -t "$archive" >/dev/null
+            mkdir -p "$root/$slug-src"
+            unzip -oq "$archive" -d "$root/$slug-src"
+            for map in Color NormalGL Roughness; do
+              file="$(find "$root/$slug-src" -type f -iname "*_$map.jpg" -print -quit)"
+              test -n "$file"
+              cp "$file" "$root/$slug-$(printf '%s' "$map" | tr '[:upper:]' '[:lower:]').jpg"
+            done
+            rm -rf "$root/$slug-src"
+            echo "Verified ambientCG $asset PBR maps for $slug"
+          }
+          fetch_material "Asphalt032" "asphalt032"
+          fetch_material "Concrete048" "concrete048"
       - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
         run: |
           set -euo pipefail
@@ -389,6 +474,23 @@ jobs:
           test -s dist/assets/models/mint/pickup.glb
           test -s dist/assets/models/mint/motorcycle.glb
           test -s dist/assets/models/mint/police-car.glb
+          test -s dist/assets/models/mint/EXTERNAL-ARCHITECTURE-CREDITS.txt
+          test -s dist/assets/models/mint/asian-shophouse-row.glb
+          test -s dist/assets/models/mint/modern-apartment-building.glb
+          test -s dist/assets/models/mint/modern-factory-building.glb
+          test -s dist/assets/models/mint/industrial-metal-warehouse.glb
+          test -s dist/assets/models/mint/modern-school-building.glb
+          test -s dist/assets/models/mint/townhouse-row.glb
+          test -s dist/assets/models/mint/hospital-building.glb
+          test -s dist/assets/models/mint/modern-gas-station.glb
+          test -s dist/assets/models/mint/police-station-building.glb
+          test -s dist/assets/models/mint/open-air-street-market.glb
+          test -s dist/assets/textures/ambientcg/asphalt032-color.jpg
+          test -s dist/assets/textures/ambientcg/asphalt032-normalgl.jpg
+          test -s dist/assets/textures/ambientcg/asphalt032-roughness.jpg
+          test -s dist/assets/textures/ambientcg/concrete048-color.jpg
+          test -s dist/assets/textures/ambientcg/concrete048-normalgl.jpg
+          test -s dist/assets/textures/ambientcg/concrete048-roughness.jpg
           test -s dist/assets/models/quaternius/building-large.glb
           test -s dist/assets/models/quaternius/bush-1.glb
           test -s dist/assets/models/quaternius/bush-2.glb
@@ -424,7 +526,7 @@ jobs:
           test -s dist/assets/models/kenney/nature/k-nature-tree-palm.glb
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
-          test "$(wc -l < /tmp/mint-models.txt)" -eq 10
+          test "$(wc -l < /tmp/mint-models.txt)" -eq 20
           echo "Bundled Tevy humanoid character count:"
           find dist/assets/models/tevy/people -type f -name '*.glb' | wc -l
           echo "Bundled model count:"

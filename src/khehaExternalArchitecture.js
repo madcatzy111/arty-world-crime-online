@@ -1,0 +1,223 @@
+import * as THREE from 'three';
+
+/**
+ * External CC0 architecture pack for Kheha Bang Phli.
+ * Loads texture-bearing GLB building assets and batches their original mesh parts
+ * into InstancedMesh chunks. No box-built building shells or low-poly proxies are created.
+ */
+export async function createKhehaExternalArchitecture({ scene, mobile = false, loadModel, lots = [] } = {}) {
+  if (!scene || !loadModel || !lots.length) return { stats: { lots: 0 }, update() {}, dispose() {} };
+
+  const library = {
+    shop: [
+      { file: 'mint/asian-shophouse-row.glb', height: 12.0 },
+      { file: 'mint/townhouse-row.glb', height: 10.0 }
+    ],
+    apartment: [{ file: 'mint/modern-apartment-building.glb', height: 21.0 }],
+    tower: [{ file: 'mint/modern-apartment-building.glb', height: 26.0 }],
+    house: [
+      { file: 'mint/thai-stilt-house.glb', height: 9.2 },
+      { file: 'mint/townhouse-row.glb', height: 9.6 }
+    ],
+    market: [{ file: 'mint/open-air-street-market.glb', height: 4.6 }],
+    warehouse: [{ file: 'mint/industrial-metal-warehouse.glb', height: 11.5 }],
+    factory: [{ file: 'mint/modern-factory-building.glb', height: 13.0 }]
+  };
+
+  const chunkSize = 320;
+  const viewDistance = mobile ? 300 : 560;
+  const templates = new Map();
+  const chunkBuckets = new Map();
+  const collisionRoots = [];
+  const ownedGeometries = new Set();
+  const dummy = new THREE.Object3D();
+  let disposed = false;
+  let lastX = NaN, lastZ = NaN;
+
+  const getTemplate = async (file) => {
+    if (templates.has(file)) return templates.get(file);
+    const promise = (async () => {
+      const source = await loadModel(file);
+      if (!source) return null;
+      source.updateMatrixWorld(true);
+      const bounds = new THREE.Box3().setFromObject(source);
+      if (bounds.isEmpty()) return null;
+      const size = bounds.getSize(new THREE.Vector3());
+      if (size.y < 0.01) return null;
+      const center = bounds.getCenter(new THREE.Vector3());
+      const parts = [];
+      source.traverse((node) => {
+        if (!node.isMesh || node.isSkinnedMesh || node.morphTargetInfluences || !node.geometry) return;
+        const geometry = node.geometry.clone();
+        // Bake GLTF node transforms but preserve the original UVs and material maps.
+        geometry.applyMatrix4(node.matrixWorld);
+        geometry.translate(-center.x, -bounds.min.y, -center.z);
+        ownedGeometries.add(geometry);
+        const material = Array.isArray(node.material)
+          ? node.material.map((m) => m)
+          : (node.material || new THREE.MeshStandardMaterial({ color: 0xffffff, roughness: 0.82 }));
+        parts.push({ geometry, material });
+      });
+      if (!parts.length) return null;
+      return { file, size, parts };
+    })();
+    templates.set(file, promise);
+    return promise;
+  };
+
+  const selectAsset = (kind, index) => {
+    const choices = library[kind] || library.shop;
+    return choices[Math.abs(index) % choices.length];
+  };
+
+  // Fetch each distinct GLB once, then build real source-mesh instance batches per 320 m district tile.
+  const chosenLots = [];
+  const fileSet = [...new Set(lots.map((lot) => selectAsset(lot.kind, lot.index).file))];
+  const loadedTemplates = await Promise.all(fileSet.map(getTemplate));
+  if (disposed) return { stats: { lots: 0 }, update() {}, dispose() {} };
+
+  for (const lot of lots) {
+    const asset = selectAsset(lot.kind, lot.index);
+    const template = await getTemplate(asset.file);
+    if (!template) continue;
+    const scale = asset.height / template.size.y;
+    const rotation = Number.isFinite(lot.rotation) ? lot.rotation : (lot.index % 2 ? Math.PI : 0);
+    const cx = Math.floor(lot.x / chunkSize);
+    const cz = Math.floor(lot.z / chunkSize);
+    const chunkKey = cx + ':' + cz;
+    if (!chunkBuckets.has(chunkKey)) {
+      chunkBuckets.set(chunkKey, {
+        key: chunkKey,
+        centerX: (cx + 0.5) * chunkSize,
+        centerZ: (cz + 0.5) * chunkSize,
+        parts: new Map(),
+        lotCount: 0
+      });
+    }
+    const chunk = chunkBuckets.get(chunkKey);
+    chunk.lotCount++;
+    template.parts.forEach((part, partIndex) => {
+      const partKey = asset.file + ':' + partIndex;
+      if (!chunk.parts.has(partKey)) {
+        chunk.parts.set(partKey, { file: asset.file, part, matrices: [] });
+      }
+      dummy.position.set(lot.x, 0, lot.z);
+      dummy.rotation.set(0, rotation, 0);
+      dummy.scale.setScalar(scale);
+      dummy.updateMatrix();
+      chunk.parts.get(partKey).matrices.push(dummy.matrix.clone());
+    });
+    chosenLots.push({ ...lot, asset, template, scale, rotation });
+  }
+
+  const chunkGroups = [];
+  let meshBatches = 0;
+  for (const chunk of chunkBuckets.values()) {
+    const root = new THREE.Group();
+    root.name = 'Kheha external architecture chunk ' + chunk.key;
+    root.userData = {
+      visualPack: 'Kheha External Architecture V1',
+      districtChunk: chunk.key,
+      buildingCount: chunk.lotCount,
+      decorative: false
+    };
+    for (const batch of chunk.parts.values()) {
+      const mesh = new THREE.InstancedMesh(batch.part.geometry, batch.part.material, batch.matrices.length);
+      mesh.name = 'External GLB architecture • ' + batch.file;
+      mesh.count = batch.matrices.length;
+      batch.matrices.forEach((matrix, index) => mesh.setMatrixAt(index, matrix));
+      mesh.instanceMatrix.needsUpdate = true;
+      mesh.castShadow = !mobile;
+      mesh.receiveShadow = true;
+      mesh.frustumCulled = true;
+      mesh.userData = { externalAsset: batch.file, sourceTexturesPreserved: true };
+      root.add(mesh);
+      meshBatches++;
+    }
+    scene.add(root);
+    chunkGroups.push(chunk);
+    chunk.root = root;
+  }
+
+  // Invisible collision footprints match the downloaded model dimensions; visuals remain the GLB meshes.
+  chosenLots.forEach((lot) => {
+    const { size } = lot.template;
+    const root = new THREE.Group();
+    root.name = 'External building collision • ' + lot.asset.file;
+    root.position.set(lot.x, 0, lot.z);
+    root.rotation.y = lot.rotation;
+    root.userData = {
+      worldSolid: true,
+      externalArchitecture: true,
+      editorSelectable: true,
+      editorKind: lot.kind === 'warehouse' || lot.kind === 'factory' ? 'warehouse' : lot.kind,
+      editorLabel: lot.kind === 'shop' ? 'อาคารแถวร้านค้า 3 มิติ' :
+        lot.kind === 'house' ? 'บ้านพักอาศัย 3 มิติ' :
+        lot.kind === 'apartment' || lot.kind === 'tower' ? 'อพาร์ตเมนต์ 3 มิติ' :
+        'อาคารอุตสาหกรรม 3 มิติ',
+      editorKey: 'external-building:' + lot.asset.file + ':' + lot.index + ':' + lot.x + ':' + lot.z,
+      editorWidth: size.x * lot.scale,
+      editorDepth: size.z * lot.scale,
+      editorHeight: size.y * lot.scale
+    };
+    const collider = new THREE.Mesh(
+      new THREE.BoxGeometry(size.x * lot.scale, size.y * lot.scale, size.z * lot.scale),
+      new THREE.MeshBasicMaterial({ visible: false, colorWrite: false, depthWrite: false })
+    );
+    collider.position.y = size.y * lot.scale * 0.5;
+    collider.visible = false;
+    root.add(collider);
+    scene.add(root);
+    collisionRoots.push(root);
+    window.dispatchEvent(new CustomEvent('game-world-collider-register', { detail: { object: root } }));
+    window.dispatchEvent(new CustomEvent('game-builder-register', { detail: { object: root } }));
+  });
+
+  const update = (position) => {
+    if (disposed || !position) return;
+    const dx = position.x - lastX, dz = position.z - lastZ;
+    if (Number.isFinite(lastX) && dx * dx + dz * dz < 400) return;
+    lastX = position.x; lastZ = position.z;
+    const limitSq = viewDistance * viewDistance;
+    chunkGroups.forEach((chunk) => {
+      const x = position.x - chunk.centerX, z = position.z - chunk.centerZ;
+      chunk.root.visible = x * x + z * z <= limitSq;
+    });
+  };
+  update({ x: -9, z: 18 });
+
+  const stats = {
+    source: 'Mint CC0 GLB architecture',
+    placedBuildings: chosenLots.length,
+    glbFiles: loadedTemplates.filter(Boolean).length,
+    chunkSizeMeters: chunkSize,
+    visibleDistanceMeters: viewDistance,
+    instancedMeshBatches: meshBatches,
+    sourceTextureMaterialsPreserved: true,
+    collisionFootprints: collisionRoots.length
+  };
+  window.__artyKhehaExternalArchitectureStats = stats;
+  window.dispatchEvent(new CustomEvent('game-kheha-external-architecture-ready', { detail: stats }));
+  console.info('[ArtyWorld] External GLB architecture loaded:', stats);
+
+  return {
+    stats,
+    update,
+    dispose() {
+      if (disposed) return;
+      disposed = true;
+      chunkGroups.forEach((chunk) => scene.remove(chunk.root));
+      collisionRoots.forEach((root) => {
+        if (root.parent) root.parent.remove(root);
+        root.traverse((node) => {
+          node.geometry?.dispose?.();
+          if (node.material) for (const material of Array.isArray(node.material) ? node.material : [node.material]) {
+            if (material !== undefined && material.visible === false) material.dispose?.();
+          }
+        });
+      });
+      ownedGeometries.forEach((geometry) => geometry.dispose());
+      if (window.__artyKhehaExternalArchitectureStats === stats) delete window.__artyKhehaExternalArchitectureStats;
+    }
+  };
+}

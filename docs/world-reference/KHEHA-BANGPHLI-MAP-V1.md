@@ -95,3 +95,26 @@ The build workflow downloads and validates CC0 GLB assets, then verifies that re
 ## Preview publishing correction
 
 - The Cloudflare Pages preview is fed from the `preview-dist` branch. The main-branch build workflow now publishes `source/dist` to that branch on every successful main push so the preview host receives the current build rather than a stale snapshot.
+
+
+## V1.4 external architecture and photogrammetry material pass
+
+- Standard residential, shop, apartment and industrial building lots now use original external GLB model geometry from the Mint CC0 library. Procedural box shells and box silhouette proxies are no longer generated for these repeated city lots.
+- The architecture library includes Asian Shophouse Row, Modern Apartment Building, Townhouse Row, Industrial Metal Warehouse, Modern Factory Building, Modern School Building and Police Station Building. Hospital and Modern Gas Station GLBs are also bundled for later landmark placement. Open-Air Street Market GLB clusters are used at the canal-side and neighbourhood market sites.
+- Mint's GLBs contain embedded textures and PBR materials; model files remain self-contained and do not need runtime requests to Mint.
+- Road and concrete materials now asynchronously load 1K photogrammetry PBR maps from ambientCG (Asphalt032 and Concrete048). The previous local CanvasTextures remain as an immediate startup fallback if a texture download fails.
+- The external building runtime batches source-mesh instances by 320 m district chunk, keeps source materials/textures intact, and creates separate invisible collision footprints so the visible model stays the downloaded GLB.
+- The assets are CC0 1.0 and can be used in commercial games and redistributed. Mint explicitly describes these particular models as generated with Mint Modeler; they are realistic textured game assets, not claims of survey-grade photogrammetry. The ambientCG road/concrete surfaces are photogrammetry-based materials.
+- Diagnostic bypass: `?externalArchitecture=0` disables the new batched building lot system; the procedural building generator is retired for standard lots rather than being a fallback.
+
+- The north industrial estate is also populated through the same external architecture instancing path, alternating CC0 metal warehouses and factory GLBs rather than the previous Quaternius building shells.
+- The existing police-station shell was removed and replaced by the realistic Police Station Building GLB; the existing forecourt, road access and parked motorcycle are retained.
+- A realistic Modern School Building GLB is placed at the school-campus lot. Hospital and gas-station models are bundled and licence-recorded, but are not placed until their exact map parcels are confirmed so they do not overlap existing civic lots.
+
+- The dense residential housing plots (including corner shophouses) now also load authentic external Mint CC0 GLB houses/shopfront rows; their former procedural house bodies, roofs, window slabs, balcony slabs and floating fascia meshes have been removed.
+- The northern warehouse grid and southern logistics shed rows no longer use box-built industrial shell instances. They use the external warehouse/factory GLBs through the same source-material-preserving chunked instancing system.
+- The two neighbourhood police posts now use scaled Police Station Building GLBs. Their road aprons, wayfinding and parked motorcycles remain small gameplay props.
+- The build validates every new architecture GLB for a valid glTF 2.0 container, embedded images, textures and PBR materials before bundling. Mint assets are textured game models produced with Mint Modeler; they are not advertised as scanned or photogrammetry architecture.
+- Unique landmarks such as the entrance gateway, clock tower, market stall furniture, playground equipment and transit stops remain procedural scene props; they are not used as the repeating building shells in the city.
+
+- Main fresh-market roofs and neighbourhood market stall arrays are now replaced by Open-Air Street Market GLB clusters. The asset is 19,256 triangles with 3 embedded textures and CC0 1.0; each placed GLB contains four stalls. The plaza and bilingual sign remain separate light-weight scene dressing.

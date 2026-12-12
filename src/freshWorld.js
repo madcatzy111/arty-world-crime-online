@@ -12,6 +12,8 @@ import { createKhehaBangphliCityDetailV3 } from './khehaBangphliCityDetailV3.js'
 import { createKhehaBangphliIndustrialV4 } from './khehaBangphliIndustrialV4.js';
 import { createKhehaBangphliMapV1 } from './khehaBangphliMapV1.js';
 import { createKhehaBangphliSignatureV5 } from './khehaBangphliSignatureV5.js';
+import { createKhehaExternalArchitecture } from './khehaExternalArchitecture.js';
+import { createKhehaExternalPbrMaterials } from './khehaExternalPbrMaterials.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -57,6 +59,9 @@ export function createFreshWorld(host) {
   pmremGenerator.compileEquirectangularShader();
   let hdriEnvironmentTarget=null;
   let worldDisposed=false;
+  let khehaBangphliMapV1=null;
+  let khehaExternalArchitecture=null;
+  let khehaExternalPbr=null;
   const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
   scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
   new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
@@ -207,8 +212,6 @@ export function createFreshWorld(host) {
   const yellow = mat(0xf3c84e, 0.65);
   const glass = mat(0x7db5c9, 0.2, { metalness: 0.28 });
   const darkGlass = mat(0x203e50, 0.18, { metalness: 0.38 });
-  const buildingMats = [0xd7c8ad,0xc7d3d1,0xd6d0c3,0xc6b9a4,0xabbfc0,0xe0d6c5].map(c => mat(c));
-  const roofMats = [0x626c70,0x7d5143,0x4e6470].map(c => mat(c));
   const asphaltTextureCanvas = document.createElement('canvas');
   asphaltTextureCanvas.width = asphaltTextureCanvas.height = 2048;
   const asphaltCtx = asphaltTextureCanvas.getContext('2d');asphaltCtx.scale(2,2);
@@ -277,46 +280,8 @@ export function createFreshWorld(host) {
   concrete.bumpMap=concreteReliefTexture;concrete.bumpScale=.035;
   concrete.roughnessMap=concreteReliefTexture;
   concrete.color.setHex(0xffffff);
-  const facadeTextureCache=new Map();
-  function getFacadeTexture(variant=0){
-    const key=variant%6;
-    if(facadeTextureCache.has(key))return facadeTextureCache.get(key);
-    const canvas=document.createElement('canvas');canvas.width=1024;canvas.height=2048;
-    const ctx=canvas.getContext('2d');ctx.scale(2,2);
-    const palettes=[
-      ['#aeb6b5','#d7d1c6'],['#9baeb7','#d2d8d6'],['#bcae9b','#e4d7c4'],
-      ['#8d999c','#c5ccca'],['#b7b8b0','#e0ded5'],['#a58f80','#d2bba6']
-    ];
-    const colors=palettes[key];
-    ctx.fillStyle=colors[0];ctx.fillRect(0,0,512,1024);
-    for(let i=0;i<(mobile?2200:9000);i++){
-      const v=Math.random()>0.5?255:25;
-      ctx.fillStyle='rgba('+v+','+v+','+v+',0.035)';
-      ctx.fillRect(Math.random()*512,Math.random()*1024,1+Math.random()*3,1+Math.random()*8);
-    }
-    const floors=8,cols=4,marginX=34,marginY=28,cellW=108,cellH=116;
-    for(let f=0;f<floors;f++){
-      const y=marginY+f*cellH;
-      ctx.fillStyle=colors[1];ctx.fillRect(0,y+cellH-10,512,10);
-      for(let c=0;c<cols;c++){
-        const x=marginX+c*cellW;
-        const grad=ctx.createLinearGradient(x,y,x+75,y+82);
-        grad.addColorStop(0,'#17313e');grad.addColorStop(0.48,'#53717d');grad.addColorStop(1,'#192f3b');
-        ctx.fillStyle=grad;ctx.fillRect(x,y+12,74,78);
-        ctx.fillStyle='rgba(220,240,246,0.33)';ctx.fillRect(x+9,y+18,7,62);
-        ctx.fillStyle='rgba(255,255,255,0.17)';ctx.fillRect(x+42,y+18,3,62);
-        ctx.strokeStyle='#d1d0c7';ctx.lineWidth=5;ctx.strokeRect(x-3,y+9,80,84);
-        ctx.fillStyle='rgba(28,39,44,0.42)';ctx.fillRect(x,y+82,74,9);
-      }
-    }
-    ctx.fillStyle='rgba(54,65,68,0.18)';ctx.fillRect(0,0,20,1024);ctx.fillRect(492,0,20,1024);
-    const texture=new THREE.CanvasTexture(canvas);
-    texture.colorSpace=THREE.SRGBColorSpace;
-    texture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
-    facadeTextureCache.set(key,texture);
-    return texture;
-  }
-
+  // Real external photogrammetry PBR textures replace generated road/concrete maps when ready.
+  createKhehaExternalPbrMaterials({asphalt,concrete,renderer}).then(result=>{if(worldDisposed)result?.dispose?.();else khehaExternalPbr=result;});
   // Reuse box geometries for repeated road markings, curbs, furniture and building details.
   const boxGeometryCache=new Map();
   const getBoxGeometry=(w,h,d)=>{
@@ -882,8 +847,7 @@ export function createFreshWorld(host) {
   addBox(34,0.12,26,concrete,88,-0.1,245,scene,false);
   addBox(32,0.1,34,concrete,-88,-0.1,545,scene,false);
 
-  // Keep detailed building draw calls local to the player; distant blocks stream into view as the player moves.
-  const distanceManagedBuildings=[];
+  // World collision is registered from external GLB building footprints and other solid gameplay objects.
   const worldSolidObjects=new Set(),worldCollisionBoxes=[];
   let collisionRefreshTimer=0;
   // Rapier character controller supplements the existing collision fallback and is initialized off the critical startup path.
@@ -972,123 +936,17 @@ export function createFreshWorld(host) {
     object.position.x=x;object.position.z=z;
     return collided;
   }
-  const buildingDetailDistance=mobile?150:240;
-  const buildingProxyDistance=mobile?520:760;
-  // The first frame starts with nearby detail and distant one-mesh building silhouettes only.
+  // The first frame starts with nearby downloaded architecture GLB chunks.
   const initialSpawnX=-9,initialSpawnZ=18;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
+  // Repeating district buildings are now placed from external textured GLB assets.
+  // The procedural box-building generator has been retired for standard city parcels.
+  const externalArchitectureLots=[];
   function makeBuilding(x,z,kind,index) {
-    const group=new THREE.Group();
-    group.name='World building '+kind+' '+index;
-    group.userData.worldSolid=true;registerWorldSolid(group);
-    group.userData.editorSelectable=true;group.userData.editorKind=kind;group.userData.editorLabel=kind==='shop'?'อาคารพาณิชย์':kind==='tower'?'อาคารสูง':kind==='apartment'?'อพาร์ตเมนต์':'บ้านพัก';group.userData.editorKey='city-building:'+kind+':'+index+':'+x+':'+z;
-    const isShop=kind==='shop';
-    const floors=kind==='tower'?10+index%3:kind==='apartment'?5+index%3:isShop?2:3;
-    const width=kind==='tower'?26:kind==='apartment'?21:19+(index%2)*2;
-    const depth=kind==='tower'?23:kind==='apartment'?19:18;
-    const floorHeight=3.15;
-    const height=floors*floorHeight;
-    const facade=new THREE.MeshStandardMaterial({map:getFacadeTexture(index),roughness:0.9,metalness:0.03});
-    const facadeBody=new THREE.Mesh(new RoundedBoxGeometry(width,height,depth,3,0.14),facade);
-    facadeBody.position.y=height/2;facadeBody.castShadow=true;facadeBody.receiveShadow=true;group.add(facadeBody);
-    addBox(width+0.8,0.45,depth+0.8,roofMats[index%roofMats.length],0,height+0.22,0,group,true);
-    addBox(width+0.3,0.38,0.38,buildingMats[index%buildingMats.length],0,0.24,depth/2+0.16,group,false);
-    // Pink neon corner rails and roofline make the night skyline readable without relying on heavy bloom.
-    addBox(0.14,height-0.7,0.09,neonPinkMat,-width/2+0.18,height/2,depth/2+0.12,group,false);
-    addBox(0.14,height-0.7,0.09,neonPinkMat,width/2-0.18,height/2,depth/2+0.12,group,false);
-    addBox(width-0.36,0.09,0.09,neonPinkMat,0,height-0.28,depth/2+0.12,group,false);
-    // Deep window frames, balconies, air-conditioners and roof equipment add real depth.
-    const columns=kind==='tower'?5:4;
-    for(let f=0;f<floors;f++){
-      const y=1.75+f*floorHeight;
-      for(let c=0;c<columns;c++){
-        const wx=-width/2+(c+0.5)*width/columns;
-        const litWindow=(f*columns+c+index)%5===0;
-        if(litWindow){
-          addBox(width/columns*0.58,1.08,0.055,(f+c)%2?neonWindowPink:neonWindowWarm,wx,y,depth/2+0.105,group,false);
-        }
-        if(kind!=='shop'&&f>0&&c%2===0){
-          addBox(width/columns*0.72,0.12,0.72,darkGlass,wx,y-0.93,depth/2+0.28,group,false);
-          addBox(width/columns*0.72,0.72,0.08,mat(0x87969a,0.52,{metalness:0.38}),wx,y-0.53,depth/2+0.58,group,false);
-        }
-        if((f+c+index)%3===0){
-          addBox(0.72,0.48,0.52,mat(0xd5d6cf,0.72),wx+width/columns*0.25,y-0.72,depth/2+0.35,group,false);
-          addBox(0.56,0.08,0.42,mat(0x626e73,0.75),wx+width/columns*0.25,y-0.47,depth/2+0.36,group,false);
-        }
-      }
-    }
-    // Rooftop water tank and service structures make the skyline less repetitive.
-    const tank=new THREE.Mesh(new THREE.CylinderGeometry(0.82,0.82,1.8,14),mat(0x526b78,0.55,{metalness:0.22}));
-    tank.position.set(width*0.25,height+1.15,0);tank.castShadow=true;group.add(tank);
-    addBox(2.1,0.18,2.1,mat(0x5c6263),width*0.25,height+0.22,0,group,false);
-    // Map V1.2: varied rooftop service equipment breaks the repeated roof silhouette.
-    const roofServiceMat=mat(0x858d8c,0.82,{metalness:0.12});
-    const roofDarkMat=mat(0x4c5557,0.88,{metalness:0.18});
-    for(let unit=0;unit<2+(index%2);unit++){
-      const ux=-width*0.28+unit*2.65,uz=-depth*0.24+(unit%2)*2.4;
-      addBox(1.55,0.82,1.12,roofServiceMat,ux,height+0.72,uz,group,false);
-      addBox(1.2,0.12,0.82,roofDarkMat,ux,height+1.19,uz,group,false);
-      addBox(0.09,0.5,0.09,roofDarkMat,ux-0.48,height+1.42,uz,group,false);
-    }
-    // A compact antenna mast and cross bars give apartment roofs a recognisable Thai skyline.
-    if(index%3!==1){
-      const mastX=-width*0.34,mastZ=depth*0.28;
-      addBox(0.075,3.2,0.075,roofDarkMat,mastX,height+1.8,mastZ,group,false);
-      addBox(1.55,0.07,0.07,roofDarkMat,mastX,height+2.55,mastZ,group,false);
-      addBox(0.95,0.07,0.07,roofDarkMat,mastX,height+3.0,mastZ,group,false);
-    }
-    if(isShop){
-      const signCanvas=document.createElement('canvas');signCanvas.width=768;signCanvas.height=180;
-      const ctx=signCanvas.getContext('2d');
-      const signColors=['#12647b','#a94335','#285b43','#8d5a28'];
-      ctx.fillStyle=signColors[index%signColors.length];ctx.fillRect(0,0,768,180);
-      ctx.fillStyle='#fff7e8';ctx.font='bold 58px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
-      ctx.fillText(index%2?'MINIMART • COFFEE':'ตลาดชุมชน • SHOP',384,88);
-      const signTexture=new THREE.CanvasTexture(signCanvas);signTexture.colorSpace=THREE.SRGBColorSpace;
-      const sign=new THREE.Mesh(new THREE.PlaneGeometry(width*0.78,1.55),new THREE.MeshBasicMaterial({map:signTexture,side:THREE.DoubleSide}));
-      sign.position.set(0,3.9,depth/2+0.34);group.add(sign);
-      addBox(width*0.86,0.22,1.15,mat(index%2?0x2d7d93:0xb45a3f,0.56),0,2.65,depth/2+0.58,group,false);
-      addBox(width*0.82,0.09,0.1,neonPinkMat,0,4.72,depth/2+0.45,group,false);
-      addBox(width*0.64,2.25,0.16,darkGlass,0,1.18,depth/2+0.18,group,false);
-      addBox(width*0.58,1.82,0.045,neonWindowWarm,0,1.2,depth/2+0.27,group,false);
-      addBox(0.12,2.3,0.2,mat(0xddd8ca),0,1.18,depth/2+0.3,group,false);
-      // Distinct market awning, support posts and planters make the shop row feel occupied.
-      const awningPalette=[0xc65d45,0x2f7884,0xd0a34d,0x4c7958];
-      const awningMat=mat(awningPalette[index%awningPalette.length],0.72);
-      addBox(width*0.94,0.18,1.55,awningMat,0,2.72,depth/2+1.02,group,true);
-      addBox(width*0.94,0.12,0.12,mat(0xf0e8d7),0,2.61,depth/2+1.78,group,false);
-      for(const side of [-1,1]){
-        const postX=side*(width*0.43);
-        addBox(0.16,2.62,0.16,mat(0xd9d2c2),postX,1.34,depth/2+1.55,group,false);
-        addBox(1.65,0.48,0.72,mat(0x657b55,0.96),side*(width*0.36),0.42,depth/2+0.88,group,false);
-        addBox(1.42,0.12,0.5,mat(0x4c6844,1),side*(width*0.36),0.72,depth/2+0.88,group,false);
-      }
-      // Narrow canopy ribs add believable construction detail without a separate mesh per slat.
-      for(let rib=0;rib<7;rib++){
-        const rx=-width*0.42+rib*(width*0.84/6);
-        addBox(0.055,0.045,1.42,mat(0xe9d9bb,0.78),rx,2.83,depth/2+1.02,group,false);
-      }
-    }else{
-      for(let f=0;f<Math.min(floors,5);f++){
-        const y=1.5+f*floorHeight;
-        addBox(0.14,1.9,0.18,mat(0xe1ded5),-width/2+0.3,y,depth/2+0.18,group,false);
-        addBox(0.14,1.9,0.18,mat(0xe1ded5),width/2-0.3,y,depth/2+0.18,group,false);
-      }
-    }
-    group.position.set(x,0,z);
-    group.userData.editorWidth=width;group.userData.editorDepth=depth;group.userData.editorHeight=height;
-    // Far buildings retain a single textured silhouette; full facade details stream in near the player.
-    const proxy=new THREE.Mesh(getBoxGeometry(width,height,depth),facade);
-    proxy.position.set(x,height/2,z);proxy.castShadow=false;proxy.receiveShadow=false;
-    const detailVisible=isWithinInitialView(x,z,buildingDetailDistance);
-    group.visible=detailVisible;
-    proxy.visible=!detailVisible&&isWithinInitialView(x,z,buildingProxyDistance);
-    group.userData.lodManaged=true;proxy.userData.lodManaged=true;
-    proxy.name=group.name+' proxy';proxy.userData.editorSelectable=true;proxy.userData.editorProxy=true;proxy.userData.editorRoot=group;
-    group.userData.editorProxy=proxy;
-    distanceManagedBuildings.push({detail:group,proxy,x,z,detailDistance:buildingDetailDistance,proxyDistance:buildingProxyDistance});
-    scene.add(group);scene.add(proxy);
-    return group;
+    const safeKind = ['shop','apartment','tower','house','warehouse','factory'].includes(kind) ? kind : 'shop';
+    const rotation = index % 4 === 0 ? Math.PI / 2 : index % 4 === 2 ? -Math.PI / 2 : index % 2 ? Math.PI : 0;
+    externalArchitectureLots.push({x,z,kind:safeKind,index,rotation});
+    return null;
   }
 
   // Planned city parcels: building footprints are centered inside blocks, never on roads.
@@ -1111,16 +969,16 @@ export function createFreshWorld(host) {
   // Dense outer-city infill: add continuous residential and mixed-use blocks between every
   // second pair of sois, while reserving imported landmarks, retail anchors and public facilities.
   const outerPbrLots=[
-    ['mint/apartment.glb',-652.5,245,8.2,0],['mint/storefront-row.glb',-562.5,445,7.8,Math.PI],
-    ['mint/apartment.glb',-472.5,645,18,0],['mint/storefront-row.glb',-382.5,45,8.8,Math.PI],
-    ['mint/apartment.glb',-292.5,245,8.2,0],['mint/storefront-row.glb',-652.5,545,8.8,Math.PI],
-    ['mint/apartment.glb',-562.5,45,18,0],['mint/apartment.glb',-472.5,345,7.8,Math.PI],
-    ['mint/apartment.glb',-382.5,645,8.2,0],['mint/apartment.glb',-292.5,445,18,Math.PI],
-    ['mint/apartment.glb',292.5,145,8.2,Math.PI],['mint/storefront-row.glb',382.5,245,8.8,0],
-    ['mint/storefront-row.glb',472.5,545,7.8,Math.PI],['mint/apartment.glb',562.5,645,18,0],
-    ['mint/apartment.glb',652.5,345,8.2,Math.PI],['mint/apartment.glb',292.5,445,18,0],
-    ['mint/apartment.glb',382.5,645,8.2,Math.PI],['mint/apartment.glb',472.5,145,7.8,0],
-    ['mint/storefront-row.glb',562.5,245,8.8,Math.PI],['mint/storefront-row.glb',652.5,545,7.8,0]
+    ['mint/modern-apartment-building.glb',-652.5,245,8.2,0],['mint/asian-shophouse-row.glb',-562.5,445,7.8,Math.PI],
+    ['mint/modern-apartment-building.glb',-472.5,645,18,0],['mint/asian-shophouse-row.glb',-382.5,45,8.8,Math.PI],
+    ['mint/modern-apartment-building.glb',-292.5,245,8.2,0],['mint/asian-shophouse-row.glb',-652.5,545,8.8,Math.PI],
+    ['mint/modern-apartment-building.glb',-562.5,45,18,0],['mint/modern-apartment-building.glb',-472.5,345,7.8,Math.PI],
+    ['mint/modern-apartment-building.glb',-382.5,645,8.2,0],['mint/modern-apartment-building.glb',-292.5,445,18,Math.PI],
+    ['mint/modern-apartment-building.glb',292.5,145,8.2,Math.PI],['mint/asian-shophouse-row.glb',382.5,245,8.8,0],
+    ['mint/asian-shophouse-row.glb',472.5,545,7.8,Math.PI],['mint/modern-apartment-building.glb',562.5,645,18,0],
+    ['mint/modern-apartment-building.glb',652.5,345,8.2,Math.PI],['mint/modern-apartment-building.glb',292.5,445,18,0],
+    ['mint/modern-apartment-building.glb',382.5,645,8.2,Math.PI],['mint/modern-apartment-building.glb',472.5,145,7.8,0],
+    ['mint/asian-shophouse-row.glb',562.5,245,8.8,Math.PI],['mint/asian-shophouse-row.glb',652.5,545,7.8,0]
   ];
   const outerReservedSites=[
     [-705.8,35,30],[-599.2,135,30],[-435.8,235,30],[-329.2,335,30],[-165.8,435,30],
@@ -1498,161 +1356,18 @@ export function createFreshWorld(host) {
     const shop=Math.abs(x)%180===0&&(offset===18||offset===62)&&(block+5)%200===0;
     housePlots.push({x:px,z,side,shop});
   }
-  // Procedural Thai neighbourhood surface atlas: subtle weathering, plaster grain and
-  // repeating fired-clay roof courses. Canvas textures are shared by all instanced homes.
-  const makeHouseSurface=(kind)=>{
-    const canvas=document.createElement('canvas');const atlasScale=!mobile&&activeGraphicsMode==='high'?2:1;canvas.width=canvas.height=512*atlasScale;
-    const ctx=canvas.getContext('2d');if(atlasScale>1)ctx.scale(atlasScale,atlasScale);
-    if(kind==='wall'){
-      ctx.fillStyle='#d5d0c4';ctx.fillRect(0,0,512,512);
-      for(let i=0;i<2200;i++){
-        const x=(i*73)%512,y=(i*139)%512,a=.025+((i*17)%30)/1000;
-        ctx.fillStyle=i%3?'rgba(72,69,60,'+a+')':'rgba(255,255,255,'+a+')';
-        ctx.fillRect(x,y,1+(i%3),1+(i%2));
-      }
-      for(let y=126;y<512;y+=128){ctx.fillStyle='rgba(92,83,69,.10)';ctx.fillRect(0,y,512,2);}
-      for(let x=42;x<512;x+=96){ctx.fillStyle='rgba(255,255,255,.08)';ctx.fillRect(x,0,2,512);}
-    }else{
-      ctx.fillStyle='#e1d4c4';ctx.fillRect(0,0,512,512);
-      for(let y=0;y<512;y+=32){
-        const offset=(Math.floor(y/32)%2)*32;
-        for(let x=-32;x<544;x+=64){
-          const px=x+offset;
-          ctx.fillStyle='rgba(80,54,43,.24)';ctx.fillRect(px,y+1,61,2);
-          ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(px+2,y+4,58,1);
-          ctx.fillStyle='rgba(70,48,39,.12)';ctx.fillRect(px+60,y,2,30);
-        }
-      }
-      for(let i=0;i<800;i++){ctx.fillStyle='rgba(65,48,40,'+(.015+(i%7)*.003)+')';ctx.fillRect((i*97)%512,(i*53)%512,2,1);}
-    }
-    const tex=new THREE.CanvasTexture(canvas);tex.colorSpace=THREE.SRGBColorSpace;
-    tex.wrapS=tex.wrapT=THREE.RepeatWrapping;tex.repeat.set(kind==='wall'?1.6:2.4,kind==='wall'?1.1:2.8);
-    tex.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
-    return tex;
-  };
-  const houseWallMaterial=mat(0xd2c2a6,0.94);houseWallMaterial.map=makeHouseSurface('wall');
-  houseWallMaterial.normalScale.set(.18,.18);
-  const houseRoofMaterial=mat(0x858b88,0.9);houseRoofMaterial.map=makeHouseSurface('wall');
-  const houseBodyMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(14,5.4,20,2,0.12),houseWallMaterial,housePlots.length);
-  const houseRoofMesh=new THREE.InstancedMesh(new RoundedBoxGeometry(15,0.8,21,2,0.1),houseRoofMaterial,housePlots.length);
-  const houseWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,1.35,1.55),darkGlass,housePlots.length*2);
-  const houseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.2,2.1,1.5),mat(0x76523b,0.88),housePlots.length);
-  const houseAcMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.82,0.62,1.18),mat(0xd2d7d4,0.72),housePlots.length);
-  const houseAcVentMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.08,0.34,0.78),mat(0x778287,0.82),housePlots.length);
-  const rooftopTankCount=Math.ceil(housePlots.length/3);
-  const houseTankMesh=new THREE.InstancedMesh(new THREE.CylinderGeometry(0.58,0.58,0.9,12),mat(0x657b83,0.55,{metalness:0.12}),rooftopTankCount);
-  const houseTankBaseMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,1.45),mat(0x777f80,0.88),rooftopTankCount);
-  // Modern urban low-rise blocks: flat concrete roofs, deep shop-house awnings,
-  // small side balconies and visible metal railings. Traditional pitched Thai roofs are removed.
-  const houseRoofWingMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(7.5,0.34,21.4),houseRoofMaterial,housePlots.length*2);
-  const houseRoofRidgeMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.48,0.38,21.6),houseRoofMaterial,housePlots.length);
-  const houseAwningMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.75,0.16,9.4),mat(0xffffff,0.68),housePlots.length);
-  const houseBalconyDeckMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(1.45,0.14,8.8),mat(0xffffff,0.72),housePlots.length);
-  const houseBalconyRailMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,0.82,8.8),mat(0xffffff,0.48,{metalness:0.42}),housePlots.length);
-  // Everyday Thai neighbourhood detail: small laundry lines on a portion of balconies.
-  // Instanced geometry keeps the added domestic street life inexpensive on mobile GPUs.
-  const laundryPlots=housePlots.filter((p,i)=>i%4===0);
-  const laundryLineMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.055,0.045,5.2),mat(0x626d70,0.62,{metalness:0.48}),laundryPlots.length);
-  const laundryClothPalette=[0xe9e2d1,0x4779a8,0xc45a4e,0x6c9a6a,0xd5b45c,0x8b6d98];
-  const laundryClothMaterials=laundryClothPalette.map(color=>mat(color,0.94));
-  const laundryClothMeshes=laundryClothMaterials.map(material=>new THREE.InstancedMesh(new THREE.BoxGeometry(0.68,0.86,0.055),material,laundryPlots.length*3));
-  const shopPlotCount=housePlots.filter(p=>p.shop).length;
-  const shopSignCanvas=document.createElement('canvas');shopSignCanvas.width=768;shopSignCanvas.height=160;
-  const shopSignCtx=shopSignCanvas.getContext('2d');
-  shopSignCtx.fillStyle='#f4e6bd';shopSignCtx.fillRect(0,0,768,160);
-  shopSignCtx.fillStyle='#153e49';shopSignCtx.fillRect(0,0,768,13);shopSignCtx.fillRect(0,147,768,13);
-  shopSignCtx.font='bold 62px sans-serif';shopSignCtx.textAlign='center';shopSignCtx.textBaseline='middle';
-  shopSignCtx.fillStyle='#173b43';shopSignCtx.fillText('ร้านค้า  •  อาหาร  •  ของชำ',384,82);
-  const shopSignTexture=new THREE.CanvasTexture(shopSignCanvas);shopSignTexture.colorSpace=THREE.SRGBColorSpace;
-  shopSignTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?4:12);
-  const shopSignMaterial=mat(0xffffff,0.58,{map:shopSignTexture,emissive:0x33291b,emissiveMap:shopSignTexture,emissiveIntensity:0.18});
-  const shopSignMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.18,0.82,7.2),shopSignMaterial,shopPlotCount);
-  const shopShutterMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(0.12,2.15,4.8),mat(0x8d999a,0.78,{metalness:0.28}),shopPlotCount);
-  const houseDummy=new THREE.Object3D(),wallPalette=[0xd6c6ac,0xc5c8bd,0xe0d4c0,0xbfc8c2,0xd1b8a0,0xc9c1b1],roofPalette=[0x8f5547,0x666d70,0x9a704a,0x6b7473,0x7b5145];
-  let windowIndex=0,tankIndex=0,roofWingIndex=0,shopIndex=0;
-  let laundryLineIndex=0,laundryClothIndex=0;
-  housePlots.forEach((p,i)=>{
-    houseDummy.position.set(p.x,2.7,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-    houseBodyMesh.setMatrixAt(i,houseDummy.matrix);houseBodyMesh.setColorAt(i,new THREE.Color(p.shop?0xd3b98d:wallPalette[i%wallPalette.length]));
-    houseDummy.position.set(p.x,5.75,p.z);houseDummy.updateMatrix();houseRoofMesh.setMatrixAt(i,houseDummy.matrix);
-    const roofColor=p.shop?(i%2?0x477a86:0x9a5544):roofPalette[i%roofPalette.length];
-    houseRoofMesh.setColorAt(i,new THREE.Color(roofColor));
-    // Two sloped roof planes form a recognisable gable instead of a flat slab.
-    for(const side of [-1,1]){
-      houseDummy.position.set(p.x+side*3.15,5.98,p.z);houseDummy.rotation.set(0,0,side===-1?0.22:-0.22);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-      houseRoofWingMesh.setMatrixAt(roofWingIndex,houseDummy.matrix);houseRoofWingMesh.setColorAt(roofWingIndex,new THREE.Color(roofColor));roofWingIndex++;
-    }
-    houseDummy.position.set(p.x,6.72,p.z);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseRoofRidgeMesh.setMatrixAt(i,houseDummy.matrix);houseRoofRidgeMesh.setColorAt(i,new THREE.Color(roofColor));
-    // Deep awnings and balcony decks are attached to the side-facing shop-house frontage.
-    houseDummy.position.set(p.x-p.side*7.9,4.15,p.z);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseAwningMesh.setMatrixAt(i,houseDummy.matrix);houseAwningMesh.setColorAt(i,new THREE.Color(p.shop?(i%2?0x2c6f83:0xb95a43):0xb4a18a));
-    houseDummy.position.set(p.x-p.side*7.9,2.75,p.z);houseDummy.updateMatrix();houseBalconyDeckMesh.setMatrixAt(i,houseDummy.matrix);
-    houseDummy.position.set(p.x-p.side*8.58,3.18,p.z);houseDummy.updateMatrix();houseBalconyRailMesh.setMatrixAt(i,houseDummy.matrix);
-    if(p.shop){
-      houseDummy.position.set(p.x-p.side*7.16,4.72,p.z);houseDummy.updateMatrix();shopSignMesh.setMatrixAt(shopIndex,houseDummy.matrix);
-      houseDummy.position.set(p.x-p.side*7.17,1.55,p.z+1.1);houseDummy.updateMatrix();shopShutterMesh.setMatrixAt(shopIndex,houseDummy.matrix);
-      shopIndex++;
-    }
-    for(const dz of [-5.2,5.2]){houseDummy.position.set(p.x-p.side*7.08,3.25,p.z+dz);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();houseWindowMesh.setMatrixAt(windowIndex++,houseDummy.matrix);}
-    houseDummy.position.set(p.x-p.side*7.09,1.45,p.z);houseDummy.updateMatrix();houseDoorMesh.setMatrixAt(i,houseDummy.matrix);
-    // Outdoor compressor mounted to the side wall, with a visible front cooling grille.
-    houseDummy.position.set(p.x-p.side*7.42,4.2,p.z+5.7);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-    houseAcMesh.setMatrixAt(i,houseDummy.matrix);
-    houseDummy.position.set(p.x-p.side*7.85,4.2,p.z+5.7);houseDummy.updateMatrix();
-    houseAcVentMesh.setMatrixAt(i,houseDummy.matrix);
-    if(i%3===0){
-      houseDummy.position.set(p.x+3.7,6.24,p.z-4.2);houseDummy.scale.set(1,1,1);houseDummy.rotation.set(0,0,0);houseDummy.updateMatrix();
-      houseTankBaseMesh.setMatrixAt(tankIndex,houseDummy.matrix);
-      houseDummy.position.set(p.x+3.7,6.76,p.z-4.2);houseDummy.updateMatrix();
-      houseTankMesh.setMatrixAt(tankIndex++,houseDummy.matrix);
-    }
-    if(i%4===0){
-      // A thin clothesline and three varied garments sit just outside the balcony rail.
-      houseDummy.position.set(p.x-p.side*8.72,4.05,p.z);houseDummy.rotation.set(0,0,0);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-      laundryLineMesh.setMatrixAt(laundryLineIndex,houseDummy.matrix);
-      for(let garment=0;garment<3;garment++){
-        houseDummy.position.set(p.x-p.side*8.74,3.53,p.z+(garment-1)*1.55);
-        houseDummy.rotation.set(0,0,(garment-1)*0.025);houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-        const paletteIndex=(i+garment*2)%laundryClothMeshes.length;
-        laundryClothMeshes[paletteIndex].setMatrixAt(laundryClothIndex,houseDummy.matrix);
-      }
-      laundryLineIndex++;laundryClothIndex++;
-    }
-  });
-  // Keep legacy gable buffers allocated for compatibility, but do not render pitched roofs.
-  houseRoofWingMesh.count=0;houseRoofRidgeMesh.count=0;
-  [houseBodyMesh,houseRoofMesh,houseAwningMesh,houseBalconyDeckMesh,houseBalconyRailMesh,laundryLineMesh,...laundryClothMeshes,shopSignMesh,shopShutterMesh,houseWindowMesh,houseDoorMesh,houseAcMesh,houseAcVentMesh,houseTankMesh,houseTankBaseMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;if(m.instanceColor)m.instanceColor.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
-
-  // Living Thai streetscape pass: warm occupied windows, pink shopfront neon,
-  // practical porch lamps and small roadside food carts. Instancing keeps the
-  // added neighbourhood detail inexpensive on mobile GPUs.
+  // All residential house and shop lots now use downloaded external Mint GLB assets.
+  // Original source geometry, UVs, embedded PBR textures and materials are preserved by the external-architecture loader.
+  housePlots.forEach((p,i)=>externalArchitectureLots.push({
+    x:p.x,
+    z:p.z,
+    kind:p.shop?'shop':'house',
+    index:20000+i,
+    rotation:p.side>0?-Math.PI/2:Math.PI/2
+  }));
+  // Retain a warm emissive material for nearby food-cart practical lights only.
   const warmHomeGlow=makeNeonMaterial(0xffbd78,1.18);
-  const shopPinkGlow=makeNeonMaterial(0xff45bd,2.25);
-  const homeWindowPlots=housePlots.filter((p,i)=>i%3!==1);
-  const homeWindowMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.075,.82,1.18),warmHomeGlow,homeWindowPlots.length*2);
-  const shopNeonPlots=housePlots.filter(p=>p.shop);
-  const shopNeonMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.08,.13,6.6),shopPinkGlow,Math.max(1,shopNeonPlots.length));
-  const porchLampMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(.12,.24,.32),warmHomeGlow,homeWindowPlots.length);
-  let homeWindowIndex=0;
-  homeWindowPlots.forEach((p,i)=>{
-    for(const dz of [-5.2,5.2]){
-      houseDummy.position.set(p.x-p.side*7.13,3.35,p.z+dz);
-      houseDummy.rotation.set(0,p.side>0?Math.PI/2:-Math.PI/2,0);
-      houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-      homeWindowMesh.setMatrixAt(homeWindowIndex++,houseDummy.matrix);
-    }
-    houseDummy.position.set(p.x-p.side*7.2,4.68,p.z-5.8);
-    houseDummy.rotation.set(0,p.side>0?Math.PI/2:-Math.PI/2,0);
-    houseDummy.scale.set(1,1,1);houseDummy.updateMatrix();
-    porchLampMesh.setMatrixAt(i,houseDummy.matrix);
-  });
-  shopNeonPlots.forEach((p,i)=>{
-    houseDummy.position.set(p.x-p.side*7.3,4.92,p.z);
-    houseDummy.rotation.set(0,p.side>0?Math.PI/2:-Math.PI/2,0);
-    houseDummy.updateMatrix();shopNeonMesh.setMatrixAt(i,houseDummy.matrix);
-  });
-  [homeWindowMesh,shopNeonMesh,porchLampMesh].forEach(mesh=>{
-    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=false;mesh.receiveShadow=false;scene.add(mesh);
-  });
+
   // Food sidecars are placed on widened pedestrian aprons, not in vehicle lanes.
   const foodCartMetal=mat(0x4b565a,.52,{metalness:.58});
   const foodCartBody=mat(0xe7e0d1,.72,{metalness:.08});
@@ -1706,20 +1421,10 @@ export function createFreshWorld(host) {
     const blockedByRoute3268=onRoute3268Segment&&Math.abs(x-diagonalHighwayX)<48;
     if(!blockedByServiceRoad&&!blockedByRoute3268)warehousePlots.push({x,z});
   }
-  const warehouseBodyMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(68,13,45),mat(0xb7b9ae,0.94),warehousePlots.length);
-  const warehouseRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(70,0.9,47),mat(0x747d7c,0.88),warehousePlots.length);
-  const warehouseDoorMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(8,5.4,0.2),mat(0x596b73,0.72),warehousePlots.length*2);
-  const warehouseSkylightMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(2,0.35,34),mat(0xb4d0d0,0.36,{metalness:0.18}),warehousePlots.length*3);
-  let doorIndex=0,skyIndex=0;
-  warehousePlots.forEach((p,i)=>{
-    houseDummy.position.set(p.x,6.5,p.z);houseDummy.updateMatrix();warehouseBodyMesh.setMatrixAt(i,houseDummy.matrix);
-    warehouseBodyMesh.setColorAt(i,new THREE.Color([0xb9bcb2,0xc4c3b6,0xb7c4c0,0xd1c8b6][i%4]));
-    houseDummy.position.set(p.x,13.45,p.z);houseDummy.updateMatrix();warehouseRoofMesh.setMatrixAt(i,houseDummy.matrix);
-    warehouseRoofMesh.setColorAt(i,new THREE.Color([0x697478,0x7b817d,0x5e6f75][i%3]));
-    for(const dx of [-18,18]){houseDummy.position.set(p.x+dx,3.4,p.z+22.62);houseDummy.updateMatrix();warehouseDoorMesh.setMatrixAt(doorIndex++,houseDummy.matrix);}
-    for(const dx of [-22,0,22]){houseDummy.position.set(p.x+dx,14.1,p.z);houseDummy.updateMatrix();warehouseSkylightMesh.setMatrixAt(skyIndex++,houseDummy.matrix);}
-  });
-  [warehouseBodyMesh,warehouseRoofMesh,warehouseDoorMesh,warehouseSkylightMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;m.receiveShadow=true;scene.add(m);});
+  // North industrial lots use complete downloaded CC0 warehouse/factory GLBs.
+  warehousePlots.forEach((p,i)=>externalArchitectureLots.push({
+    x:p.x,z:p.z,kind:i%5===0?'factory':'warehouse',index:10000+i,rotation:i%2?Math.PI:0
+  }));
 
   // A fenced, active construction site gives the northern expansion a recognisable Thai city-growth edge.
   const constructionX=450,constructionZ=-845;
@@ -1748,10 +1453,10 @@ export function createFreshWorld(host) {
   // South of Khlong Bang Pu: logistics sheds, wide service roads and an open wetland belt.
   const southSheds=[];
   for(const z of [850,1010])for(let x=-610;x<=610;x+=135)southSheds.push({x,z});
-  const southShedMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(72,10,48),mat(0xc2c1b4,0.95),southSheds.length);
-  const southRoofMesh=new THREE.InstancedMesh(new THREE.BoxGeometry(74,0.8,50),mat(0x697a7c,0.88),southSheds.length);
-  southSheds.forEach((p,i)=>{houseDummy.position.set(p.x,5,p.z);houseDummy.updateMatrix();southShedMesh.setMatrixAt(i,houseDummy.matrix);southShedMesh.setColorAt(i,new THREE.Color(i%2?0xc6c5b9:0xb9c1bc));houseDummy.position.set(p.x,10.4,p.z);houseDummy.updateMatrix();southRoofMesh.setMatrixAt(i,houseDummy.matrix);});
-  [southShedMesh,southRoofMesh].forEach(m=>{m.instanceMatrix.needsUpdate=true;m.castShadow=!mobile;scene.add(m);});
+  // Southern logistics sheds are also real external architecture models, not box shells.
+  southSheds.forEach((p,i)=>externalArchitectureLots.push({
+    x:p.x,z:p.z,kind:i%4===0?'factory':'warehouse',index:12000+i,rotation:i%2?Math.PI:0
+  }));
   for(const z of [800,930,1090]){
     const road=makeEditableMapGroup('ถนนบริการฝั่งใต้คลอง','south-service-road-'+z,0,z);
     addBox(1450,0.2,9,asphalt,0,-0.13,0,road,false);
@@ -1831,7 +1536,6 @@ export function createFreshWorld(host) {
   const modelLoader = new GLTFLoader();
   const modelRoot = import.meta.env.BASE_URL + 'assets/models/';
   const modelCache = new Map();
-  let khehaBangphliMapV1 = null;
   const modelAnimations=new Map();
   let playerAnimationManifestPromise=null;
   const playerAnimationGltfCache=new Map();
@@ -2771,65 +2475,81 @@ export function createFreshWorld(host) {
 
     // City props stream in after the player is visible.
     const buildings = [
-      ['mint/storefront-row.glb',-155,-105,8.8,0],
-      ['mint/storefront-row.glb',-75,-105,8.8,0],
-      ['mint/storefront-row.glb',5,-105,8.8,0],
-      ['mint/storefront-row.glb',85,-105,8.8,0],
-      ['mint/storefront-row.glb',165,-105,8.8,0],
-      ['mint/storefront-row.glb',-155,-49,8.8,Math.PI],
-      ['mint/storefront-row.glb',-75,-49,8.8,Math.PI],
-      ['mint/storefront-row.glb',5,-49,8.8,Math.PI],
-      ['mint/storefront-row.glb',85,-49,8.8,Math.PI],
-      ['mint/storefront-row.glb',165,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',-155,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',-75,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',5,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',85,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',165,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',-155,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',-75,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',5,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',85,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',165,-49,8.8,Math.PI],
       ['mint/supermarket.glb',-88,245,12,Math.PI/2],
-      ['mint/apartment.glb',90,145,28,0],
-      ['mint/apartment.glb',-90,445,28,Math.PI],
-      ['mint/apartment.glb',-30,45,8.2,0],
-      ['mint/apartment.glb',30,145,8.2,Math.PI],
-      ['mint/apartment.glb',-30,445,8.2,0],
-      ['mint/apartment.glb',30,545,8.2,Math.PI],
-      ['mint/apartment.glb',-90,95,8.2,Math.PI/2],
-      ['mint/apartment.glb',90,295,8.2,-Math.PI/2],
+      ['mint/modern-apartment-building.glb',90,145,28,0],
+      ['mint/modern-apartment-building.glb',-90,445,28,Math.PI],
+      ['mint/modern-apartment-building.glb',-30,45,8.2,0],
+      ['mint/modern-apartment-building.glb',30,145,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-30,445,8.2,0],
+      ['mint/modern-apartment-building.glb',30,545,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-90,95,8.2,Math.PI/2],
+      ['mint/modern-apartment-building.glb',90,295,8.2,-Math.PI/2],
       // Replace more box-built parcels with bundled PBR GLB architecture.
-      ['mint/apartment.glb',-90,345,28,0],
-      ['mint/apartment.glb',30,245,8.2,0],
-      ['mint/storefront-row.glb',90,345,8.8,Math.PI],
-      ['mint/apartment.glb',-90,545,8.2,Math.PI],
-      ['mint/apartment.glb',30,645,18,0],
-      ['mint/storefront-row.glb',90,645,8.8,0],
-      ['mint/apartment.glb',-30,545,8.2,0],
-      ['mint/apartment.glb',30,445,18,Math.PI],
-      ['mint/storefront-row.glb',-30,345,8.8,Math.PI],
-      ['mint/apartment.glb',-90,645,8.2,0],
+      ['mint/modern-apartment-building.glb',-90,345,28,0],
+      ['mint/modern-apartment-building.glb',30,245,8.2,0],
+      ['mint/asian-shophouse-row.glb',90,345,8.8,Math.PI],
+      ['mint/modern-apartment-building.glb',-90,545,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',30,645,18,0],
+      ['mint/asian-shophouse-row.glb',90,645,8.8,0],
+      ['mint/modern-apartment-building.glb',-30,545,8.2,0],
+      ['mint/modern-apartment-building.glb',30,445,18,Math.PI],
+      ['mint/asian-shophouse-row.glb',-30,345,8.8,Math.PI],
+      ['mint/modern-apartment-building.glb',-90,645,8.2,0],
       // Two distinct CC0 house models fill reserved residential parcels for less repetition.
-      ['mint/storefront-row.glb',-90,245,7.8,Math.PI],
-      ['mint/apartment.glb',90,245,7.8,0],
+      ['mint/asian-shophouse-row.glb',-90,245,7.8,Math.PI],
+      ['mint/modern-apartment-building.glb',90,245,7.8,0],
       // Replace seven empty-looking central lawn parcels with paired high-detail Thai homes.
-      ['mint/apartment.glb',-105,45,8.2,0],['mint/apartment.glb',-75,45,8.2,Math.PI],
-      ['mint/apartment.glb',-105,145,18,0],['mint/apartment.glb',-75,145,8.2,Math.PI],
-      ['mint/apartment.glb',-45,245,8.2,0],['mint/storefront-row.glb',-15,245,7.8,Math.PI],
-      ['mint/apartment.glb',15,345,8.2,0],['mint/apartment.glb',45,345,18,Math.PI],
-      ['mint/apartment.glb',75,445,8.2,0],['mint/storefront-row.glb',105,445,7.8,Math.PI],
-      ['mint/apartment.glb',75,545,18,0],['mint/apartment.glb',105,545,8.2,Math.PI],
-      ['mint/apartment.glb',-45,645,8.2,0],['mint/apartment.glb',-15,645,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-105,45,8.2,0],['mint/modern-apartment-building.glb',-75,45,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-105,145,18,0],['mint/modern-apartment-building.glb',-75,145,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-45,245,8.2,0],['mint/asian-shophouse-row.glb',-15,245,7.8,Math.PI],
+      ['mint/modern-apartment-building.glb',15,345,8.2,0],['mint/modern-apartment-building.glb',45,345,18,Math.PI],
+      ['mint/modern-apartment-building.glb',75,445,8.2,0],['mint/asian-shophouse-row.glb',105,445,7.8,Math.PI],
+      ['mint/modern-apartment-building.glb',75,545,18,0],['mint/modern-apartment-building.glb',105,545,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-45,645,8.2,0],['mint/modern-apartment-building.glb',-15,645,8.2,Math.PI],
       // High-detail Thai homes are distributed across outer sois to replace isolated empty lawn plots.
-      ['mint/apartment.glb',-705.8,35,8.2,0],
-      ['mint/apartment.glb',-599.2,135,8.2,Math.PI],
-      ['mint/apartment.glb',-435.8,235,8.2,0],
-      ['mint/apartment.glb',-329.2,335,8.2,Math.PI],
-      ['mint/apartment.glb',-165.8,435,8.2,0],
-      ['mint/apartment.glb',165.8,535,8.2,Math.PI],
-      ['mint/apartment.glb',329.2,635,8.2,0],
-      ['mint/apartment.glb',435.8,35,8.2,Math.PI],
-      ['mint/apartment.glb',599.2,135,8.2,0],
-      ['mint/apartment.glb',705.8,235,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-705.8,35,8.2,0],
+      ['mint/modern-apartment-building.glb',-599.2,135,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-435.8,235,8.2,0],
+      ['mint/modern-apartment-building.glb',-329.2,335,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-165.8,435,8.2,0],
+      ['mint/modern-apartment-building.glb',165.8,535,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',329.2,635,8.2,0],
+      ['mint/modern-apartment-building.glb',435.8,35,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',599.2,135,8.2,0],
+      ['mint/modern-apartment-building.glb',705.8,235,8.2,Math.PI],
       ...outerPbrLots,
-      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/apartment.glb':i%3===0?'mint/storefront-row.glb':'mint/apartment.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
-      ...northIndustrialLots.map(([x,z],i)=>['quaternius/building-large.glb',x,z,16,i%2?Math.PI:0]),
-      ['mint/apartment.glb',450,-715,28,Math.PI],
+      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/modern-apartment-building.glb':i%3===0?'mint/asian-shophouse-row.glb':'mint/modern-apartment-building.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
+      ['mint/modern-apartment-building.glb',450,-715,28,Math.PI],
+      ['mint/modern-school-building.glb',-88,545,12,0],
+      ['mint/police-station-building.glb',-562.5,345,9.5,0],
     ];
     await Promise.all(buildings.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
+
+    northIndustrialLots.forEach(([x,z],i)=>externalArchitectureLots.push({x,z,kind:i%3===0?'factory':'warehouse',index:8000+i,rotation:i%2?Math.PI:0}));
+    // Four external GLB market clusters form the V5 canal-side market site.
+    [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]].forEach(([dx,dz],i)=>externalArchitectureLots.push({x:270+dx,z:795+dz,kind:'market',index:50000+i,rotation:i%2?Math.PI:0}));
+    const externalArchitectureDisabled = new URLSearchParams(window.location.search).get('externalArchitecture') === '0';
+    if (!externalArchitectureDisabled) {
+      khehaExternalArchitecture = await createKhehaExternalArchitecture({
+        scene, mobile, loadModel, lots: externalArchitectureLots
+      });
+      if (!modelLoadActive) {
+        khehaExternalArchitecture?.dispose();
+        khehaExternalArchitecture = null;
+        return;
+      }
+    }
 
     const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting.
     await Promise.all(roads.map(args=>addImportedModel(...args)));
@@ -2954,50 +2674,6 @@ export function createFreshWorld(host) {
   function makeCitySign(x,y,z,w,h,label,bg,fg='#ffffff',sub=''){
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
-  }
-  // Give the small corner shops in residential rows real street-facing shopfronts.
-  for(const p of housePlots){
-    if(!p.shop)continue;
-    const frontX=p.x-p.side*7.18;
-    const fascia=new THREE.Mesh(new THREE.BoxGeometry(12.8,0.42,0.5),mat([0x2875a5,0xb88a2e,0x278b91,0xa34d3d][Math.abs(Math.round(p.x))%4],0.42));
-    fascia.position.set(frontX,5.15,p.z);scene.add(fascia);
-    addBox(5.8,2.4,0.16,darkGlass,frontX,2.0,p.z,scene,false);
-    addBox(0.16,2.5,0.2,mat(0xe1ddd1,0.65),frontX,2.0,p.z,scene,false);
-    addBox(13.5,0.18,2.2,mat(0x9c7951,0.62),frontX,4.55,p.z,scene,false);
-  }
-  function makeRetailAnchor(x,z,w,d,label,brandColor,subtitle,accent){
-    // Realistic low-rise Thai big-box / convenience storefront with a paved forecourt.
-    const isSeven=label==='7-ELEVEN',isBigC=label==='BIG C';
-    const wallHeight=isSeven?6.5:8.2,roofY=wallHeight+0.25,front=z+d/2;
-    addBox(w+3,0.24,d+6,concrete,x,-0.02,z,scene,false);
-    addBox(w,wallHeight,d,mat(0xe8e6dd,0.94),x,wallHeight/2,z,scene,true);
-    addBox(w+1.2,0.72,d+1.2,mat(0x515c61,0.82),x,roofY,z,scene,false);
-    // Continuous glazed shopfront split into display windows and a central automatic entrance.
-    addBox(w*0.78,3.05,0.18,darkGlass,x,2.05,front+0.12,scene,false);
-    for(let i=0;i<7;i++)addBox(0.14,3.18,0.25,mat(0xd8ddd8,0.7),x-w*0.39+i*w*0.13,2.05,front+0.26,scene,false);
-    addBox(w*0.15,2.55,0.12,mat(0x9bc5ca,0.48),x,1.85,front+0.34,scene,false);
-    addBox(0.12,2.55,0.18,mat(0xe4e8e4,0.65),x,1.85,front+0.43,scene,false);
-    // Brand fascia and layered colour bands, aligned to the roofline rather than floating above it.
-    addBox(w+0.2,1.05,0.48,mat(brandColor,0.35),x,wallHeight-0.55,front+0.22,scene,false);
-    if(isSeven){
-      addBox(w+0.3,0.24,0.52,mat(0xe62d38,0.32),x,wallHeight-0.05,front+0.25,scene,false);
-      addBox(w+0.3,0.24,0.52,mat(0x087b45,0.32),x,wallHeight-1.1,front+0.25,scene,false);
-      addBox(w*0.52,0.32,0.35,mat(0xf4f0df,0.25),x,wallHeight-0.56,front+0.53,scene,false);
-    }else if(isBigC){
-      addBox(w+0.3,0.28,0.52,mat(0x145da0,0.32),x,wallHeight-0.05,front+0.25,scene,false);
-      addBox(w+0.3,0.28,0.52,mat(0xe6b92f,0.32),x,wallHeight-1.08,front+0.25,scene,false);
-    }else{
-      addBox(w+0.3,0.25,0.52,mat(0x48a84b,0.32),x,wallHeight-0.05,front+0.25,scene,false);
-      addBox(w+0.3,0.25,0.52,mat(0x9c267e,0.32),x,wallHeight-1.08,front+0.25,scene,false);
-    }
-    makeCitySign(x,wallHeight-0.55,front+0.58,w*0.78,0.78,label,brandColor,'#ffffff',subtitle);
-    // Side wall service doors, rear loading apron and a projecting entrance canopy.
-    addBox(w*0.25,3.5,0.2,mat(0x899493,0.82),x-w*0.28,1.8,z-d/2-0.14,scene,false);
-    addBox(w*0.36,0.32,5.8,mat(0x687578,0.78),x,wallHeight-0.35,front+2.1,scene,false);
-    for(const dx of [-w*0.42,w*0.42])addBox(0.24,wallHeight*0.75,0.24,mat(0xc5c8c1,0.78),x+dx,wallHeight*0.38,z,scene,false);
-    // Roof-mounted HVAC units and a small delivery/loading detail.
-    for(let i=0;i<2;i++)addBox(2.4,0.8,2.0,mat(0x9ba3a0,0.82),x-w*0.22+i*w*0.44,wallHeight+0.85,z-d*0.2,scene,false);
-    addBox(w*0.32,0.22,5.2,mat(0x777f80,0.8),x,0.14,z-d/2-3.2,scene,false);
   }
   function makeModelRetailAnchor(x,z,w,d,label,brandColor,subtitle,kind='shop'){
     // A raised, drained forecourt ties the imported structure into the sidewalk rather than
@@ -3140,24 +2816,15 @@ export function createFreshWorld(host) {
   makeParkingBay(202.5,215,5,3.2);
   makeParkingBay(382.5,382,7,3.5);
   makeParkingBay(-382.5,582,7,3.5);
-  // Fresh market: a covered central aisle with individual produce/meat stalls and awnings.
-  addBox(30,0.2,54,concrete,562.5,-0.02,245,scene,false);
-  addBox(30,0.45,50,mat(0x59656a,0.82),562.5,5.8,245,scene,false);
-  for(const x of [552.5,562.5,572.5])addBox(0.35,5.6,0.35,mat(0x626c70,0.75),x,2.8,245,scene,false);
-  for(let row=0;row<2;row++)for(let i=0;i<3;i++){
-    const sx=552.5+i*10,sz=232+row*26;
-    addBox(7.5,1.8,7.5,mat([0x9b7045,0x8c9e63,0xb65e50,0xd1ae64][i],0.82),sx,0.95,sz,scene,false);
-    addBox(8,0.2,8,mat([0xc94e43,0x4e9a67,0xe1c45b,0x4d7fa1][i],0.55),sx,2.1,sz,scene,false);
-    addBox(8.2,0.2,8.2,mat(0xddd1b7,0.88),sx,4.25,sz,scene,false);
-  }
-  makeCitySign(562.5,6.5,272,30,2.2,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
+  // Main fresh market is composed of imported CC0 market GLB clusters, not procedural roof/stall boxes.
+  externalArchitectureLots.push(
+    {x:557.3,z:245,kind:'market',index:31000,rotation:0},
+    {x:567.7,z:245,kind:'market',index:31001,rotation:Math.PI}
+  );
+  makeCitySign(562.5,6.5,259,24,2.0,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
   // Police station with a forecourt, blue fascia and a parked patrol motorcycle.
   addBox(30,0.2,44,concrete,-562.5,-0.03,345,scene,false);
-  addBox(30,8,28,mat(0xe1e3df,0.9),-562.5,4,345,scene,true);
-  addBox(31,0.8,29,mat(0x315f83,0.6),-562.5,7.8,345,scene,false);
-  addBox(28,0.7,0.35,mat(0x244e75),-562.5,6.8,359.2,scene,false);
   makeCitySign(-562.5,8.6,359.55,24,2.1,'สถานีตำรวจ','#174b79','#ffffff','POLICE STATION');
-  addBox(8,3.2,0.2,darkGlass,-562.5,2.1,359.35,scene,false);
   makeMotorcycle(-549,329,Math.PI,0x1f4f86);
   // Children's playground: fenced soft ground, colourful slides, swings and climbing frame.
   addBox(30,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
@@ -3226,18 +2893,14 @@ export function createFreshWorld(host) {
   ])makeShopUnit(x,z,label,color);
 
   // Covered fresh markets at three additional neighbourhood centres.
+  let externalMarketLotIndex=30000;
   function makeNeighbourhoodMarket(x,z){
-    addBox(29,0.2,42,concrete,x,-0.02,z,scene,false);
-    addBox(31,0.42,38,mat(0x59656a,0.82),x,5.4,z,scene,false);
-    for(const dx of [-14,0,14])addBox(0.32,5.2,0.32,mat(0x626c70,0.75),x+dx,2.6,z,scene,false);
-    const produce=[0x9b7045,0x8c9e63,0xb65e50,0xd1ae64];
-    for(let row=0;row<2;row++)for(let i=0;i<3;i++){
-      const sx=x-10+i*10,sz=z-10+row*20;
-      addBox(8,1.6,7,mat(produce[(i+row)%produce.length],0.82),sx,0.85,sz,scene,false);
-      addBox(8.2,0.2,7.2,mat([0xc94e43,0x4e9a67,0xe1c45b][i],0.55),sx,1.8,sz,scene,false);
-      addBox(8.4,0.18,7.4,mat(0xddd1b7,0.88),sx,3.6,sz,scene,false);
-    }
-    makeCitySign(x,6.2,z+22,29,1.9,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
+    // Two external CC0 Open-Air Street Market GLB clusters replace the old box-built canopy/stalls.
+    externalArchitectureLots.push(
+      {x:x-5.2,z,kind:'market',index:externalMarketLotIndex++,rotation:0},
+      {x:x+5.2,z,kind:'market',index:externalMarketLotIndex++,rotation:Math.PI}
+    );
+    makeCitySign(x,6.2,z+13,24,1.9,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
   }
   makeNeighbourhoodMarket(-202.5,545);
   makeNeighbourhoodMarket(562.5,145);
@@ -3245,10 +2908,9 @@ export function createFreshWorld(host) {
 
   // Small police service posts for neighbourhood coverage; the main police station remains intact.
   function makePolicePost(x,z){
+    // A scaled external police station GLB replaces the procedural box post.
+    addImportedModel('mint/police-station-building.glb',x,z,6.5,0);
     addBox(24,0.18,25,concrete,x,-0.02,z,scene,false);
-    addBox(20,6.2,18,mat(0xe1e3df,0.9),x,3.1,z,scene,true);
-    addBox(21,0.65,0.35,mat(0x315f83,0.6),x,5.5,z+9.2,scene,false);
-    addBox(8,2.7,0.18,darkGlass,x,1.7,z+9.35,scene,false);
     makeCitySign(x,6.8,z+9.7,19,1.7,'ป้อมตำรวจ','#174b79','#ffffff','POLICE POST');
     makeMotorcycle(x+8,z-5,Math.PI,0x1f4f86);
   }
@@ -5020,18 +4682,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(frame>=0.35) {
       frame=0;
       const limits=new Map();
-      for(const building of distanceManagedBuildings) {
-        const dx=building.detail.position.x-player.position.x,dz=building.detail.position.z-player.position.z,distSq=dx*dx+dz*dz;
-        building.proxy.position.set(building.detail.position.x,building.detail.position.y+(building.detail.userData.editorHeight||0)*building.detail.scale.y/2,building.detail.position.z);
-        building.proxy.rotation.y=building.detail.rotation.y;building.proxy.scale.copy(building.detail.scale);
-        let detailSq=limits.get(building.detailDistance);
-        if(!detailSq){detailSq=building.detailDistance*building.detailDistance;limits.set(building.detailDistance,detailSq);}
-        let proxySq=limits.get(building.proxyDistance);
-        if(!proxySq){proxySq=building.proxyDistance*building.proxyDistance;limits.set(building.proxyDistance,proxySq);}
-        const showDetail=distSq<=detailSq;
-        building.detail.visible=showDetail;
-        building.proxy.visible=!showDetail&&distSq<=proxySq;
-      }
       for(const model of distanceManagedModels) {
         const limit=model.userData.maxViewDistance||300;
         let limitSq=limits.get(limit);
@@ -5061,6 +4711,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       }
     }
     khehaBangphliMapV1?.update(player.position);
+    khehaExternalArchitecture?.update(player.position);
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
     }catch(error){
@@ -5083,6 +4734,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     modelLoadActive = false;
     khehaBangphliMapV1?.dispose();
     khehaBangphliMapV1 = null;
+    khehaExternalArchitecture?.dispose();
+    khehaExternalArchitecture = null;
+    khehaExternalPbr?.dispose();
+    khehaExternalPbr = null;
     window.removeEventListener('keydown',onKeyDown);
     window.removeEventListener('keyup',onKeyUp);
     window.removeEventListener('game-camera-drag',onCameraDrag);
