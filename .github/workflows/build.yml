@@ -237,6 +237,7 @@ jobs:
           download_mint "thai-tuk-tuk" "https://cdn.mint.gg/owned-artifacts/daa5c08153d1e6b570f7ed98817df3df5e7558d385badd008fdd63da63425c56" 10000
           download_mint "city-transit-bus" "https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a" 10000
           download_mint "bus-stop-shelter" "https://cdn.mint.gg/owned-artifacts/135ca8f584c8edbf710d5bb8fcd0940e06cf64cc5926019d4fe48b31e63e1e63" 10000
+          download_mint "bus-station" "https://cdn.mint.gg/owned-artifacts/b163212d4108ba09094049bd12cd78169c0315556f31919602b27fa6b60b91ed" 2176188
           download_mint "double-arm-street-lamp" "https://cdn.mint.gg/owned-artifacts/b6020ec5bb6423fbd2a24bb745bedcfca675434206800f81020baad36ed54184" 10000
           download_mint "flyover-bridge" "https://cdn.mint.gg/owned-artifacts/6621eee7f15ef11ca90b85183d684dc706ebd68758ed75821dc3cabaab234a81" 10000
           python3 - <<'PY'
@@ -249,7 +250,7 @@ jobs:
             "hospital-building","modern-gas-station","police-station-building","open-air-street-market",
             "modern-shopping-mall","department-store","fast-food-restaurant","elevated-metro-station",
             "blue-metro-train-car","thai-tuk-tuk","city-transit-bus","bus-stop-shelter",
-            "double-arm-street-lamp","flyover-bridge"
+            "double-arm-street-lamp","flyover-bridge","bus-station"
           ]
           for name in names:
               path=root/(name+".glb")
@@ -295,6 +296,7 @@ jobs:
           City Transit Bus and Bus Stop Shelter: https://mint.gg/free-3d-models/city-transit-bus and https://mint.gg/free-3d-models/bus-stop-shelter
           Double Arm Street Lamp: https://mint.gg/free-3d-models/double-arm-street-lamp
           Flyover Bridge: https://mint.gg/free-3d-models/flyover-bridge
+          Bus Station: https://mint.gg/free-3d-models/bus-station
 
           Surface materials: ambientCG
           License: CC0 1.0 Universal. Raw maps may be included in games and redistributed.
@@ -606,7 +608,7 @@ jobs:
           test -s dist/assets/models/kenney/nature/k-nature-tree-palm.glb
           echo "Bundled Mint model count:"
           find dist/assets/models/mint -type f -name '*.glb' | tee /tmp/mint-models.txt | wc -l
-          test "$(wc -l < /tmp/mint-models.txt)" -eq 30
+          test "$(wc -l < /tmp/mint-models.txt)" -eq 31
           echo "Bundled Tevy humanoid character count:"
           find dist/assets/models/tevy/people -type f -name '*.glb' | wc -l
           echo "Bundled model count:"
