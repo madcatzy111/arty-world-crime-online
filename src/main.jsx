@@ -2581,12 +2581,18 @@ renderer.render(scene,camera);
     <div className="gta-top-right">
       <button className="weapon-current-label" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}><span className="weapon-current-copy"><b>{activeWeapon.name}</b><small>{activeWeapon.kind==='melee'?'MELEE':(selectedWeapon==='unarmed'?'READY':((inventoryAmmo[selectedWeapon]??0)+' นัด'))}</small></span><span className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span></button>
       <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'ความเหนื่อย (พลังงานคงเหลือ)',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle stat-'+x.key+' '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
-      {(wantedState.level>0||policeMemory>0)&&<>      <div className="arrest-memory-hud" role="meter" aria-label={"ค่าการจดจำการจับกุม "+policeMemory+" เปอร์เซ็นต์"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={policeMemory} title="ค่านี้คำนวณจากระดับการไล่ล่าและความร้อนของคดีปัจจุบัน">
-        <div><span>ARREST MEMORY</span><b>{policeMemory}%</b></div>
-        <i><em style={{width:policeMemory+'%'}}/></i>
-        <small>ค่าการจดจำการจับกุม</small>
-      </div>
-</>}
+      {(wantedState.level>0||policeMemory>0)&&<div className="rp-recognition" aria-label="Police recognition">
+        <small>POLICE RECOGNITION</small>
+        <div className="rp-recognition-items">{[
+          {key:'outfit',label:'ชุด',icon:'shirt',weight:12},
+          {key:'hat',label:'หมวก',icon:'hat',weight:8},
+          {key:'vehicle',label:'รถ',icon:'car',weight:15}
+        ].map(item=>{
+          const changed=Date.now()-(identityChangeRef.current.times[item.key]||0)<120000;
+          const value=Math.max(0,policeMemory-(changed?item.weight:0));
+          return <div key={item.key} className="rp-recognition-item" title={item.label+' '+value+'%'}><div className="rp-recognition-ring" style={{background:'conic-gradient(#ff3548 '+value*3.6+'deg,#52212a 0)'}}><svg viewBox="0 0 32 32" aria-hidden="true"><g fill="#f4e8e8" stroke="#ffadb5" strokeWidth=".7">{item.icon==='shirt'?<path d="M11 5 5 8 1 15 7 19 10 15 10 28 22 28 22 15 25 19 31 15 27 8 21 5Q16 12 11 5Z"/>:item.icon==='hat'?<path d="M4 20Q3 7 16 7Q27 7 27 19L31 23Q20 27 4 23Z"/>:<><path d="M3 15 7 8H25L29 15 30 24H2Z"/><path fill="#632832" d="M8 10H24L26 15H6Z"/><circle cx="7" cy="24" r="3"/><circle cx="25" cy="24" r="3"/></>}</g></svg></div><b>{value}%</b><small>{item.label}</small></div>;
+        })}</div>
+      </div>}
       {wantedState.level>0&&<div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small><small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small></div>}
       <button className="gta-menu-trigger" aria-label="เปิดเมนูเมือง" onClick={()=>setPanel(panel?'':'main')}>☰</button>
     </div>
