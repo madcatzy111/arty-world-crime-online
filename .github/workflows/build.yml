@@ -446,7 +446,7 @@ jobs:
           mkdir -p /tmp/arty-preview-publish
           cp -a source/dist/. /tmp/arty-preview-publish/
           cd /tmp/arty-preview-publish
-          git init
+          git init --object-format=sha256
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add --all
