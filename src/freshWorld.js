@@ -1677,7 +1677,7 @@ export function createFreshWorld(host) {
     }
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
-    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-1170,1170),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-930,1430);
+    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,-3920,3920),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,-3920,3920);
     try{
       const vehicle=await addImportedModel(spec.file,spawnX,spawnZ,spec.height,heading,true);
       if(!vehicle){window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'โหลดโมเดลรถไม่สำเร็จ: '+spec.label}}));return;}
@@ -4419,9 +4419,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isEditing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if(isEditing)return;
     if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
-      const vehicleNearby=!!activeVehicle||driveableVehicles.some(vehicle=>vehicle?.visible&&vehicle.userData?.driveable!==false&&Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z)<VEHICLE_INTERACTION_RANGE);
-      if(vehicleNearby){onToggleVehicle();}
-      else if(!tryPickupWeapon()){onToggleVehicle();}
+      onToggleVehicle();
       e.preventDefault();e.stopImmediatePropagation?.();return;
     }
     keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
@@ -4717,8 +4715,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,vehicleSteerInput*vehicleSpeed*.018,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1200,1200);
-      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-3950,3950);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-3950,3950);
       const previousSurfaceY=vehicleSurfaceY;
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
@@ -4801,8 +4799,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }else{
       player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     }
-    player.position.x=THREE.MathUtils.clamp(player.position.x,-1200,1200);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,-3950,3950);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-3950,3950);
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,z:player.position.z,yaw:playerYaw}}));}
