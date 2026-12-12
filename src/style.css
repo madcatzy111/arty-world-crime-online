@@ -2134,3 +2134,40 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
 .gta-controls .action-zone{z-index:90!important;}
 .gta-controls .free-camera-swipe.camera-look-zone-disabled{display:none!important;pointer-events:none!important;}
 @media (pointer:coarse) and (orientation:landscape){.gta-controls .on-foot-action-zone .gta-action-bag,.gta-controls .on-foot-action-zone .gta-action-weapon-select{top:auto!important;bottom:calc(2 * var(--hud-btn) + 36px)!important;}.gta-controls .on-foot-action-zone .gta-action-bag{right:calc(2 * var(--hud-btn) + 32px)!important;}.gta-controls .on-foot-action-zone .gta-action-weapon-select{right:calc(var(--hud-btn) + 22px)!important;}}
+
+/* V8.7: one grid per control mode, no independently positioned action buttons. */
+.game-shell{--hud-action:clamp(39px,11vh,62px);--hud-gap:clamp(4px,1.5vh,8px);--hud-edge:max(9px,env(safe-area-inset-right));--hud-bottom:max(9px,env(safe-area-inset-bottom));}
+.game-shell .game-view{touch-action:none!important;}
+.game-shell .gta-controls .action-zone{position:fixed!important;inset:auto var(--hud-edge) var(--hud-bottom) auto!important;display:grid!important;grid-template-columns:repeat(3,var(--hud-action))!important;grid-auto-rows:var(--hud-action)!important;gap:var(--hud-gap)!important;width:auto!important;height:auto!important;min-width:0!important;max-width:none!important;min-height:0!important;max-height:none!important;padding:0!important;margin:0!important;transform:none!important;align-items:center!important;justify-items:center!important;pointer-events:none!important;z-index:90!important;}
+.game-shell .gta-controls .on-foot-action-zone{grid-template-rows:repeat(3,var(--hud-action))!important;}
+.game-shell .gta-controls .vehicle-action-zone{grid-template-rows:repeat(2,var(--hud-action))!important;}
+.game-shell .gta-controls .action-zone>button{position:static!important;inset:auto!important;order:0!important;width:var(--hud-action)!important;height:var(--hud-action)!important;min-width:0!important;min-height:0!important;max-width:none!important;max-height:none!important;box-sizing:border-box!important;margin:0!important;padding:2px!important;transform:none!important;display:flex!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;justify-self:center!important;align-self:center!important;gap:2px!important;border-radius:50%!important;border:1px solid #dbe7ebad!important;background:radial-gradient(circle at 25% 20%,#65757edc,#182630ed 78%)!important;pointer-events:auto!important;touch-action:none!important;}
+.game-shell .gta-controls .action-zone>button:active{background:#557789!important;box-shadow:inset 0 0 8px #0009!important;}
+.game-shell .gta-controls .action-zone>button small{font-size:clamp(6px,1.65vh,10px)!important;line-height:1!important;letter-spacing:0!important;white-space:nowrap;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-bag{grid-area:1/1!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-weapon-select{grid-area:1/2!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-enter-btn{grid-area:1/3!important;background:radial-gradient(circle at 30% 20%,#9f8957,#42361b)!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-crouch{grid-area:2/1!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-jump{grid-area:2/2!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-fire{grid-area:2/3!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-kick{grid-area:3/1!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-punch{grid-area:3/2!important;}
+.game-shell .gta-controls .on-foot-action-zone .gta-action-pickup{grid-area:3/3!important;}
+.game-shell .gta-controls .vehicle-action-zone .action-btn.interact{grid-area:1/3!important;}
+.game-shell .gta-controls .vehicle-action-zone .vehicle-pedal.reverse{grid-area:2/1!important;}
+.game-shell .gta-controls .vehicle-action-zone .vehicle-pedal.brake{grid-area:2/2!important;}
+.game-shell .gta-controls .vehicle-action-zone .vehicle-pedal.gas{grid-area:2/3!important;background:radial-gradient(circle at 30% 20%,#61836a,#233d2b)!important;}
+.game-shell .vehicle-proximity-prompt{pointer-events:auto!important;bottom:auto!important;top:43%!important;max-width:min(54vw,260px)!important;white-space:normal!important;cursor:pointer;}
+.game-shell .gta-top-right{top:max(7px,env(safe-area-inset-top))!important;right:var(--hud-edge)!important;gap:3px!important;}
+.game-shell .gta-top-right .rp-recognition-ring{width:clamp(23px,7vh,37px)!important;}
+.game-shell .gta-top-right .survival-circle{width:clamp(24px,7vh,36px)!important;height:clamp(24px,7vh,36px)!important;}
+.game-shell .gta-top-right .weapon-current-label{min-height:34px!important;}
+.game-shell .gta-top-right .gta-menu-trigger{width:32px!important;height:32px!important;}
+@media(pointer:coarse){
+ .game-shell{--map-w:clamp(96px,21vw,180px);--map-h:clamp(62px,20vh,105px);}
+ .game-shell .minimap.minimap-gta{width:var(--map-w)!important;height:var(--map-h)!important;left:max(8px,env(safe-area-inset-left))!important;bottom:var(--hud-bottom)!important;}
+ .game-shell .gta-player-bars{top:auto!important;left:max(8px,env(safe-area-inset-left))!important;bottom:calc(var(--hud-bottom) + var(--map-h) + 5px)!important;width:var(--map-w)!important;}
+ .game-shell .gta-controls .floating-steering-pad{display:block!important;position:fixed!important;left:max(8px,env(safe-area-inset-left))!important;right:auto!important;top:auto!important;bottom:calc(var(--hud-bottom) + var(--map-h) + 45px)!important;width:clamp(85px,28vh,132px)!important;height:clamp(85px,28vh,132px)!important;transform:none!important;z-index:89!important;pointer-events:auto!important;}
+}
+@media(pointer:fine) and (min-width:901px){.game-shell .gta-controls .action-zone,.game-shell .gta-controls .floating-steering-pad{display:none!important;}}
+@media(max-height:390px) and (orientation:landscape){.game-shell .gta-top-right .weapon-current-label .weapon-model-preview{width:55px!important;height:30px!important;flex-basis:55px!important;}.game-shell .gta-top-right .rp-recognition-item small{font-size:7px!important;}.game-shell .gta-top-right .rp-recognition>small{font-size:7px!important;}.game-shell .gta-top-right .gta-menu-trigger{width:26px!important;height:26px!important;}}
