@@ -1706,32 +1706,46 @@ export function createFreshWorld(host) {
     let mixer=clips.length?new THREE.AnimationMixer(model):null;
     let walkAction=null;
     if(mixer){
-        const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
+      const clip=clips.find(v=>/walk|walking|locomotion|move/i.test(v.name));
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
       else {mixer.stopAllAction();mixer=null;}
     }
     const idleClip=mixer?clips.find(v=>/idle|stand|rest|wait|sit/i.test(v.name)):null;
     const idleAction=idleClip&&mixer?mixer.clipAction(idleClip):null;
-    }
     const bones=[],ragdollBones=[];
     model.traverse(node=>{
       if(node.isBone){
         const name=(node.name||'').toLowerCase();
         const limb=/upper.?leg|lower.?leg|thigh|calf|shin|upper.?arm|lower.?arm|forearm|arm|leg|foot/i.test(name);
-        if(limb)bones.push({bone:node,base:node.rotation.clone(),phase:/left|\.l\b|_l\b/.test(name)?0:Math.PI});
-        if(/hips|pelvis|spine|chest|neck|head|arm|forearm|hand|shoulder|leg|thigh|calf|shin|foot/i.test(name))ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:/hips|pelvis|spine/i.test(name)?12:18,limit:/hips|pelvis|spine/i.test(name)?.62:1.05});
+        if(limb)bones.push({bone:node,base:node.rotation.clone(),phase:/left|\\.l\\b|_l\\b/.test(name)?0:Math.PI});
+        if(/hips|pelvis|spine|chest|neck|head|arm|forearm|hand|shoulder|leg|thigh|calf|shin|foot/i.test(name)){
+          ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:/hips|pelvis|spine/i.test(name)?12:18,limit:/hips|pelvis|spine/i.test(name)?.62:1.05});
+        }
       }
     });
     const sign=index%2?1:-1;
-    npcControllers.push({
-      const role=/road-worker/i.test(file)?'municipal-worker':/pit-crew/i.test(file)?'mechanic':/dog-walker/i.test(file)?'dog-walker':/cyclist/i.test(file)?'cyclist':'resident';
-    const lane=role==='cyclist'?sign*1.5:sign*.8,span=role==='municipal-worker'?5.5:role==='mechanic'?7.5:role==='dog-walker'?9:role==='cyclist'?16:12;
+    const role=/road-worker/i.test(file)?'municipal-worker'
+      :/pit-crew/i.test(file)?'mechanic'
+      :/dog-walker/i.test(file)?'dog-walker'
+      :/cyclist/i.test(file)?'cyclist':'resident';
+    const lane=role==='cyclist'?sign*1.5:sign*.8;
+    const span=role==='municipal-worker'?5.5
+      :role==='mechanic'?7.5
+      :role==='dog-walker'?9
+      :role==='cyclist'?16:12;
     npcControllers.push({
       model,mixer,walkAction,idleAction,bones,ragdollBones,ragdollTimer:0,ragdollRecover:0,role,
       ragdollRootVelocity:new THREE.Vector2(),ragdollRootRotation:new THREE.Vector2(),
-      phase:index*1.7,speed:(role==='cyclist'?1.16:role==='municipal-worker'?.5:0.72)+(index%4)*0.12,currentSpeed:0,
-      stopDuration:role==='municipal-worker'?3.2:role==='mechanic'?2.8:role==='dog-walker'?1.8:role==='cyclist'?.55:1.25,
-      points:[new THREE.Vector3(x,0,z),new THREE.Vector3(x+lane,0,z+span),new THREE.Vector3(x+lane*.6,0,z+span*2),new THREE.Vector3(x,0,z+span*3)],
+      phase:index*1.7,
+      speed:(role==='cyclist'?1.16:role==='municipal-worker'?0.5:0.72)+(index%4)*0.12,
+      currentSpeed:0,
+      stopDuration:role==='municipal-worker'?3.2:role==='mechanic'?2.8:role==='dog-walker'?1.8:role==='cyclist'?0.55:1.25,
+      points:[
+        new THREE.Vector3(x,0,z),
+        new THREE.Vector3(x+lane,0,z+span),
+        new THREE.Vector3(x+lane*.6,0,z+span*2),
+        new THREE.Vector3(x,0,z+span*3)
+      ],
       point:0,wait:0,baseY:model.position.y,isIdleAction:false
     });
   }
