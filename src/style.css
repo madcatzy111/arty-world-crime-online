@@ -2087,3 +2087,17 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
  .arrest-memory-hud>div>span{font-size:7px}
  .arrest-memory-hud>small{font-size:6px}
 }
+
+
+/* Context-aware vehicle entry and separate reverse control for touch devices. */
+.vehicle-proximity-prompt{position:fixed;z-index:120;left:50%;bottom:max(96px,13vh);transform:translateX(-50%);display:flex;align-items:center;gap:9px;max-width:min(86vw,360px);padding:7px 12px 7px 8px;border:1px solid #e3d08e88;border-left:3px solid #f1d17b;border-radius:3px;background:linear-gradient(105deg,#080f16ed,#202b32ed);box-shadow:0 5px 18px #000b;color:#fff;text-shadow:0 1px 3px #000;pointer-events:none;backdrop-filter:blur(8px)}
+.vehicle-proximity-prompt kbd{min-width:34px;height:32px;display:grid;place-items:center;border:1px solid #fff9;border-radius:3px;background:linear-gradient(145deg,#e8d392,#a8894c);color:#182127;font:1000 16px/1 system-ui,sans-serif;box-shadow:0 2px 5px #0008}
+.vehicle-proximity-prompt>span{display:flex;flex-direction:column;gap:3px;min-width:0}.vehicle-proximity-prompt b{font-size:11px;letter-spacing:.5px}.vehicle-proximity-prompt small{font-size:8px;color:#d9e1df;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.gta-controls .vehicle-action-zone .vehicle-pedal.reverse{grid-column:3!important;grid-row:2!important;background:linear-gradient(145deg,#385a78,#172b3d)!important;border:1px solid #a6c7df!important;color:#fff!important}
+@media(max-width:760px){
+ .vehicle-proximity-prompt{bottom:max(93px,13vh);padding:6px 9px 6px 7px;gap:7px}
+ .vehicle-proximity-prompt kbd{min-width:30px;height:29px;font-size:14px}
+ .vehicle-proximity-prompt small{font-size:7px}
+ .gta-controls .vehicle-action-zone{grid-template-columns:repeat(3,44px)!important;grid-template-rows:32px 44px!important;width:140px!important}
+ .gta-controls .vehicle-action-zone .vehicle-pedal.reverse{display:flex!important;width:44px!important;height:44px!important;min-width:44px!important;flex-direction:column!important;align-items:center!important;justify-content:center!important;touch-action:none!important}
+}

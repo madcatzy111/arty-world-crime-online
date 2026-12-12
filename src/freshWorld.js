@@ -1617,6 +1617,7 @@ export function createFreshWorld(host) {
   const npcControllers=[];
   const driveableVehicles=[];
   let activeVehicle=null;
+  let vehicleProximityTimer=0,lastVehicleProximityKey='';
   let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
@@ -4494,6 +4495,23 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     try{
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const dt=Math.min(clock.getDelta(),0.04);
+    vehicleProximityTimer+=dt;
+    if(vehicleProximityTimer>=0.22){
+      vehicleProximityTimer=0;
+      let nearestVehicle=null,nearestVehicleDistance=14;
+      if(!activeVehicle){
+        for(const candidate of driveableVehicles){
+          if(!candidate?.visible||candidate.userData?.driveable===false)continue;
+          const distance=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);
+          if(distance<nearestVehicleDistance){nearestVehicle=candidate;nearestVehicleDistance=distance;}
+        }
+      }
+      const proximityKey=nearestVehicle?nearestVehicle.uuid+':'+String(nearestVehicle.userData?.vehicleLabel||nearestVehicle.userData?.vehicleType||'vehicle'):'none';
+      if(proximityKey!==lastVehicleProximityKey){
+        lastVehicleProximityKey=proximityKey;
+        window.dispatchEvent(new CustomEvent('game-vehicle-proximity',{detail:nearestVehicle?{nearby:true,vehicle:nearestVehicle.userData?.vehicleLabel||nearestVehicle.userData?.vehicleType||'รถยนต์',distance:nearestVehicleDistance}:{nearby:false}}));
+      }
+    }
     for(let i=thrownProps.length-1;i>=0;i--){const p=thrownProps[i];p.life-=dt;p.velocity.y-=9.8*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.rotation.z+=dt*3;if(p.mesh.position.y<.12){p.mesh.position.y=.12;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.x*=.62;p.velocity.z*=.62;}if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();thrownProps.splice(i,1);}}
     worldElapsed+=dt;
     const adminTime=window.__artyAdminClock;
