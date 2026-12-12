@@ -278,6 +278,7 @@ jobs:
           License: CC0 1.0 Universal. Raw maps may be included in games and redistributed.
           Asphalt032 (1K JPG): https://ambientcg.com/view?id=Asphalt032
           Concrete048 (1K JPG): https://ambientcg.com/view?id=Concrete048
+          Grass001 (1K JPG): https://ambientcg.com/view?id=Grass001
           EOF
 
       - name: Download CC0 ambientCG photogrammetry road and concrete PBR materials
@@ -302,6 +303,7 @@ jobs:
           }
           fetch_material "Asphalt032" "asphalt032"
           fetch_material "Concrete048" "concrete048"
+          fetch_material "Grass001" "grass001"
       - name: Download rigged CC0 Tevy humanoid characters (shared skeleton)
         run: |
           set -euo pipefail
@@ -491,6 +493,9 @@ jobs:
           test -s dist/assets/textures/ambientcg/concrete048-color.jpg
           test -s dist/assets/textures/ambientcg/concrete048-normalgl.jpg
           test -s dist/assets/textures/ambientcg/concrete048-roughness.jpg
+          test -s dist/assets/textures/ambientcg/grass001-color.jpg
+          test -s dist/assets/textures/ambientcg/grass001-normalgl.jpg
+          test -s dist/assets/textures/ambientcg/grass001-roughness.jpg
           test -s dist/assets/models/quaternius/building-large.glb
           test -s dist/assets/models/quaternius/bush-1.glb
           test -s dist/assets/models/quaternius/bush-2.glb
