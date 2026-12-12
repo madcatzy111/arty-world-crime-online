@@ -341,6 +341,13 @@
     "commercialSource": "https://github.com/Touhid-HZ/shooter-asset-library",
     "commercialLicense": "CC0-1.0",
     "architecture": "Mint CC0 GLB houses, shops, apartments, towers, hospital, school, police, and market models",
-    "rendering": "320 metre GLB chunks with distance visibility and instanced source meshes"
+    "rendering": "320 metre GLB chunks with distance visibility and instanced source meshes",
+    "landscaping": {
+      "roadsideTreeModel": "mint/palm-tree.glb",
+      "source": "https://mint.gg/free-3d-models/palm-tree",
+      "license": "CC0-1.0",
+      "count": 12,
+      "placement": "Six palms per district along the outer boulevard verge, clear of drive lanes and sidewalks"
+    }
   }
 }
