@@ -47,6 +47,7 @@ function BuilderThumbnail({ type }) {
 const metroMapPOIs=[
  [1600,-400,'M','ห้างสรรพสินค้า'],[1800,-400,'ตลาด','ตลาดและอาหารริมทาง'],[2000,-400,'C','ศูนย์การค้า'],[2200,-400,'P','สถานีตำรวจ'],[2400,-400,'H','โรงพยาบาล'],[2600,-400,'S','โรงเรียน'],
  [1600,-189,'BUS','สถานีขนส่ง'],[1800,-189,'F','ร้านอาหาร'],[2000,-189,'7','ร้านสะดวกซื้อ'],
+ [2870,20,'U','อุโมงค์กลับรถ'],[1340,-300,'EX','ทางขึ้นทางด่วน'],[2860,-300,'EX','ทางขึ้นทางด่วน'],
  [1450,-78,'MRT','สถานีรถไฟฟ้า'],[-1450,-78,'MRT','สถานีรถไฟฟ้า'],[3500,-3650,'J','เรือนจำ'],
  [-562.5,345,'P','สถานีตำรวจเดิม'],[500,345,'H','โรงพยาบาลเดิม'],[382.5,345,'BC','ศูนย์การค้า'],[202.5,245,'7','ร้านสะดวกซื้อ'],[-382.5,545,'L','ห้าง'],[562.5,245,'M','ตลาดสด'],[650,45,'G','ปั๊มน้ำมัน'],[50,445,'FIX','อู่ซ่อมรถ'],[1509,1135,'GYM','ศูนย์ฝึกออกกำลังกาย']
 ];
@@ -78,7 +79,8 @@ function MetroMapLayers({position,wantedState={},mini=false}){
   {blocks.map(([x,z],i)=><rect key={'block'+i} x={x-17} y={z-17} width="34" height="34" rx="3" fill="#acafa0" stroke="#52615a" strokeWidth="2"/>)}
   {roads.map(([x,z,x2,z2,w],i)=><g key={'road'+i}><path d={'M'+x+' '+z+'L'+x2+' '+z2} stroke="#283338" strokeWidth={w+5} fill="none"/><path d={'M'+x+' '+z+'L'+x2+' '+z2} stroke={w>25?'#e2b05d':'#c1c6c0'} strokeWidth={w} fill="none"/></g>)}
   <path d="M-1450 -3300H1450V3300H-1450Z M-1160 980H1160" stroke="#67c7f3" strokeWidth={mini?5:15} strokeDasharray="30 14" fill="none"/>
-  <path d="M1500 -300H2700" stroke="#e7c47b" strokeWidth={mini?6:17} fill="none"/>
+  <path d="M1340 -300H2860" stroke="#e7c47b" strokeWidth={mini?6:17} fill="none"/>
+  <path d="M2870 20V-80H2910V20" stroke="#b4a8ed" strokeWidth={mini?5:12} strokeDasharray="10 6" fill="none"/>
   {metroMapPOIs.map(([x,z,label,name],i)=><g key={'poi'+i} transform={'translate('+x+' '+z+')'}><title>{name}</title><circle r={poiSize} fill={label==='H'?'#bb4145':label==='P'?'#397dc2':'#293e4a'} stroke="#fff" strokeWidth={mini?1.5:4}/><text y={poiSize*.32} fontSize={poiSize*(label.length>2?.62:.85)} textAnchor="middle" fill="#fff" fontWeight="bold">{label}</text></g>)}
   {wantedState.level>0&&wantedState.zone&&<circle cx={wantedState.zone.x} cy={wantedState.zone.z} r={wantedState.zone.radius} fill="#ed2525" fillOpacity=".22" stroke="#ff4b48" strokeWidth="5"/>}
   {(wantedState.police||[]).map((p,i)=><circle key={'police'+i} cx={p.x} cy={p.z} r={marker*.65} fill="#ff4b48" stroke="#fff" strokeWidth="2"/>)}
