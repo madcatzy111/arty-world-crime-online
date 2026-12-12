@@ -21,7 +21,11 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     ],
     market: [{ file: 'mint/open-air-street-market.glb', height: 4.6 }],
     warehouse: [{ file: 'mint/industrial-metal-warehouse.glb', height: 11.5 }],
-    factory: [{ file: 'mint/modern-factory-building.glb', height: 13.0 }]
+    factory: [{ file: 'mint/modern-factory-building.glb', height: 13.0 }],
+    hospital: [{ file: 'mint/hospital-building.glb', height: 15.0 }],
+    school: [{ file: 'mint/modern-school-building.glb', height: 12.0 }],
+    gasStation: [{ file: 'mint/modern-gas-station.glb', height: 8.0 }],
+    police: [{ file: 'mint/police-station-building.glb', height: 9.5 }]
   };
 
   const chunkSize = 320;
@@ -154,7 +158,11 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
       editorLabel: lot.kind === 'shop' ? 'อาคารแถวร้านค้า 3 มิติ' :
         lot.kind === 'house' ? 'บ้านพักอาศัย 3 มิติ' :
         lot.kind === 'apartment' || lot.kind === 'tower' ? 'อพาร์ตเมนต์ 3 มิติ' :
-        'อาคารอุตสาหกรรม 3 มิติ',
+        lot.kind === 'hospital' ? 'โรงพยาบาล GLB' :
+        lot.kind === 'school' ? 'โรงเรียน GLB' :
+        lot.kind === 'gasStation' ? 'สถานีบริการน้ำมัน GLB' :
+        lot.kind === 'police' ? 'สถานีตำรวจ GLB' :
+        lot.kind === 'market' ? 'ตลาดชุมชน GLB' : 'อาคารอุตสาหกรรม 3 มิติ',
       editorKey: 'external-building:' + lot.asset.file + ':' + lot.index + ':' + lot.x + ':' + lot.z,
       editorWidth: size.x * lot.scale,
       editorDepth: size.z * lot.scale,

@@ -50,3 +50,17 @@ The build also bundles Quaternius CC0-1.0 models for two residential house varia
 The 7-Eleven, Big C and Lotus's landmarks use the licensed CC0 Mint storefront/supermarket GLBs as the architectural base. Their in-game brand fascia, colour bands, glazing, canopy, air-conditioning condensers, service meters, bollards, trolley bay and forecourt details are authored in the game source. These are custom in-game recreations for recognizable locations; they are not official brand-supplied 3D building files.
 
 The build also bundles and verifies the Kenney CC0 vehicle set: sedan, taxi, police car, SUV and delivery van. Mint CC0 PBR models provide the higher-detail sedan, pickup, police car and motorcycle. All models are downloaded into the local build artifact so gameplay does not depend on third-party model hosts.
+
+
+## Thai open-world bridges and street-safety props — Tevy
+
+The build downloads pinned glTF 2.0 binary LODs from Tevy's CC0 1.0 model library. Models are bundled locally; gameplay does not depend on Tevy's host.
+
+| In-game role | Bundled model | Source | Licence |
+|---|---|---|---|
+| Canal road bridge | `tevy/city/steel-truss-bridge-lod1.glb` | https://tevy.dev/models/steel-truss-bridge | CC0 1.0 |
+| Main-road overpass | `tevy/city/concrete-overpass-lod1.glb` | https://tevy.dev/models/concrete-overpass | CC0 1.0 |
+| Public telephone booths | `tevy/city/telephone-booth-lod2.glb` | https://tevy.dev/models/telephone-booth | CC0 1.0 |
+| Shop and civic-building fire extinguishers | `tevy/city/fire-extinguisher-lod2.glb` | https://tevy.dev/models/fire-extinguisher | CC0 1.0 |
+
+Bridge models are visual GLB upgrades. Existing road and bridge decks remain the driveable surface so large model bounds do not block underpasses or canal approaches.

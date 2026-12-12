@@ -244,5 +244,36 @@
         }
       ]
     }
+  },
+  "cityInfrastructure": {
+    "source": "Tevy CC0 1.0 Universal",
+    "runtimeFolder": "/assets/models/tevy/city/",
+    "assets": {
+      "canalBridge": {
+        "path": "tevy/city/steel-truss-bridge-lod1.glb",
+        "source": "https://tevy.dev/models/steel-truss-bridge",
+        "license": "CC0-1.0",
+        "runtimeRole": "Four primary canal-crossing bridge visuals"
+      },
+      "roadOverpass": {
+        "path": "tevy/city/concrete-overpass-lod1.glb",
+        "source": "https://tevy.dev/models/concrete-overpass",
+        "license": "CC0-1.0",
+        "runtimeRole": "Main arterial overpass landmark"
+      },
+      "telephoneBooth": {
+        "path": "tevy/city/telephone-booth-lod2.glb",
+        "source": "https://tevy.dev/models/telephone-booth",
+        "license": "CC0-1.0",
+        "runtimeRole": "Neighbourhood public telephone booths"
+      },
+      "fireExtinguisher": {
+        "path": "tevy/city/fire-extinguisher-lod2.glb",
+        "source": "https://tevy.dev/models/fire-extinguisher",
+        "license": "CC0-1.0",
+        "runtimeRole": "Shopfront and civic safety props"
+      }
+    },
+    "performance": "LOD1 bridges and LOD2 props are bundled locally; road surfaces retain driveable collision decks."
   }
 }

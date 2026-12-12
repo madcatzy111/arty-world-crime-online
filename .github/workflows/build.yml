@@ -352,6 +352,52 @@ jobs:
           https://tevy.dev/models/pit-crew
           Each model page declares CC0 1.0. Pinned v1 GLB files are used.
           EOF
+      - name: Download CC0 GLB bridges and Thai street-safety props
+        run: |
+          set -euo pipefail
+          root="source/public/assets/models/tevy/city"
+          mkdir -p "$root"
+          download_city_asset() {
+            slug="$1"; lod="$2"; minimum="$3"
+            file="$root/$slug-$lod.glb"
+            curl -fL --retry 4 --retry-delay 2 "https://tevy.dev/models/$slug/v1/$lod.glb" -o "$file"
+            size="$(stat -c%s "$file")"
+            test "$size" -ge "$minimum"
+            test "$(od -An -tx1 -N4 "$file" | tr -d ' \\n')" = "676c5446"
+            echo "Verified Tevy CC0 city asset: $(basename "$file") ($size bytes)"
+          }
+          download_city_asset "steel-truss-bridge" "lod1" 200000
+          download_city_asset "concrete-overpass" "lod1" 100000
+          download_city_asset "telephone-booth" "lod2" 350000
+          download_city_asset "fire-extinguisher" "lod2" 300000
+          python3 - <<'PY'
+          import json, struct
+          from pathlib import Path
+          root=Path("source/public/assets/models/tevy/city")
+          for path in sorted(root.glob("*.glb")):
+              data=path.read_bytes()
+              if data[:4] != b"glTF":
+                  raise SystemExit(f"Invalid GLB header: {path}")
+              version,total=struct.unpack_from("<II",data,4)
+              if version != 2 or total != len(data):
+                  raise SystemExit(f"Invalid GLB v2 length: {path}")
+              length,kind=struct.unpack_from("<I4s",data,12)
+              if kind != b"JSON":
+                  raise SystemExit(f"Missing GLB JSON chunk: {path}")
+              doc=json.loads(data[20:20+length].decode("utf-8").rstrip("\\x00 "))
+              if not doc.get("meshes"):
+                  raise SystemExit(f"GLB has no mesh primitives: {path}")
+              print(f"Validated {path.name}: meshes={len(doc['meshes'])}, materials={len(doc.get('materials', []))}")
+          PY
+          cat > "$root/ASSET-SOURCES.txt" <<'EOF'
+          Tevy CC0 1.0 Universal city infrastructure and street props
+          Steel Truss Bridge: https://tevy.dev/models/steel-truss-bridge
+          Concrete Overpass: https://tevy.dev/models/concrete-overpass
+          Telephone Booth: https://tevy.dev/models/telephone-booth
+          Fire Extinguisher: https://tevy.dev/models/fire-extinguisher
+          Pinned model version: v1; bridges use LOD1 and compact props use LOD2.
+          EOF
+
       - name: Audit Sam-to-Tevy humanoid skeleton and animation-track compatibility (report only)
         run: |
           python3 - <<'PY'
@@ -496,6 +542,10 @@ jobs:
           test -s dist/assets/textures/ambientcg/grass001-color.jpg
           test -s dist/assets/textures/ambientcg/grass001-normalgl.jpg
           test -s dist/assets/textures/ambientcg/grass001-roughness.jpg
+          test -s dist/assets/models/tevy/city/steel-truss-bridge-lod1.glb
+          test -s dist/assets/models/tevy/city/concrete-overpass-lod1.glb
+          test -s dist/assets/models/tevy/city/telephone-booth-lod2.glb
+          test -s dist/assets/models/tevy/city/fire-extinguisher-lod2.glb
           test -s dist/assets/models/quaternius/building-large.glb
           test -s dist/assets/models/quaternius/bush-1.glb
           test -s dist/assets/models/quaternius/bush-2.glb

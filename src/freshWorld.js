@@ -51,7 +51,7 @@ export function createFreshWorld(host) {
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.07; // Slightly richer mid-tones while ACES protects sky and metal highlights.
+  renderer.toneMappingExposure = 1.16; // Slightly richer mid-tones while ACES protects sky and metal highlights.
   renderer.info.autoReset = true;
   renderer.sortObjects = true;
   // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
@@ -63,14 +63,14 @@ export function createFreshWorld(host) {
   let khehaExternalArchitecture=null;
   let khehaExternalPbr=null;
   const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
-  scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
+  scene.environmentIntensity=mobile?(mobilePerformanceTier?0.66:0.84):1.12;
   new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
     if(worldDisposed){texture.dispose();return;}
     try{
       texture.mapping=THREE.EquirectangularReflectionMapping;
       hdriEnvironmentTarget=pmremGenerator.fromEquirectangular(texture);
       scene.environment=hdriEnvironmentTarget.texture;
-      scene.environmentIntensity=mobile?(mobilePerformanceTier?0.58:0.76):1.0;
+      scene.environmentIntensity=mobile?(mobilePerformanceTier?0.66:0.84):1.12;
       scene.traverse(object=>{const materials=object.material?(Array.isArray(object.material)?object.material:[object.material]):[];for(const material of materials)if(material&&('envMapIntensity' in material)){material.envMapIntensity=mobile?0.62:1.0;material.needsUpdate=true;}});
       console.info('[ArtyWorld] HDRI environment ready:',hdriUrl);
     }catch(error){console.warn('[ArtyWorld] HDRI environment setup failed; procedural sky remains active.',error);}
@@ -121,9 +121,9 @@ export function createFreshWorld(host) {
     cloud.userData.drift=.8+(i%5)*.19;cloud.userData.gustPhase=i*.73;
     scene.add(cloud);cloudGroups.push(cloud);
   }
-  scene.add(new THREE.HemisphereLight(0xd9efff, 0x4c5544, 1.42));
-  scene.add(new THREE.AmbientLight(0xfff4e7, 0.24));
-  const sun = new THREE.DirectionalLight(0xffe5c1, 2.28);
+  scene.add(new THREE.HemisphereLight(0xd9efff, 0x56614c, 1.68));
+  scene.add(new THREE.AmbientLight(0xfff4e7, 0.34));
+  const sun = new THREE.DirectionalLight(0xffe5c1, 2.52);
   sun.position.set(-90, 150, -40);
   sun.castShadow = renderer.shadowMap.enabled;
   sun.shadow.mapSize.set(mobile ? (mobilePerformanceTier?512:1536) : activeGraphicsMode==='high'?4096:2048, mobile ? (mobilePerformanceTier?512:1536) : activeGraphicsMode==='high'?4096:2048);
@@ -134,12 +134,12 @@ export function createFreshWorld(host) {
   sun.shadow.camera.top = 180;
   sun.shadow.camera.bottom = -180;
   scene.add(sun);
-  const skyDayColor=new THREE.Color(0x9bc9e8),skySunsetColor=new THREE.Color(0xd78d70),skyNightColor=new THREE.Color(0x101d35);
-  const fogDayColor=new THREE.Color(0xa8c9d8),fogNightColor=new THREE.Color(0x18263b);
+  const skyDayColor=new THREE.Color(0xb2dcf5),skySunsetColor=new THREE.Color(0xe49b78),skyNightColor=new THREE.Color(0x17243b);
+  const fogDayColor=new THREE.Color(0xb9d7e3),fogNightColor=new THREE.Color(0x202d43);
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
-  const cityLightPositions=[[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[-650,180],[-280,390],[160,590],[620,680]];
-  for(let i=0;i<(mobile?5:cityLightPositions.length);i++){
+  const cityLightPositions=[[-820,-92],[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[720,250],[-650,180],[-280,390],[160,590],[620,680],[-590,930],[0,1110],[560,1240],[400,700]];
+  for(let i=0;i<(mobile?7:cityLightPositions.length);i++){
     const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffbd72,0,115,2);
     glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
   }
@@ -152,9 +152,9 @@ export function createFreshWorld(host) {
   const neonPinkMat=makeNeonMaterial(0xff36b7,2.7);
   const neonWindowPink=makeNeonMaterial(0xff6bc8,1.25);
   const neonWindowWarm=makeNeonMaterial(0xffc58c,0.82);
-  const neonLightPositions=[[-202.5,245],[202.5,245],[382.5,345],[-382.5,545],[562.5,245],[247.5,445],[0,735],[540,735]];
+  const neonLightPositions=[[-202.5,245],[202.5,245],[382.5,345],[-382.5,545],[562.5,245],[247.5,445],[0,735],[540,735],[-562.5,645],[562.5,645],[-450,915],[450,1175]];
   const neonLightFixtures=[];
-  for(let i=0;i<(mobile?4:neonLightPositions.length);i++){
+  for(let i=0;i<(mobile?6:neonLightPositions.length);i++){
     const [x,z]=neonLightPositions[i],light=new THREE.PointLight(0xff39b9,0,48,2);
     light.position.set(x,5.2,z);scene.add(light);neonLightFixtures.push(light);
   }
@@ -943,7 +943,7 @@ export function createFreshWorld(host) {
   // The procedural box-building generator has been retired for standard city parcels.
   const externalArchitectureLots=[];
   function makeBuilding(x,z,kind,index) {
-    const safeKind = ['shop','apartment','tower','house','warehouse','factory'].includes(kind) ? kind : 'shop';
+    const safeKind = ['shop','apartment','tower','house','warehouse','factory','hospital','school','gasStation','police'].includes(kind) ? kind : 'shop';
     const rotation = index % 4 === 0 ? Math.PI / 2 : index % 4 === 2 ? -Math.PI / 2 : index % 2 ? Math.PI : 0;
     externalArchitectureLots.push({x,z,kind:safeKind,index,rotation});
     return null;
@@ -1036,8 +1036,11 @@ export function createFreshWorld(host) {
   for(let row=0;row<southBlockZs.length;row++){
     for(let col=0;col<southBlockXs.length;col++){
       // Reserve the south-east block for the new community stadium landmark.
-      if(row===3&&col===5)continue;
       const cx=southBlockXs[col],cz=southBlockZs[row];
+      if(row===0&&col===0){externalArchitectureLots.push({x:cx,z:cz,kind:'hospital',index:91001,rotation:0});continue;}
+      if(row===2&&col===5){externalArchitectureLots.push({x:cx,z:cz,kind:'gasStation',index:91002,rotation:Math.PI/2});continue;}
+      if(row===3&&col===0){externalArchitectureLots.push({x:cx,z:cz,kind:'school',index:91003,rotation:0});continue;}
+      if(row===3&&col===5)continue;
       const lot=(row*7+col*3)%12;
       const kinds=lot===0?'shop':lot===5?'apartment':lot===9?'tower':'house';
       const lotKinds=[kinds,lot%4===1?'shop':'apartment',lot%6===2?'apartment':'shop',lot%8===3?'shop':'apartment'];
@@ -1963,16 +1966,16 @@ export function createFreshWorld(host) {
       model.userData.doorParts=doorParts;
       const path=file.toLowerCase();
       const isEditableBuilding=/house|building|storefront|supermarket|apartment|warehouse|factory|thai-stilt/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
-      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|fence|market.?stall|food.?cart/i.test(path)&&!/character|vehicle/i.test(path);
+      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|bench|bus.?stop|bridge|overpass|fence|market.?stall|food.?cart|telephone|phone.?booth|fire.?extinguisher|hydrant|vending|mailbox/i.test(path)&&!/character|vehicle/i.test(path);
       const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
       if(isEditableBuilding||isEditableStreetProp||isEditableNature){
         model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket|thai-stilt-house|apartment/.test(path);
         if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
-        model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence|bridge/i.test(path)&&!isEditableNature);
+        model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence/i.test(path)&&!isEditableNature);
         if(model.userData.worldSolid)registerWorldSolid(model);
-        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge/i.test(path)?'bridge':/fence/i.test(path)?'fence':'street';
+        const kind=isEditableBuilding?(/apartment/i.test(path)?'apartment':/supermarket/i.test(path)?'bigc':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp/i.test(path)?'streetlight':/bridge|overpass/i.test(path)?'bridge':/telephone|phone.?booth/i.test(path)?'telephone':/fire.?extinguisher/i.test(path)?'fire-extinguisher':/fence/i.test(path)?'fence':'street';
         model.userData.editorSelectable=true;model.userData.editorKind=kind;
-        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน':'สิ่งตกแต่งถนน';
+        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน GLB':kind==='telephone'?'ตู้โทรศัพท์ GLB':kind==='fire-extinguisher'?'ถังดับเพลิง GLB':'สิ่งตกแต่งถนน';
         model.userData.editorKey='imported:'+file+':'+x+':'+z;
         model.userData.editorNoOverlap=!isEditableBuilding;
         const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
@@ -2586,9 +2589,24 @@ export function createFreshWorld(host) {
       ['quaternius/streetlight-single.glb',-810,210,6.4,0],
       ['quaternius/streetlight-single.glb',-810,430,6.4,0],
       ['quaternius/streetlight-single.glb',810,230,6.4,Math.PI],
-      ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI]
+      ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI],
+      // CC0 GLB road overpass and steel-truss canal bridges. Existing decks remain driveable.
+      ['tevy/city/concrete-overpass-lod1.glb',-203,-78,42,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',-360,-245,44,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',360,-245,44,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',-360,735,44,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',360,735,44,Math.PI/2,true],
+      ['tevy/city/telephone-booth-lod2.glb',590,278,2.31,0],
+      ['tevy/city/telephone-booth-lod2.glb',-590,378,2.31,Math.PI],
+      ['tevy/city/telephone-booth-lod2.glb',650,365,2.31,Math.PI/2],
+      ['tevy/city/telephone-booth-lod2.glb',-360,578,2.31,-Math.PI/2],
+      ['tevy/city/telephone-booth-lod2.glb',360,928,2.31,Math.PI/2]
     ];
     await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+    const extinguisherSpots=[[212,260],[392,360],[-372,558],[570,260],[-570,360],[650,350],[205,560],[-450,930]];
+    const extinguisherModels=await Promise.all(extinguisherSpots.map(([x,z],i)=>addImportedModel('tevy/city/fire-extinguisher-lod2.glb',x,z,.53,(i%2)*Math.PI)));
+    extinguisherModels.forEach(model=>{if(model)model.position.y=.12;});
     if (!modelLoadActive) return;
 
     const people = [
@@ -2623,9 +2641,15 @@ export function createFreshWorld(host) {
       ['tevy/people/casual-walker-lod1.glb',-126,735,1.82,Math.PI/2],
       ['tevy/people/hiker-lod1.glb',126,755,1.82,-Math.PI/2],
       ['tevy/people/dog-walker-lod1.glb',-306,515,1.82,Math.PI/2],
-      ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2]
+      ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-584,365,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',584,265,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',640,365,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',-380,565,1.82,Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',420,925,1.82,Math.PI],
+      ['tevy/people/pit-crew-lod1.glb',-220,1185,1.82,-Math.PI/2]
     ];
-    const activePeople=people.slice(0,mobile?26:people.length);
+    const activePeople=people.slice(0,mobile?30:people.length);
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -3097,7 +3121,7 @@ export function createFreshWorld(host) {
     {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]}
   ];
   trafficLanes.forEach((lane,laneIndex)=>{
-    for(let i=0;i<(mobile?1:2);i++){
+    for(let i=0;i<(mobile?2:3);i++){
       const x=lane.dir>0?-720+i*720:720-i*720;
       const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
       car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
@@ -4304,17 +4328,17 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
-    sun.intensity=.1+daylight*2.05;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
+    sun.intensity=.18+daylight*2.38;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.35;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.2+daylight*.34;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.4+daylight*1.55;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.32+daylight*.46;
     utilityLampMat.emissiveIntensity=.12+night*2.25;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*1.12);
-    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 0.72 : 1.35);
-    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?0.82:1.45);
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? 1.05 : 1.95);
+    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?1.15:1.85);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
