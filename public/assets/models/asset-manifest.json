@@ -157,7 +157,7 @@
         "file": "sedan.glb",
         "source": "https://mint.gg/free-3d-models/black-sedan-car",
         "triangles": 19884,
-        "targetLengthMeters": 4.45
+        "targetLengthMeters": 5.25
       },
       "shopFrontage": {
         "file": "storefront-row.glb",
@@ -199,25 +199,25 @@
         {
           "file": "mint/sedan.glb",
           "role": "sedan traffic and player vehicle",
-          "targetLengthMeters": 4.7,
+          "targetLengthMeters": 5.25,
           "license": "CC0-1.0"
         },
         {
           "file": "mint/pickup.glb",
           "role": "pickup truck",
-          "targetLengthMeters": 5.3,
+          "targetLengthMeters": 5.9,
           "license": "CC0-1.0"
         },
         {
           "file": "mint/police-car.glb",
           "role": "police sedan",
-          "targetLengthMeters": 4.9,
+          "targetLengthMeters": 5.35,
           "license": "CC0-1.0"
         },
         {
           "file": "mint/motorcycle.glb",
           "role": "motorcycle",
-          "targetLengthMeters": 2.25,
+          "targetLengthMeters": 2.4,
           "license": "CC0-1.0"
         }
       ],
@@ -360,10 +360,17 @@
       "pedestrianBehaviours": "Walk, idle pauses and resume along neighbourhood sidewalk routes",
       "warmStreetLighting": "Thai sodium-amber/orange emissive heads with local warm light pools and night-cycle modulation",
       "nightSurfaceReadability": "Lower night hemisphere/ambient fill and reduced neon spill while retaining orange streetlamp visibility and asphalt PBR texture detail",
-      "additionalAmbientTrafficLanes": 4
+      "additionalAmbientTrafficLanes": 4,
+      "southNeighbourhoodPedestrians": 8,
+      "additionalOuterDistrictProps": {
+        "telephoneBooths": 4,
+        "trafficSignals": 4,
+        "streetLampSource": "Instanced warm amber/orange lamps with low dynamic-light cost"
+      },
+      "mobileNpcBudget": "44 active: 26 core + 14 outer district + 4 south neighbourhood; remaining NPCs load on desktop"
     },
     "vehicles": {
-      "proportionalPass": "Primary ambient GLB traffic is fitted to a 5.3 m longest dimension; player sedans, patrol cars and pickups use matching full-size scale classes",
+      "proportionalPass": "PBR GLB target lengths: sedan/taxi/delivery 5.25 m, patrol 5.35 m, SUV 5.3 m, pickup 5.9 m, motorcycle 2.4 m; admin vehicle spawner uses matching dimensions",
       "motorcycle": "Original scale retained"
     },
     "mobileControls": {
@@ -371,7 +378,8 @@
       "integration": "Independent left movement/vehicle-steering and right camera-look virtual joystick zones",
       "upstream": "https://github.com/yoannmoinet/nipplejs",
       "license": "MIT",
-      "existingDependency": "Uses the project's existing NippleJS dependency; no external runtime CDN required"
+      "existingDependency": "Uses the project's existing NippleJS dependency; no external runtime CDN required",
+      "hud": "Reference-style left minimap with HEALTH/ARMOR bars above, weapon artwork/name/ammo on the top-right"
     },
     "adminWorldEditor": {
       "name": "Artygame Engine",
