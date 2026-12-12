@@ -1723,7 +1723,10 @@ export function createFreshWorld(host) {
     if(recovering){npc.ragdollRecover=Math.max(0,npc.ragdollRecover-dt);if(npc.ragdollRecover===0){
       for(const bone of npc.ragdollBones){bone.offset.set(0,0,0);bone.velocity.set(0,0,0);bone.node.quaternion.copy(bone.base);}
       npc.model.rotation.x=0;npc.model.rotation.z=0;npc.ragdollRootRotation.set(0,0);npc.ragdollRootVelocity.set(0,0);
-      npc.walkAction?.reset().play();
+      npc.idleAction?.stop();
+      npc.isIdleAction=false;
+      if(npc.mixer)npc.mixer.timeScale=1;
+      npc.walkAction?.reset().setEffectiveWeight(1).play();
     }}
     return true;
   }
@@ -1736,7 +1739,7 @@ export function createFreshWorld(host) {
       if(clip){walkAction=mixer.clipAction(clip);walkAction.play();}
       else {mixer.stopAllAction();mixer=null;}
     }
-    const idleClip=mixer?clips.find(v=>/idle|stand|rest|wait|sit/i.test(v.name)):null;
+    const idleClip=mixer?clips.find(v=>/idle|stand|rest|wait/i.test(v.name)&&!/sit|seated/i.test(v.name)):null;
     const idleAction=idleClip&&mixer?mixer.clipAction(idleClip):null;
     const bones=[],ragdollBones=[];
     model.traverse(node=>{
@@ -4911,7 +4914,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       else{
         // Pedestrians ease into turns and naturally slow as they approach a waypoint.
         const approachFactor=THREE.MathUtils.clamp(distance/1.8,0.22,1);
-        const targetSpeed=npc.speed*approachFactor;
+        // Yield to nearby pedestrians or the on-foot player without leaving the route.
+        let yieldFactor=1;
+        const aheadX=dx/distance,aheadZ=dz/distance;
+        const consider=(position)=>{
+          const ox=position.x-npc.model.position.x,oz=position.z-npc.model.position.z;
+          const forward=ox*aheadX+oz*aheadZ;
+          const lateral=Math.abs(ox*aheadZ-oz*aheadX);
+          if(forward>0&&forward<1.8&&lateral<.65)yieldFactor=Math.min(yieldFactor,THREE.MathUtils.clamp((forward-.55)/1.25,.18,1));
+        };
+        if(!activeVehicle)consider(player.position);
+        for(const other of npcControllers){if(other!==npc&&other.model.visible)consider(other.model.position);}
+        const targetSpeed=npc.speed*approachFactor*yieldFactor;
         npc.currentSpeed=THREE.MathUtils.damp(npc.currentSpeed,targetSpeed,3.2,dt);
         const step=Math.min(distance,npc.currentSpeed*dt);
         npc.model.position.x+=dx/distance*step;
@@ -4920,7 +4934,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         const desiredYaw=Math.atan2(dx,dz);
         const yawDelta=Math.atan2(Math.sin(desiredYaw-npc.model.rotation.y),Math.cos(desiredYaw-npc.model.rotation.y));
         npc.model.rotation.y+=yawDelta*(1-Math.exp(-8*dt));
-        npc.model.position.y=npc.baseY+Math.abs(Math.sin(npc.phase))*0.025;
+        npc.model.position.y=npc.baseY+(npc.mixer?0:Math.abs(Math.sin(npc.phase))*0.012);
         if(npc.mixer){if(npc.isIdleAction&&npc.idleAction){npc.idleAction.fadeOut(.16);npc.walkAction?.reset().fadeIn(.16).play();npc.isIdleAction=false;}const animationRate=THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1.2);npc.mixer.timeScale=1;if(npc.walkAction)npc.walkAction.timeScale=animationRate;}
         else if(npc.bones.length){for(const item of npc.bones){const limbName=(item.bone.name||'').toLowerCase(),arm=/arm|forearm/i.test(limbName),swing=Math.sin(npc.phase+(item.phase||0))*(arm?0.34:0.58)*THREE.MathUtils.clamp(npc.currentSpeed/Math.max(npc.speed,0.01),0,1);item.bone.rotation.x=item.base.x+(arm?-swing:swing);}}
       }
