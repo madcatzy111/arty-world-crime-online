@@ -234,6 +234,51 @@ export function createArtyOpenWorldExpansion({
     scene.add(mesh);
   });
 
+  // Living City V5: batched curbside planting, benches and litter bins.
+  // Place only along the outer side of the existing avenue sidewalks.
+  const furniture = new THREE.Group();
+  furniture.name = 'Living City V5 street furniture';
+  const slots = [];
+  for (const side of [-1, 1]) {
+    for (const z of roadRows) {
+      for (const x of [580, 630, 765, 855, 945, 1035]) {
+        slots.push([side * x, z + 9.5]);
+      }
+    }
+  }
+  const batch = (geometry, color, roughness, poses) => {
+    const mesh = new THREE.InstancedMesh(geometry,
+      new THREE.MeshStandardMaterial({color, roughness}), poses.length);
+    poses.forEach(([x,y,z,sx,sy,sz], i) => {
+      dummy.position.set(x,y,z);
+      dummy.rotation.set(0,0,0);
+      dummy.scale.set(sx,sy,sz);
+      dummy.updateMatrix();
+      mesh.setMatrixAt(i,dummy.matrix);
+    });
+    mesh.computeBoundingSphere();
+    mesh.receiveShadow = true;
+    mesh.castShadow = !mobile;
+    mesh.userData = {decorative:true,worldSolid:false};
+    furniture.add(mesh);
+  };
+  batch(new THREE.BoxGeometry(1,1,1),0x89877d,.95,
+    slots.map(([x,z])=>[x,.18,z,1.35,.36,1.35]));
+  batch(new THREE.CylinderGeometry(.12,.18,2.8,8),0x65503b,.95,
+    slots.map(([x,z])=>[x,1.7,z,1,1,1]));
+  batch(new THREE.IcosahedronGeometry(1,1),0x497449,.95,
+    slots.map(([x,z],i)=>[x,3.35,z,1.15+(i%3)*.12,1.45,1.15]));
+  const rest = slots.filter((_,i)=>i%3===0);
+  batch(new THREE.BoxGeometry(1,1,1),0x79583c,.85,
+    rest.map(([x,z])=>[x+2,.48,z,1.65,.12,.48]));
+  batch(new THREE.BoxGeometry(1,1,1),0x79583c,.85,
+    rest.map(([x,z])=>[x+2,.85,z+.2,1.65,.42,.1]));
+  batch(new THREE.BoxGeometry(1,1,1),0x424b4e,.7,
+    rest.flatMap(([x,z])=>[-.62,.62].map(o=>[x+2+o,.22,z,.12,.44,.42])));
+  batch(new THREE.CylinderGeometry(.24,.22,.72,10),0x405d51,.75,
+    rest.map(([x,z])=>[x+3.4,.36,z,1,1,1]));
+  scene.add(furniture);
+
   const stats = {
     districts: 2,
     roadRows: roadRows.length,
@@ -248,7 +293,10 @@ export function createArtyOpenWorldExpansion({
     commercialGlbPack: 'Kenney City Commercial Buildings A-J (CC0)',
     commercialVariantsAssigned: commercialBuildingIndex - 52000,
     architecturalGlbPack: 'Mint CC0 city architecture',
-    streetLights: lampIndex
+    streetLights: lampIndex,
+    roadsideTrees: slots.length,
+    benches: rest.length,
+    litterBins: rest.length
   };
   window.__artyOpenWorldExpansionStats = stats;
   window.dispatchEvent(new CustomEvent('game-open-world-districts-ready', { detail: stats }));
