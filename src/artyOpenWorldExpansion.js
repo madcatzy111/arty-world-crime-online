@@ -203,6 +203,27 @@ export function createArtyOpenWorldExpansion({
     }
   }
 
+  // Thai-inspired civic and commercial anchors using supported GLB lot kinds.
+  // Reserve existing parcels instead of overlapping buildings or roads.
+  const landmarks = [
+    [-768, 888, 'school', 'โรงเรียนเคหะบางพลี'],
+    [768, 1018, 'market', 'ตลาดเคหะบางพลี'],
+    [-948, 1148, 'commercial', 'ศูนย์การค้าเคหะ'],
+    [948, 1278, 'police', 'สถานีตำรวจเมือง'],
+    [810, 942, 'shop', 'ร้านสะดวกซื้อ 24 ชั่วโมง'],
+    [-810, 1072, 'shop', 'ร้านอาหารไทย'],
+    [990, 1202, 'shop', 'ร้านอุปกรณ์ในเกม'],
+    [-990, 1332, 'apartment', 'ห้องเช่าเคหะ']
+  ];
+  const assignedLandmarks = [];
+  for (const [x,z,kind,label] of landmarks) {
+    const lot = lots.find(p => Math.abs(p.x-x)<1 && Math.abs(p.z-z)<1);
+    if (!lot) continue;
+    lot.kind=kind;
+    lot.landmarkLabel=label;
+    assignedLandmarks.push({x,z,kind,label});
+  }
+
   // Add compact street furniture at the new intersections without using heavy
   // dynamic lights on mobile; emissive heads remain visible in the day/night cycle.
   const poleMaterial = new THREE.MeshStandardMaterial({
@@ -313,6 +334,7 @@ export function createArtyOpenWorldExpansion({
 
   const stats = {
     districts: 2,
+    thaiLandmarks: assignedLandmarks,
     roadRows: roadRows.length,
     connectorStreetsPerDistrict: streetColumns.length,
     roadSegments: roadCount,
