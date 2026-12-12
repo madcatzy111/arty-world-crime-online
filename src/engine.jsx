@@ -251,8 +251,8 @@ function EngineApp(){
       </div>
       <i className="tool-divider optional-divider"/>
       <div className="tool-group optional-tools">
-        <button className={snapEnabled?'tool active':'tool'} onClick={()=>setSnap(v=>!v)} title="เปิด/ปิดการจัดตำแหน่งตามกริด">▦ <span>{snapEnabled?'Snap 2m':'วางอิสระ'}</span></button>
-        <button className={gridEnabled?'tool active':'tool'} onClick={()=>setGrid(v=>!v)} title="แสดง/ซ่อนเส้นกริด">⌗ <span>Grid</span></button>
+        <button className={snapEnabled?'tool active':'tool'} onClick={()=>setSnap(!snapEnabled)} title="เปิด/ปิดการจัดตำแหน่งตามกริด">▦ <span>{snapEnabled?'Snap 2m':'วางอิสระ'}</span></button>
+        <button className={gridEnabled?'tool active':'tool'} onClick={()=>setGrid(!gridEnabled)} title="แสดง/ซ่อนเส้นกริด">⌗ <span>Grid</span></button>
       </div>
       <div className="toolstrip-spacer"/>
       {selection&&<button className="tool selection-chip" onClick={()=>setInspectorOpen(v=>!v)}>เลือกอยู่: {selection.label}</button>}
