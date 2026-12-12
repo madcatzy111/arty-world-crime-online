@@ -7,6 +7,7 @@ import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
 import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
+import { createArtyAudio } from './artyAudio.js';
 import { addThaiTransitStops } from './thaiTransit.js';
 import { createKhehaBangphliVisualUpgrade } from './khehaBangphliVisualUpgrade.js';
 import { createKhehaBangphliCityDetailV3 } from './khehaBangphliCityDetailV3.js';
@@ -23,6 +24,7 @@ import { createArtyCityInfrastructure } from './artyCityInfrastructure.js';
  * All primary geometry is procedural so the first frame never depends on GLB/network assets.
  */
 export function createFreshWorld(host) {
+  const artyAudio=createArtyAudio();
   const scene = new THREE.Scene();
   scene.background = new THREE.Color(0x9bc8e6);
   scene.fog = new THREE.Fog(0xa8c9d8, 380, 2600);
@@ -2803,7 +2805,7 @@ export function createFreshWorld(host) {
       ['tevy/people/road-worker-lod1.glb',727.35,1362,1.82,0]
     );
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
-    const activePeople=mobile?[...people.slice(0,36),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
+    const activePeople=mobile?[...people.slice(0,44),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -4968,6 +4970,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
+    artyAudio.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
     renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
     if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);
