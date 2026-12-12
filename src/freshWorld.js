@@ -8,6 +8,7 @@ import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.j
 import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
 import { createKhehaBangphliVisualUpgrade } from './khehaBangphliVisualUpgrade.js';
+import { createKhehaBangphliCityDetailV3 } from './khehaBangphliCityDetailV3.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -4505,6 +4506,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const mergedStaticStats=mergeStaticMeshes();
   console.info('[ArtyWorld] Static scene batches:',staticBatchStats.batches,'from',staticBatchStats.meshes,'meshes; merged',mergedStaticStats.batches,'groups from',mergedStaticStats.meshes,'meshes');
 
+  // V3 is additive city dressing and is created after static batching so the cable network stays intact.
+  const khehaCityDetailV3 = new URLSearchParams(window.location.search).get('khehaV3') === '0' ? null : createKhehaBangphliCityDetailV3({scene,mobile});
+  if(khehaCityDetailV3) console.info('[ArtyWorld] Kheha Bang Phli city detail V3:',khehaCityDetailV3.stats);
+
   const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
   const rainPositions=new Float32Array(rainCount*2*3);
@@ -5041,6 +5046,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const disposedGeometries=new Set(),disposedMaterials=new Set();
     scene.traverse(o=>{
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
+    khehaCityDetailV3?.dispose();
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
     khehaVisualUpgrade?.dispose();
