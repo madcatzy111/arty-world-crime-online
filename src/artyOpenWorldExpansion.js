@@ -395,6 +395,14 @@ export function createArtyOpenWorldExpansion({
       for(const offset of [-2,2])railTracks.push([x+offset,9.48,z,.16,.15,100]);
     }
   }
+  // Connect the two north/south elevated lines into a continuous metropolitan loop.
+  for(const z of [-3300,3300]){
+    for(let x=-1400;x<1450;x+=100){
+      railDecks.push([x,9,z,100,.8,7]);
+      railPiers.push([x,4.3,z,2,8.6,1.6]);
+      for(const dz of [-2,2])railTracks.push([x,9.48,z+dz,100,.15,.16]);
+    }
+  }
   batch(new THREE.BoxGeometry(1,1,1),0x92979a,.85,railDecks);
   batch(new THREE.BoxGeometry(1,1,1),0x777d80,.9,railPiers);
   batch(new THREE.BoxGeometry(1,1,1),0x41484e,.55,railTracks);
