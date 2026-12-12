@@ -63,6 +63,7 @@ export function createFreshWorld(host) {
   let khehaBangphliMapV1=null;
   let khehaExternalArchitecture=null;
   let khehaExternalPbr=null;
+  let artyOpenWorldExpansion=null;
   const hdriUrl='https://threejs.org/examples/textures/equirectangular/venice_sunset_1k.hdr';
   scene.environmentIntensity=mobile?(mobilePerformanceTier?0.66:0.84):1.12;
   new RGBELoader().setDataType(THREE.HalfFloatType).load(hdriUrl,texture=>{
@@ -2579,7 +2580,7 @@ export function createFreshWorld(host) {
     // Four external GLB market clusters form the V5 canal-side market site.
     [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]].forEach(([dx,dz],i)=>externalArchitectureLots.push({x:270+dx,z:795+dz,kind:'market',index:50000+i,rotation:i%2?Math.PI:0}));
     // Expand the connected road grid east/west and add 40 new real-GLB building parcels.
-    createArtyOpenWorldExpansion({ scene, addBox, asphalt, concrete, roadMark, makeEditableMapGroup, lots: externalArchitectureLots, mobile });
+    artyOpenWorldExpansion=createArtyOpenWorldExpansion({ scene, addBox, asphalt, concrete, roadMark, makeEditableMapGroup, lots: externalArchitectureLots, mobile });
 
     const externalArchitectureDisabled = new URLSearchParams(window.location.search).get('externalArchitecture') === '0';
     if (!externalArchitectureDisabled) {
@@ -4441,6 +4442,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .18 : .30);
     for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.20:.34);
+    artyOpenWorldExpansion?.updateLighting?.(night);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
