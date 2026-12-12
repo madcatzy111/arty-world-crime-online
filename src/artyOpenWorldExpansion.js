@@ -356,8 +356,53 @@ export function createArtyOpenWorldExpansion({
     }
   }
 
+  // V7.3: northern satellite districts connected to the outer grid.
+  const northRows=[-3300,-2600,-1900,-1200,-500,200,850];
+  const northColumns=[1500,2100,2700,3300,3800];
+  const districtKinds=[
+    ['house','apartment','school'],['warehouse','commercial','shop'],
+    ['market','shop','apartment'],['hospital','police','commercial'],
+    ['house','school','market'],['tower','commercial','apartment']
+  ];
+  let northLots=0;
+  for(const side of [-1,1]){
+    for(const z of northRows.slice(0,-1)){
+      addEditableRoad('ถนนสายเหนือ','v73-north-row-'+side+'-'+z,side*2650,z,2300,12);
+    }
+    for(const x of northColumns){
+      addEditableRoad('ถนนเชื่อมเมืองเหนือ','v73-north-col-'+side+'-'+x,side*x,-1225,12,4150);
+    }
+    for(let row=0;row<northRows.length-1;row++){
+      for(let col=0;col<northColumns.length-1;col++){
+        const x=(northColumns[col]+northColumns[col+1])/2;
+        const z=(northRows[row]+northRows[row+1])/2;
+        for(const offset of [-75,75]){
+          const kinds=districtKinds[row];
+          lots.push({x:side*(x+offset),z,kind:kinds[(col+(offset>0?1:0))%kinds.length],index:73000+northLots++,rotation:side<0?Math.PI:0});
+        }
+      }
+    }
+  }
+  // Connect the two outer networks across the northern edge, outside the core.
+  addEditableRoad('ถนนวงแหวนเหนือ','v73-north-ring',0,-3300,3000,14);
+  // Reserve an elevated rail corridor as visual infrastructure only.
+  const railDecks=[],railPiers=[],railTracks=[];
+  for(const side of [-1,1]){
+    for(let z=-3250;z<3350;z+=100){
+      const x=side*1450;
+      railDecks.push([x,9,z,7,.8,100]);
+      railPiers.push([x,4.3,z,1.6,8.6,2]);
+      for(const offset of [-2,2])railTracks.push([x+offset,9.48,z,.16,.15,100]);
+    }
+  }
+  batch(new THREE.BoxGeometry(1,1,1),0x92979a,.85,railDecks);
+  batch(new THREE.BoxGeometry(1,1,1),0x777d80,.9,railPiers);
+  batch(new THREE.BoxGeometry(1,1,1),0x41484e,.55,railTracks);
+
   const stats = {
-    districts: 4,
+    districts: 6,
+    northDistrictLots: northLots,
+    elevatedRailVisualMeters: railDecks.length*100,
     outerDistrictLots,
     terrainExtentMeters: 8000,
     thaiLandmarks: assignedLandmarks,
