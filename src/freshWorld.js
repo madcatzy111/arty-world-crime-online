@@ -139,10 +139,17 @@ export function createFreshWorld(host) {
   const fogDayColor=new THREE.Color(0xb9d7e3),fogNightColor=new THREE.Color(0x202d43);
   const skyDomeMaterial=skyDome.material;
   const cityLightFixtures=[];
-  const cityLightPositions=[[-820,-92],[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],[720,250],[-650,180],[-280,390],[160,590],[620,680],[-590,930],[0,1110],[560,1240],[400,700]];
-  for(let i=0;i<(mobile?7:cityLightPositions.length);i++){
-    const [x,z]=cityLightPositions[i];const glow=new THREE.PointLight(0xffa24f,0,98,2);
-    glow.position.set(x,8.2,z);scene.add(glow);cityLightFixtures.push(glow);
+  const cityLightPositions=[
+    [-820,-92],[-720,-92],[-430,-92],[-120,-92],[220,-92],[560,-92],[820,-92],
+    [720,250],[-650,180],[-280,390],[160,590],[620,680],[-590,930],[0,1110],[560,1240],[400,700],
+    [-532,915],[367,915],[-172,1110],[547,1110],[-532,1305],[367,1305],[-907,980],[907,1240]
+  ];
+  const activeCityLightPositions=mobile
+    ? [...cityLightPositions.slice(0,6),...cityLightPositions.slice(-8)]
+    : cityLightPositions;
+  for(const [x,z] of activeCityLightPositions){
+    const glow=new THREE.PointLight(0xffad59,0,112,2.1);
+    glow.position.set(x,7.4,z);scene.add(glow);cityLightFixtures.push(glow);
   }
   // Pink neon is primarily emissive geometry; only a few local lights are used to keep mobile GPU cost low.
   const cityNeonMaterials=[];
@@ -2705,10 +2712,19 @@ export function createFreshWorld(host) {
       ['tevy/people/dog-walker-lod1.glb',-1087.35,925,1.82,0],
       ['tevy/people/casual-walker-lod1.glb',-1087.35,1055,1.82,Math.PI],
       ['tevy/people/pit-crew-lod1.glb',-1087.35,1185,1.82,0],
-      ['tevy/people/cyclist-lod1.glb',-1087.35,1315,1.82,Math.PI]
+      ['tevy/people/cyclist-lod1.glb',-1087.35,1315,1.82,Math.PI],
+      // Bang Pu south neighbourhood sidewalks: residents, dog walkers and city maintenance.
+      ['tevy/people/casual-walker-lod1.glb',-532.65,885,1.82,0],
+      ['tevy/people/dog-walker-lod1.glb',367.35,885,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',-172.65,1015,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',547.35,1015,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',-352.65,1145,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',187.35,1145,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-532.65,1275,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',367.35,1275,1.82,Math.PI]
     ];
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
-    const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople]:people;
+    const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople,...people.slice(-4)]:people;
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -3157,7 +3173,7 @@ export function createFreshWorld(host) {
     const file=models[trafficVehicleIndex++%models.length];
     loadModel(file).then(source=>{
       if(!source||!modelLoadActive||!g.parent)return;
-      const visual=fitModel(source,5.15,true);
+      const visual=fitModel(source,5.3,true);
       styleImportedModel(visual,file);
       visual.userData.contactShadow=true;
       g.add(visual);
@@ -3177,11 +3193,19 @@ export function createFreshWorld(host) {
     {z:-90.7,dir:1,speed:12.5,colors:[0xe5e8e7,0x3475a8,0xc74b3c]},
     {z:-82.2,dir:1,speed:16,colors:[0xd9bd57,0x68777b,0xe1e6e8]},
     {z:-73.8,dir:-1,speed:13.5,colors:[0x3675a2,0xe1e6e8,0xc74b3c]},
-    {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]}
+    {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]},
+    // Open-world district avenues; matched to the new east/west road grid.
+    {z:847.7,dir:1,speed:9.5,colors:[0xe5e8e7,0xc74b3c,0x3675a2]},
+    {z:852.3,dir:-1,speed:10.2,colors:[0xd9bd57,0x68777b,0xe1e6e8]},
+    {z:1107.7,dir:1,speed:10.8,colors:[0x3675a2,0xe1e6e8,0xc74b3c]},
+    {z:1112.3,dir:-1,speed:9.8,colors:[0xc9c5bb,0x3475a8,0x68777b]}
   ];
   trafficLanes.forEach((lane,laneIndex)=>{
     for(let i=0;i<(mobile?2:3);i++){
-      const x=lane.dir>0?-720+i*720:720-i*720;
+      const expandedLane=lane.z>800;
+      const x=expandedLane
+        ? (lane.dir>0?-1110+i*560:1110-i*560)
+        : (lane.dir>0?-720+i*720:720-i*720);
       const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
       car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
       const speed=lane.speed+(i%2)*1.2;
@@ -4393,11 +4417,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
     const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.55;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.18+daylight*.48;
-    utilityLampMat.emissiveIntensity=.08+night*1.12;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.13+daylight*.48;
+    utilityLampMat.emissiveIntensity=.06+night*1.24;
+    southLampMat.emissiveIntensity=.05+night*1.18;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
-    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .38 : .62);
-    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.38:.58);
+    for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .34 : .48);
+    for(let i=0;i<neonLightFixtures.length;i++)neonLightFixtures[i].intensity=night*(rainActive?.32:.46);
     cloudMat.color.set(rainActive?0x8997a3:0xf2f6f4);cloudMat.opacity=rainActive ? 0.9 : 0.82;
     if(rainActive){
       rainLines.position.set(player.position.x,0,player.position.z);
