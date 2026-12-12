@@ -2488,12 +2488,14 @@ renderer.render(scene,camera);
     try{
       moveManager=nipplejs.create({zone:moveZone,mode:'dynamic',dataOnly:true,size:124,threshold:.055,fadeTime:75,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.22});
       moveManager.on('start',(evt,data)=>{
-        const rect=moveZone.getBoundingClientRect(),p=data?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+        const payload=data??evt?.data??evt;
+        const rect=moveZone.getBoundingClientRect(),p=payload?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
         const origin={x:Math.max(42,Math.min(rect.width-42,p.x-rect.left)),y:Math.max(42,Math.min(rect.height-42,p.y-rect.top))};
         analogOriginRef.current=origin;setAnalogOrigin(origin);setAnalogActive(true);
       });
       moveManager.on('move',(evt,data)=>{
-        const x=clamp(data?.vector?.x),y=-clamp(data?.vector?.y);
+        const payload=data??evt?.data??evt;
+        const x=clamp(payload?.vector?.x),y=-clamp(payload?.vector?.y);
         setAnalogStick({x,y});sendVector(x,y);
       });
       moveManager.on('end',()=>{setAnalogActive(false);setAnalogStick({x:0,y:0});sendVector(0,0);});
@@ -2503,11 +2505,13 @@ renderer.render(scene,camera);
       if(lookZone){
         lookManager=nipplejs.create({zone:lookZone,mode:'dynamic',dataOnly:true,size:112,threshold:.035,fadeTime:65,multitouch:false,maxNumberOfJoysticks:1,shape:'circle',restJoystick:true,restOpacity:.18});
         lookManager.on('start',(evt,data)=>{
-          const rect=lookZone.getBoundingClientRect(),p=data?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
+          const payload=data??evt?.data??evt;
+          const rect=lookZone.getBoundingClientRect(),p=payload?.position||{x:rect.left+rect.width/2,y:rect.top+rect.height/2};
           setLookStick({active:true,x:Math.max(42,Math.min(rect.width-42,p.x-rect.left)),y:Math.max(42,Math.min(rect.height-42,p.y-rect.top)),dx:0,dy:0});
         });
         lookManager.on('move',(evt,data)=>{
-          const x=clamp(data?.vector?.x),y=-clamp(data?.vector?.y);
+          const payload=data??evt?.data??evt;
+          const x=clamp(payload?.vector?.x),y=-clamp(payload?.vector?.y);
           setLookStick(v=>({...v,active:true,dx:x,dy:y}));
           sendLook(x*7.5,y*5.5);
         });
