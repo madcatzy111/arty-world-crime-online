@@ -25,7 +25,7 @@
     },
     "sedan": {
       "path": "/assets/models/sedan.glb",
-      "targetLengthMeters": 4.45,
+      "targetLengthMeters": 5.25,
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
       "source": "https://mint.gg/free-3d-models/black-sedan-car",
@@ -36,19 +36,19 @@
       "path": "/assets/models/motorcycle.glb",
       "source": "https://mint.gg/free-3d-models/adventure-touring-motorcycle",
       "license": "CC0-1.0",
-      "targetLengthMeters": 2.25,
+      "targetLengthMeters": 2.4,
       "triangles": 18762
     },
     "pickup": {
       "path": "/assets/models/pickup.glb",
       "source": "https://mint.gg/free-3d-models/blue-pickup-truck",
       "license": "CC0-1.0",
-      "targetLengthMeters": 5.25,
+      "targetLengthMeters": 5.9,
       "triangles": 18960
     },
     "policeCar": {
       "path": "/assets/models/police-car.glb",
-      "targetLengthMeters": 4.85,
+      "targetLengthMeters": 5.35,
       "mobileTextureMax": 512,
       "desktopTextureMax": 2048,
       "source": "https://mint.gg/free-3d-models/black-and-white-police-car",
