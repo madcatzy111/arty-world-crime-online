@@ -281,7 +281,7 @@ export function createFreshWorld(host) {
   concrete.roughnessMap=concreteReliefTexture;
   concrete.color.setHex(0xffffff);
   // Real external photogrammetry PBR textures replace generated road/concrete maps when ready.
-  createKhehaExternalPbrMaterials({asphalt,concrete,renderer}).then(result=>{if(worldDisposed)result?.dispose?.();else khehaExternalPbr=result;});
+  createKhehaExternalPbrMaterials({asphalt,concrete,grass,renderer}).then(result=>{if(worldDisposed)result?.dispose?.();else khehaExternalPbr=result;});
   // Reuse box geometries for repeated road markings, curbs, furniture and building details.
   const boxGeometryCache=new Map();
   const getBoxGeometry=(w,h,d)=>{
