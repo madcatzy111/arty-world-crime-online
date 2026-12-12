@@ -2892,6 +2892,24 @@ export function createFreshWorld(host) {
       }
       for(const dx of [-3.8,-1.8])addBox(.13,2.4,.13,activitySteel,px+dx,1.2,z+3,scene,false);
       addBox(2.1,.13,.13,activitySteel,px-2.8,2.35,z+3,scene,false);
+      // Compact outdoor fitness props, kept within the existing activity platform.
+      const gymCylinder=(radius,height,material,x,y,z,rotation=0)=>{
+        const mesh=new THREE.Mesh(new THREE.CylinderGeometry(radius,radius,height,12),material);
+        mesh.position.set(x,y,z);mesh.rotation.z=rotation;scene.add(mesh);return mesh;
+      };
+      const bagMaterial=mat(0x8d302b,.85);
+      addBox(.15,2.8,.15,activitySteel,px+4.5,1.4,z-3,scene,false);
+      addBox(1.2,.15,.15,activitySteel,px+3.95,2.75,z-3,scene,false);
+      gymCylinder(.035,.45,activitySteel,px+3.4,2.45,z-3);
+      gymCylinder(.28,1.2,bagMaterial,px+3.4,1.62,z-3);
+      for(const dz of [-.35,.35]){
+        gymCylinder(.045,.48,activitySteel,px,.85,z+dz,Math.PI/2);
+        for(const dx of [-.24,.24])gymCylinder(.14,.1,activityRubber,px+dx,.85,z+dz,Math.PI/2);
+      }
+      addBox(1.1,.22,2.1,activityRubber,px+3.5,.27,z+2,scene,false);
+      for(const dx of [-.45,.45])addBox(.09,1.1,.09,activitySteel,px+3.5+dx,.7,z+1.2,scene,false);
+      addBox(1.05,.15,.28,activitySteel,px+3.5,1.25,z+1.2,scene,false);
+
     }else{
       for(const dz of [-2,2]){
         addBox(3,.15,1.2,activitySteel,px,1,z+dz,scene,false);
