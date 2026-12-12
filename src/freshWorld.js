@@ -14,6 +14,7 @@ import { createKhehaBangphliMapV1 } from './khehaBangphliMapV1.js';
 import { createKhehaBangphliSignatureV5 } from './khehaBangphliSignatureV5.js';
 import { createKhehaExternalArchitecture } from './khehaExternalArchitecture.js';
 import { createKhehaExternalPbrMaterials } from './khehaExternalPbrMaterials.js';
+import { createArtyOpenWorldExpansion } from './artyOpenWorldExpansion.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -2542,6 +2543,9 @@ export function createFreshWorld(host) {
     northIndustrialLots.forEach(([x,z],i)=>externalArchitectureLots.push({x,z,kind:i%3===0?'factory':'warehouse',index:8000+i,rotation:i%2?Math.PI:0}));
     // Four external GLB market clusters form the V5 canal-side market site.
     [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]].forEach(([dx,dz],i)=>externalArchitectureLots.push({x:270+dx,z:795+dz,kind:'market',index:50000+i,rotation:i%2?Math.PI:0}));
+    // Expand the connected road grid east/west and add 40 new real-GLB building parcels.
+    createArtyOpenWorldExpansion({ scene, addBox, asphalt, concrete, roadMark, makeEditableMapGroup, lots: externalArchitectureLots, mobile });
+
     const externalArchitectureDisabled = new URLSearchParams(window.location.search).get('externalArchitecture') === '0';
     if (!externalArchitectureDisabled) {
       khehaExternalArchitecture = await createKhehaExternalArchitecture({
