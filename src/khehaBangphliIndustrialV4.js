@@ -63,6 +63,7 @@ export function createKhehaBangphliIndustrialV4({scene,mobile=false}){
    dummy.position.set(p.x+dx,14.35,p.z+3);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();vents.setMatrixAt(ventIndex++,dummy.matrix);
   }
  });
+ awnings.count=bay;awningBraces.count=brace;shutterPanels.count=bay;shutterRails.count=rail;dockBumpers.count=bumper;safetyPosts.count=post;tanks.count=plots.length;tankLids.count=plots.length;hvac.count=hvacIndex;hvacFans.count=hvacIndex;vents.count=ventIndex;
  const meshes=[awnings,awningBraces,shutterPanels,shutterRails,dockBumpers,safetyPosts,tanks,tankLids,hvac,hvacFans,vents];
  meshes.forEach(m=>{m.castShadow=!mobile;m.receiveShadow=true;m.frustumCulled=true;m.userData={district:'Kheha Bang Phli',visualPack:'V4',decorative:true,worldSolid:false,editorSelectable:false};scene.add(m);});
  // Painted warehouse fascia signs, rendered on small canvas textures rather than a font dependency.
