@@ -46,6 +46,16 @@ const CATALOG = {
   dealer:{label:'โชว์รูมขายรถ',w:34,d:26,h:9,kind:'service'},
   freshmarket:{label:'ตลาดสด',w:32,d:28,h:8,kind:'market'},
   foodcart:{label:'รถพ่วงขายอาหาร',w:4.8,d:3.8,h:3.9,kind:'street'},
+  mall:{label:'ห้างสรรพสินค้า GLB',w:70,d:55,h:25,kind:'market'},
+  department:{label:'ห้าง/ดีพาร์ตเมนต์ GLB',w:42,d:34,h:18,kind:'market'},
+  fastFood:{label:'ร้านอาหารฟาสต์ฟู้ด GLB',w:24,d:20,h:8.5,kind:'shop'},
+  busStation:{label:'สถานีรถประจำทาง GLB',w:30,d:24,h:9,kind:'service'},
+  metroStation:{label:'สถานีรถไฟฟ้ายกระดับ GLB',w:46,d:24,h:9,kind:'service'},
+  train:{label:'ตู้รถไฟฟ้า GLB',w:18.5,d:3.1,h:3.5,kind:'vehicle'},
+  tuktuk:{label:'รถตุ๊กตุ๊กไทย GLB',w:3.4,d:1.5,h:1.8,kind:'vehicle'},
+  bus:{label:'รถเมล์ประจำทาง GLB',w:10.4,d:2.6,h:3.2,kind:'vehicle'},
+  busStop:{label:'ศาลาพักรถเมล์ GLB',w:7,d:3,h:3.3,kind:'road'},
+  flyover:{label:'สะพานทางด่วน GLB',w:56,d:28,h:9,kind:'bridge'},
   sedan:{label:'รถเก๋ง 3D GLB',w:5.25,d:2.05,h:1.68,kind:'vehicle'},
   pickup:{label:'รถกระบะ 3D GLB',w:5.9,d:2.18,h:1.92,kind:'vehicle'},
   motorcycle:{label:'มอเตอร์ไซค์ 3D GLB',w:2.4,d:.92,h:1.55,kind:'vehicle'},
@@ -517,7 +527,9 @@ export function createWorldBuilder({scene,camera,renderer,host,player,loadModel,
     warehouse:'mint/industrial-metal-warehouse.glb',gasstation:'mint/modern-gas-station.glb',hospital:'mint/hospital-building.glb',
     police:'mint/police-station-building.glb',school:'mint/modern-school-building.glb',freshmarket:'mint/open-air-street-market.glb',
     sedan:'mint/sedan.glb',pickup:'mint/pickup.glb',motorcycle:'mint/motorcycle.glb',taxi:'kenney/vehicles/k-car-taxi.glb',
-    streetlight:'quaternius/streetlight-single.glb',tree:'mint/palm-tree.glb'
+    streetlight:'mint/double-arm-street-lamp.glb',tree:'mint/palm-tree.glb',
+    mall:'mint/modern-shopping-mall.glb',department:'mint/department-store.glb',fastFood:'mint/fast-food-restaurant.glb',busStation:'mint/bus-station.glb',
+    metroStation:'mint/elevated-metro-station.glb',train:'mint/blue-metro-train-car.glb',tuktuk:'mint/thai-tuk-tuk.glb',bus:'mint/city-transit-bus.glb',busStop:'mint/bus-stop-shelter.glb',flyover:'tevy/city/concrete-overpass-lod1.glb'
   };
   const glbPrefabTemplates=new Map(),glbPrefabLoads=new Map();
   let cameraHeight=115,panX=0,panZ=0,lastPrefabCull=0;

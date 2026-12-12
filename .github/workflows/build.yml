@@ -228,6 +228,17 @@ jobs:
           download_mint "modern-gas-station" "https://cdn.mint.gg/owned-artifacts/b038f6909c7d0a9c761937167ff3cd48758f686fc6b5ae8f3b20be8856f6ca85" 1800000
           download_mint "police-station-building" "https://cdn.mint.gg/owned-artifacts/3735a255e18f9a2669aca3b3db7bb6106250d1cbd14f56e8cbba2e0f1312b41f" 1800000
           download_mint "open-air-street-market" "https://cdn.mint.gg/owned-artifacts/934567d2b6e1183eaa988813cb248558993f06e48f2f267de465963963bdbb27" 2593320
+          # Thai urban landmarks, elevated rail, local road vehicles and street furniture.
+          download_mint "modern-shopping-mall" "https://cdn.mint.gg/owned-artifacts/d9ac57849f2d979cb0f5de0ec2dd83b3b40b1c6f221297bdffff07a2f028869a" 10000
+          download_mint "department-store" "https://cdn.mint.gg/owned-artifacts/fdd23bfe8143e2610b5f8765f4ab91cf17ab51653f4ac928af20d0040ae8d53c" 10000
+          download_mint "fast-food-restaurant" "https://cdn.mint.gg/owned-artifacts/972aec2c1d0d3d57866a5f22315b5bdff3c1ead36328b3f32768c0e5111b0f26" 10000
+          download_mint "elevated-metro-station" "https://cdn.mint.gg/owned-artifacts/a7f4a0c78693d2724d6109565bba4190a10eff5ea92a005ff88e93dbc0cf20ec" 10000
+          download_mint "blue-metro-train-car" "https://cdn.mint.gg/owned-artifacts/ff0415dd4daed83c82b98df130deada3e2c23ce7d24c073e9042e19297e1e922" 10000
+          download_mint "thai-tuk-tuk" "https://cdn.mint.gg/owned-artifacts/daa5c08153d1e6b570f7ed98817df3df5e7558d385badd008fdd63da63425c56" 10000
+          download_mint "city-transit-bus" "https://cdn.mint.gg/owned-artifacts/61cc50d5a53f04b70873b4048280e19dcd3c07806ef19a7b7fe96adb1ad4b49a" 10000
+          download_mint "bus-stop-shelter" "https://cdn.mint.gg/owned-artifacts/135ca8f584c8edbf710d5bb8fcd0940e06cf64cc5926019d4fe48b31e63e1e63" 10000
+          download_mint "double-arm-street-lamp" "https://cdn.mint.gg/owned-artifacts/b6020ec5bb6423fbd2a24bb745bedcfca675434206800f81020baad36bed54184" 10000
+          download_mint "flyover-bridge" "https://cdn.mint.gg/owned-artifacts/6621eee7f15ef11ca90b85183d684dc706ebd68758ed75821dc3cabaab234a81" 10000
           python3 - <<'PY'
           import json, struct
           from pathlib import Path
@@ -235,7 +246,10 @@ jobs:
           names=[
             "asian-shophouse-row","modern-apartment-building","modern-factory-building",
             "industrial-metal-warehouse","modern-school-building","townhouse-row",
-            "hospital-building","modern-gas-station","police-station-building","open-air-street-market"
+            "hospital-building","modern-gas-station","police-station-building","open-air-street-market",
+            "modern-shopping-mall","department-store","fast-food-restaurant","elevated-metro-station",
+            "blue-metro-train-car","thai-tuk-tuk","city-transit-bus","bus-stop-shelter",
+            "double-arm-street-lamp","flyover-bridge"
           ]
           for name in names:
               path=root/(name+".glb")
@@ -273,6 +287,14 @@ jobs:
           Modern Gas Station: https://mint.gg/free-3d-models/modern-gas-station
           Police Station Building: https://mint.gg/free-3d-models/police-station-building
           Open-Air Street Market: https://mint.gg/free-3d-models/open-air-street-market
+          Modern Shopping Mall: https://mint.gg/free-3d-models/modern-shopping-mall
+          Department Store: https://mint.gg/free-3d-models/department-store
+          Fast Food Restaurant: https://mint.gg/free-3d-models/fast-food-restaurant
+          Elevated Metro Station and Blue Metro Train Car: https://mint.gg/free-3d-models/elevated-metro-station and https://mint.gg/free-3d-models/blue-metro-train-car
+          Thai Tuk Tuk: https://mint.gg/free-3d-models/thai-tuk-tuk
+          City Transit Bus and Bus Stop Shelter: https://mint.gg/free-3d-models/city-transit-bus and https://mint.gg/free-3d-models/bus-stop-shelter
+          Double Arm Street Lamp: https://mint.gg/free-3d-models/double-arm-street-lamp
+          Flyover Bridge: https://mint.gg/free-3d-models/flyover-bridge
 
           Surface materials: ambientCG
           License: CC0 1.0 Universal. Raw maps may be included in games and redistributed.
