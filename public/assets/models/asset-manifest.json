@@ -272,8 +272,42 @@
         "source": "https://tevy.dev/models/fire-extinguisher",
         "license": "CC0-1.0",
         "runtimeRole": "Shopfront and civic safety props"
+      },
+      "pedestrianFootbridge": {
+        "path": "tevy/city/track-footbridge-lod1.glb",
+        "source": "https://tevy.dev/models/track-footbridge",
+        "license": "CC0-1.0",
+        "runtimeRole": "Covered pedestrian overpass with stairs across Route 1006"
       }
     },
     "performance": "LOD1 bridges and LOD2 props are bundled locally; road surfaces retain driveable collision decks."
+  },
+  "surfaceTuning": {
+    "source": "ambientCG CC0 PBR",
+    "asphalt": {
+      "material": "Asphalt032",
+      "textureRepeat": [
+        84,
+        2.4
+      ],
+      "normalScale": 0.48
+    },
+    "concrete": {
+      "material": "Concrete048",
+      "textureRepeat": [
+        36,
+        36
+      ],
+      "normalScale": 0.4
+    },
+    "grass": {
+      "material": "Grass001",
+      "textureRepeat": [
+        102,
+        126
+      ],
+      "normalScale": 0.4
+    },
+    "note": "Higher-frequency tiling and normal detail tuned for the expanded outdoor city."
   }
 }

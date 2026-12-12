@@ -368,6 +368,7 @@ jobs:
           }
           download_city_asset "steel-truss-bridge" "lod1" 200000
           download_city_asset "concrete-overpass" "lod1" 100000
+          download_city_asset "track-footbridge" "lod1" 450000
           download_city_asset "telephone-booth" "lod2" 350000
           download_city_asset "fire-extinguisher" "lod2" 300000
           python3 - <<'PY'
@@ -393,6 +394,7 @@ jobs:
           Tevy CC0 1.0 Universal city infrastructure and street props
           Steel Truss Bridge: https://tevy.dev/models/steel-truss-bridge
           Concrete Overpass: https://tevy.dev/models/concrete-overpass
+          Track Footbridge: https://tevy.dev/models/track-footbridge
           Telephone Booth: https://tevy.dev/models/telephone-booth
           Fire Extinguisher: https://tevy.dev/models/fire-extinguisher
           Pinned model version: v1; bridges use LOD1 and compact props use LOD2.
@@ -544,6 +546,7 @@ jobs:
           test -s dist/assets/textures/ambientcg/grass001-roughness.jpg
           test -s dist/assets/models/tevy/city/steel-truss-bridge-lod1.glb
           test -s dist/assets/models/tevy/city/concrete-overpass-lod1.glb
+          test -s dist/assets/models/tevy/city/track-footbridge-lod1.glb
           test -s dist/assets/models/tevy/city/telephone-booth-lod2.glb
           test -s dist/assets/models/tevy/city/fire-extinguisher-lod2.glb
           test -s dist/assets/models/quaternius/building-large.glb

@@ -64,3 +64,8 @@ The build downloads pinned glTF 2.0 binary LODs from Tevy's CC0 1.0 model librar
 | Shop and civic-building fire extinguishers | `tevy/city/fire-extinguisher-lod2.glb` | https://tevy.dev/models/fire-extinguisher | CC0 1.0 |
 
 Bridge models are visual GLB upgrades. Existing road and bridge decks remain the driveable surface so large model bounds do not block underpasses or canal approaches.
+
+
+A dedicated pedestrian crossing is included as a separate asset:
+
+- `tevy/city/track-footbridge-lod1.glb` — covered steel footbridge with stair towers; https://tevy.dev/models/track-footbridge — CC0 1.0.

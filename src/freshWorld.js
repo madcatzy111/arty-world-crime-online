@@ -197,7 +197,7 @@ export function createFreshWorld(host) {
   const grassTexture=new THREE.CanvasTexture(grassCanvas);
   grassTexture.colorSpace=THREE.SRGBColorSpace;
   grassTexture.wrapS=grassTexture.wrapT=THREE.RepeatWrapping;
-  grassTexture.repeat.set(90,110);
+  grassTexture.repeat.set(102,126);
   grassTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   grass.map=grassTexture;
   // Map V1.1: reuse fine surface grain for bump and roughness response.
@@ -205,7 +205,7 @@ export function createFreshWorld(host) {
   grassReliefTexture.colorSpace=THREE.NoColorSpace;
   grassReliefTexture.needsUpdate=true;
   grass.bumpMap=grassReliefTexture;
-  grass.bumpScale=0.012;
+  grass.bumpScale=0.015;
   grass.roughnessMap=grassReliefTexture;
   grass.color.setHex(0xffffff);
   const white = mat(0xf4f0dc, 0.7);
@@ -247,14 +247,14 @@ export function createFreshWorld(host) {
   const asphaltTexture=new THREE.CanvasTexture(asphaltTextureCanvas);
   asphaltTexture.colorSpace=THREE.SRGBColorSpace;
   asphaltTexture.wrapS=asphaltTexture.wrapT=THREE.RepeatWrapping;
-  asphaltTexture.repeat.set(2,72); // Repeat grain in world space so the long road never stretches into parallel bands.
+  asphaltTexture.repeat.set(2.4,84); // Repeat grain in world space so the long road never stretches into parallel bands.
   asphaltTexture.anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(), mobile ? (mobilePerformanceTier?4:8) : 16);
   asphalt.map=asphaltTexture;
   const asphaltReliefTexture=asphaltTexture.clone();
   asphaltReliefTexture.colorSpace=THREE.NoColorSpace;
   asphaltReliefTexture.needsUpdate=true;
   asphalt.bumpMap=asphaltReliefTexture;
-  asphalt.bumpScale=0.022;
+  asphalt.bumpScale=0.03;
   asphalt.roughnessMap=asphaltReliefTexture;
   asphalt.color.setHex(0xffffff);
   const concreteCanvas=document.createElement('canvas');
@@ -2592,6 +2592,8 @@ export function createFreshWorld(host) {
       ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI],
       // CC0 GLB road overpass and steel-truss canal bridges. Existing decks remain driveable.
       ['tevy/city/concrete-overpass-lod1.glb',-203,-78,42,Math.PI/2,true],
+      // Covered pedestrian footbridge with proper stair towers across the main arterial.
+      ['tevy/city/track-footbridge-lod1.glb',420,-78,38,Math.PI/2,true],
       ['tevy/city/steel-truss-bridge-lod1.glb',-360,-245,44,Math.PI/2,true],
       ['tevy/city/steel-truss-bridge-lod1.glb',360,-245,44,Math.PI/2,true],
       ['tevy/city/steel-truss-bridge-lod1.glb',-360,735,44,Math.PI/2,true],

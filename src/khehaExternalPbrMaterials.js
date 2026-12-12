@@ -21,36 +21,36 @@ export async function createKhehaExternalPbrMaterials({ asphalt, concrete, grass
   };
   try {
     const [roadColor, roadNormal, roadRoughness, concreteColor, concreteNormal, concreteRoughness, grassColor, grassNormal, grassRoughness] = await Promise.all([
-      load('asphalt032-color.jpg', true, [70, 2]),
-      load('asphalt032-normalgl.jpg', false, [70, 2]),
-      load('asphalt032-roughness.jpg', false, [70, 2]),
-      load('concrete048-color.jpg', true, [30, 30]),
-      load('concrete048-normalgl.jpg', false, [30, 30]),
-      load('concrete048-roughness.jpg', false, [30, 30]),
-      load('grass001-color.jpg', true, [90, 110]),
-      load('grass001-normalgl.jpg', false, [90, 110]),
-      load('grass001-roughness.jpg', false, [90, 110])
+      load('asphalt032-color.jpg', true, [84, 2.4]),
+      load('asphalt032-normalgl.jpg', false, [84, 2.4]),
+      load('asphalt032-roughness.jpg', false, [84, 2.4]),
+      load('concrete048-color.jpg', true, [36, 36]),
+      load('concrete048-normalgl.jpg', false, [36, 36]),
+      load('concrete048-roughness.jpg', false, [36, 36]),
+      load('grass001-color.jpg', true, [102, 126]),
+      load('grass001-normalgl.jpg', false, [102, 126]),
+      load('grass001-roughness.jpg', false, [102, 126])
     ]);
     // Dispose the old procedural maps once the real maps are ready.
     const oldMaps = new Set([asphalt.map, asphalt.bumpMap, asphalt.roughnessMap, concrete.map, concrete.bumpMap, concrete.roughnessMap, grass?.map, grass?.bumpMap, grass?.roughnessMap]);
     oldMaps.forEach((map) => map?.dispose?.());
     asphalt.map = roadColor;
     asphalt.normalMap = roadNormal;
-    asphalt.normalScale.set(0.42, 0.42);
+    asphalt.normalScale.set(0.48, 0.48);
     asphalt.roughnessMap = roadRoughness;
     asphalt.bumpMap = null;
     asphalt.bumpScale = 0;
     asphalt.needsUpdate = true;
     concrete.map = concreteColor;
     concrete.normalMap = concreteNormal;
-    concrete.normalScale.set(0.34, 0.34);
+    concrete.normalScale.set(0.4, 0.4);
     concrete.roughnessMap = concreteRoughness;
     concrete.bumpMap = null;
     concrete.needsUpdate = true;
     if (grass) {
       grass.map = grassColor;
       grass.normalMap = grassNormal;
-      grass.normalScale.set(0.32, 0.32);
+      grass.normalScale.set(0.4, 0.4);
       grass.roughnessMap = grassRoughness;
       grass.bumpMap = null;
       grass.bumpScale = 0;
