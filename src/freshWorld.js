@@ -4878,6 +4878,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     lookAt.x+=Math.sin(yaw)*2.05;lookAt.z+=Math.cos(yaw)*2.05;
     camera.lookAt(lookAt);
     worldBuilder.update();
+    artyAudio.update({moving:isWalking&&speed>.55,running:speed>5.3,driving:!!activeVehicle,speed:activeVehicle?vehicleSpeed:speed});
     artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
