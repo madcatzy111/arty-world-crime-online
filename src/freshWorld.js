@@ -2794,7 +2794,12 @@ export function createFreshWorld(host) {
       ['tevy/people/pit-crew-lod1.glb',-930,962,1.82,0],
       ['tevy/people/casual-walker-lod1.glb',930,1092,1.82,Math.PI],
       ['tevy/people/cyclist-lod1.glb',-930,1222,1.82,0],
-      ['tevy/people/hiker-lod1.glb',930,1352,1.82,Math.PI]
+      ['tevy/people/hiker-lod1.glb',930,1352,1.82,Math.PI],
+      // Additional residents and a cyclist populate the new 720 m connector sidewalks.
+      ['tevy/people/casual-walker-lod1.glb',-727.35,972,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',727.35,1102,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-727.35,1232,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',727.35,1362,1.82,0]
     );
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
     const activePeople=mobile?[...people.slice(0,36),...outerDistrictPeople.slice(0,20),...people.slice(-8)]:people;
@@ -4344,9 +4349,18 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const item=pickup.item;removeWeaponPickup(item);window.dispatchEvent(new CustomEvent('game-weapon-pickup',{detail:{weapon:item.id,ammo:item.ammo}}));return true;
   };
   window.addEventListener('game-pickup-nearest',tryPickupWeapon);
-  const onKeyDown=e=>{if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
-    if(tryPickupWeapon()){e.preventDefault();e.stopImmediatePropagation?.();return;}
-    onToggleVehicle();e.preventDefault();e.stopImmediatePropagation?.();return;}keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();};
+  const onKeyDown=e=>{
+    const target=e.target;
+    const isEditing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
+    if(isEditing)return;
+    if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
+      const vehicleNearby=!!activeVehicle||driveableVehicles.some(vehicle=>vehicle?.visible&&vehicle.userData?.driveable!==false&&Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z)<14);
+      if(vehicleNearby){onToggleVehicle();}
+      else if(!tryPickupWeapon()){onToggleVehicle();}
+      e.preventDefault();e.stopImmediatePropagation?.();return;
+    }
+    keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+  };
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
     const {action,down=true}=e.detail||{};
