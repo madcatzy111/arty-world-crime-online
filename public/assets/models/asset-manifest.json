@@ -349,5 +349,45 @@
       "count": 12,
       "placement": "Six palms per district along the outer boulevard verge, clear of drive lanes and sidewalks"
     }
+  },
+  "cityAndControlsUpgrade": {
+    "cityExpansion": {
+      "region": "Connected eastern and western neighbourhood districts",
+      "baseGlbLotsAdded": 40,
+      "additionalGlbInfillLots": 32,
+      "architecture": "Mint CC0 GLB and Kenney CC0 GLB source meshes with original texture materials preserved",
+      "pedestrianNpcsAdded": 16,
+      "pedestrianBehaviours": "Walk, idle pauses and resume along neighbourhood sidewalk routes",
+      "warmStreetLighting": "Amber/orange emissive streetlamp heads with night-cycle modulation",
+      "nightSurfaceReadability": "Reduced tone-mapping exposure and lower ambient night fill to retain asphalt and PBR road texture detail"
+    },
+    "vehicles": {
+      "proportionalPass": "Slightly increased primary car, pickup and service vehicle model fit to improve street and character scale matching",
+      "motorcycle": "Original scale retained"
+    },
+    "mobileControls": {
+      "package": "nipplejs",
+      "integration": "Independent left movement/vehicle-steering and right camera-look virtual joystick zones",
+      "upstream": "https://github.com/yoannmoinet/nipplejs",
+      "license": "MIT",
+      "existingDependency": "Uses the project's existing NippleJS dependency; no external runtime CDN required"
+    },
+    "adminWorldEditor": {
+      "name": "Artygame Engine",
+      "existingTools": [
+        "Prefab GLB catalogue",
+        "Road brush drawing",
+        "Top-down city layout",
+        "3D view",
+        "Drag to move",
+        "XYZ transform gizmo",
+        "Rotate",
+        "Scale",
+        "Duplicate",
+        "Delete",
+        "Import/export map JSON",
+        "Local editor save"
+      ]
+    }
   }
 }
