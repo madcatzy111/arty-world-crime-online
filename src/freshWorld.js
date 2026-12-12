@@ -485,6 +485,7 @@ export function createFreshWorld(host) {
   }
   addTerrainWaterHole([...creekLeft,...creekRight.reverse()]);
   addTerrainWaterHole([[745,1082],[835,1082],[835,1158],[745,1158]]);
+  addTerrainWaterHole([[3132,-2500],[3168,-2500],[3168,-1250],[3132,-1250]]);
   const terrainGeometry=new THREE.ShapeGeometry(terrainShape,2);
   const terrainPositions=terrainGeometry.attributes.position;
   const terrainUvs=terrainGeometry.attributes.uv;
@@ -781,6 +782,11 @@ export function createFreshWorld(host) {
       addBox(1500,0.62,1.2,mat(0x71826a,1),0,-0.05,z+side*18.3,scene,false);
     }
   }
+  // Eastern canal: recessed visual water and embankments; road crossing remains at grade.
+  addBox(30,.55,1250,canalMat,3150,-.48,-1875,scene,false);
+  for(const side of [-1,1]){addBox(2.8,.6,1250,concrete,3150+side*17,-.2,-1875,scene,false);addBox(3,.16,1250,concrete,3150+side*20,.03,-1875,scene,false);}
+  addBox(42,.48,14,concrete,3150,-.02,-1900,scene,false);
+  for(const side of [-1,1])addBox(42,1,.32,concrete,3150,.6,-1900+side*6.8,scene,false);
   // Khlong Bang Pu south of Kheha Bang Phli: pedestrian canal walks, safety rails and pink guide lighting.
   // Walkway segments stop at each bridge approach so no path geometry overlaps bridge decks.
   const canalWalkMat=mat(0x777f7d,0.92),canalRailMat=mat(0x46545a,0.62,{metalness:0.48});
@@ -2710,6 +2716,20 @@ export function createFreshWorld(host) {
         'mint/palm-tree.glb',side*1164,z,8.5,side<0?Math.PI:0
       ]))
     ];
+    streetFurniture.push(
+      ['tevy/city/track-footbridge-lod1.glb',1850,-78,38,0,true],
+      ['tevy/city/track-footbridge-lod1.glb',2250,-78,38,0,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',3150,-1900,44,0,true],
+      ...[1700,1900,2100,2300,2500].flatMap(x=>[
+        ['quaternius/traffic-light.glb',x+12,-58,4.5,Math.PI],
+        ['quaternius/traffic-light.glb',x-12,-98,4.5,0],
+        ['mint/palm-tree.glb',x+32,-53,8.5,0],
+        ['mint/palm-tree.glb',x+65,-103,8.5,0],
+        ['mint/bus-stop-shelter.glb',x+38,-52,3.2,Math.PI]
+      ]),
+      ['tevy/city/telephone-booth-lod2.glb',1849,-48,2.31,0],
+      ['tevy/city/fire-extinguisher-lod2.glb',1855,-48,.53,0]
+    );
     await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
     const extinguisherSpots=[[212,260],[392,360],[-372,558],[570,260],[-570,360],[650,350],[205,560],[-450,930]];
@@ -2828,7 +2848,11 @@ export function createFreshWorld(host) {
         }
       }
     }
-    await Promise.all([...activePeople,...satellitePeople].map(args=>addImportedModel(...args)));
+    const metroPeople=[];
+    for(const x of [1740,1840,1940,2040,2240,2440]){
+      for(const z of (mobile?[-53]:[-53,-103]))metroPeople.push(['tevy/people/'+satelliteFiles[metroPeople.length%satelliteFiles.length]+'-lod1.glb',x,z,1.82,Math.PI/2]);
+    }
+    await Promise.all([...activePeople,...satellitePeople,...metroPeople].map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
     const vehicles = [
@@ -2860,6 +2884,13 @@ export function createFreshWorld(host) {
       ['mint/sedan.glb',-34,88,4.95,-Math.PI/2,true],
       ['mint/pickup.glb',34,88,5.55,Math.PI/2,true]
     ];
+    vehicles.push(
+      ['mint/sedan.glb',1845,-59,5.25,Math.PI/2,true],
+      ['mint/pickup.glb',1950,-59,5.9,Math.PI/2,true],
+      ['mint/police-car.glb',2150,-59,5.35,Math.PI/2,true],
+      ['mint/motorcycle.glb',2340,-59,2.4,Math.PI/2,true],
+      ['mint/thai-tuk-tuk.glb',2460,-59,3.4,Math.PI/2,true]
+    );
     await Promise.all(vehicles.map(args=>addImportedModel(...args)));
 
     // Player avatar is already visible; the environment continues streaming around it.
@@ -2876,6 +2907,11 @@ export function createFreshWorld(host) {
   function makeCitySign(x,y,z,w,h,label,bg,fg='#ffffff',sub=''){
     const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
     plane.position.set(x,y,z);scene.add(plane);return plane;
+  }
+  // New centre wayfinding, visible from the player spawn and main road.
+  makeCitySign(1840,3.4,-49,10,2,'เคหะมหานคร','#184c68','#ffffff','ARTYWORLD METROPOLITAN CITY');
+  for(const [x,z,label,sub] of [[1600,-400,'ห้างสรรพสินค้า','SHOPPING MALL'],[1800,-400,'ตลาดและอาหารริมทาง','FRESH MARKET'],[2000,-400,'ศูนย์การค้า','COMMERCIAL CENTRE'],[2200,-400,'สถานีตำรวจ','POLICE'],[2400,-400,'โรงพยาบาล','HOSPITAL'],[2600,-400,'โรงเรียน','SCHOOL'],[1600,-189,'สถานีขนส่ง','BUS TERMINAL'],[1800,-189,'ร้านอาหาร','FOOD COURT'],[2000,-189,'ร้านสะดวกซื้อ','MINI MART']]){
+    makeCitySign(x,3.2,z+30,12,1.6,label,'#244c61','#ffffff',sub);
   }
   // V8.1: visible outdoor activity stations matching the RPG venue coordinates.
   const activitySteel=mat(0x303b42,.55),activityRubber=mat(0x25282a,.95),activityDeck=mat(0x596b65,.9);
@@ -3356,6 +3392,15 @@ export function createFreshWorld(host) {
     }
   });
 
+  // Metro traffic follows the new eastern arterial and returns at its own corridor boundary.
+  for(const lane of trafficLanes.slice(0,4)){
+    for(let i=0;i<(mobile?3:6);i++){
+      const x=lane.dir>0?1560+i*340:3760-i*340;
+      const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
+      car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
+      ambientTraffic.push({car,dir:lane.dir,speed:lane.speed,currentSpeed:lane.speed,min:910,max:3800});
+    }
+  }
   // Neighbourhood traffic: a small, mobile-safe stream travels both directions
   // along selected residential sois. Vehicles stay inside their marked lanes.
   const neighbourhoodTrafficLanes=[
@@ -4335,7 +4380,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   };
   window.addEventListener('game-change-outfit',onAvatarOutfit);window.addEventListener('game-change-character',onAvatarCharacter);window.addEventListener('game-profile-change',onAvatarProfile);
   applyAvatarProfile(window.__artyProfile||{});
-  player.position.set(-9,-0.1,18);scene.add(player);
+  player.position.set(1840,-0.1,-56);scene.add(player);
   // Start streaming only after the real player group, fallback group and wardrobe state exist.
   populateImportedModels();
 
@@ -4665,8 +4710,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,desiredSpeed,desiredSpeed<traffic.currentSpeed?5.2:1.15,dt);
       traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
       const limit=traffic.axis==='z'?760:(Math.abs(traffic.car.position.z)>800?1320:820);
-      if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
-      else if(traffic.dir<0&&traffic.car.position[along]<-limit)traffic.car.position[along]=limit;
+      const min=traffic.min??-limit,max=traffic.max??limit;
+      if(traffic.dir>0&&traffic.car.position[along]>max)traffic.car.position[along]=min;
+      else if(traffic.dir<0&&traffic.car.position[along]<min)traffic.car.position[along]=max;
     }
     // On foot the WALK command keeps moving forward; camera orbit selects the travel heading.
     // STOP immediately zeros velocity. Vehicles retain independent left/right steering buttons.
