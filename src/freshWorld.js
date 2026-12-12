@@ -486,6 +486,8 @@ export function createFreshWorld(host) {
   addTerrainWaterHole([...creekLeft,...creekRight.reverse()]);
   addTerrainWaterHole([[745,1082],[835,1082],[835,1158],[745,1158]]);
   addTerrainWaterHole([[3132,-2500],[3168,-2500],[3168,-1250],[3132,-1250]]);
+  // U-shaped depressed turnaround: two open approaches, joined beneath Route 1006.
+  addTerrainWaterHole([[2863,-88],[2917,-88],[2917,20],[2903,20],[2903,-61],[2877,-61],[2877,20],[2863,20]]);
   const terrainGeometry=new THREE.ShapeGeometry(terrainShape,2);
   const terrainPositions=terrainGeometry.attributes.position;
   const terrainUvs=terrainGeometry.attributes.uv;
@@ -1304,11 +1306,63 @@ export function createFreshWorld(host) {
   // Surface-height sampler: the raised sidewalk slabs are walkable/drivable surfaces.
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
-  const getDriveSurfaceHeight=(x,z)=>{
+  const expresswayHeight=8.55;
+  const tunnelDepth=-4.8;
+  const tunnelFloor=(z)=>tunnelDepth*THREE.MathUtils.clamp((20-z)/80,0,1);
+  function gradeSurface(x,z,previous=0){
+    if(Math.abs(z+300)<=5.45&&x>=1340&&x<=2860){
+      const y=expresswayHeight*Math.min(1,(x-1340)/160,(2860-x)/160);
+      if(Math.abs(y-previous)<.85)return y;
+    }
+    if(z>=-87&&z<=20){
+      const inApproach=(Math.abs(x-2870)<=6||Math.abs(x-2910)<=6);
+      const inTurn=z<=-73&&x>=2864&&x<=2916;
+      if(inApproach||inTurn){
+        const y=tunnelFloor(z);
+        if(Math.abs(y-previous)<.85)return y;
+      }
+    }
+    return null;
+  }
+  const getDriveSurfaceHeight=(x,z,previous=0)=>{
+    const grade=gradeSurface(x,z,previous);if(grade!==null)return grade;
     for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
     for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
     return 0;
   };
+  // Vehicle-grade geometry uses the same elevation profile as the movement controller.
+  const rampMaterial=mat(0x565b5d,.91),retainingMaterial=mat(0x9a9d96,.91),railMaterial=mat(0xb1b4af,.74);
+  const slopedRoad=(x1,z1,y1,x2,z2,y2,width)=>{
+    const dx=x2-x1,dz=z2-z1,dy=y2-y1,L=Math.hypot(dx,dz,dy);
+    const mesh=new THREE.Mesh(new THREE.BoxGeometry(width,.28,L),rampMaterial);
+    mesh.position.set((x1+x2)/2,(y1+y2)/2-.14,(z1+z2)/2);
+    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0,0,1),new THREE.Vector3(dx,dy,dz).normalize());
+    mesh.receiveShadow=true;scene.add(mesh);return mesh;
+  };
+  for(const [a,b,ha,hb] of [[1340,1500,0,expresswayHeight],[2700,2860,expresswayHeight,0]]){
+    slopedRoad(a,-300,ha,b,-300,hb,12);
+    for(const dz of [-5.8,5.8]){
+      const rail=slopedRoad(a,-300+dz,ha+.65,b,-300+dz,hb+.65,.32);
+      rail.material=railMaterial;
+    }
+  }
+  // Asphalt approaches and depressed U-turn beneath the ground-level arterial.
+  addBox(620,.2,12,asphalt,3000,-.12,35,scene,false);
+  for(const x of [2845,2935])addBox(12,.2,90,asphalt,x,-.12,-10,scene,false);
+  for(const x of [2870,2910]){
+    addBox(12,.2,15,asphalt,x,-.12,27.5,scene,false);
+    slopedRoad(x,20,0,x,-60,tunnelDepth,12);
+    slopedRoad(x,-60,tunnelDepth,x,-81,tunnelDepth,12);
+    for(const side of [-1,1]){
+      for(let z=-56;z<20;z+=8){
+        const bottom=tunnelFloor(z-4),h=Math.max(.4,-bottom+.3);
+        addBox(.45,h,8,retainingMaterial,x+side*6.25,bottom+h/2,z,scene,false);
+      }
+    }
+  }
+  addBox(52,.28,14,rampMaterial,2890,tunnelDepth-.14,-80,scene,false);
+  addBox(54,.5,1,retainingMaterial,2890,tunnelDepth+2.3,-87.5,scene,false);
+  for(const x of [2863,2917])addBox(.5,4.5,27,retainingMaterial,x,tunnelDepth+2.25,-74.5,scene,false);
   // Street infrastructure details keep the road and footpath from reading as flat planes.
   const drainMetal=mat(0x343b3e,.72,{metalness:.62});
   const drainGeometry=new THREE.BoxGeometry(1.25,.035,.42);
@@ -1637,6 +1691,7 @@ export function createFreshWorld(host) {
   const onToggleVehicle=()=>{
     autoWalkActive=false;
     if(activeVehicle){
+      if(Math.abs(vehicleSurfaceY)>.5){window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{message:'กรุณาลงจากทางด่วนหรืออุโมงค์ก่อนออกจากรถ'}}));return;}
       const exited=activeVehicle;
       animateVehicleDoors(exited,true,false);
       player.position.copy(exited.position);
@@ -1660,7 +1715,7 @@ export function createFreshWorld(host) {
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleSurfaceY=nearest.position.y;vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -2913,6 +2968,10 @@ export function createFreshWorld(host) {
   for(const [x,z,label,sub] of [[1600,-400,'ห้างสรรพสินค้า','SHOPPING MALL'],[1800,-400,'ตลาดและอาหารริมทาง','FRESH MARKET'],[2000,-400,'ศูนย์การค้า','COMMERCIAL CENTRE'],[2200,-400,'สถานีตำรวจ','POLICE'],[2400,-400,'โรงพยาบาล','HOSPITAL'],[2600,-400,'โรงเรียน','SCHOOL'],[1600,-189,'สถานีขนส่ง','BUS TERMINAL'],[1800,-189,'ร้านอาหาร','FOOD COURT'],[2000,-189,'ร้านสะดวกซื้อ','MINI MART']]){
     makeCitySign(x,3.2,z+30,12,1.6,label,'#244c61','#ffffff',sub);
   }
+  makeCitySign(2870,2.8,23,9,1.45,'อุโมงค์กลับรถ','#214a62','#ffffff','U-TURN UNDERPASS');
+  makeCitySign(2910,2.8,23,9,1.45,'ทางขึ้นจากอุโมงค์','#214a62','#ffffff','UNDERPASS EXIT');
+  makeCitySign(1342,3.1,-290,12,1.5,'ทางขึ้นทางด่วน','#185943','#ffffff','EXPRESSWAY');
+  makeCitySign(2858,3.1,-290,12,1.5,'ทางขึ้นทางด่วน','#185943','#ffffff','EXPRESSWAY');
   // V8.1: visible outdoor activity stations matching the RPG venue coordinates.
   const activitySteel=mat(0x303b42,.55),activityRubber=mat(0x25282a,.95),activityDeck=mat(0x596b65,.9);
   for(const [x,z,label,color] of [[1509,1135,'ARTY FITNESS','#236b45'],[2109,1135,'SIMULATION CLUB','#384d78'],[1509,1880,'FOOD MARKET','#a13d32'],[2709,1135,'AUTO SERVICE','#4b535b']]){
@@ -4736,7 +4795,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const brakeHeld=!!(keys.Space||keys.KeyS);
       const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
       const handbrake=!!keys.Space;
-      const maxForward=11.5; // Controlled urban speed; speed display is intentionally omitted.
+      const maxForward=vehicleSurfaceY>3?23:11.5; // Higher cruising speed on the elevated motorway.
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
       const previousSpeed=vehicleSpeed;
       const wantsForward=forward>0.05;
@@ -4764,10 +4823,16 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-3950,3950);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-3950,3950);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      let targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z,vehicleSurfaceY);
+      // Keep a car on its selected grade instead of snapping to the road below.
+      if(Math.abs(vehicleSurfaceY)>.9&&Math.abs(targetSurfaceY-vehicleSurfaceY)>1.2){
+        activeVehicle.position.x=previousVehicleX;activeVehicle.position.z=previousVehicleZ;
+        targetSurfaceY=getDriveSurfaceHeight(previousVehicleX,previousVehicleZ,vehicleSurfaceY);
+        vehicleSpeed=0;vehicleLateralSpeed=0;
+      }
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
       vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,tunnelDepth-.08,expresswayHeight+.08);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
