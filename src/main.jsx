@@ -2553,10 +2553,6 @@ renderer.render(scene,camera);
 
   return <main className="game-shell">
     <div className="game-view" ref={mountRef} onPointerDown={e=>{startLook(e);if(e.pointerType==="mouse"&&e.button===0)emitFreshAction("fire",true);}} onPointerMove={moveLook} onPointerUp={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}} onPointerCancel={e=>{stopLook();if(e.pointerType==="mouse")emitFreshAction("fire",false);}}/>
-    <div className="gta-player-bars" aria-label="สุขภาพและเกราะ">
-      <div className="gta-player-bar"><b>♥</b><span>HEALTH</span><i><em style={{width:playerHudVitals.health+'%'}}/></i></div>
-      <div className="gta-player-bar armor"><b>⬡</b><span>ARMOR</span><i><em style={{width:playerHudVitals.armor+'%'}}/></i></div>
-    </div>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(18px, env(safe-area-inset-bottom))",width:"clamp(190px, 18vw, 270px)",height:"clamp(102px, 15vh, 138px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span><div className="map-health-edge" aria-label={'สุขภาพ '+Math.round(playerHudVitals.health)+' เปอร์เซ็นต์'}><b>♥</b><i style={{width:playerHudVitals.health+'%'}}/></div><div className="map-armor-edge" aria-label={'เกราะ '+Math.round(playerHudVitals.armor)+' เปอร์เซ็นต์'}><b>⬡</b><i style={{height:playerHudVitals.armor+'%'}}/></div></div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
