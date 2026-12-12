@@ -50,20 +50,50 @@ export async function createArtyCityInfrastructure({ scene, mobile = false, load
     return mesh;
   };
 
-  // Raised twin-track viaduct following the existing 980 m avenue.
-  for (let x=startX; x<endX; x+=segment) {
-    box(segment+.8,1.15,7.5,concrete,x+segment/2,deckY,lineZ);
-    box(segment+.8,.13,.14,amber,x+segment/2,deckY+.65,lineZ-3.45);
-    box(segment+.8,.13,.14,amber,x+segment/2,deckY+.65,lineZ+3.45);
-    box(segment+.8,.16,.18,track,x+segment/2,deckY+.68,lineZ-1.25);
-    box(segment+.8,.16,.18,track,x+segment/2,deckY+.68,lineZ+1.25);
-    for(let tie=0;tie<7;tie++) box(.32,.13,3.25,rail,x+3+tie*6,deckY+.79,lineZ);
+  // Raised twin-track viaduct following the existing avenue. Long structural
+  // beams are single meshes; sleepers and support piers use InstancedMesh to keep
+  // the added 2.3 km transit line affordable on mobile GPUs.
+  const viaductLength=endX-startX;
+  box(viaductLength,1.15,7.5,concrete,(startX+endX)/2,deckY,lineZ);
+  box(viaductLength,.13,.14,amber,(startX+endX)/2,deckY+.65,lineZ-3.45);
+  box(viaductLength,.13,.14,amber,(startX+endX)/2,deckY+.65,lineZ+3.45);
+  box(viaductLength,.16,.18,track,(startX+endX)/2,deckY+.68,lineZ-1.25);
+  box(viaductLength,.16,.18,track,(startX+endX)/2,deckY+.68,lineZ+1.25);
+
+  const dummy=new THREE.Object3D();
+  const sleeperCount=Math.floor(viaductLength/6)+1;
+  const sleeperGeometry=new THREE.BoxGeometry(.32,.13,3.25);
+  const sleepers=new THREE.InstancedMesh(sleeperGeometry,rail,sleeperCount);
+  sleepers.name='Metro track sleepers • instanced';
+  sleepers.count=sleeperCount;
+  for(let i=0;i<sleeperCount;i++){
+    dummy.position.set(startX+i*6,deckY+.79,lineZ);
+    dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+    sleepers.setMatrixAt(i,dummy.matrix);
   }
-  for(let x=startX+15;x<=endX-15;x+=78){
-    box(2.1,deckY-.7,2.1,concrete,x,(deckY-.7)/2,lineZ);
-    box(5.6,.55,5.6,concrete,x,.28,lineZ);
-    box(3.2,.34,3.2,concrete,x,deckY-1.05,lineZ);
-  }
+  sleepers.instanceMatrix.needsUpdate=true;
+  sleepers.castShadow=!mobile;sleepers.receiveShadow=true;
+  sleepers.computeBoundingSphere();root.add(sleepers);
+
+  const pierXs=[];
+  for(let x=startX+15;x<=endX-15;x+=78)pierXs.push(x);
+  const pierGeometry=new THREE.BoxGeometry(2.1,deckY-.7,2.1);
+  const footingGeometry=new THREE.BoxGeometry(5.6,.55,5.6);
+  const capitalGeometry=new THREE.BoxGeometry(3.2,.34,3.2);
+  const makeInstances=(geometry,count,name,positionFor)=>{
+    const mesh=new THREE.InstancedMesh(geometry,concrete,count);
+    mesh.name=name;mesh.count=count;
+    pierXs.forEach((x,index)=>{
+      const [px,py,pz]=positionFor(x);
+      dummy.position.set(px,py,pz);dummy.rotation.set(0,0,0);dummy.scale.set(1,1,1);dummy.updateMatrix();
+      mesh.setMatrixAt(index,dummy.matrix);
+    });
+    mesh.instanceMatrix.needsUpdate=true;mesh.castShadow=!mobile;mesh.receiveShadow=true;mesh.computeBoundingSphere();root.add(mesh);
+    return mesh;
+  };
+  makeInstances(pierGeometry,pierXs.length,'Metro support piers • instanced',x=>[x,(deckY-.7)/2,lineZ]);
+  makeInstances(footingGeometry,pierXs.length,'Metro foundations • instanced',x=>[x,.28,lineZ]);
+  makeInstances(capitalGeometry,pierXs.length,'Metro pier capitals • instanced',x=>[x,deckY-1.05,lineZ]);
 
   let stationCount=0, busStopCount=0, lampCount=0;
   const stationSource=await loadModel('mint/elevated-metro-station.glb');
