@@ -194,7 +194,7 @@ export function createArtyOpenWorldExpansion({
     color: 0x53616a, roughness: 0.58, metalness: 0.62
   });
   const lampMaterial = new THREE.MeshStandardMaterial({
-    color: 0xffd19a, emissive: 0xff963d, emissiveIntensity: 1.02,
+    color: 0xffd19a, emissive: 0xff963d, emissiveIntensity: 0.06,
     roughness: 0.38, metalness: 0.08
   });
   const poleGeometry = new THREE.CylinderGeometry(0.075, 0.12, 6.4, mobile ? 7 : 10);
@@ -253,5 +253,9 @@ export function createArtyOpenWorldExpansion({
   window.__artyOpenWorldExpansionStats = stats;
   window.dispatchEvent(new CustomEvent('game-open-world-districts-ready', { detail: stats }));
   console.info('[ArtyWorld] East/west Open World districts prepared:', stats);
-  return { stats };
+  const updateLighting = (night = 0) => {
+    const amount = Math.max(0, Math.min(1, Number(night) || 0));
+    lampMaterial.emissiveIntensity = 0.06 + amount * 0.82;
+  };
+  return { stats, updateLighting };
 }
