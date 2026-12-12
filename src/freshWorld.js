@@ -52,7 +52,7 @@ export function createFreshWorld(host) {
   renderer.setPixelRatio(getGraphicsPixelRatio());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.16; // Slightly richer mid-tones while ACES protects sky and metal highlights.
+  renderer.toneMappingExposure = 1.07; // Keep night asphalt/PBR texture detail from washing out.
   renderer.info.autoReset = true;
   renderer.sortObjects = true;
   // HDRI is loaded asynchronously so the first playable frame never waits for a network asset.
@@ -1637,15 +1637,15 @@ export function createFreshWorld(host) {
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
-    sedan:{file:'mint/sedan.glb',height:4.95,label:'รถเก๋ง'},
-    pickup:{file:'mint/pickup.glb',height:5.55,label:'รถกระบะ'},
-    police:{file:'mint/police-car.glb',height:5.05,label:'รถตำรวจ'},
+    sedan:{file:'mint/sedan.glb',height:5.25,label:'รถเก๋ง'},
+    pickup:{file:'mint/pickup.glb',height:5.9,label:'รถกระบะ'},
+    police:{file:'mint/police-car.glb',height:5.35,label:'รถตำรวจ'},
     motorcycle:{file:'mint/motorcycle.glb',height:2.4,label:'มอเตอร์ไซค์'},
-    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:4.95,label:'รถแท็กซี่'},
-    suv:{file:'kenney/vehicles/k-car-suv.glb',height:5.0,label:'รถ SUV'},
-    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:4.95,label:'รถส่งของ'},
-    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.35,label:'รถเก๋งสำรอง'},
-    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.35,label:'รถตำรวจสำรอง'}
+    taxi:{file:'kenney/vehicles/k-car-taxi.glb',height:5.25,label:'รถแท็กซี่'},
+    suv:{file:'kenney/vehicles/k-car-suv.glb',height:5.3,label:'รถ SUV'},
+    delivery:{file:'kenney/vehicles/k-car-delivery.glb',height:5.25,label:'รถส่งของ'},
+    kenneySedan:{file:'kenney/vehicles/k-car-sedan.glb',height:4.65,label:'รถเก๋งสำรอง'},
+    kenneyPolice:{file:'kenney/vehicles/k-car-police.glb',height:4.65,label:'รถตำรวจสำรอง'}
   };
   const onAdminSpawnVehicle=async event=>{
     // Vehicle spawning is available from the main vehicle menu for all local players.
@@ -2688,7 +2688,24 @@ export function createFreshWorld(host) {
       ['tevy/people/road-worker-lod1.glb',-817.35,1175,1.82,Math.PI],
       ['tevy/people/pit-crew-lod1.glb',817.35,1175,1.82,0],
       ['tevy/people/casual-walker-lod1.glb',-817.35,1305,1.82,Math.PI],
-      ['tevy/people/cyclist-lod1.glb',817.35,1305,1.82,0]
+      ['tevy/people/cyclist-lod1.glb',817.35,1305,1.82,0],
+      // East/west Thai neighbourhood sidewalks: commuters, dog walkers, cyclists and maintenance crews.
+      ['tevy/people/casual-walker-lod1.glb',907.35,925,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',907.35,1055,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',907.35,1185,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',907.35,1315,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',1087.35,925,1.82,Math.PI],
+      ['tevy/people/casual-walker-lod1.glb',1087.35,1055,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',1087.35,1185,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',1087.35,1315,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-907.35,925,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-907.35,1055,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',-907.35,1185,1.82,0],
+      ['tevy/people/hiker-lod1.glb',-907.35,1315,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-1087.35,925,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-1087.35,1055,1.82,Math.PI],
+      ['tevy/people/pit-crew-lod1.glb',-1087.35,1185,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-1087.35,1315,1.82,Math.PI]
     ];
     const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
     const activePeople=mobile?[...people.slice(0,26),...outerDistrictPeople]:people;
@@ -2697,22 +2714,22 @@ export function createFreshWorld(host) {
 
     const vehicles = [
       // Slightly fuller real-world proportions: sedan 4.95 m, patrol 5.05 m, pickup 5.55 m.
-      ['mint/sedan.glb',-145,-84,4.95,Math.PI/2,true],
-      ['mint/sedan.glb',95,-72,4.95,-Math.PI/2,true],
-      ['mint/sedan.glb',-13,18,4.95,Math.PI/2,true],
-      ['mint/police-car.glb',145,-84,5.05,-Math.PI/2,true],
-      ['mint/sedan.glb',-90,395,4.95,Math.PI/2,true],
-      ['mint/pickup.glb',90,595,5.55,-Math.PI/2,true],
-      ['mint/pickup.glb',-30,195,5.55,Math.PI/2,true],
+      ['mint/sedan.glb',-145,-84,5.25,Math.PI/2,true],
+      ['mint/sedan.glb',95,-72,5.25,-Math.PI/2,true],
+      ['mint/sedan.glb',-13,18,5.25,Math.PI/2,true],
+      ['mint/police-car.glb',145,-84,5.35,-Math.PI/2,true],
+      ['mint/sedan.glb',-90,395,5.25,Math.PI/2,true],
+      ['mint/pickup.glb',90,595,5.9,-Math.PI/2,true],
+      ['mint/pickup.glb',-30,195,5.9,Math.PI/2,true],
       ['mint/motorcycle.glb',30,295,2.4,-Math.PI/2,true],
-      ['mint/police-car.glb',30,495,5.05,Math.PI/2,true],
+      ['mint/police-car.glb',30,495,5.35,Math.PI/2,true],
       // Supplementary taxis, SUVs and delivery traffic are loaded from the verified CC0 vehicle pack.
-      ['kenney/vehicles/k-car-taxi.glb',-430,295,4.95,Math.PI/2,true],
-      ['kenney/vehicles/k-car-suv.glb',430,495,5.0,-Math.PI/2,true],
-      ['kenney/vehicles/k-car-delivery.glb',-430,695,4.95,Math.PI/2,true],
+      ['kenney/vehicles/k-car-taxi.glb',-430,295,5.25,Math.PI/2,true],
+      ['kenney/vehicles/k-car-suv.glb',430,495,5.3,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',-430,695,5.25,Math.PI/2,true],
       // Parked PBR vehicles give the new stadium car park and southern shops believable street life.
-      ['mint/sedan.glb',430,1340,4.95,Math.PI/2,true],
-      ['mint/pickup.glb',470,1340,5.55,-Math.PI/2,true],
+      ['mint/sedan.glb',430,1340,5.25,Math.PI/2,true],
+      ['mint/pickup.glb',470,1340,5.9,-Math.PI/2,true],
       ['mint/motorcycle.glb',405,1345,2.4,Math.PI/2,true],
       ['mint/motorcycle.glb',495,1345,2.4,-Math.PI/2,true],
       ['mint/sedan.glb',630,270,4.95,Math.PI/2,true],
@@ -3140,7 +3157,7 @@ export function createFreshWorld(host) {
     const file=models[trafficVehicleIndex++%models.length];
     loadModel(file).then(source=>{
       if(!source||!modelLoadActive||!g.parent)return;
-      const visual=fitModel(source,4.8,true);
+      const visual=fitModel(source,5.15,true);
       styleImportedModel(visual,file);
       visual.userData.contactShadow=true;
       g.add(visual);
@@ -4370,13 +4387,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
     scene.background.copy(skyColor);skyDomeMaterial.color.copy(skyColor);
     scene.fog.color.copy(fogNightColor).lerp(fogDayColor,daylight);
-    sun.intensity=.18+daylight*2.38;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
+    sun.intensity=.12+daylight*2.38;sun.color.set(daylight>.25?0xfff0d9:0x9dbbdf);
     sun.position.set(Math.cos(sunAngle)*420,Math.sin(sunAngle)*360,-260);
     sunDisc.position.copy(sun.position).multiplyScalar(1.75);sunDisc.visible=daylight>.08;
     sunDisc.material.color.set(twilight>.1?0xffa56e:0xfff1c1);
     sunGlow.material.color.set(twilight>.1?0xffa56e:0xffe7c2);
-    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.4+daylight*1.55;
-    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.32+daylight*.46;
+    const hemisphere=scene.children.find(o=>o.isHemisphereLight);if(hemisphere)hemisphere.intensity=.24+daylight*1.55;
+    const ambient=scene.children.find(o=>o.isAmbientLight);if(ambient)ambient.intensity=.18+daylight*.48;
     utilityLampMat.emissiveIntensity=.08+night*1.12;
     for(const entry of cityNeonMaterials)entry.material.emissiveIntensity=entry.intensity*(.12+night*.76);
     for(let i=0;i<cityLightFixtures.length;i++)cityLightFixtures[i].intensity=night*(rainActive ? .38 : .62);
