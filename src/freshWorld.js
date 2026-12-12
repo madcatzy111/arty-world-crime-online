@@ -7,6 +7,9 @@ import { clone as cloneSkinnedModel } from 'three/addons/utils/SkeletonUtils.js'
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { createWorldBuilder } from './worldBuilder.js';
 import { addThaiTransitStops } from './thaiTransit.js';
+import { createKhehaBangphliVisualUpgrade } from './khehaBangphliVisualUpgrade.js';
+import { createKhehaBangphliCityDetailV3 } from './khehaBangphliCityDetailV3.js';
+import { createKhehaBangphliIndustrialV4 } from './khehaBangphliIndustrialV4.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -4490,6 +4493,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const onCameraDrag=e=>{const dx=Number(e.detail?.dx)||0,dy=Number(e.detail?.dy)||0;if(Math.abs(dx)+Math.abs(dy)<0.01)return;yaw+=dx*0.0048;pitch=THREE.MathUtils.clamp(pitch-dy*0.0028,-0.16,0.42);window.dispatchEvent(new CustomEvent('game-camera-heading',{detail:{yaw,direction:Math.abs(dx)<0.35?'none':dx>0?'right':'left'}}));};
   window.addEventListener('game-camera-drag',onCameraDrag);
 
+  // Additive Kheha Bang Phli visual pass. The existing world and game systems remain intact.
+  const khehaVisualUpgrade = new URLSearchParams(window.location.search).get('khehaV2') === '0'
+    ? null
+    : createKhehaBangphliVisualUpgrade({scene,mobile,asphalt,renderer});
+  if(khehaVisualUpgrade) console.info('[ArtyWorld] Kheha Bang Phli visual pack V2:',khehaVisualUpgrade.stats);
+
   const worldBuilder=createWorldBuilder({scene,camera,renderer,host,player});
 
   // Flush repeated boxes first, then batch the remaining static city props across parent groups.
@@ -4497,6 +4506,14 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   const staticBatchStats=batchStaticMeshes();
   const mergedStaticStats=mergeStaticMeshes();
   console.info('[ArtyWorld] Static scene batches:',staticBatchStats.batches,'from',staticBatchStats.meshes,'meshes; merged',mergedStaticStats.batches,'groups from',mergedStaticStats.meshes,'meshes');
+
+  // V3 is additive city dressing and is created after static batching so the cable network stays intact.
+  const khehaCityDetailV3 = new URLSearchParams(window.location.search).get('khehaV3') === '0' ? null : createKhehaBangphliCityDetailV3({scene,mobile});
+  if(khehaCityDetailV3) console.info('[ArtyWorld] Kheha Bang Phli city detail V3:',khehaCityDetailV3.stats);
+
+  // V4 adds industrial estate facade/roof detail after static batching; no legacy world objects are replaced.
+  const khehaIndustrialV4 = new URLSearchParams(window.location.search).get('khehaV4') === '0' ? null : createKhehaBangphliIndustrialV4({scene,mobile});
+  if(khehaIndustrialV4) console.info('[ArtyWorld] Kheha Bang Phli industrial V4:',khehaIndustrialV4.stats);
 
   const clock=new THREE.Clock();
   const rainCount=mobile?120:1000;
@@ -4564,7 +4581,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     for(let i=thrownProps.length-1;i>=0;i--){const p=thrownProps[i];p.life-=dt;p.velocity.y-=9.8*dt;p.mesh.position.addScaledVector(p.velocity,dt);p.mesh.rotation.x+=dt*5;p.mesh.rotation.z+=dt*3;if(p.mesh.position.y<.12){p.mesh.position.y=.12;p.velocity.y=Math.abs(p.velocity.y)*.22;p.velocity.x*=.62;p.velocity.z*=.62;}if(p.life<=0){scene.remove(p.mesh);p.mesh.geometry.dispose();p.mesh.material.dispose();thrownProps.splice(i,1);}}
     worldElapsed+=dt;
     const adminTime=window.__artyAdminClock;
-    const gameHours=adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours)||12,0,23.99):(8+worldElapsed/60)%24;
+    const gameHours=adminTime?.enabled?THREE.MathUtils.clamp(Number(adminTime.hours)||12,0,23.99):(21.2833+worldElapsed/60)%24;
     const sunAngle=(gameHours-6)/12*Math.PI;
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
@@ -4594,6 +4611,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       attr.needsUpdate=true;
     }
     waterTexture.offset.x=(waterTexture.offset.x+dt*0.006)%1;
+    khehaVisualUpgrade?.update(dt);
     for(const cloud of cloudGroups){
       const gust=1+Math.sin(worldElapsed*.24+cloud.userData.gustPhase)*.22;
       cloud.position.x+=cloud.userData.drift*gust*dt;
@@ -5035,6 +5053,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(o.geometry&&!disposedGeometries.has(o.geometry)){disposedGeometries.add(o.geometry);o.geometry.dispose();}
       if(o.material)for(const m of Array.isArray(o.material)?o.material:[o.material])if(!disposedMaterials.has(m)){disposedMaterials.add(m);m.dispose();}
     });
+    khehaCityDetailV3?.dispose();
+    khehaIndustrialV4?.dispose();
+    khehaVisualUpgrade?.dispose();
     waterTexture.dispose();
     contactShadowTexture.dispose();
     asphaltReliefTexture.dispose();
