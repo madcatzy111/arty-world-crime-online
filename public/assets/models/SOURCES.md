@@ -69,3 +69,9 @@ Bridge models are visual GLB upgrades. Existing road and bridge decks remain the
 A dedicated pedestrian crossing is included as a separate asset:
 
 - `tevy/city/track-footbridge-lod1.glb` — covered steel footbridge with stair towers; https://tevy.dev/models/track-footbridge — CC0 1.0.
+
+
+## East / West Open World City Expansion
+
+- Kenney City Commercial Buildings A–J: `kenney/buildings/k-city-commercial-building-a.glb` through `k-city-commercial-building-j.glb` — source: https://github.com/Touhid-HZ/shooter-asset-library — CC0 1.0. Used as varied commercial buildings in the new east and west districts.
+- Existing Mint CC0 GLB architecture is reused for houses, shophouses, apartments, towers, hospitals, schools, police stations, fuel stations and markets. Source links are listed in the build workflow and asset manifest.
