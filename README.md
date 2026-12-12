@@ -55,3 +55,10 @@ The build now bundles additional Mint CC0 GLB assets for shopping malls, a depar
 The expanded city includes an elevated metro viaduct with three moving blue GLB train carriages, a GLB station, eight GLB bus shelters and batch-rendered warm/cool facade-window instances on external GLB buildings. The city-building editor retains window and architecture transforms together.
 
 The admin money tool is a local test-profile adjustment only. It is not a server-authoritative balance mutation or online economy system. Shared cloud map editing, multiplayer NPC synchronization and authoritative permission enforcement remain separate server-side milestones.
+
+
+## Gameplay HUD and City Admin Dashboard
+
+The gameplay HUD keeps a left-side district minimap, health/armour meters on its edge and the upper-right weapon artwork card. Secondary stamina/survival/cash widgets are hidden for a cleaner reference-inspired presentation.
+
+The pause menu has been replaced with a compact city dashboard and a dedicated Admin navigation row. Admin pages include vehicle GLB spawning (including the Thai Tuk Tuk and city bus), weapon spawning, local test-cash adjustment, weather selection (clear/rain/storm with lightning), time control and the Artygame Engine city editor. Test cash remains client-side profile data; it is not a server-authoritative online balance.

@@ -368,15 +368,15 @@
         "streetLampSource": "Instanced warm amber/orange lamps with low dynamic-light cost"
       },
       "mobileNpcBudget": "44 active: 26 core + 14 outer district + 4 south neighbourhood; remaining NPCs load on desktop",
-      "facadeWindowLighting": "Warm/cool emissive facade window instances are batch-rendered with external GLB buildings. Their transforms and deletion stay linked to Artygame Engine selections; emissive levels follow the night cycle.",
+      "facadeWindowLighting": "Warm/cool window-light instancing is attached to each external GLB building footprint; light intensity follows the day/night cycle and moves/deletes with Artygame Engine transforms.",
       "transitInfrastructure": {
-        "elevatedMetro": "2,320 m elevated viaduct following the city avenue, with three moving CC0 blue GLB train carriages and an elevated GLB station",
-        "roadBridges": "Existing concrete highway and canal bridges plus additional GLB road overpasses in eastern and western districts",
-        "busNetwork": "Eight CC0 GLB bus shelters along the expanded avenue",
-        "thaiVehicles": "Thai Tuk Tuk and City Transit Bus GLB models"
+        "elevatedMetro": "2,320 m elevated viaduct along the eastern city avenue, three moving blue metro GLB carriages and one elevated station GLB",
+        "overpasses": "New concrete GLB highway overpasses in outer districts, in addition to existing canal and pedestrian bridges",
+        "busStops": "8 bus-stop shelter GLBs",
+        "ThaiTraffic": "Thai Tuk Tuk GLB and City Transit Bus GLB"
       },
-      "landmarks": "CC0 GLB modern mall, department store, fast-food restaurant and bus station are reserved as landmark parcels.",
-      "weather": "Clear, rain and thunderstorm modes with stronger rain, fog, clouds and lightning flashes.",
+      "landmarks": "New GLB shopping malls, department stores, fast-food restaurants and bus-terminal landmarks.",
+      "weather": "Clear, rain and storm modes with stronger rain opacity/fog/clouds and random lightning.",
       "npcPopulation": "More route-following residents, dog walkers, cyclists and municipal workers across east/west streets; mobile pedestrian target is raised to 64 active models."
     },
     "vehicles": {
@@ -394,7 +394,7 @@
       "upstream": "https://github.com/yoannmoinet/nipplejs",
       "license": "MIT",
       "existingDependency": "Uses the project's existing NippleJS dependency; no external runtime CDN required",
-      "hud": "Reference-style left minimap and HP/Armor edge bars with a compact weapon art card at upper right. Redundant stamina/survival chips and transient cash badge removed.",
+      "hud": "Reference-inspired left-side minimap with HP/Armor edge bars and upper-right weapon artwork. Secondary stamina, survival and transient cash chips hidden.",
       "steeringResponse": "Bundled nipplejs touch input with dead-zone/exponential steering response; no runtime CDN"
     },
     "adminWorldEditor": {
@@ -416,6 +416,6 @@
       "instancedBuildingEditing": "Collision footprint transforms synchronize with every source GLB InstancedMesh part; delete hides corresponding visual instances; all streamed district chunks are visible while editor is active"
     },
     "nightSurfaceReadability": "undefined; dynamic exposure falls to 0.84 at full night while amber lamp emissive heads remain visible",
-    "adminWorldTools": "Compact rebuilt dashboard menu with separate vehicle, weapon, local test-money, weather, time and Artygame Engine pages. Local prototype controls are not server-authoritative."
+    "adminWorldTools": "New city dashboard/navigation replaces the old pause-menu presentation, with separate Admin pages for GLB vehicle spawning, weapon spawning, local test money, clear/rain/storm weather, time and Artygame Engine. Money is local-only prototype profile data."
   }
 }
