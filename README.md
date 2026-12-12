@@ -46,3 +46,12 @@ The east/west neighbourhood expansion uses Mint and Kenney CC0 GLB architecture 
 Vehicle proportions remain based on real-world target lengths (sedan/taxi/delivery 5.25 m, police 5.35 m, pickup 5.9 m, SUV 5.3 m, motorcycle 2.4 m) with a modestly wider body fit for the 1.84 m player character. Touch steering now uses a dead-zone/expo response curve for easier low-angle turning.
 
 The east/west outer avenues are traversable: player and vehicle X bounds now reach ±1,200 m, matching the expanded street grid and the full-map/minimap coordinate projection.
+
+
+## ArtyWorld Thailand City Expansion
+
+The build now bundles additional Mint CC0 GLB assets for shopping malls, a department store, fast-food restaurant, elevated metro station, blue metro train carriage, Thai tuk-tuk, city transit bus, bus-stop shelters, double-arm street lamps and flyover bridge assets. They are downloaded into the game asset folder and validated as GLB 2.0 before packaging; gameplay does not request those models from a third-party runtime CDN.
+
+The expanded city includes an elevated metro viaduct with three moving blue GLB train carriages, a GLB station, eight GLB bus shelters and batch-rendered warm/cool facade-window instances on external GLB buildings. The city-building editor retains window and architecture transforms together.
+
+The admin money tool is a local test-profile adjustment only. It is not a server-authoritative balance mutation or online economy system. Shared cloud map editing, multiplayer NPC synchronization and authoritative permission enforcement remain separate server-side milestones.

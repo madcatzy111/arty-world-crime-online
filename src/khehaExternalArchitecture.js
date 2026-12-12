@@ -37,7 +37,11 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     hospital: [{ file: 'mint/hospital-building.glb', height: 15.0 }],
     school: [{ file: 'mint/modern-school-building.glb', height: 12.0 }],
     gasStation: [{ file: 'mint/modern-gas-station.glb', height: 8.0 }],
-    police: [{ file: 'mint/police-station-building.glb', height: 9.5 }]
+    police: [{ file: 'mint/police-station-building.glb', height: 9.5 }],
+    mall: [{ file: 'mint/modern-shopping-mall.glb', height: 25.0 }],
+    department: [{ file: 'mint/department-store.glb', height: 18.0 }],
+    fastFood: [{ file: 'mint/fast-food-restaurant.glb', height: 8.5 }],
+    busStation: [{ file: 'mint/bus-station.glb', height: 9.0 }]
   };
 
   const chunkSize = 320;
@@ -108,12 +112,45 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
         centerX: (cx + 0.5) * chunkSize,
         centerZ: (cz + 0.5) * chunkSize,
         parts: new Map(),
+        windowMatrices: { warm: [], cool: [] },
         lotCount: 0
       });
     }
     const chunk = chunkBuckets.get(chunkKey);
     chunk.lotCount++;
-    const chosenLot = { ...lot, asset, template, scale, rotation, chunkKey, instanceRefs: [] };
+    const chosenLot = { ...lot, asset, template, scale, rotation, chunkKey, instanceRefs: [], windowRefs: [] };
+    const fullWidth = template.size.x * scale, fullDepth = template.size.z * scale, fullHeight = template.size.y * scale;
+    const halfWidth = Math.max(1.2, fullWidth * 0.43), halfDepth = Math.max(1.2, fullDepth * 0.43);
+    const floors = Math.max(2, Math.min(9, Math.floor(fullHeight / 3.1)));
+    const columnsX = Math.max(2, Math.min(8, Math.floor(fullWidth / 2.4)));
+    const columnsZ = Math.max(2, Math.min(7, Math.floor(fullDepth / 2.4)));
+    let windowNo = 0;
+    const addWindow = (lx, ly, lz, angle) => {
+      const groupName = ((Number(lot.index) + windowNo * 3) % 5) === 0 ? 'cool' : 'warm';
+      const index = chunk.windowMatrices[groupName].length;
+      const worldX = lot.x + lx * Math.cos(rotation) + lz * Math.sin(rotation);
+      const worldZ = lot.z - lx * Math.sin(rotation) + lz * Math.cos(rotation);
+      dummy.position.set(worldX, ly, worldZ);
+      dummy.rotation.set(0, rotation + angle, 0);
+      dummy.scale.set(1, 1, 1);
+      dummy.updateMatrix();
+      chunk.windowMatrices[groupName].push(dummy.matrix.clone());
+      chosenLot.windowRefs.push({ groupName, index, local: [lx, ly, lz], angle });
+      windowNo++;
+    };
+    for (let floor = 0; floor < floors; floor++) {
+      const y = Math.max(1.55, Math.min(fullHeight - 1.0, 1.9 + floor * (fullHeight / floors)));
+      for (let column = 0; column < columnsX; column++) {
+        const x = -halfWidth + 1.25 + column * Math.max(1.5, (halfWidth * 2 - 2.5) / Math.max(1, columnsX - 1));
+        addWindow(x, y, halfDepth, 0);
+        addWindow(x, y, -halfDepth, Math.PI);
+      }
+      for (let column = 0; column < columnsZ; column++) {
+        const z = -halfDepth + 1.2 + column * Math.max(1.4, (halfDepth * 2 - 2.4) / Math.max(1, columnsZ - 1));
+        addWindow(halfWidth, y, z, Math.PI / 2);
+        addWindow(-halfWidth, y, z, -Math.PI / 2);
+      }
+    }
     template.parts.forEach((part, partIndex) => {
       const partKey = asset.file + ':' + partIndex;
       if (!chunk.parts.has(partKey)) {
@@ -133,6 +170,12 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
 
   const chunkGroups = [];
   const chunkMeshMaps = new Map();
+  const chunkWindowMeshes = new Map();
+  const windowGeometry = new THREE.PlaneGeometry(0.82, 0.94);
+  const windowMaterials = {
+    warm: new THREE.MeshStandardMaterial({ color: 0xffd8a0, emissive: 0xffa94b, emissiveIntensity: 0.12, roughness: 0.42, side: THREE.DoubleSide }),
+    cool: new THREE.MeshStandardMaterial({ color: 0xb7d8ff, emissive: 0x5b9fe3, emissiveIntensity: 0.08, roughness: 0.48, side: THREE.DoubleSide })
+  };
   let meshBatches = 0;
   for (const chunk of chunkBuckets.values()) {
     const root = new THREE.Group();
@@ -164,9 +207,25 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     chunkGroups.push(chunk);
     chunk.root = root;
     chunkMeshMaps.set(chunk.key, meshesByPart);
+    const windows = {};
+    for (const groupName of ['warm', 'cool']) {
+      const matrices = chunk.windowMatrices[groupName];
+      if (!matrices.length) continue;
+      const windowMesh = new THREE.InstancedMesh(windowGeometry, windowMaterials[groupName], matrices.length);
+      windowMesh.name = 'Building facade window lights • ' + groupName;
+      windowMesh.count = matrices.length;
+      matrices.forEach((matrix, index) => windowMesh.setMatrixAt(index, matrix));
+      windowMesh.instanceMatrix.needsUpdate = true;
+      windowMesh.frustumCulled = false;
+      windowMesh.castShadow = false;
+      windowMesh.receiveShadow = false;
+      root.add(windowMesh);
+      windows[groupName] = windowMesh;
+    }
+    chunkWindowMeshes.set(chunk.key, windows);
   }
 
-  // Invisible collision footprints match the downloaded model dimensions; visuals remain the GLB meshes.
+  // Invisible collision footprints match the downloaded model dimensions; GLB facade windows remain attached to their source parcel.
   chosenLots.forEach((lot) => {
     const { size } = lot.template;
     const root = new THREE.Group();
@@ -201,6 +260,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     collider.visible = false;
     root.add(collider);
     const instanceDummy = new THREE.Object3D();
+    const windowRefs = (lot.windowRefs || []).map((ref) => ({ ...ref, mesh: chunkWindowMeshes.get(lot.chunkKey)?.[ref.groupName] })).filter((ref) => !!ref.mesh);
     const instanceRefs = (lot.instanceRefs || []).map((ref) => ({
       mesh: chunkMeshMaps.get(lot.chunkKey)?.get(ref.partKey),
       index: ref.instanceIndex
@@ -219,11 +279,28 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
         ref.mesh.setMatrixAt(ref.index, instanceDummy.matrix);
         changedMeshes.add(ref.mesh);
       }
+      root.updateMatrixWorld(true);
+      for (const ref of windowRefs) {
+        instanceDummy.position.set(ref.local[0], ref.local[1], ref.local[2]).applyMatrix4(root.matrixWorld);
+        instanceDummy.rotation.set(0, root.rotation.y + ref.angle, 0);
+        instanceDummy.scale.copy(root.scale);
+        instanceDummy.updateMatrix();
+        ref.mesh.setMatrixAt(ref.index, instanceDummy.matrix);
+        changedMeshes.add(ref.mesh);
+      }
       changedMeshes.forEach((mesh) => { mesh.instanceMatrix.needsUpdate = true; });
     };
     root.userData.editorRemove = () => {
       const changedMeshes = new Set();
       for (const ref of instanceRefs) {
+        instanceDummy.position.set(root.position.x, -10000, root.position.z);
+        instanceDummy.rotation.set(0, 0, 0);
+        instanceDummy.scale.setScalar(0);
+        instanceDummy.updateMatrix();
+        ref.mesh.setMatrixAt(ref.index, instanceDummy.matrix);
+        changedMeshes.add(ref.mesh);
+      }
+      for (const ref of windowRefs) {
         instanceDummy.position.set(root.position.x, -10000, root.position.z);
         instanceDummy.rotation.set(0, 0, 0);
         instanceDummy.scale.setScalar(0);
@@ -239,6 +316,12 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     window.dispatchEvent(new CustomEvent('game-world-collider-register', { detail: { object: root } }));
     window.dispatchEvent(new CustomEvent('game-builder-register', { detail: { object: root } }));
   });
+
+  const updateLighting = (night = 0) => {
+    const amount = Math.max(0, Math.min(1, Number(night) || 0));
+    windowMaterials.warm.emissiveIntensity = 0.12 + amount * 1.35;
+    windowMaterials.cool.emissiveIntensity = 0.08 + amount * 0.7;
+  };
 
   const update = (position) => {
     if (disposed || !position) return;
@@ -283,7 +366,9 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     visibleDistanceMeters: viewDistance,
     instancedMeshBatches: meshBatches,
     sourceTextureMaterialsPreserved: true,
-    collisionFootprints: collisionRoots.length
+    collisionFootprints: collisionRoots.length,
+    facadeWindowLights: chosenLots.reduce((sum, lot) => sum + (lot.windowRefs?.length || 0), 0),
+    landmarkGLBTypes: [...new Set(chosenLots.map(lot => lot.asset.file).filter(file => /shopping-mall|department-store|fast-food|bus-station/.test(file)))]
   };
   window.__artyKhehaExternalArchitectureStats = stats;
   window.dispatchEvent(new CustomEvent('game-kheha-external-architecture-ready', { detail: stats }));
@@ -292,6 +377,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
   return {
     stats,
     update,
+    updateLighting,
     dispose() {
       if (disposed) return;
       disposed = true;
@@ -307,6 +393,9 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
         });
       });
       ownedGeometries.forEach((geometry) => geometry.dispose());
+      windowGeometry.dispose();
+      windowMaterials.warm.dispose();
+      windowMaterials.cool.dispose();
       if (window.__artyKhehaExternalArchitectureStats === stats) delete window.__artyKhehaExternalArchitectureStats;
     }
   };

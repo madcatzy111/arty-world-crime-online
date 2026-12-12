@@ -367,12 +367,26 @@
         "trafficSignals": 4,
         "streetLampSource": "Instanced warm amber/orange lamps with low dynamic-light cost"
       },
-      "mobileNpcBudget": "44 active: 26 core + 14 outer district + 4 south neighbourhood; remaining NPCs load on desktop"
+      "mobileNpcBudget": "44 active: 26 core + 14 outer district + 4 south neighbourhood; remaining NPCs load on desktop",
+      "facadeWindowLighting": "Warm/cool emissive facade window instances are batch-rendered with external GLB buildings. Their transforms and deletion stay linked to Artygame Engine selections; emissive levels follow the night cycle.",
+      "transitInfrastructure": {
+        "elevatedMetro": "2,320 m elevated viaduct following the city avenue, with three moving CC0 blue GLB train carriages and an elevated GLB station",
+        "roadBridges": "Existing concrete highway and canal bridges plus additional GLB road overpasses in eastern and western districts",
+        "busNetwork": "Eight CC0 GLB bus shelters along the expanded avenue",
+        "thaiVehicles": "Thai Tuk Tuk and City Transit Bus GLB models"
+      },
+      "landmarks": "CC0 GLB modern mall, department store, fast-food restaurant and bus station are reserved as landmark parcels.",
+      "weather": "Clear, rain and thunderstorm modes with stronger rain, fog, clouds and lightning flashes.",
+      "npcPopulation": "More route-following residents, dog walkers, cyclists and municipal workers across east/west streets; mobile pedestrian target is raised to 64 active models."
     },
     "vehicles": {
       "proportionalPass": "PBR GLB target lengths: sedan/taxi/delivery 5.25 m, patrol 5.35 m, SUV 5.3 m, pickup 5.9 m, motorcycle 2.4 m; admin vehicle spawner uses matching dimensions",
       "motorcycle": "Original scale retained",
-      "widthFit": "11% additional body width for cars and 7% for motorcycles; modest length correction retained"
+      "widthFit": "11% additional body width for cars and 7% for motorcycles; modest length correction retained",
+      "thaiVehicleModels": [
+        "Thai Tuk Tuk GLB",
+        "City Transit Bus GLB"
+      ]
     },
     "mobileControls": {
       "package": "nipplejs",
@@ -380,7 +394,7 @@
       "upstream": "https://github.com/yoannmoinet/nipplejs",
       "license": "MIT",
       "existingDependency": "Uses the project's existing NippleJS dependency; no external runtime CDN required",
-      "hud": "Reference-style left minimap with HEALTH/ARMOR bars above, weapon artwork/name/ammo on the top-right",
+      "hud": "Reference-style left minimap and HP/Armor edge bars with a compact weapon art card at upper right. Redundant stamina/survival chips and transient cash badge removed.",
       "steeringResponse": "Bundled nipplejs touch input with dead-zone/exponential steering response; no runtime CDN"
     },
     "adminWorldEditor": {
@@ -401,6 +415,7 @@
       ],
       "instancedBuildingEditing": "Collision footprint transforms synchronize with every source GLB InstancedMesh part; delete hides corresponding visual instances; all streamed district chunks are visible while editor is active"
     },
-    "nightSurfaceReadability": "undefined; dynamic exposure falls to 0.84 at full night while amber lamp emissive heads remain visible"
+    "nightSurfaceReadability": "undefined; dynamic exposure falls to 0.84 at full night while amber lamp emissive heads remain visible",
+    "adminWorldTools": "Compact rebuilt dashboard menu with separate vehicle, weapon, local test-money, weather, time and Artygame Engine pages. Local prototype controls are not server-authoritative."
   }
 }
