@@ -4592,7 +4592,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           if(ahead>0&&ahead<12&&Math.abs(npc.model.position[across]-traffic.car.position[across])<2.1){blocked=true;break;}
         }
       }
-      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,blocked?0:traffic.speed,blocked?5.2:1.15,dt);
+      // Living City: follow slower vehicles and yield to the player's car.
+      let desiredSpeed=blocked?0:traffic.speed;
+      const follow=(other,otherSpeed=0)=>{
+        if(!other||other===traffic.car||!other.visible)return;
+        const gap=(other.position[along]-trafficAlong)*traffic.dir;
+        if(gap<=0||gap>25||Math.abs(other.position[across]-traffic.car.position[across])>2.4)return;
+        const safeSpeed=Math.max(0,otherSpeed+(gap-7)/1.5);
+        desiredSpeed=Math.min(desiredSpeed,gap<5?0:safeSpeed);
+      };
+      for(const other of ambientTraffic){
+        if(other!==traffic)follow(other.car,other.axis===traffic.axis&&other.dir===traffic.dir?other.currentSpeed:0);
+      }
+      if(activeVehicle)follow(activeVehicle,0);
+      traffic.currentSpeed=THREE.MathUtils.damp(traffic.currentSpeed,desiredSpeed,desiredSpeed<traffic.currentSpeed?5.2:1.15,dt);
       traffic.car.position[along]+=traffic.dir*traffic.currentSpeed*dt;
       const limit=traffic.axis==='z'?760:(Math.abs(traffic.car.position.z)>800?1320:820);
       if(traffic.dir>0&&traffic.car.position[along]>limit)traffic.car.position[along]=-limit;
