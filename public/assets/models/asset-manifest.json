@@ -336,11 +336,11 @@
       ],
       "surface": "ambientCG Asphalt032 and Concrete048 PBR"
     },
-    "buildingLots": 40,
+    "buildingLots": 72,
     "commercialModels": "kenney/buildings/k-city-commercial-building-a.glb through k-city-commercial-building-j.glb",
     "commercialSource": "https://github.com/Touhid-HZ/shooter-asset-library",
     "commercialLicense": "CC0-1.0",
-    "architecture": "Mint CC0 GLB houses, shops, apartments, towers, hospital, school, police, and market models",
+    "architecture": "72 Mint CC0 GLB and Kenney CC0 GLB east/west lots with original embedded texture materials preserved",
     "rendering": "320 metre GLB chunks with distance visibility and instanced source meshes",
     "landscaping": {
       "roadsideTreeModel": "mint/palm-tree.glb",
@@ -356,13 +356,14 @@
       "baseGlbLotsAdded": 40,
       "additionalGlbInfillLots": 32,
       "architecture": "Mint CC0 GLB and Kenney CC0 GLB source meshes with original texture materials preserved",
-      "pedestrianNpcsAdded": 16,
+      "pedestrianNpcsAdded": 24,
       "pedestrianBehaviours": "Walk, idle pauses and resume along neighbourhood sidewalk routes",
-      "warmStreetLighting": "Amber/orange emissive streetlamp heads with night-cycle modulation",
-      "nightSurfaceReadability": "Reduced tone-mapping exposure and lower ambient night fill to retain asphalt and PBR road texture detail"
+      "warmStreetLighting": "Thai sodium-amber/orange emissive heads with local warm light pools and night-cycle modulation",
+      "nightSurfaceReadability": "Lower night hemisphere/ambient fill and reduced neon spill while retaining orange streetlamp visibility and asphalt PBR texture detail",
+      "additionalAmbientTrafficLanes": 4
     },
     "vehicles": {
-      "proportionalPass": "Slightly increased primary car, pickup and service vehicle model fit to improve street and character scale matching",
+      "proportionalPass": "Primary ambient GLB traffic is fitted to a 5.3 m longest dimension; player sedans, patrol cars and pickups use matching full-size scale classes",
       "motorcycle": "Original scale retained"
     },
     "mobileControls": {
