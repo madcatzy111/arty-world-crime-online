@@ -94,6 +94,7 @@ export function createArtyOpenWorldExpansion({
     ['commercial', 'school', 'tower', 'police', 'house']
   ];
   let buildingIndex = 52000;
+  let commercialBuildingIndex = 52000;
   const initialLotCount = lots.length;
 
   for (const side of [-1, 1]) {
@@ -102,11 +103,12 @@ export function createArtyOpenWorldExpansion({
       const rowTypes = typeRows[row];
       // The first narrow block abuts the existing logistics yards; keep one
       // building on its outside edge so the warehouse service apron remains clear.
+      const edgeKind = rowTypes[0];
       lots.push({
         x: side * 674,
         z,
-        kind: rowTypes[0],
-        index: buildingIndex++,
+        kind: edgeKind,
+        index: edgeKind === 'commercial' ? commercialBuildingIndex++ : buildingIndex++,
         rotation: side < 0 ? Math.PI : 0
       });
 
@@ -117,11 +119,12 @@ export function createArtyOpenWorldExpansion({
       ]) {
         for (let i = 0; i < offsets.length; i++) {
           const slot = columnX === 810 ? i + 1 : i + 3;
+          const kind = rowTypes[slot];
           lots.push({
             x: side * (columnX + (i === 0 ? -42 : 42)),
             z: z + offsets[i],
-            kind: rowTypes[slot],
-            index: buildingIndex++,
+            kind,
+            index: kind === 'commercial' ? commercialBuildingIndex++ : buildingIndex++,
             rotation: side < 0 ? Math.PI : 0
           });
         }
@@ -183,6 +186,7 @@ export function createArtyOpenWorldExpansion({
     sidewalkSegments: sidewalkCount,
     addedBuildingLots: lots.length - initialLotCount,
     commercialGlbPack: 'Kenney City Commercial Buildings A-J (CC0)',
+    commercialVariantsAssigned: commercialBuildingIndex - 52000,
     architecturalGlbPack: 'Mint CC0 city architecture',
     streetLights: lampIndex
   };
