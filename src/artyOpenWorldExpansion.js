@@ -399,8 +399,52 @@ export function createArtyOpenWorldExpansion({
   batch(new THREE.BoxGeometry(1,1,1),0x777d80,.9,railPiers);
   batch(new THREE.BoxGeometry(1,1,1),0x41484e,.55,railTracks);
 
+  // V7.4: public-service lots and compact roadside service props.
+  const serviceSites=[];
+  for(const side of [-1,1]){
+    for(const z of [-2950,-1550,-150,1610,2600]){
+      const x=side*1560;
+      if(lots.some(p=>Math.hypot(p.x-x,p.z-z)<55))continue;
+      lots.push({x,z,kind:'gasStation',index:74000+serviceSites.length,rotation:side<0?Math.PI:0});
+      serviceSites.push({x,z});
+    }
+  }
+  const pumpBodies=[],pumpHeads=[],atmBodies=[],phoneBodies=[],extinguishers=[];
+  for(const {x,z} of serviceSites){
+    for(const offset of [-4,4]){
+      pumpBodies.push([x+offset,.65,z+12,.55,1.3,.45]);
+      pumpHeads.push([x+offset,1.18,z+12,.58,.35,.48]);
+    }
+    atmBodies.push([x+9,.8,z+12,.65,1.6,.55]);
+    phoneBodies.push([x+11,1.05,z+12,.8,2.1,.75]);
+    extinguishers.push([x+6,.42,z+12,1,1,1]);
+  }
+  batch(new THREE.BoxGeometry(1,1,1),0xe9e7dc,.65,pumpBodies);
+  batch(new THREE.BoxGeometry(1,1,1),0x293c46,.45,pumpHeads);
+  batch(new THREE.BoxGeometry(1,1,1),0x397a66,.65,atmBodies);
+  batch(new THREE.BoxGeometry(1,1,1),0x397a9a,.65,phoneBodies);
+  batch(new THREE.CylinderGeometry(.12,.12,.84,10),0xc83229,.5,extinguishers);
+  // Fictional prison compound: visual perimeter and existing GLB civic buildings.
+  const prisonX=3500,prisonZ=-3650;
+  const prisonGroup=makeEditableMapGroup('เรือนจำเมืองสมมติ','v74-prison',prisonX,prisonZ);
+  const prisonWall=new THREE.MeshStandardMaterial({color:0x858781,roughness:.95});
+  for(const offset of [-65,65]){
+    addBox(130,4,.55,prisonWall,0,2,offset,prisonGroup,false);
+    addBox(.55,4,130,prisonWall,offset,2,0,prisonGroup,false);
+  }
+  for(const offset of [-30,30]){
+    lots.push({x:prisonX+offset,z:prisonZ,kind:'police',index:74100+(offset>0?1:0),rotation:0});
+  }
+  addEditableRoad('ถนนบริการเขตราชการ','v74-prison-access',3500,-3475,10,350);
+
   const stats = {
     districts: 6,
+    gasStationLots: serviceSites.length,
+    fuelPumpProps: pumpBodies.length,
+    atmProps: atmBodies.length,
+    telephoneProps: phoneBodies.length,
+    extinguisherProps: extinguishers.length,
+    prisonCompoundVisual: true,
     northDistrictLots: northLots,
     elevatedRailVisualMeters: railDecks.length*100,
     outerDistrictLots,
