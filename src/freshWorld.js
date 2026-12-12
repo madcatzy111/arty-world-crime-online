@@ -1618,9 +1618,10 @@ export function createFreshWorld(host) {
   const distanceManagedModels=[];
   const npcControllers=[];
   const driveableVehicles=[];
+  const VEHICLE_INTERACTION_RANGE=6.5;
   let activeVehicle=null;
   let vehicleProximityTimer=0,lastVehicleProximityKey='';
-  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSteerInput=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
@@ -1638,7 +1639,7 @@ export function createFreshWorld(host) {
       player.position.y=-0.1;
       const wasMotorcycle=/motorcycle/i.test(exited.userData?.vehicleType||exited.userData?.vehicleLabel||'');
       if(wasMotorcycle)resetMotorcycleRiderPose();
-      activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;
+      activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;
       window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'open',vehicle:exited.userData?.vehicleLabel||'รถยนต์'}}));
       // Keep the third-person camera aligned with the direction the player exits.
       yaw=playerYaw;
@@ -1647,14 +1648,14 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=14;
+    let nearest=null,nearestDistance=VEHICLE_INTERACTION_RANGE;
     for(const vehicle of driveableVehicles){
       if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
     }
-    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 14 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    if(nearest){activeVehicle=nearest;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
@@ -4357,7 +4358,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const isEditing=target instanceof HTMLElement&&(target.isContentEditable||/^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName));
     if(isEditing)return;
     if((e.code==='KeyE'||String(e.key||'').toLowerCase()==='e')&&!e.repeat){
-      const vehicleNearby=!!activeVehicle||driveableVehicles.some(vehicle=>vehicle?.visible&&vehicle.userData?.driveable!==false&&Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z)<14);
+      const vehicleNearby=!!activeVehicle||driveableVehicles.some(vehicle=>vehicle?.visible&&vehicle.userData?.driveable!==false&&Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z)<VEHICLE_INTERACTION_RANGE);
       if(vehicleNearby){onToggleVehicle();}
       else if(!tryPickupWeapon()){onToggleVehicle();}
       e.preventDefault();e.stopImmediatePropagation?.();return;
@@ -4631,11 +4632,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const isMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||'');
       // Low thumbstick deflection remains responsive, while the speed curve keeps
       // urban cornering controllable on touch screens and keyboards.
-      const steering=turn*(isMotorcycle?1.28:0.98)*(0.34+0.66*speedFactor);
-      activeVehicle.rotation.y+=steering*dt;
+      // Smooth steering input and reverse steering direction when backing up, as in a conventional vehicle controller.
+      vehicleSteerInput=THREE.MathUtils.damp(vehicleSteerInput,turn,Math.abs(turn)>.001?10:7,dt);
+      const travelSign=Math.abs(vehicleSpeed)>.18?Math.sign(vehicleSpeed):0;
+      const steering=vehicleSteerInput*(isMotorcycle?1.2:.92)*(.3+.7*speedFactor);
+      const yawRate=(isMotorcycle?1.1:.78)*(.24+.76*speedFactor);
+      activeVehicle.rotation.y+=steering*yawRate*travelSign*dt;
       const carForward=new THREE.Vector3(Math.sin(activeVehicle.rotation.y),0,Math.cos(activeVehicle.rotation.y));
       const carRight=new THREE.Vector3(Math.cos(activeVehicle.rotation.y),0,-Math.sin(activeVehicle.rotation.y));
-      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,turn*Math.abs(vehicleSpeed)*.035,4.4,dt);
+      vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,vehicleSteerInput*vehicleSpeed*.018,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1200,1200);
@@ -4650,7 +4655,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
       let trafficImpact=null;
       if(!vehicleHit&&Math.abs(vehicleSpeed)>.55){for(const other of driveableVehicles){if(!other||other===activeVehicle||!other.visible)continue;const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;const gap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);if(Math.hypot(dx,dz)<gap){trafficImpact=other;other.position.x-=dx*.04;other.position.z-=dz*.04;break;}}}
-      if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed),impactDirection=Math.sign(vehicleSpeed)||1;const crashVehicle=activeVehicle;const crashForward=new THREE.Vector3(Math.sin(crashVehicle.rotation.y),0,Math.cos(crashVehicle.rotation.y)).multiplyScalar(impactDirection);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;crashVehicle.position.x=previousVehicleX;crashVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}if(impact>=6.4){const wasMotorcycle=/motorcycle/i.test(crashVehicle.userData?.vehicleType||crashVehicle.userData?.vehicleLabel||'');player.position.copy(crashVehicle.position);player.position.x+=crashForward.x*.72;player.position.z+=crashForward.z*.72;player.position.y=-.1;playerYaw=crashVehicle.rotation.y;if(wasMotorcycle)resetMotorcycleRiderPose();riderPoseActive=false;player.visible=true;activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;speed=0;autoWalkActive=false;window.dispatchEvent(new CustomEvent('game-player-damage',{detail:{bodyPart:'chest',severity:THREE.MathUtils.clamp(impact/12,.82,1),impulseX:crashForward.x*impact,impulseZ:crashForward.z*impact,cause:wasMotorcycle?'motorcycle-crash':'car-crash'}}));window.dispatchEvent(new CustomEvent('game-player-vehicle-ejected',{detail:{vehicleType:wasMotorcycle?'motorcycle':'car',impactSpeed:impact,collision:trafficImpact?'vehicle':'world',direction:{x:crashForward.x,z:crashForward.z}}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false,crashed:true}}));}}
+      if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed),impactDirection=Math.sign(vehicleSpeed)||1;const crashVehicle=activeVehicle;const crashForward=new THREE.Vector3(Math.sin(crashVehicle.rotation.y),0,Math.cos(crashVehicle.rotation.y)).multiplyScalar(impactDirection);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;crashVehicle.position.x=previousVehicleX;crashVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}if(impact>=6.4){const wasMotorcycle=/motorcycle/i.test(crashVehicle.userData?.vehicleType||crashVehicle.userData?.vehicleLabel||'');player.position.copy(crashVehicle.position);player.position.x+=crashForward.x*.72;player.position.z+=crashForward.z*.72;player.position.y=-.1;playerYaw=crashVehicle.rotation.y;if(wasMotorcycle)resetMotorcycleRiderPose();riderPoseActive=false;player.visible=true;activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;speed=0;autoWalkActive=false;window.dispatchEvent(new CustomEvent('game-player-damage',{detail:{bodyPart:'chest',severity:THREE.MathUtils.clamp(impact/12,.82,1),impulseX:crashForward.x*impact,impulseZ:crashForward.z*impact,cause:wasMotorcycle?'motorcycle-crash':'car-crash'}}));window.dispatchEvent(new CustomEvent('game-player-vehicle-ejected',{detail:{vehicleType:wasMotorcycle?'motorcycle':'car',impactSpeed:impact,collision:trafficImpact?'vehicle':'world',direction:{x:crashForward.x,z:crashForward.z}}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false,crashed:true}}));}}
       if(activeVehicle){
         const longitudinalAccel=(vehicleSpeed-previousSpeed)/Math.max(dt,.001);
         activeVehicle.rotation.z=THREE.MathUtils.damp(activeVehicle.rotation.z,-turn*speedFactor*(isMotorcycle?.24:.075),isMotorcycle?5.8:4.2,dt);
@@ -4867,7 +4872,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(item.life<=0){scene.remove(item.mesh);item.mesh.geometry?.dispose?.();playerBloodDrops.splice(i,1);}
     }
     // Orbit camera yaw is deliberately not coupled to the vehicle/player heading.
-    cameraOffset.set(Math.sin(yaw)*(activeVehicle?7.4:5.05),activeVehicle?3.25:2.55+pitch*1.55,-Math.cos(yaw)*(activeVehicle?7.4:5.05));
+    // Camera stays behind the facing direction: positive yaw moves the view around the left side, not in front of the player.
+    cameraOffset.set(-Math.sin(yaw)*(activeVehicle?7.4:5.05),activeVehicle?3.25:2.55+pitch*1.55,-Math.cos(yaw)*(activeVehicle?7.4:5.05));
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}

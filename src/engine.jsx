@@ -200,7 +200,7 @@ function EngineApp(){
         <button onClick={()=>fileRef.current?.click()}>⇧ IMPORT</button>
         <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={importMap}/>
       </div>
-      <div className="engine-toolbar-end"><span className="engine-live"><i/> {engineReady?'WORLD READY':'STARTING'}</span><button className="engine-play" onClick={()=>window.location.href='/'}>▶ PLAY</button><button className="engine-exit" onClick={()=>window.location.href='/'}>✕</button></div>
+      <div className="engine-toolbar-end"><span className="engine-live"><i/> {engineReady?'WORLD READY':'STARTING'}</span><button className="engine-play" onClick={()=>window.location.assign(import.meta.env.BASE_URL)}>▶ PLAY</button><button className="engine-exit" onClick={()=>window.location.assign(import.meta.env.BASE_URL)}>✕</button></div>
     </div>
     <div className="engine-layout">
       <aside className="engine-catalog panel">
