@@ -188,6 +188,21 @@ export function createArtyOpenWorldExpansion({
     }
   }
 
+  // V5.2: infill the outermost 60 m blocks without extending world bounds.
+  // Reserve a 30 m centre setback from both connector roads.
+  let outerLots = 0;
+  for (const side of [-1, 1]) {
+    for (let row = 0; row < roadRows.length - 1; row++) {
+      const z = (roadRows[row] + roadRows[row + 1]) / 2;
+      for (const offset of [-29, 29]) {
+        const x = side * 1110, lotZ = z + offset;
+        if (lots.some(lot => Math.hypot(lot.x-x, lot.z-lotZ)<32)) continue;
+        lots.push({x,z:lotZ,kind:offset<0?'house':'shop',
+          index:56000+outerLots++,rotation:side<0?Math.PI:0});
+      }
+    }
+  }
+
   // Add compact street furniture at the new intersections without using heavy
   // dynamic lights on mobile; emissive heads remain visible in the day/night cycle.
   const poleMaterial = new THREE.MeshStandardMaterial({
@@ -294,6 +309,7 @@ export function createArtyOpenWorldExpansion({
     commercialVariantsAssigned: commercialBuildingIndex - 52000,
     architecturalGlbPack: 'Mint CC0 city architecture',
     streetLights: lampIndex,
+    outerNeighbourhoodLots: outerLots,
     roadsideTrees: slots.length,
     benches: rest.length,
     litterBins: rest.length
