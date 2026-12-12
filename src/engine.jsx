@@ -127,8 +127,10 @@ function AssetPreview({type,label}){
 function EngineApp(){
   const hostRef=useRef(null),fileRef=useRef(null);
   const [category,setCategory]=useState('all'),[search,setSearch]=useState(''),[tab,setTab]=useState('assets');
-  const [selectedType,setSelectedType]=useState('house'),[selection,setSelection]=useState(null),[view,setView]=useState('top');
-  const [notice,setNotice]=useState('Engine พร้อมใช้งาน • แตะโมเดลในคลัง แล้วแตะพื้นเมืองเพื่อวาง');
+  const [selectedType,setSelectedType]=useState('house'),[selection,setSelection]=useState(null),[view,setView]=useState('orbit');
+  const [catalogOpen,setCatalogOpen]=useState(true),[inspectorOpen,setInspectorOpen]=useState(false);
+  const [navigationMode,setNavigationMode]=useState(false),[snapEnabled,setSnapEnabled]=useState(true),[gridEnabled,setGridEnabled]=useState(true);
+  const [notice,setNotice]=useState('เลือกโมเดลจากคลัง แล้วแตะพื้นเมืองเพื่อวาง • ใช้ปุ่มมือเพื่อหมุนกล้องรอบเมือง');
   const [savedCount,setSavedCount]=useState(0),[engineReady,setEngineReady]=useState(false);
   const items=useMemo(()=>Object.entries(CATALOG).filter(([type,def])=>{
     const text=(type+' '+(labels[type]||def.label||'')+' '+(def.kind||'')).toLowerCase();
@@ -145,11 +147,14 @@ function EngineApp(){
     let cleanup=null;
     try{
       cleanup=createFreshWorld(host);
-      window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:true}}));
+      window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{mode:'orbit',topDown:false}}));
+      window.dispatchEvent(new CustomEvent('game-builder-navigation-mode',{detail:{active:false}}));
+      window.dispatchEvent(new CustomEvent('game-builder-snap',{detail:{enabled:true}}));
+      window.dispatchEvent(new CustomEvent('game-builder-grid',{detail:{enabled:true}}));
       window.dispatchEvent(new CustomEvent('game-builder-mode',{detail:{active:true}}));
       setEngineReady(true);
     }catch(error){setNotice('เปิดฉาก Engine ไม่สำเร็จ: '+(error?.message||error));}
-    const onSelection=event=>setSelection(event.detail||null);
+    const onSelection=event=>{setSelection(event.detail||null);if(event.detail)setInspectorOpen(true);};
     const blockGameKeys=event=>{
       const key=String(event.key||'').toLowerCase();
       if(['w','a','s','d','arrowup','arrowdown','arrowleft','arrowright',' ','shift','e','f','r','q'].includes(key)){
@@ -159,7 +164,7 @@ function EngineApp(){
     window.addEventListener('game-builder-selection',onSelection);
     window.addEventListener('keydown',blockGameKeys,true);
     updateSaved();
-    const timer=window.setInterval(updateSaved,1300);
+    const timer=window.setInterval(updateSaved,1500);
     return()=>{
       window.clearInterval(timer);window.removeEventListener('game-builder-selection',onSelection);
       window.removeEventListener('keydown',blockGameKeys,true);
@@ -168,17 +173,35 @@ function EngineApp(){
     };
   },[]);
   const choose=type=>{
-    setSelectedType(type);
+    setSelectedType(type);setNavigationMode(false);
+    window.dispatchEvent(new CustomEvent('game-builder-navigation-mode',{detail:{active:false}}));
     window.dispatchEvent(new CustomEvent('game-builder-select',{detail:{type}}));
     setNotice('เลือก '+(labels[type]||CATALOG[type]?.label||type)+' แล้ว • แตะตำแหน่งบนเมืองเพื่อวาง');
+    if(window.matchMedia('(max-width: 760px)').matches)setCatalogOpen(false);
   };
   const save=()=>{
     window.dispatchEvent(new Event('game-builder-save'));
     updateSaved();setNotice('บันทึกแผนผังเมืองในอุปกรณ์นี้แล้ว');
   };
   const changeView=next=>{
-    setView(next);window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{topDown:next==='top'}}));
+    setView(next);
+    window.dispatchEvent(new CustomEvent('game-builder-view',{detail:{mode:next,topDown:next==='top'}}));
+    setNotice(next==='orbit'?'มุมมอง 3D • ใช้ปุ่มมือแล้วลากเพื่อหมุนรอบเมือง':'มุมมองแผนที่จากด้านบน • ลากเพื่อเลื่อนดูเมือง');
   };
+  const setNavigation=active=>{
+    setNavigationMode(active);
+    window.dispatchEvent(new CustomEvent('game-builder-navigation-mode',{detail:{active}}));
+    setNotice(active?(view==='orbit'?'โหมดหมุนกล้อง • ลากเพื่อหมุนรอบเมือง / คลิกกลางหรือขวาเพื่อเลื่อน':'โหมดเลื่อนแผนที่ • ลากเพื่อเลื่อนเมือง'):'โหมดเลือกและวางวัตถุ');
+  };
+  const setSnap=enabled=>{
+    setSnapEnabled(enabled);
+    window.dispatchEvent(new CustomEvent('game-builder-snap',{detail:{enabled}}));
+  };
+  const setGrid=enabled=>{
+    setGridEnabled(enabled);
+    window.dispatchEvent(new CustomEvent('game-builder-grid',{detail:{enabled}}));
+  };
+  const camera=action=>window.dispatchEvent(new CustomEvent('game-builder-camera',{detail:{action}}));
   const importMap=async event=>{
     const file=event.target.files?.[0];if(!file)return;
     try{const data=JSON.parse(await file.text());window.dispatchEvent(new CustomEvent('game-builder-import',{detail:data}));setNotice('นำเข้าแผนที่ '+file.name+' แล้ว');}
@@ -186,66 +209,119 @@ function EngineApp(){
     event.target.value='';updateSaved();
   };
   const exportMap=()=>{window.dispatchEvent(new Event('game-builder-export'));setNotice('ส่งออกไฟล์ arty-world-map.json แล้ว');};
-  const applySurface=(color,roughness,metalness)=>sendTransform({action:'setSurface',color:color??selection?.surfaceColor??0xffffff,roughness:roughness??selection?.surfaceRoughness??.62,metalness:metalness??selection?.surfaceMetalness??.12});
-  const editNumber=(axis,value)=>sendTransform({action:'setPosition',axis,value});
+  const applySurface=(color,roughness,metalness)=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'setSurface',color:color??selection?.surfaceColor??0xffffff,roughness:roughness??selection?.surfaceRoughness??.62,metalness:metalness??selection?.surfaceMetalness??.12}}));
+  const editNumber=(axis,value)=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'setPosition',axis,value}}));
   return <main className="engine-shell">
-    <div className="engine-toolbar">
-      <div className="engine-brand"><span className="engine-logo">A</span><div><b>ARTYGAME ENGINE</b><small>WORLD EDITOR • KHEHA BANG PHLI</small></div></div>
-      <div className="engine-toolbar-group">
-        <button className={view==='top'?'active':''} onClick={()=>changeView('top')}>▦ MAP</button>
-        <button className={view==='3d'?'active':''} onClick={()=>changeView('3d')}>◈ 3D</button>
-        <button onClick={()=>window.dispatchEvent(new Event('game-builder-reset-view'))}>⌖ CENTER</button>
-        <button onClick={save}>💾 SAVE</button>
-        <button onClick={exportMap}>⇩ EXPORT</button>
-        <button onClick={()=>fileRef.current?.click()}>⇧ IMPORT</button>
-        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={importMap}/>
+    <header className="engine-topbar">
+      <div className="engine-brand">
+        <span className="engine-logo">A</span>
+        <div><b>ARTYGAME ENGINE</b><small>WORLD STUDIO • KHEHA BANG PHLI</small></div>
       </div>
-      <div className="engine-toolbar-end"><span className="engine-live"><i/> {engineReady?'WORLD READY':'STARTING'}</span><button className="engine-play" onClick={()=>window.location.assign(import.meta.env.BASE_URL)}>▶ PLAY</button><button className="engine-exit" onClick={()=>window.location.assign(import.meta.env.BASE_URL)}>✕</button></div>
-    </div>
-    <div className="engine-layout">
-      <aside className="engine-catalog panel">
-        <div className="panel-heading"><div><small>ASSET BROWSER</small><b>คลังวัตถุเมือง</b></div><span>{items.length} ITEMS</span></div>
-        <div className="engine-tabs"><button className={tab==='assets'?'active':''} onClick={()=>setTab('assets')}>โมเดล / Assets</button><button className={tab==='ai'?'active':''} onClick={()=>setTab('ai')}>AI & Character</button></div>
-        {tab==='assets'?<>
-          <input className="asset-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="ค้นหาบ้าน ถนน โมเดล…"/>
-          <div className="asset-categories">{categoryOptions.map(([id,label])=><button key={id} className={category===id?'active':''} onClick={()=>setCategory(id)}>{label}</button>)}</div>
-          <div className="asset-grid">{items.map(([type,definition])=><AssetCard key={type} type={type} definition={definition} selected={selectedType===type} onChoose={choose}/>)}</div>
-        </>:<div className="ai-tools">
-          <div className="ai-tools-title">สร้างตัวละครและโมเดล 3D ด้วย AI</div>
-          <p>สร้างโมเดลจากภาพหรือข้อความบนเครื่อง PC แล้วส่งออกเป็น GLB เพื่อนำเข้า Blender และตรวจสอบ skeleton/animation ก่อนนำเข้าเกม</p>
-          <a href="https://github.com/Bingeljell/image-to-3dlab" target="_blank" rel="noreferrer"><b>AssetFurnace / Image-to-3D Lab ↗</b><small>Apache-2.0 สำหรับตัวโปรแกรม • สร้างโมเดล rigged และ animation ได้ แต่ตรวจ license ของ model weights แยกทุก backend</small></a>
-          <a href="https://github.com/yoslo59/TRELLIS-Studio" target="_blank" rel="noreferrer"><b>TRELLIS Studio ↗</b><small>MIT สำหรับแอป • image-to-3D, rigging, animation และ PBR export</small></a>
-          <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1" target="_blank" rel="noreferrer"><b>Hunyuan3D 2.1 ↗</b><small>สร้างโมเดล PBR จากภาพ • ใช้ Tencent Community License ไม่ใช่ MIT และมีข้อจำกัดเขต/การใช้งาน</small></a>
-          <div className="ai-note">แนะนำ PC ที่มี GPU NVIDIA สำหรับงานสร้างโมเดลหนัก ๆ • โมเดลที่ได้ต้องตรวจ topology, scale, UV, skeleton, skin weights และ clip ก่อนใช้จริง</div>
-          <div className="ai-tools-title">Animation / Rig Workflow</div>
-          <ol><li>นำ GLB เข้า Blender แล้วตรวจ Armature และชื่อกระดูก</li><li>ใช้ Rigify หรือ UniRig เพื่อจัด rig จากนั้น weight-paint และตรวจ deformation</li><li>สร้าง Idle / Walk / Run / Jump / Aim / Ride เป็น Action แยกกัน</li><li>ส่งออก glTF/GLB พร้อม animation clips และทดสอบกับ Three.js AnimationMixer</li></ol>
-        </div>}
-      </aside>
-      <section className="engine-viewport-wrap">
-        <div className="viewport-label"><b>WORLD VIEWPORT</b><span>คลิกเลือก • ลากวัตถุย้าย • หมุน/ซูมด้วยเมาส์</span></div>
-        <div className="engine-viewport" ref={hostRef}/>
-        <div className="viewport-hint"><b>SELECT / PLACE</b><span>เลือก Asset ด้านซ้าย แล้วแตะพื้นที่เมืองเพื่อวาง • แตะโมเดลที่มีอยู่เพื่อแก้ไข</span></div>
-      </section>
-      <aside className="engine-inspector panel">
-        <div className="panel-heading"><div><small>OBJECT INSPECTOR</small><b>คุณสมบัติวัตถุ</b></div><span>{selection?'SELECTED':'READY'}</span></div>
-        <AssetPreview type={selectedType} label={labels[selectedType]||selectedDefinition.label||selectedType}/>
-        <div className="inspector-selected"><small>ACTIVE ASSET</small><b>{labels[selectedType]||selectedDefinition.label||selectedType}</b><span>{selectedPath?'GLB • '+selectedPath:'Procedural Engine Prefab'}</span></div>
-        {selection?<div className="inspector-fields">
-          <div className="inspector-object-title"><b>{selection.label}</b><small>ตำแหน่ง (เมตร)</small></div>
-          <div className="numeric-grid">{['x','y','z'].map(axis=><label key={axis}>{axis.toUpperCase()}<input type="number" step="0.5" value={Number(selection[axis]||0).toFixed(1)} onChange={e=>editNumber(axis,e.target.value)}/></label>)}</div>
-          <label className="wide-field">ROTATION <input type="number" step="1" value={Math.round((selection.rotation||0)*180/Math.PI)} onChange={e=>sendTransform({action:'setRotation',value:e.target.value})}/></label>
-          <label className="wide-field">SCALE <input type="number" step="0.05" min=".25" max="8" value={Number(selection.scale||1).toFixed(2)} onChange={e=>sendTransform({action:'setScale',value:e.target.value})}/></label>
-          <div className="inspector-actions"><button onClick={()=>sendTransform({action:'duplicate'})}>▣ สำเนา</button><button onClick={()=>sendTransform({action:'reset'})}>⟲ รีเซ็ต</button><button className="danger" onClick={()=>sendTransform({action:'delete'})}>⌫ ลบวัตถุ</button></div>
-          <div className="inspector-section-title">SURFACE / PBR MATERIAL</div>
-          <div className="surface-swatches">{surfaceColors.map(([name,color])=><button key={name} title={name} style={{background:'#'+color.toString(16).padStart(6,'0')}} onClick={()=>applySurface(color,.62,.12)}/>)}</div>
-          <small className="surface-caption">เลือกสีวัสดุและการตอบสนองแสงสำหรับวัตถุที่เลือก</small>
-          <label className="range-field">ROUGHNESS <input type="range" min=".08" max="1" step=".02" defaultValue=".62" onChange={e=>applySurface(undefined,Number(e.target.value),undefined)}/></label>
-          <label className="range-field">METALNESS <input type="range" min="0" max="1" step=".02" defaultValue=".12" onChange={e=>applySurface(undefined,undefined,Number(e.target.value))}/></label>
-        </div>:<div className="inspector-empty"><b>ยังไม่ได้เลือกวัตถุ</b><span>วางโมเดลจากคลัง หรือแตะอาคาร/ต้นไม้ในฉากเพื่อเปิดเครื่องมือปรับแต่ง</span></div>}
-        <div className="inspector-footer"><button onClick={()=>sendTransform({action:'rotate',delta:-Math.PI/12})}>↺ 15°</button><button onClick={()=>sendTransform({action:'rotate',delta:Math.PI/12})}>↻ 15°</button><button onClick={()=>sendTransform({action:'scale',delta:.1})}>＋</button><button onClick={()=>sendTransform({action:'scale',delta:-.1})}>－</button></div>
-      </aside>
-    </div>
-    <footer className="engine-statusbar"><span>ARTYGAME ENGINE • WORLD EDITOR</span><span>OBJECTS SAVED: {savedCount}</span><span>LOCAL SAVE • JSON EXPORT</span><span className="engine-toast">{notice}</span></footer>
+      <div className="engine-top-actions">
+        <button className="top-action" onClick={()=>setCatalogOpen(v=>!v)} aria-pressed={catalogOpen}>▦ <span>คลังโมเดล</span></button>
+        <button className="top-action" onClick={()=>setInspectorOpen(v=>!v)} aria-pressed={inspectorOpen}>☷ <span>คุณสมบัติ</span></button>
+        <span className="engine-live"><i/> {engineReady?'WORLD READY':'STARTING'}</span>
+        <button className="top-action primary" onClick={save}>💾 <span>บันทึก</span></button>
+        <button className="top-action" onClick={exportMap}>⇩ <span>ส่งออก</span></button>
+        <button className="top-action" onClick={()=>fileRef.current?.click()}>⇧ <span>นำเข้า</span></button>
+        <input ref={fileRef} type="file" accept=".json,application/json" hidden onChange={importMap}/>
+        <button className="top-action play" onClick={()=>window.location.assign(import.meta.env.BASE_URL)}>▶ <span>เล่นเกม</span></button>
+        <button className="top-action exit" onClick={()=>window.location.assign(import.meta.env.BASE_URL)} aria-label="ออกจาก Engine">✕</button>
+      </div>
+    </header>
+    <nav className="engine-toolstrip" aria-label="เครื่องมือสร้างเมือง">
+      <div className="tool-group">
+        <button className={!navigationMode?'tool active':'tool'} onClick={()=>setNavigation(false)} title="เลือกและวางวัตถุ">↖ <span>เลือก / วาง</span></button>
+        <button className={navigationMode?'tool active':'tool'} onClick={()=>setNavigation(true)} title="ลากเพื่อหมุนหรือเลื่อนกล้อง">✋ <span>หมุน / เลื่อน</span></button>
+      </div>
+      <i className="tool-divider"/>
+      <div className="tool-group">
+        <button className={view==='orbit'?'tool active':'tool'} onClick={()=>changeView('orbit')}>◈ <span>มุมมอง 3D</span></button>
+        <button className={view==='top'?'tool active':'tool'} onClick={()=>changeView('top')}>▦ <span>มุมมองแผนที่</span></button>
+      </div>
+      <i className="tool-divider"/>
+      <div className="tool-group camera-tools">
+        <button className="tool icon-only" onClick={()=>camera('zoomOut')} title="ซูมออก">－</button>
+        <button className="tool icon-only" onClick={()=>camera('zoomIn')} title="ซูมเข้า">＋</button>
+        {view==='orbit'&&<>
+          <button className="tool icon-only" onClick={()=>camera('rotateLeft')} title="หมุนกล้องซ้าย">↶</button>
+          <button className="tool icon-only" onClick={()=>camera('rotateRight')} title="หมุนกล้องขวา">↷</button>
+        </>}
+        <button className="tool" onClick={()=>camera('reset')}>⌖ <span>จัดกล้องใหม่</span></button>
+      </div>
+      <i className="tool-divider optional-divider"/>
+      <div className="tool-group optional-tools">
+        <button className={snapEnabled?'tool active':'tool'} onClick={()=>setSnap(v=>!v)} title="เปิด/ปิดการจัดตำแหน่งตามกริด">▦ <span>{snapEnabled?'Snap 2m':'วางอิสระ'}</span></button>
+        <button className={gridEnabled?'tool active':'tool'} onClick={()=>setGrid(v=>!v)} title="แสดง/ซ่อนเส้นกริด">⌗ <span>Grid</span></button>
+      </div>
+      <div className="toolstrip-spacer"/>
+      {selection&&<button className="tool selection-chip" onClick={()=>setInspectorOpen(v=>!v)}>เลือกอยู่: {selection.label}</button>}
+    </nav>
+    <section className="engine-workspace">
+      <div className="engine-viewport" ref={hostRef}>
+        <div className="viewport-corner"><b>WORLD VIEWPORT</b><span>{view==='orbit'?'PERSPECTIVE • ORBIT CAMERA':'TOP VIEW • CITY GRID'}</span></div>
+        <div className="viewport-guide">
+          <b>{navigationMode?'NAVIGATION MODE':'BUILD MODE'}</b>
+          <span>{view==='orbit'?'3D: มือ + ลากเพื่อหมุนรอบเมือง • คลิกขวาเพื่อหมุน • ล้อเมาส์เพื่อซูม':'MAP: มือ + ลาก หรือคลิกขวาเพื่อเลื่อน • ล้อเมาส์เพื่อซูม'}</span>
+          <small>{snapEnabled?'วางตามกริด 2 เมตร':'วางตำแหน่งได้อย่างอิสระ'} • {savedCount} วัตถุในแผนผัง</small>
+        </div>
+        <div className="viewport-camera-pad">
+          <button onClick={()=>camera('zoomIn')} aria-label="ซูมเข้า">＋</button>
+          <button onClick={()=>camera('zoomOut')} aria-label="ซูมออก">－</button>
+          {view==='orbit'&&<><button onClick={()=>camera('rotateLeft')} aria-label="หมุนซ้าย">↶</button><button onClick={()=>camera('rotateRight')} aria-label="หมุนขวา">↷</button></>}
+          <button onClick={()=>camera('reset')} aria-label="จัดกล้องใหม่">⌖</button>
+        </div>
+        {catalogOpen&&<aside className="engine-drawer engine-catalog panel">
+          <div className="drawer-heading">
+            <div><small>ASSET LIBRARY</small><b>คลังโมเดลและสิ่งก่อสร้าง</b><span>{items.length} รายการที่ค้นหาได้</span></div>
+            <button className="drawer-close" onClick={()=>setCatalogOpen(false)} aria-label="ปิดคลังโมเดล">✕</button>
+          </div>
+          <div className="engine-tabs"><button className={tab==='assets'?'active':''} onClick={()=>setTab('assets')}>โมเดล / Assets</button><button className={tab==='ai'?'active':''} onClick={()=>setTab('ai')}>AI & Character</button></div>
+          {tab==='assets'?<>
+            <input className="asset-search" value={search} onChange={e=>setSearch(e.target.value)} placeholder="ค้นหาบ้าน ถนน ต้นไม้ รถ..."/>
+            <div className="asset-categories">{categoryOptions.map(([id,label])=><button key={id} className={category===id?'active':''} onClick={()=>setCategory(id)}>{label}</button>)}</div>
+            <div className="asset-grid">{items.map(([type,definition])=><AssetCard key={type} type={type} definition={definition} selected={selectedType===type} onChoose={choose}/>)}</div>
+            <div className="asset-drawer-tip">เลือกโมเดล แล้วแตะบนเมืองเพื่อวาง • ลากวัตถุเพื่อย้ายตำแหน่ง</div>
+          </>:<div className="ai-tools">
+            <div className="ai-tools-title">สร้างตัวละครและโมเดล 3D ด้วย AI</div>
+            <p>สร้างโมเดลจากภาพหรือข้อความบนเครื่อง PC แล้วส่งออกเป็น GLB เพื่อนำเข้า Blender และตรวจสอบ skeleton/animation ก่อนนำเข้าเกม</p>
+            <a href="https://github.com/Bingeljell/image-to-3dlab" target="_blank" rel="noreferrer"><b>AssetFurnace / Image-to-3D Lab ↗</b><small>Apache-2.0 สำหรับตัวโปรแกรม • ตรวจ license ของ model weights แยกทุก backend</small></a>
+            <a href="https://github.com/yoslo59/TRELLIS-Studio" target="_blank" rel="noreferrer"><b>TRELLIS Studio ↗</b><small>MIT สำหรับแอป • image-to-3D, rigging, animation และ PBR export</small></a>
+            <a href="https://github.com/Tencent-Hunyuan/Hunyuan3D-2.1" target="_blank" rel="noreferrer"><b>Hunyuan3D 2.1 ↗</b><small>สร้างโมเดล PBR จากภาพ • ใช้ Tencent Community License และมีข้อจำกัดการใช้งาน</small></a>
+            <div className="ai-note">โมเดลที่ได้ต้องตรวจ topology, scale, UV, skeleton, skin weights และ animation clips ก่อนใช้จริง</div>
+            <div className="ai-tools-title">Animation / Rig Workflow</div>
+            <ol><li>นำ GLB เข้า Blender แล้วตรวจ Armature และชื่อกระดูก</li><li>ใช้ Rigify หรือ UniRig เพื่อจัด Rig จากนั้น Weight Paint</li><li>สร้าง Idle / Walk / Run / Jump / Aim / Ride เป็น Action แยกกัน</li><li>ส่งออก GLB พร้อม Animation Clips และทดสอบในเกม</li></ol>
+          </div>}
+        </aside>}
+        {inspectorOpen&&<aside className="engine-drawer engine-inspector panel">
+          <div className="drawer-heading">
+            <div><small>OBJECT INSPECTOR</small><b>คุณสมบัติวัตถุ</b><span>{selection?'แก้ไขตำแหน่งและวัสดุ':'เลือกวัตถุในเมืองเพื่อแก้ไข'}</span></div>
+            <button className="drawer-close" onClick={()=>setInspectorOpen(false)} aria-label="ปิดคุณสมบัติ">✕</button>
+          </div>
+          <AssetPreview type={selectedType} label={labels[selectedType]||selectedDefinition.label||selectedType}/>
+          <div className="inspector-selected"><small>ACTIVE ASSET</small><b>{labels[selectedType]||selectedDefinition.label||selectedType}</b><span>{selectedPath?'GLB • '+selectedPath:'Procedural Engine Prefab'}</span></div>
+          {selection?<div className="inspector-fields">
+            <div className="inspector-object-title"><b>{selection.label}</b><small>ตำแหน่งในเมือง (เมตร)</small></div>
+            <div className="numeric-grid">{['x','y','z'].map(axis=><label key={axis}>{axis.toUpperCase()}<input type="number" step={snapEnabled?2:0.1} value={Number(selection[axis]||0).toFixed(1)} onChange={e=>editNumber(axis,e.target.value)}/></label>)}</div>
+            <label className="wide-field">ROTATION <input type="number" step="5" value={Math.round((selection.rotation||0)*180/Math.PI)} onChange={e=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'setRotation',value:e.target.value}}))}/></label>
+            <label className="wide-field">SCALE <input type="number" step="0.05" min=".25" max="8" value={Number(selection.scale||1).toFixed(2)} onChange={e=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'setScale',value:e.target.value}}))}/></label>
+            <div className="inspector-actions"><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'duplicate'}}))}>▣ สำเนา</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'reset'}}))}>⟲ รีเซ็ต</button><button className="danger" onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'delete'}}))}>⌫ ลบวัตถุ</button></div>
+            <div className="inspector-section-title">SURFACE / PBR MATERIAL</div>
+            <div className="surface-swatches">{surfaceColors.map(([name,color])=><button key={name} title={name} style={{background:'#'+color.toString(16).padStart(6,'0')}} onClick={()=>applySurface(color,.62,.12)}/>)}</div>
+            <small className="surface-caption">เลือกสีวัสดุและการตอบสนองแสงของวัตถุ</small>
+            <label className="range-field">ROUGHNESS <input type="range" min=".08" max="1" step=".02" defaultValue={selection.surfaceRoughness??.62} onChange={e=>applySurface(undefined,Number(e.target.value),undefined)}/></label>
+            <label className="range-field">METALNESS <input type="range" min="0" max="1" step=".02" defaultValue={selection.surfaceMetalness??.12} onChange={e=>applySurface(undefined,undefined,Number(e.target.value))}/></label>
+          </div>:<div className="inspector-empty"><b>ยังไม่ได้เลือกวัตถุ</b><span>แตะโมเดลที่วางไว้ในเมือง หรือเลือก Asset แล้วแตะพื้นที่เมืองเพื่อสร้าง</span></div>}
+          <div className="inspector-footer"><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate',delta:-Math.PI/12}}))}>↺ 15°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'rotate',delta:Math.PI/12}}))}>↻ 15°</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:.1}}))}>＋</button><button onClick={()=>window.dispatchEvent(new CustomEvent('game-builder-transform',{detail:{action:'scale',delta:-.1}}))}>－</button></div>
+        </aside>}
+      </div>
+    </section>
+    <footer className="engine-statusbar">
+      <span className="status-led"/><b>{engineReady?'WORLD READY':'STARTING'}</b>
+      <span>{view==='orbit'?'3D ORBIT':'TOP MAP'}</span><span>{navigationMode?'NAVIGATION':'EDIT MODE'}</span><span>OBJECTS: {savedCount}</span>
+      <span className="status-message">{notice}</span>
+      <button onClick={()=>setCatalogOpen(v=>!v)}>ASSETS</button><button onClick={()=>setInspectorOpen(v=>!v)}>INSPECTOR</button>
+    </footer>
   </main>;
 }
 createRoot(document.getElementById('root')).render(<EngineApp/>);
