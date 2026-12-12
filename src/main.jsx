@@ -43,187 +43,54 @@ function BuilderThumbnail({ type }) {
 
 
 // In-game schematic of the planned district. No external satellite tiles or map imagery.
-function DistrictPlanMap({position={x:-9,z:18,yaw:0}}){
-  const mapX=x=>(x+1200)/2400*1000;
-  const mapY=z=>(z+950)/2400*1200;
-  const route3268X=z=>-980+160*((1250-z)/1510);
-  const playerX=mapX(position.x),playerY=mapY(position.z);
-  const playerRotation=(Number(position.yaw)||0)*180/Math.PI+180;
-  const verticalRoads=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].filter((v,i,a)=>a.indexOf(v)===i).sort((a,b)=>a-b);
-  const horizontalRoads=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
-  const buildingLots=[];
-  for(let rz=0;rz<horizontalRoads.length-1;rz++){
-    const z0=horizontalRoads[rz],z1=horizontalRoads[rz+1],gapZ=z1-z0,cz=(z0+z1)/2;
-    if(gapZ<26||Math.abs(cz+245)<28||Math.abs(cz-735)<30||Math.abs(cz+78)<22||cz< -640||cz>1480)continue;
-    const routeX=route3268X(cz);
-    for(let cx=0;cx<verticalRoads.length-1;cx++){
-      const x0=verticalRoads[cx],x1=verticalRoads[cx+1],gapX=x1-x0;
-      if(gapX<24)continue;
-      const countX=gapX>105?3:gapX>65?2:1,countZ=gapZ>150?2:1;
-      for(let ix=0;ix<countX;ix++)for(let iz=0;iz<countZ;iz++){
-        const px=x0+gapX*(ix+.5)/countX,pz=z0+gapZ*(iz+.5)/countZ;
-        if(Math.abs(px-routeX)<24)continue;
-        const width=Math.min(15,gapX/countX*.58),depth=Math.min(17,gapZ/countZ*.58);
-        buildingLots.push({x:px-width/2,z:pz-depth/2,w:width,h:depth,tone:(rz*13+cx*7+ix*3+iz)%5});
-      }
-    }
-  }
-  const landmarks=[
-    {x:202.5,z:245,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:382.5,z:45,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:-202.5,z:245,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:562.5,z:545,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:-562.5,z:645,label:'7',name:'7-Eleven',kind:'retail'},
-    {x:382.5,z:345,label:'BC',name:'Big C',kind:'retail'},
-    {x:-382.5,z:245,label:'BC',name:'Big C',kind:'retail'},
-    {x:-382.5,z:545,label:'L',name:'Lotus’s',kind:'retail'},
-    {x:202.5,z:545,label:'L',name:'Lotus’s',kind:'retail'},
-    {x:-607.5,z:545,label:'ST',name:'สนามกีฬา',kind:'civic'},
-    {x:150,z:645,label:'ST',name:'สนามกีฬา',kind:'civic'},
-    {x:450,z:1305,label:'ST',name:'สนามกีฬาใหม่',kind:'civic'},
-    {x:562.5,z:245,label:'M',name:'ตลาดสด',kind:'civic'},
-    {x:-202.5,z:545,label:'M',name:'ตลาดสด',kind:'civic'},
-    {x:-562.5,z:345,label:'P',name:'สถานีตำรวจ',kind:'civic'},
-    {x:-517.5,z:545,label:'S',name:'โรงเรียน',kind:'civic'},
-    {x:500,z:345,label:'H',name:'โรงพยาบาล',kind:'medical'},
-    {x:650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
-    {x:-650,z:45,label:'G',name:'ปั๊มน้ำมัน',kind:'service'},
-    {x:650,z:645,label:'W',name:'ร้านซักอบรีด',kind:'service'},
-    {x:-150,z:845,label:'HM',name:'หมู่บ้านและบ้านพัก',kind:'home'},
-    {x:350,z:945,label:'HM',name:'ชุมชนบ้านพัก',kind:'home'},
-    {x:-350,z:945,label:'RM',name:'ห้องเช่า',kind:'home'},
-    {x:50,z:445,label:'FIX',name:'อู่ซ่อมรถ',kind:'service'},
-    {x:750,z:445,label:'TX',name:'จุดจอดแท็กซี่',kind:'transport'},
-    {x:-750,z:445,label:'TX',name:'จุดจอดรถสองแถว',kind:'transport'},
-    {x:250,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
-    {x:-550,z:1145,label:'F',name:'โรงงาน',kind:'industrial'},
-    {x:50,z:145,label:'AU',name:'ร้านทองและร้านค้า',kind:'retail'},
-    {x:-50,z:345,label:'PH',name:'ร้านซ่อมโทรศัพท์',kind:'retail'}
-  ];
-  const district=position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
-  return <div className="district-plan">
-    <div className="district-plan-header">
-      <b>ARTY WORLD • KEHA BANG PHLI / CONNECTED CITY</b>
-      <small>แผนที่อ้างอิงพิกัดโลกในเกมเดียวกัน • ทิศเหนืออยู่ด้านบน • แสดงตำแหน่งผู้เล่นแบบเรียลไทม์</small>
-    </div>
-    <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
-    <svg className="district-plan-svg live-city-map" viewBox="0 0 1000 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
-      <defs>
-        <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54734e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
-        <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#586e5c"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
-        <filter id="live-player-glow"><feGaussianBlur stdDeviation="5" result="blur"/><feMerge><feMergeNode in="blur"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
-      </defs>
-      <rect width="1000" height="1200" fill="url(#live-map-ground)"/>
-      <rect x="0" y={mapY(-950)} width="1000" height={mapY(-245)-mapY(-950)} fill="#a8bd82" opacity=".24"/>
-      <rect x="0" y={mapY(-910)} width="1000" height={mapY(-650)-mapY(-910)} fill="url(#live-map-industrial)" opacity=".76"/>
-      {Array.from({length:7},(_,row)=>Array.from({length:12},(_,col)=><rect key={'factory-'+row+'-'+col} x={mapX(-680+col*115)} y={mapY(-175-row*65)} width="39" height="22" rx="2" fill="#71816d" stroke="#c7d0b1" strokeWidth="1.5"/>))}
-      {horizontalRoads.map((z,i)=><g key={'hr-'+i}><rect x="0" y={mapY(z)-3.4} width="1000" height="6.8" fill="#30383b"/><path d={'M0 '+mapY(z)+'H1000'} stroke="#c9c9b9" strokeWidth=".8" strokeDasharray="12 12"/></g>)}
-      {verticalRoads.map((x,i)=><g key={'vr-'+i}><rect x={mapX(x)-2.8} y="0" width="5.6" height="1200" fill="#30383b"/><path d={'M'+mapX(x)+' 0V1200'} stroke="#b9b9aa" strokeWidth=".7" strokeDasharray="9 12"/></g>)}
-      {[-600,-300,0,300,600].map((x,i)=><rect key={'factory-road-'+i} x={mapX(x)-4.5} y={mapY(-910)} width="9" height={mapY(-650)-mapY(-910)} fill="#333c40"/>)}
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#c7cbce" strokeWidth="23" fill="none"/>
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#343b3e" strokeWidth="19" fill="none"/>
-      <path d={'M0 '+mapY(-78)+'H1000'} stroke="#e8d36b" strokeWidth="1.4" strokeDasharray="20 14" fill="none"/>
-      <text x="500" y={mapY(-78)-13} fill="#fff" textAnchor="middle" fontSize="17" fontWeight="bold">ถนน 1006 • ถนนสายหลัก</text>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9dcdd" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#343b40" strokeWidth="18" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d9d9c9" strokeWidth="1.2" strokeDasharray="16 13" fill="none"/>
-      {[95,295,495,695].map(z=><path key={'route-link-'+z} d={'M'+mapX(route3268X(z))+' '+mapY(z)+'L'+mapX(-750)+' '+mapY(z)} stroke="#343b40" strokeWidth="7" fill="none"/>)}
-      <path d={'M'+mapX(route3268X(-78))+' '+mapY(-78)+'L'+mapX(route3268X(-78)+34)+' '+mapY(-78)} stroke="#343b40" strokeWidth="9" fill="none"/>
-      <text x={mapX(route3268X(520))+18} y={mapY(520)} fill="#fff" fontSize="15" fontWeight="bold">ถนน 3268 • ถนนสายหลัก</text>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#153f54" strokeWidth="26" fill="none"/>
-      <path d={'M0 '+mapY(-245)+'H1000'} stroke="#2588a5" strokeWidth="18" fill="none"/>
-      <text x="500" y={mapY(-245)-10} fill="#e7ffff" fontSize="14" fontWeight="bold" textAnchor="middle">คลองหัวเกลือ • คลองด้านเหนือ</text>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#153f54" strokeWidth="32" fill="none"/>
-      <path d={'M0 '+mapY(735)+'H1000'} stroke="#2588a5" strokeWidth="22" fill="none"/>
-      <text x="500" y={mapY(735)-13} fill="#eaffff" fontSize="17" fontWeight="bold" textAnchor="middle">คลองบางปู</text>
-      {/* Draw Route 3268 after the canal so the map clearly shows the road crossing over it. */}
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#d5d8da" strokeWidth="29" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#303a40" strokeWidth="23" fill="none"/>
-      <path d={'M'+mapX(-980)+' '+mapY(1250)+'L'+mapX(-820)+' '+mapY(-260)} stroke="#e8dfc2" strokeWidth="1.5" strokeDasharray="18 14" fill="none"/>
-      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#d9d9c9" strokeWidth="31" fill="none"/>
-      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#414b50" strokeWidth="24" fill="none"/>
-      <path d={'M'+mapX(route3268X(765))+' '+mapY(765)+'L'+mapX(route3268X(705))+' '+mapY(705)} stroke="#f1d56f" strokeWidth="1.4" strokeDasharray="7 5" fill="none"/>
-      <text x={mapX(route3268X(735))+20} y={mapY(735)-12} fill="#fff3bb" fontSize="11" fontWeight="bold">สะพานถนน 3268</text>
-      <text x={mapX(route3268X(520))+18} y={mapY(520)-8} fill="#fff3bb" fontSize="12" fontWeight="bold">ถนน 3268</text>
-      <g className="map-building-lots">
-        {buildingLots.map((lot,i)=><g key={'lot-'+i}>
-          <rect x={mapX(lot.x)} y={mapY(lot.z)} width={lot.w*.5} height={lot.h*.5} rx="1.2" fill={['#d7c39e','#b6c9bd','#d7d0bf','#aebfc2','#c7b6a3'][lot.tone]} stroke="#eef0f1" strokeWidth=".85"/>
-          <path d={'M'+(mapX(lot.x)+1.4)+' '+(mapY(lot.z)+1.7)+'h'+Math.max(1,lot.w*.5-3)} stroke="#7e878c" strokeWidth=".65" opacity=".8"/>
-        </g>)}
-      </g>
-      <g opacity=".65">
-        {[-720,-540,-360,-180,0,180,360,540,720].map((x,i)=><rect key={'bridge-'+i} x={mapX(x)-4} y={mapY(735)-15} width="8" height="30" fill="#d1d6c9" stroke="#27343a" strokeWidth="1"/>)}
-      </g>
-      {landmarks.map((item,i)=><g key={'landmark-'+i} className={'district-map-poi poi-'+item.kind} transform={'translate('+mapX(item.x)+' '+mapY(item.z)+')'}>
-        <circle r="10.5" fill={item.kind==='retail'?'#555b60':item.kind==='medical'?'#777d81':item.kind==='home'?'#9a9fa2':item.kind==='service'?'#686e72':item.kind==='transport'?'#858b8e':item.kind==='industrial'?'#484e52':'#747a7e'} stroke="#f0f1f1" strokeWidth="1.7"/>
-        <text y="3.5" fill="#fff" fontSize={item.label.length>1?7.5:10} fontWeight="900" textAnchor="middle" stroke="none">{item.label}</text>
-        <title>{item.name}</title>
-      </g>)}
-      <g transform={'translate('+playerX+' '+playerY+')'} filter="url(#live-player-glow)">
-        <circle r="18" fill="#55dcff" opacity=".25"/>
-        <circle r="9" fill="#0b1b25" stroke="#fff" strokeWidth="2.5"/>
-        <path d="M0 -15L9 9L0 5L-9 9Z" fill="#fff35c" stroke="#101d24" strokeWidth="1.5" transform={'rotate('+playerRotation+')'}/>
-      </g>
-      <g transform="translate(945 48)"><circle r="25" fill="#0c1c23" stroke="#e7f5e6" strokeWidth="2"/><path d="M0 -18L7 7L0 3L-7 7Z" fill="#fff"/><text x="0" y="-29" fill="#fff" fontSize="12" textAnchor="middle" fontWeight="bold">N</text></g>
-      <text x="18" y="28" fill="#fff" fontSize="12" fontWeight="bold">NORTH • BANG PHLI</text>
-    </svg>
-    <div className="district-plan-legend"><span><i className="legend-player"/> ผู้เล่น / GPS</span><span>▣ ร้านค้า / ห้าง / ตลาด</span><span>✚ โรงพยาบาล / สถานีตำรวจ / โรงเรียน</span><span>⌂ บ้าน / ห้องเช่า</span><span>⚒ บริการ / ปั๊มน้ำมัน / อู่</span><span>━ คลองและสะพาน</span></div>
-  </div>;
+// V8.5 maps share the same world metre coordinate system as the driving engine.
+const metroMapPOIs=[
+ [1600,-400,'M','ห้างสรรพสินค้า'],[1800,-400,'ตลาด','ตลาดและอาหารริมทาง'],[2000,-400,'C','ศูนย์การค้า'],[2200,-400,'P','สถานีตำรวจ'],[2400,-400,'H','โรงพยาบาล'],[2600,-400,'S','โรงเรียน'],
+ [1600,-189,'BUS','สถานีขนส่ง'],[1800,-189,'F','ร้านอาหาร'],[2000,-189,'7','ร้านสะดวกซื้อ'],
+ [1450,-78,'MRT','สถานีรถไฟฟ้า'],[-1450,-78,'MRT','สถานีรถไฟฟ้า'],[3500,-3650,'J','เรือนจำ'],
+ [-562.5,345,'P','สถานีตำรวจเดิม'],[500,345,'H','โรงพยาบาลเดิม'],[382.5,345,'BC','ศูนย์การค้า'],[202.5,245,'7','ร้านสะดวกซื้อ'],[-382.5,545,'L','ห้าง'],[562.5,245,'M','ตลาดสด'],[650,45,'G','ปั๊มน้ำมัน'],[50,445,'FIX','อู่ซ่อมรถ'],[1509,1135,'GYM','ศูนย์ฝึกออกกำลังกาย']
+];
+function MetroMapLayers({position,wantedState={},mini=false}){
+ const roads=[];
+ const road=(x1,z1,x2,z2,w=12)=>roads.push([x1,z1,x2,z2,w]);
+ road(-3800,-78,3800,-78,34);road(-820,-260,-980,1250,28);
+ for(const z of [-590,-490,-420,-300,-145,-5,95,195,295,395,495,595,695])road(-720,z,720,z,10);
+ for(let x=-720;x<=720;x+=45)road(x,-590,x,695,8);
+ for(const z of [850,980,1110,1240,1370])road(-1120,z,1120,z,9);
+ for(const side of [-1,1]){
+   for(const x of [720,900,1080,1140])road(side*x,850,side*x,1370,9);
+   for(const z of [850,1110,1370,1850,2350,2850,3350])road(side*(z<=1370?1120:1500),z,side*3800,z,12);
+   for(const z of [-3300,-2600,-1900,-1200,-500,200])road(side*1500,z,side*3800,z,12);
+   for(const x of [1500,2100,2700,3300,3800])road(side*x,-3300,side*x,3350,12);
+ }
+ for(const z of [-300,100])road(1500,z,2700,z,22);
+ for(const x of [1700,1900,2300,2500])road(x,-500,x,200,16);
+ const blocks=[];
+ for(let row=0;row<4;row++)for(let col=0;col<6;col++){
+   const zs=[-500,-300,-78,100,200],x=1600+200*col,z=(zs[row]+zs[row+1])/2;
+   for(const dx of [-55,0,55])blocks.push([x+dx,z]);
+ }
+ const marker=mini?15:48,poiSize=mini?12:38;
+ return <>
+  <rect x="-4000" y="-4000" width="8000" height="8000" fill="#34483c"/>
+  <rect x="1500" y="-500" width="1200" height="700" fill="#646b60" opacity=".8"/>
+  <path d="M-760 -245H760 M-760 735H760 M3150 -2500V-1250" stroke="#298aa5" strokeWidth="36" fill="none"/>
+  {blocks.map(([x,z],i)=><rect key={'block'+i} x={x-17} y={z-17} width="34" height="34" rx="3" fill="#acafa0" stroke="#52615a" strokeWidth="2"/>)}
+  {roads.map(([x,z,x2,z2,w],i)=><g key={'road'+i}><path d={'M'+x+' '+z+'L'+x2+' '+z2} stroke="#283338" strokeWidth={w+5} fill="none"/><path d={'M'+x+' '+z+'L'+x2+' '+z2} stroke={w>25?'#e2b05d':'#c1c6c0'} strokeWidth={w} fill="none"/></g>)}
+  <path d="M-1450 -3300H1450V3300H-1450Z M-1160 980H1160" stroke="#67c7f3" strokeWidth={mini?5:15} strokeDasharray="30 14" fill="none"/>
+  <path d="M1500 -300H2700" stroke="#e7c47b" strokeWidth={mini?6:17} fill="none"/>
+  {metroMapPOIs.map(([x,z,label,name],i)=><g key={'poi'+i} transform={'translate('+x+' '+z+')'}><title>{name}</title><circle r={poiSize} fill={label==='H'?'#bb4145':label==='P'?'#397dc2':'#293e4a'} stroke="#fff" strokeWidth={mini?1.5:4}/><text y={poiSize*.32} fontSize={poiSize*(label.length>2?.62:.85)} textAnchor="middle" fill="#fff" fontWeight="bold">{label}</text></g>)}
+  {wantedState.level>0&&wantedState.zone&&<circle cx={wantedState.zone.x} cy={wantedState.zone.z} r={wantedState.zone.radius} fill="#ed2525" fillOpacity=".22" stroke="#ff4b48" strokeWidth="5"/>}
+  {(wantedState.police||[]).map((p,i)=><circle key={'police'+i} cx={p.x} cy={p.z} r={marker*.65} fill="#ff4b48" stroke="#fff" strokeWidth="2"/>)}
+  <g transform={'translate('+position.x+' '+position.z+') rotate('+(position.yaw*180/Math.PI+180)+')'}><circle r={marker*1.3} fill="#41d9ff" opacity=".23"/><path d={'M0 '+(-marker)+'L'+(marker*.63)+' '+(marker*.65)+'L0 '+(marker*.3)+'L'+(-marker*.63)+' '+(marker*.65)+'Z'} fill="#fff" stroke="#172c39" strokeWidth={mini?2:5}/></g>
+ </>;
 }
-function DistrictMiniMap({position={x:-9,z:18,yaw:0},wantedState={},className='district-minimap-svg'}){
-  const x=v=>(v+1200)/2400*1000,y=v=>(v+950)/2400*1200;
-  // The radar follows the player and shows a readable neighbourhood window,
-  // rather than shrinking the entire district into an indistinguishable grey disc.
-  const viewSize=420;
-  const viewX=Math.max(0,Math.min(1000-viewSize,x(position.x)-viewSize/2));
-  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
-  const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].sort((a,b)=>a-b);
-  const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
-  const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
-  return <div className={className}><svg className="minimap-live-svg" viewBox={viewX+' '+viewY+' '+viewSize+' '+viewSize} preserveAspectRatio="xMidYMid slice" aria-hidden="true">
-    <rect x="0" y="0" width="1000" height="1200" fill="#355344"/>
-    <path d={'M'+x(-89)+' '+y(345)+'h38v48h-38z M'+x(88)+' '+y(245)+'h34v26h-34z M'+x(-88)+' '+y(545)+'h32v34h-32z'} fill="#527a4b" stroke="#8eaa69" strokeWidth="2"/>
-    {horizontal.filter(z=>Math.abs(z+78)>1).map((z,i)=><g key={'mh'+i}>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#1b3030" strokeWidth="11" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#d4d0bf" strokeWidth="6" fill="none"/>
-      <path d={'M0 '+y(z)+'H1000'} stroke="#f1eee2" strokeWidth="1.1" strokeDasharray="8 13" opacity=".6" fill="none"/>
-    </g>)}
-    {vertical.map((v,i)=><g key={'mv'+i}>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#1b3030" strokeWidth="10" fill="none"/>
-      <path d={'M'+x(v)+' 0V1200'} stroke="#d4d0bf" strokeWidth="5.5" fill="none"/>
-    </g>)}
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#493a25" strokeWidth="20" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#f0bd55" strokeWidth="14" fill="none"/>
-    <path d={'M0 '+y(-78)+'H1000'} stroke="#fff0bb" strokeWidth="1.8" strokeDasharray="18 14" fill="none" opacity=".95"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#1b3030" strokeWidth="24" fill="none"/>
-    <path d={'M'+x(-980)+' '+y(1250)+'L'+x(-820)+' '+y(-260)} stroke="#e9c36e" strokeWidth="15" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#123f54" strokeWidth="26" fill="none"/>
-    <path d={'M0 '+y(-245)+'H1000M0 '+y(735)+'H1000'} stroke="#2795ad" strokeWidth="17" fill="none"/>
-    {vertical.slice(0,-1).map((vx,i)=>horizontal.slice(0,-1).map((hz,j)=>{
-      const nx=vertical[i+1],nz=horizontal[j+1],gx=nx-vx,gz=nz-hz,cx=(vx+nx)/2,cz=(hz+nz)/2;
-      if(gx<24||gz<26||Math.abs(cz+245)<34||Math.abs(cz-735)<36||Math.abs(cz+78)<28||Math.abs(cx-(-980+160*((1250-cz)/1510)))<28)return null;
-      const w=Math.min(14,gx*.54),h=Math.min(15,gz*.54);
-      const palette=['#263d35','#405447','#665b48','#4d6250','#75634d'];
-      const fill=palette[(i*3+j*7)%palette.length];
-      return <g key={'mini-lot-'+i+'-'+j}>
-        <rect x={x(cx-w/2)} y={y(cz-h/2)} width={w*.5} height={h*.5} rx="1.5" fill={fill} stroke="#c4c5a9" strokeWidth="1.5"/>
-        <path d={'M'+(x(cx-w/2)+1)+' '+(y(cz-h/2)+1.5)+'h'+Math.max(1,w*.5-2)} stroke="#d5c69a" strokeWidth="1" opacity=".9"/>
-      </g>;
-    }))}
-    {pois.map(([px,pz,label],i)=>{
-      const color=label==='H'?'#d84d4d':label==='7'?'#29a86a':label==='BC'?'#e2a33c':label==='P'?'#4b9ee8':'#9a77cf';
-      return <g key={'mp'+i} transform={'translate('+x(px)+' '+y(pz)+')'}>
-        <circle r="17" fill={color} stroke="#fff7dc" strokeWidth="4"/>
-        <text y="6" textAnchor="middle" fontSize="17" fill="#fff" fontWeight="bold">{label}</text>
-      </g>;
-    })}
-    {wantedState.level>0&&wantedState.zone&&<circle cx={x(wantedState.zone.x)} cy={y(wantedState.zone.z)} r={wantedState.zone.radius/2} fill="#ed2525" fillOpacity=".2" stroke="#ff4b48" strokeWidth="7" strokeDasharray="16 10"/>}
-    {(wantedState.police||[]).map((p,i)=><g key={'pol'+i} transform={'translate('+x(p.x)+' '+y(p.z)+')'}><circle r="13" fill="#e04a4a" stroke="#fff" strokeWidth="3"/><path d="M-8 0H8M0 -8V8" stroke="#fff" strokeWidth="4"/></g>)}
-    <g transform={'translate('+x(position.x)+' '+y(position.z)+') rotate('+(-position.yaw*180/Math.PI)+')'}>
-      <circle r="25" fill="#35d9ff" fillOpacity=".24" stroke="#b7f5ff" strokeWidth="2"/>
-      <path d="M0 -25L15 16L0 9L-15 16Z" fill="#f7fbff" stroke="#087b9d" strokeWidth="4"/>
-    </g>
-  </svg></div>;
+function DistrictPlanMap({position={x:1840,z:-56,yaw:0}}){
+ return <div className="district-plan"><div className="district-plan-header"><b>ARTYWORLD • KEHA METROPOLITAN CITY</b><small>ผังเมืองเกม 8 × 8 กิโลเมตร • ทิศเหนือด้านบน</small></div><div className="map-live-readout"><b>GPS</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div><svg className="district-plan-svg live-city-map" viewBox="-4000 -4000 8000 8000" role="img" aria-label="ผังเมืองมหานครและรถไฟฟ้าวงแหวน"><MetroMapLayers position={position}/></svg><div className="district-plan-legend"><span>━ ถนนสายหลัก</span><span>┄ รถไฟฟ้า</span><span>▣ สถานที่สำคัญ</span><span>▲ ตำแหน่งผู้เล่น</span></div></div>;
+}
+function DistrictMiniMap({position={x:1840,z:-56,yaw:0},wantedState={},className='district-minimap-svg'}){
+ const size=520;
+ return <div className={className}><svg className="minimap-live-svg" viewBox={(position.x-size/2)+' '+(position.z-size/2)+' '+size+' '+size} preserveAspectRatio="xMidYMid slice" aria-hidden="true"><MetroMapLayers position={position} wantedState={wantedState} mini/></svg></div>;
 }
 function WeaponGlyph({type='pistol',weaponId=''}){
   const previewMap={colt:'pistol.png',glock17:'pistol.png',eagle:'pistol.png',revolver38:'revolver.png',uzi:'uzi.png',mini_uzi:'uzi-long.png',mp5:'submachinegun.png',ak47:'assault-rifle-a.png',m4a1:'assault-rifle-b.png',m16:'assault-rifle-a.png',shotgun:'shotgun.png',combat_shotgun:'combat-shotgun.png',sniper:'sniper-rifle.png',rpg:'rocket-launcher.png',grenade:'grenade.png',flashbang:'flashbang.png',knife:'knife.png',minigun:'machinegun.png'};
@@ -267,7 +134,7 @@ function Game() {
   const [activeMission, setActiveMission] = useState('');
   const [notice, setNotice] = useState('');
   const [weatherMode, setWeatherMode] = useState('clear');
-  const [playerMapPosition,setPlayerMapPosition]=useState({x:-9,z:18,yaw:0});
+  const [playerMapPosition,setPlayerMapPosition]=useState({x:1840,z:-56,yaw:0});
   const [wantedState,setWantedState]=useState({level:0,zone:null,police:[],escaped:false});
   const [survival,setSurvival]=useState(()=>{try{return {...{hunger:100,thirst:100,energy:100,health:100},...JSON.parse(localStorage.getItem('arty-survival-state')||'{}')};}catch{return {hunger:100,thirst:100,energy:100,health:100};}});
   const [vehicleIdentity,setVehicleIdentity]=useState('เดินเท้า');
