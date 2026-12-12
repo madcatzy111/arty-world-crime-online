@@ -966,7 +966,7 @@ export function createFreshWorld(host) {
     return collided;
   }
   // The first frame starts with nearby downloaded architecture GLB chunks.
-  const initialSpawnX=-9,initialSpawnZ=18;
+  const initialSpawnX=1840,initialSpawnZ=-56;
   const isWithinInitialView=(x,z,limit)=>((x-initialSpawnX)**2+(z-initialSpawnZ)**2)<=limit*limit;
   // Repeating district buildings are now placed from external textured GLB assets.
   // The procedural box-building generator has been retired for standard city parcels.
@@ -1678,7 +1678,16 @@ export function createFreshWorld(host) {
   const distanceManagedModels=[];
   const npcControllers=[];
   const driveableVehicles=[];
-  const VEHICLE_INTERACTION_RANGE=6.5;
+  const VEHICLE_INTERACTION_RANGE=8;
+  const findNearbyVehicle=()=>{
+    let vehicle=null,distance=VEHICLE_INTERACTION_RANGE;
+    for(const candidate of driveableVehicles){
+      if(!candidate?.parent||candidate.userData?.driveable!==true||Math.abs(candidate.position.y-player.position.y)>2.2)continue;
+      const d=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);
+      if(d<=distance){vehicle=candidate;distance=d;}
+    }
+    return {vehicle,distance};
+  };
   let activeVehicle=null;
   let vehicleProximityTimer=0,lastVehicleProximityKey='';
   let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSteerInput=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
@@ -1690,6 +1699,8 @@ export function createFreshWorld(host) {
   };
   const onToggleVehicle=()=>{
     autoWalkActive=false;
+    for(const code of ['KeyW','KeyS','KeyA','KeyD','ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space','KeyR','ActionFire','ActionReload'])keys[code]=false;
+    analogMoveX=0;analogMoveY=0;
     if(activeVehicle){
       if(Math.abs(vehicleSurfaceY)>.5){window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{message:'กรุณาลงจากทางด่วนหรืออุโมงค์ก่อนออกจากรถ'}}));return;}
       const exited=activeVehicle;
@@ -1709,14 +1720,9 @@ export function createFreshWorld(host) {
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}));
       return;
     }
-    let nearest=null,nearestDistance=VEHICLE_INTERACTION_RANGE;
-    for(const vehicle of driveableVehicles){
-      if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
-      const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
-      if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
-    }
-    if(nearest){activeVehicle=nearest;vehicleSurfaceY=nearest.position.y;vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
-    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
+    const {vehicle:nearest}=findNearbyVehicle();
+    if(nearest){nearest.visible=true;activeVehicle=nearest;vehicleSurfaceY=nearest.position.y;vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 8 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
   const adminVehicleCatalog={
@@ -2599,6 +2605,11 @@ export function createFreshWorld(host) {
     }
   }
   async function populateImportedModels() {
+    // Priority starter cars load independently from the large city asset queue.
+    const starterVehicles=Promise.all([
+      addImportedModel('mint/sedan.glb',1845,-59,5.25,Math.PI/2,true),
+      addImportedModel('mint/pickup.glb',1854,-59,5.9,Math.PI/2,true)
+    ]);
     // Honor a saved custom character asset on first boot. Place custom GLBs under
     // public/assets/models/ and store their relative path in profile.characterAsset.
     // Load the staged rigged Sam human hero as the default playable avatar.
@@ -2940,13 +2951,12 @@ export function createFreshWorld(host) {
       ['mint/pickup.glb',34,88,5.55,Math.PI/2,true]
     ];
     vehicles.push(
-      ['mint/sedan.glb',1845,-59,5.25,Math.PI/2,true],
       ['mint/pickup.glb',1950,-59,5.9,Math.PI/2,true],
       ['mint/police-car.glb',2150,-59,5.35,Math.PI/2,true],
       ['mint/motorcycle.glb',2340,-59,2.4,Math.PI/2,true],
       ['mint/thai-tuk-tuk.glb',2460,-59,3.4,Math.PI/2,true]
     );
-    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+    await Promise.all([starterVehicles,...vehicles.map(args=>addImportedModel(...args))]);
 
     // Player avatar is already visible; the environment continues streaming around it.
   }
@@ -4526,7 +4536,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       onToggleVehicle();
       e.preventDefault();e.stopImmediatePropagation?.();return;
     }
-    keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR')keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
+    keys[e.code]=true;if(e.code==='KeyF')keys.ActionPunch=true;if(e.code==='KeyQ')keys.ActionCover=true;if(e.code==='KeyC')keys.ActionCrouch=true;if(e.code==='KeyR'&&!activeVehicle)keys.ActionReload=true;if(e.code==='Mouse0')keys.ActionFire=true;if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code))e.preventDefault();
   };
   const onKeyUp=e=>{keys[e.code]=false;if(e.code==='KeyQ')keys.ActionCover=false;if(e.code==='KeyC')keys.ActionCrouch=false;if(e.code==='KeyR')keys.ActionReload=false;if(e.code==='Mouse0')keys.ActionFire=false;};
   const onFreshAction=e=>{
@@ -4664,15 +4674,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     vehicleProximityTimer+=dt;
     if(vehicleProximityTimer>=0.22){
       vehicleProximityTimer=0;
-      let nearestVehicle=null,nearestVehicleDistance=14;
-      if(!activeVehicle){
-        for(const candidate of driveableVehicles){
-          if(!candidate?.visible||candidate.userData?.driveable===false)continue;
-          const distance=Math.hypot(candidate.position.x-player.position.x,candidate.position.z-player.position.z);
-          if(distance<nearestVehicleDistance){nearestVehicle=candidate;nearestVehicleDistance=distance;}
-        }
-      }
-      const proximityKey=nearestVehicle?nearestVehicle.uuid+':'+String(nearestVehicle.userData?.vehicleLabel||nearestVehicle.userData?.vehicleType||'vehicle'):'none';
+      const nearby=activeVehicle?{vehicle:null,distance:0}:findNearbyVehicle();
+      const nearestVehicle=nearby.vehicle,nearestVehicleDistance=nearby.distance;
+      const proximityKey=nearestVehicle?nearestVehicle.uuid+':'+Math.round(nearestVehicleDistance):'none';
       if(proximityKey!==lastVehicleProximityKey){
         lastVehicleProximityKey=proximityKey;
         window.dispatchEvent(new CustomEvent('game-vehicle-proximity',{detail:nearestVehicle?{nearby:true,vehicle:nearestVehicle.userData?.vehicleLabel||nearestVehicle.userData?.vehicleType||'รถยนต์',distance:nearestVehicleDistance}:{nearby:false}}));
@@ -4778,7 +4782,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const keyboardForward=(keys.KeyW||keys.ArrowUp?1:0)-(keys.KeyS||keys.ArrowDown?1:0);
     // On foot: one auto-walk command follows the orbit-camera heading. The camera is the steering control.
     // In vehicles: separate held left/right buttons steer; GAS/BRAKE/REV remain independent.
-    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward,-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
+    const forwardInput=activeVehicle?THREE.MathUtils.clamp(keyboardForward+Math.max(0,-analogMoveY),-1,1):autoWalkActive?1:THREE.MathUtils.clamp(keyboardForward,-1,1);
     const keyboardTurn=(keys.KeyD||keys.ArrowRight?1:0)-(keys.KeyA||keys.ArrowLeft?1:0);
     const rawTurn=activeVehicle?THREE.MathUtils.clamp(keyboardTurn+analogMoveX,-1,1):0;
     const turn=activeVehicle?smoothVehicleSteering(rawTurn):0;
@@ -4793,7 +4797,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       playerVelocity.set(0,0,0);speed=0;
     }else if(activeVehicle){
       const brakeHeld=!!(keys.Space||keys.KeyS);
-      const reverseRequested=!!(keys.KeyR||keys.ArrowDown);
+      const reverseRequested=!!(keys.KeyR||keys.ArrowDown||analogMoveY>.55);
       const handbrake=!!keys.Space;
       const maxForward=vehicleSurfaceY>3?23:11.5; // Higher cruising speed on the elevated motorway.
       const previousVehicleX=activeVehicle.position.x,previousVehicleZ=activeVehicle.position.z;
@@ -5133,7 +5137,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(!limitSq){limitSq=limit*limit;limits.set(limit,limitSq);}
         const dx=model.position.x-player.position.x;
         const dz=model.position.z-player.position.z;
-        model.visible=(dx*dx+dz*dz)<=limitSq;
+        model.visible=model===activeVehicle||(dx*dx+dz*dz)<=limitSq;
       }
     }
     if(rapierReady&&rapierWorld&&rapierController&&rapierPlayerBody&&rapierPlayerCollider){
