@@ -363,7 +363,7 @@ jobs:
             curl -fL --retry 4 --retry-delay 2 "https://tevy.dev/models/$slug/v1/$lod.glb" -o "$file"
             size="$(stat -c%s "$file")"
             test "$size" -ge "$minimum"
-            test "$(od -An -tx1 -N4 "$file" | tr -d ' \\n')" = "676c5446"
+            test "$(od -An -tx1 -N4 "$file" | tr -d '[:space:]')" = "676c5446"
             echo "Verified Tevy CC0 city asset: $(basename "$file") ($size bytes)"
           }
           download_city_asset "steel-truss-bridge" "lod1" 200000
@@ -384,7 +384,7 @@ jobs:
               length,kind=struct.unpack_from("<I4s",data,12)
               if kind != b"JSON":
                   raise SystemExit(f"Missing GLB JSON chunk: {path}")
-              doc=json.loads(data[20:20+length].decode("utf-8").rstrip("\\x00 "))
+              doc=json.loads(data[20:20+length].decode("utf-8").rstrip(chr(0)+" "))
               if not doc.get("meshes"):
                   raise SystemExit(f"GLB has no mesh primitives: {path}")
               print(f"Validated {path.name}: meshes={len(doc['meshes'])}, materials={len(doc.get('materials', []))}")
