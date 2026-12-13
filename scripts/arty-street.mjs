@@ -67,20 +67,20 @@ const box=(w,h,d,r=.01)=>new RoundedBoxGeometry(w,h,d,2,r)
 const dark=0x161822,edge=0x34394a,white=0xe6e8f3
 detail('head','Teal hair',0x097f87,new T.SphereGeometry(1,30,14,0,2*Math.PI,0,1.77).scale(.104,.105,.117),0,.092,-.014)
 detail('head','Teal hair',0x097f87,new T.SphereGeometry(1,24,12).scale(.094,.089,.059),0,.062,-.065)
-for(let i=0;i<76;i++){
-  const a=i*2.4,r=.35+.65*i/76,x=Math.cos(a)*r,z=Math.sin(a)*r
+for(let i=0;i<138;i++){
+  const a=i*2.4,r=.35+.65*i/138,x=Math.cos(a)*r,z=Math.sin(a)*r
   const base=vec(.082*x,.188-.062*r,.093*z)
   const tip=vec(.101*x+.017,.192-.133*r+.012*Math.sin(i*9)+.032*Math.min(0,z),.121*z-.006)
   const mid=base.clone().lerp(tip,.48).add(vec(-.026,.025,.012*z))
   const curve=new T.QuadraticBezierCurve3(base,mid,tip)
-  const g=new T.TubeGeometry(curve,7,.027,6,false),p=g.attributes.position
+  const g=new T.TubeGeometry(curve,7,.019,6,false),p=g.attributes.position
   for(let k=0;k<p.count;k++){
     const t=Math.floor(k/7)/7,c=curve.getPointAt(t)
     const v=vec().fromBufferAttribute(p,k).lerp(c,t*t)
     p.setXYZ(k,v.x,v.y,v.z)
   }
   g.computeVertexNormals()
-  detail('head',i%3?'Mint fringe':'Hair highlights',i%3?0x14c5ca:0x6aeceb,g,0,0,0)
+  detail('head',i%3?'Mint fringe':'Hair highlights',i%3?0x10aaba:0x64e9eb,g,0,0,0)
 }
 detail('chest','Black pack',dark,box(.282,.355,.142,.055),0,.028,-.155)
 detail('chest','Black pocket',edge,box(.243,.123,.044,.018),0,-.057,-.234)
@@ -92,6 +92,18 @@ for(const s of [-1,1]){
   detail('thigh_'+(s>0?'L':'R'),'Black cargo',0x383c38,box(.05,.146,.129),s*.089,.211,0)
 }
 detail('chest','White crest',white,box(.044,.01,.006),0,.091,-.228)
+// Raised stitching, hardware and pendant.
+for(const side of [-1,1]){
+  detail('chest','Black binding',edge,box(.009,.274,.008),side*.124,.035,-.215)
+  detail('chest','Silver buckle',0x989ea6,box(.045,.028,.014),side*.125,.113,.137)
+  detail('chest','Silver chain',0xb5c0cd,box(.004,.176,.004),side*.041,.132,.15,-side*.47)
+  detail('chest','White crown',white,box(.008,.032,.006),side*.023,.17,-.229,-side*.5)
+  detail('chest','White crown',white,box(.01,.026,.006),side*.007,.168,-.229,side*.4)
+}
+detail('chest','Silver pendant',0xb8bfcb,box(.029,.044,.007,.004),0,.036,.152)
+detail('chest','White crown',white,box(.052,.006,.006),0,.153,-.229)
+detail('hand_L','Black watch',dark,new T.TorusGeometry(.04,.008,8,32).rotateX(Math.PI/2),0,-.01,0)
+detail('hand_L','Silver dial',0xb6c3d1,new T.CylinderGeometry(.021,.021,.009,20).rotateX(Math.PI/2),0,-.01,.04)
 for(const {parent,name,color,parts} of batches.values()){
   const g=mergeGeometries(parts)
   const material=doc.materials.push({name,pbrMetallicRoughness:{baseColorFactor:[...new T.Color(color).toArray(),1],metallicFactor:0,roughnessFactor:.62}})-1
@@ -100,7 +112,7 @@ for(const {parent,name,color,parts} of batches.values()){
   doc.nodes[byName.get(parent)].children.push(doc.nodes.push({name,mesh,extras:{streetDetail:true}})-1)
 }
 // Solve directions in bind space, then transform back to local joints. Preserve limb lengths.
-const durations={run:.68,jump:.74,crouch:1.4,ride:1,aim:1.25,shoot:.26,punchLeft:.56,punchRight:.58,kickFront:.78}
+const durations={run:.68,jump:.74,crouch:1.4,ride:1,aim:1.25,shoot:.26,punchLeft:.56,punchRight:.58,kickFront:.78,kickSide:.94,kickRoundhouse:.92,uppercut:.62,punchBoxing:.66,block:1.2,shootDual:.32,shootMilitary:.3,jog:.82}
 for(const [key,duration] of Object.entries(durations)){
   const count=Math.ceil(duration*30),times=[],tracks=new Map()
   function write(name,q){
@@ -119,29 +131,59 @@ for(const [key,duration] of Object.entries(durations)){
   for(let i=0;i<=count;i++){
     const t=i/count,w=Math.sin(t*Math.PI*2),f=Math.sin(t*Math.PI)**2
     times.push(duration*t)
+    const kick=key.startsWith('kick'), punch=key.startsWith('punch')||key==='uppercut'
+    const shot=key.startsWith('shoot'),moving=key==='run'||key==='jog'
+    const pulse=shot?Math.sin(Math.PI*t)**4:0
+    const twist=punch?(key==='punchLeft'?-.43:.43)*(f**2-.23*w):kick?(key==='kickFront'?.16:.48)*f:moving?.17*w:0
+    const lean=kick?-.22*f:moving?.19:key==='crouch'?.3:punch?.12*f:shot?-.055*pulse:0
+    function turn(name,x,y,z){
+      write(name,bone(name).quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(x,y,z))))
+    }
+    turn('spine',lean*.55,twist*.46,kick?-.13*f:0)
+    turn('chest',lean*.45,twist*.54,moving?w*.046:0)
+    turn('neck',-lean*.64,-twist*.72,0)
+    turn('head',.018*w,0,0)
     for(const side of ['L','R']){
       const s=side==='L'?1:-1,swing=s*w
       let arm=vec(.14*s,-1,.04),lower=vec(.02*s,-1,.32)
       let thigh=0,knee=0
-      if(key==='run'){
+      if(moving){
         thigh=.27+.77*swing;knee=.58+.65*Math.max(0,-swing)+.32*Math.max(0,s*Math.cos(t*2*Math.PI))
         arm=vec(.19*s,-1,-.96*swing);lower=vec(-.13*s,-.35-.73*swing,1)
       }
+      if(key==='jog'){thigh*=.66;knee*=.68;arm.z*=.62}
       if(key==='jump'){thigh=f*(s>0?1.05:.52);knee=1.29*f;arm.z=-.75*f;lower.z+=1.5*f}
       if(key==='crouch'||key==='ride'){thigh=key==='ride'?1.49:.94;knee=key==='ride'?1.51:1.81;arm.z=.55;lower=vec(0,.21,1)}
-      if(key==='aim'||key==='shoot'){
-        const pulse=key==='shoot'?Math.sin(Math.PI*t)**4:0
-        arm=vec(.13*s,-.24-.12*pulse,1);lower=vec(-.52*s,.23+.32*pulse,1)
+      if(key==='aim'||shot){
+        const dual=key==='shootDual',offset=key==='shootMilitary'?.16:0
+        arm=vec(.13*s,-.24-.12*pulse-offset,1)
+        lower=vec((dual?-.09:-.52)*s,.23+.32*pulse+offset,1)
       }
-      if(key.startsWith('punch')||key==='kickFront'){
-        const reach=key.endsWith(side==='L'?'Left':'Right')?f**2:0
+      if(punch||kick||key==='block'){
+        const reach=(key==='punchLeft'?s>0:s<0)?f**2:0
         arm=vec(.18*s,-.88+.84*reach,.36+.64*reach)
         lower=vec(-.24*s,.9-.83*reach,.46+.54*reach)
-        if(key==='kickFront'&&s<0){thigh=1.67*f;knee=1.05*Math.sin(2*Math.PI*t)**2}
+        if(key==='uppercut'&&s<0){arm.y=-.93+.8*reach;lower=vec(.22,.93,.5-.32*reach)}
+        if(key==='punchBoxing'&&s<0){arm.x-=.47*f;lower.x+=1.4*reach;lower.z-=.52*reach}
+        if(key==='block'){arm=vec(.13*s,-.63,1);lower=vec(-.36*s,1,.07)}
+        if(kick&&s===(key==='kickSide'?1:-1)){
+          thigh=1.61*f;knee=1.17*Math.sin(2*Math.PI*t)**2
+          arm.x+=s*.76*f
+        }
+      }
+      if(punch||kick||shot||key==='block'){
+        for(const finger of ['index','middle','ring','pinky'])for(const joint of ['01','02','03']){
+          const name= finger+'_'+joint+'_'+side
+          const digit=bone(name)
+          const bend=vec(-s,-.45,0).applyQuaternion(world(digit).invert())
+          const axis=vec(0,1,0).cross(bend).normalize()
+          write(name,digit.quaternion.clone().multiply(new T.Quaternion().setFromAxisAngle(axis,shot?.47:.97)))
+        }
       }
       const elbow=point('upperarm_'+side,'forearm_'+side,arm)
       point('forearm_'+side,'hand_'+side,lower,elbow)
-      const leg=a=>vec(.01*s,-Math.cos(a),Math.sin(a))
+      const angle=key==='kickSide'&&s>0?1.31*f:key==='kickRoundhouse'&&s<0?1.43*w*f:0
+      const leg=a=>vec(.01*s+Math.sin(angle)*Math.sin(a),-Math.cos(a),Math.cos(angle)*Math.sin(a))
       const hip=point('thigh_'+side,'calf_'+side,leg(thigh))
       const shin=point('calf_'+side,'foot_'+side,leg(thigh-knee),hip)
       write('foot_'+side,shin.clone().invert().multiply(world(bone('foot_'+side))))
@@ -151,6 +193,14 @@ for(const [key,duration] of Object.entries(durations)){
   for(const [name,values] of tracks){
     const sampler=samplers.push({input,output:save(values,'VEC4'),interpolation:'LINEAR'})-1
     channels.push({sampler,target:{node:byName.get(name),path:'rotation'}})
+  }
+  if(key.startsWith('kick')||key.startsWith('punch')||key==='uppercut'){
+    const pos=bone('hips').position
+    const values=times.flatMap(time=>{
+      const weight=Math.sin(Math.PI*time/duration)**2
+      return [pos.x+(key.startsWith('kick')?(key==='kickSide'?-.075:.075):0)*weight,pos.y-.016*weight,pos.z+.024*weight]
+    })
+    channels.push({sampler:samplers.push({input,output:save(values,'VEC3')})-1,target:{node:byName.get('hips'),path:'translation'}})
   }
   if(key==='crouch'||key==='ride'){
     const pos=bone('hips').position.clone();pos.y-=key==='ride'?.38:.31

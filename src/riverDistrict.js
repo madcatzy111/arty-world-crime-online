@@ -1,3 +1,4 @@
+import {ramps} from './interchange.js'
 import * as T from "three";
 import { makeAsset } from "./worldBuilder.js";
 export const avenues = [
@@ -134,31 +135,19 @@ export function riverDistrict({
     const ring = makeEditableMapGroup("ทางด่วนวงแหวน", "express-ring-" + side, ringX, 255);
     addBox(11, .85, 2260, concrete, 0, deckHeight - .5, 0, ring, false);
     addBox(10.5, .12, 2260, asphalt, 0, deckHeight, 0, ring, false);
-    for (const offset of [-5.35, 5.35])
-      addBox(.35, .9, 2260, concrete, offset, deckHeight + .45, 0, ring, false);
     for (let z = -1100; z <= 1100; z += 70)
       addBox(2, deckHeight - 1, 2.6, concrete, 0, (deckHeight - 1) / 2, z, ring, false);
     for (let z = -1100; z <= 1100; z += 16)
       addBox(.15, .025, 6, roadMark, 0, deckHeight + .09, z, ring, false);
-    // Ramps enter from the service road beside the ring and meet the deck smoothly.
-    for (const z of [350, 1080]) {
-      const ramp = makeEditableMapGroup("ทางขึ้นลงทางด่วน", "express-ramp-" + side + "-" + z, side * 1180, z);
-      for (let step = 0; step < 16; step++) {
-        const progress = (step + .5) / 16;
-        const height = progress * deckHeight;
-        const segment = new T.Mesh(new T.BoxGeometry(8, .22, 14), asphalt);
-        segment.position.set(side * (-42 * progress), height, (step - 7.5) * 14);
-        ramp.add(segment);
-      }
-    }
+    ramps(side,ring,makeEditableMapGroup,addBox,asphalt,concrete,roadMark)
   }
   // Elevated bypass above the median. Local lanes remain open underneath.
   const fly = makeEditableMapGroup("ทางยกระดับ 1006", "river-express", 0, -78);
   addBox(2276, 1.1, 12, concrete, 0, 11.2, 0, fly, false);
   addBox(2276, 0.15, 11.6, asphalt, 0, 11.8, 0, fly, false);
   for (const k of [-1, 1]) {
-    addBox(2276, 1, 0.38, concrete, 0, 12.3, k * 5.8, fly, false);
-    addBox(2276, 0.12, 0.12, glow, 0, 12.75, k * 6.02, fly, false);
+    addBox(2264, 1, 0.38, concrete, 0, 12.3, k * 5.8, fly, false);
+    addBox(2264, 0.12, 0.12, glow, 0, 12.75, k * 6.02, fly, false);
   }
   for (let x = -1090; x < 1090; x += 70) {
     addBox(2, 10.5, 1.3, concrete, x, 5.25, 0, fly, false);
@@ -192,27 +181,20 @@ export function marketStreet({
     "#27766e",
   ];
   const names = [
-    "ข้าวมันไก่",
-    "กาแฟโบราณ",
-    "ร้านยาบางพลี",
-    "ช่างเอก มอเตอร์",
-    "ตลาดเคหะ",
-    "ผลไม้สด",
-    "ก๋วยเตี๋ยวเรือ",
-    "พี่อาร์ตี้ ลูกชิ้นทอด",
-    "ข้าวแกงใต้",
-    "บางพลี ซักรีด",
-    "ครัวริมคลอง",
-    "ร้านตัดผม",
+    "ห้างทอง บางพลี","เคหะ โมบาย","ซ่อมมือถือด่วน","ถ่ายเอกสาร • ปริ้นงาน",
+    "INTERNET CAFÉ","เสื้อผ้าแฟชั่น","ก๋วยเตี๋ยวเรือ","พี่อาร์ตี้ ลูกชิ้นทอด",
+    "ข้าวแกงใต้","สะดวกซัก 24 ชม.","ร้านของชำริมคลอง","7-ELEVEN",
+    "mini Big C","Lotus’s go fresh","ร้านขายยา","ตลาดผลไม้","กาแฟโบราณ","ขนมไทย",
+    "ร้านตัดผม","ครัวริมคลอง","ดอกไม้สด","ช่างเอก มอเตอร์","เบเกอรี่","ร้านหนังสือ"
   ];
   const signs = document.createElement("canvas");
   signs.width = 2048;
-  signs.height = 1536;
+  signs.height = 3072;
   const ctx = signs.getContext("2d");
   names.forEach((name, i) => {
     const x = (i % 2) * 1024,
       y = Math.floor(i / 2) * 256;
-    ctx.fillStyle = colors[i % 6];
+    ctx.fillStyle = ({0:"#8b1015",4:"#342047",11:"#007757",12:"#ad2225",13:"#009888"})[i] || colors[i % 6];
     ctx.fillRect(x, y, 1024, 256);
     ctx.strokeStyle = "#ffeac4";
     ctx.lineWidth = 6;
@@ -273,7 +255,7 @@ export function marketStreet({
       uv = [];
     for (let n = 0; n < 12; n++) {
       const x = (n - 5.5) * 6,
-        idx = (n + (side > 0 ? 4 : 0)) % 12;
+        idx = n + (side > 0 ? 12 : 0);
       const tint = paint[idx % 6],
         plaster = walls[idx % 4],
         h = idx % 5 === 0 ? 12.6 : 9.6;
@@ -284,6 +266,53 @@ export function marketStreet({
       box(5.6, 2.9, 0.1, glass, 0, 1.45, 3.06);
       for (const u of [-2.72, -1.36, 0, 1.36, 2.72])
         box(0.085, 2.95, 0.16, metal, u, 1.475, 3.15);
+      // Frontage fixtures stay inside the awning line, leaving a clear pedestrian lane.
+      const counter=(u,w)=>{
+        box(w,.83,.65,metal,u,.42,3.68);
+        box(w+.08,.08,.7,roadMark,u,.87,3.68);
+      };
+      if(idx===9){
+        for(let i=-2;i<=2;i++)for(const y of [.56,1.62]){
+          box(.97,1,.74,roadMark,i,y,3.62);
+          const door=new T.Mesh(new T.CylinderGeometry(.35,.35,.09,20),glass);
+          door.rotation.x=Math.PI/2;door.position.set(x+i,y,4.02);row.add(door);
+        }
+      }else if(idx===5){
+        for(const u of [-2,2])box(.05,2,.05,metal,u,1,3.92);
+        box(4,.05,.05,metal,0,2,3.92);
+        for(let i=0;i<10;i++){
+          box(.32,.81,.42,paint[i%6],i*.39-1.75,1.43,3.92);
+          box(.05,.19,.05,metal,i*.39-1.75,1.93,3.92);
+        }
+      }else if([6,7,8,19].includes(idx)){
+        counter(-1.46,2.22);
+        for(const u of [-2.48,-.44])box(.05,.85,.05,metal,u,1.34,3.97);
+        box(2.15,.07,.65,roadMark,-1.46,1.77,3.7);
+        for(let j=0;j<5;j++)box(.34,.19,.37,paint[j],-2.26+j*.4,1.02,3.75);
+        box(1.17,.09,.76,plaster,1.3,.78,3.98);
+        box(.16,.76,.16,metal,1.3,.38,3.98);
+        for(const u of [.36,2.23])box(.42,.42,.42,paint[0],u,.21,4);
+      }else{
+        const food=[10,11,12,13,15,17,20,22].includes(idx);
+        counter(-1.38,2.38);
+        for(let j=0;j<(food?4:2);j++){
+          box(2.38,.055,.48,idx===0?bulb:plaster,-1.38,.94+j*.36,3.58);
+          for(let k=0;k<7;k++)box(.24,.23,.22,idx===0?bulb:paint[(j+k)%6],-2.38+k*.33,1.09+j*.36,3.56);
+        }
+        if(idx===0)for(let k=0;k<18;k++)box(.035,2.7,.04,paint[3],-2.67+k*.31,1.36,4.12);
+        if(idx===4||idx===1||idx===2)for(const u of [1,2]){
+          box(.88,.55,.12,metal,u,1.35,3.55);
+          box(.8,.45,.04,warm,u,1.35,3.63);
+          box(.08,.47,.08,metal,u,.94,3.55);
+          box(.95,.74,.52,plaster,u,.37,3.55);
+        }
+        if([11,12,13].includes(idx)){
+          box(.96,1.95,.72,paint[2],2.14,.98,3.79);
+          box(.68,.53,.07,bulb,2.14,1.37,4.18);
+          box(.55,.08,.07,metal,2.14,.82,4.18);
+          for(let j=0;j<3;j++)box(5.94,.12,.13,[paint[1],paint[3],paint[0]][j],0,2.78+j*.12,5.04);
+        }
+      }
       box(5.94, 0.1, 1.9, tint, 0, 2.92, 3.99);
       box(5.94, 0.29, 0.1, tint, 0, 2.82, 4.9);
       for (let k = -2.8; k < 2.9; k += 0.55)
@@ -310,7 +339,7 @@ export function marketStreet({
         box(0.58, 0.46, 0.03, metal, 1.87, y + 0.37, 3.8);
       }
       const u = (idx % 2) / 2,
-        v = 1 - Math.floor(idx / 2) / 6;
+        v = 1 - Math.floor(idx / 2) / 12;
       for (const [a, b] of [
         [0, 0],
         [1, 0],
@@ -320,7 +349,7 @@ export function marketStreet({
         [0, 1],
       ]) {
         vertices.push(x - 2.9 + 5.8 * a, 3.01 + 1.02 * b, 3.25);
-        uv.push(u + 0.003 + a * 0.494, v - 0.164 + b * 0.162);
+        uv.push(u + 0.003 + a * 0.494, v - 0.082 + b * 0.081);
       }
     }
     const geo = new T.BufferGeometry();
