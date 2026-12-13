@@ -1,3 +1,5 @@
+import {cityPlan} from './cityPlan.js'
+import {streetLife} from './streetLife.js'
 import {capital} from './capital.js'
 import {roadLevel} from './interchange.js'
 import {riverDistrict,parcels,marketStreet,cityPalette} from './riverDistrict.js'
@@ -53,10 +55,10 @@ export function createFreshWorld(host) {
   });
   // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?1.02:1.38):Math.min(window.devicePixelRatio||1,2.25),
-    balanced:mobile?(mobilePerformanceTier?0.9:1.12):1.65,
+    high:mobile?(mobilePerformanceTier?.78:.96):Math.min(window.devicePixelRatio||1,1.6),
+    balanced:mobile?(mobilePerformanceTier?.68:.82):1.25,
     low:mobile?0.72:1.0,
-    auto:mobile?(mobilePerformanceTier?0.88:1.18):1.8
+    auto:mobile?(mobilePerformanceTier?.72:.88):1.4
   };
   let activeGraphicsMode=window.__artyGraphicsMode||'high';
   const getGraphicsPixelRatio=()=>Math.min(graphicsProfiles[activeGraphicsMode]||graphicsProfiles.high,mobile?1.45:2.5);
@@ -971,6 +973,19 @@ export function createFreshWorld(host) {
   // The procedural box-building generator has been retired for standard city parcels.
   const externalArchitectureLots=[];
   const metro=capital(scene,mobile);
+  const plan=cityPlan();
+  externalArchitectureLots.push(...plan.lots);
+  const life=streetLife(scene,plan,mobile);
+  for(const {x,z,w,d} of plan.roads){
+    const road=makeEditableMapGroup('ถนนเชื่อมชุมชน','link-'+x+'-'+z,x,z);
+    addBox(w,.18,d,asphalt,0,-.102,0,road,false);
+    const alongX=w>d,length=Math.max(w,d);
+    for(let a=12-length/2;a<length/2-10;a+=14){
+      const px=alongX?x+a:x,pz=alongX?z:z+a;
+      if(plan.roads.some(r=>(r.w>r.d)!==alongX&&Math.abs(px-r.x)<r.w/2+3&&Math.abs(pz-r.z)<r.d/2+3))continue;
+      addBox(alongX?5:.14,.015,alongX?.14:5,roadMark,alongX?a:0,.002,alongX?0:a,road,false);
+    }
+  }
   const marketLighting=marketStreet({scene,addBox,concrete,roadMark,makeEditableMapGroup});
   const updateDistrict=riverDistrict({scene,addBox,asphalt,concrete,roadMark,makeEditableMapGroup});
   function makeBuilding(x,z,kind,index) {
@@ -1488,10 +1503,11 @@ export function createFreshWorld(host) {
 
   // South of Khlong Bang Pu: logistics sheds, wide service roads and an open wetland belt.
   const southSheds=[];
-  for(const z of [850,1010])for(let x=-610;x<=610;x+=135)southSheds.push({x,z});
+  for(const x of [-630,-450,-270,-90,90,450,630])
+    for(const offset of [-40,0,40])southSheds.push({x:x+offset,z:825});
   // Southern logistics sheds are also real external architecture models, not box shells.
   southSheds.forEach((p,i)=>externalArchitectureLots.push({
-    x:p.x,z:p.z,kind:i%4===0?'factory':'warehouse',index:12000+i,rotation:i%2?Math.PI:0
+    x:p.x,z:p.z,kind:i%4===0?'factory':'warehouse',maxSpan:26,index:12000+i,rotation:i%2?Math.PI:0
   }));
   for(const z of [800,930,1090]){
     const road=makeEditableMapGroup('ถนนบริการฝั่งใต้คลอง','south-service-road-'+z,0,z);
@@ -1638,7 +1654,7 @@ export function createFreshWorld(host) {
   const VEHICLE_INTERACTION_RANGE=6.5;
   let activeVehicle=null;
   let vehicleProximityTimer=0,lastVehicleProximityKey='';
-  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSteerInput=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,lastVehicleCollisionAt=0;
+  let vehicleSpeed=0,vehicleLateralSpeed=0,vehicleSteerInput=0,vehicleSurfaceY=0,vehicleSurfaceVelocity=0,vehicleRideClearance=.025,lastVehicleCollisionAt=0;
   let vehicleDoorMotion=null;
   const animateVehicleDoors=(vehicle,opening,closeAfterOpen=true)=>{
     const parts=vehicle?.userData?.doorParts||[];
@@ -1660,6 +1676,7 @@ export function createFreshWorld(host) {
       player.position.y=-0.1;
       const wasMotorcycle=/motorcycle/i.test(exited.userData?.vehicleType||exited.userData?.vehicleLabel||'');
       if(wasMotorcycle)resetMotorcycleRiderPose();
+      transition=null;
       activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;
       window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'open',vehicle:exited.userData?.vehicleLabel||'รถยนต์'}}));
       // Keep the third-person camera aligned with the direction the player exits.
@@ -1680,7 +1697,7 @@ export function createFreshWorld(host) {
       playerYaw=Math.atan2(nearest.position.x-player.position.x,nearest.position.z-player.position.z)
       animateVehicleDoors(nearest,true,false);return;
     }
-    if(nearest){activeVehicle=nearest;vehicleSurfaceY=nearest.position.y;vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
+    if(nearest){activeVehicle=nearest;vehicleRideClearance=.025;vehicleSurfaceY=Math.max(0,nearest.position.y);vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
   };
   window.addEventListener('game-toggle-vehicle',onToggleVehicle);
@@ -1707,7 +1724,7 @@ export function createFreshWorld(host) {
     try{
       const vehicle=await addImportedModel(spec.file,spawnX,spawnZ,spec.height,heading,true);
       if(!vehicle){window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'โหลดโมเดลรถไม่สำเร็จ: '+spec.label}}));return;}
-      vehicle.visible=true;vehicle.userData.maxViewDistance=1800;vehicle.userData.driveable=true;vehicle.userData.vehicleLabel=spec.label;vehicle.userData.vehicleType=kind;vehicle.userData.adminSpawned=true;
+      vehicle.position.y=.025;vehicle.visible=true;vehicle.userData.maxViewDistance=1800;vehicle.userData.driveable=true;vehicle.userData.vehicleLabel=spec.label;vehicle.userData.vehicleType=kind;vehicle.userData.adminSpawned=true;
       if(!driveableVehicles.includes(vehicle))driveableVehicles.push(vehicle);
       window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:true,label:spec.label,x:spawnX,z:spawnZ}}));
     }catch(error){
@@ -1800,6 +1817,11 @@ export function createFreshWorld(host) {
       ],
       point:0,wait:0,baseY:model.position.y,isIdleAction:false
     });
+    if(plan.stations.some(stop=>stop.x-8===x&&stop.z+5===z)){
+      const walker=npcControllers.at(-1);
+      walker.points=[0,8,16,8].map(dx=>new THREE.Vector3(x+dx,0,z));
+      walker.point=1;
+    }
     if(Math.abs(x)>=5.8&&Math.abs(x)<7&&z>=14&&z<=80){
       const npc=npcControllers.at(-1);
       const end=z>46?Math.max(14,z-28):Math.min(80,z+28);
@@ -2870,6 +2892,10 @@ export function createFreshWorld(host) {
         activePeople.push(['tevy/people/'+slug+'-lod1.glb',x,z,1.68+.045*(i%4),i%2?Math.PI:0]);
       }
     }
+    for(const [i,stop] of plan.stations.entries()){
+      if(i%(mobile?4:2))continue;
+      activePeople.push(['tevy/people/casual-walker-lod1.glb',stop.x-8,stop.z+5,1.72,0]);
+    }
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -3335,6 +3361,13 @@ export function createFreshWorld(host) {
   // These are lightweight local cars, independent of the player's drivable vehicles.
   for(const [x,z,label,color] of [[-7,29,'ลูกชิ้นทอด','#d75c31'],[7,38,'กาแฟเย็น','#256863'],[-7,48,'ข้าวแกง','#bc393c'],[7,60,'ผลไม้สด','#388145']])makeSidecarVendor(x,z,label,color,x<0?Math.PI/2:-Math.PI/2);
   const ambientTraffic=[];
+  for(const side of [-1,1])for(const dir of [-1,1]){
+    for(let n=0;n<(mobile?2:4);n++){
+      const car=makeCar(side*1080-dir*2.45,-850+n*450+(dir+1)*100,0xffffff);
+      car.rotation.y=dir>0?0:Math.PI;
+      ambientTraffic.push({car,axis:'z',dir,speed:12+n,currentSpeed:12,min:-995,max:1365});
+    }
+  }
   for(const side of [-1,1]){
     for(const x of [1200,1380,1560,1740])for(const dir of [-1,1]){
       const car=makeCar(x*side-dir*3,dir*450,0xffffff);
@@ -4617,7 +4650,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const sunAngle=(gameHours-6)/12*Math.PI;
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
-    metro.update(player.position,night,dt);updateDistrict(player.position,night);marketLighting(night);
+    life.update(player.position,night,dt);metro.update(player.position,night,dt);updateDistrict(player.position,night);marketLighting(night);
     peers.update(dt,player.position);
     const twilight=Math.max(0,1-Math.min(Math.abs(gameHours-6),Math.abs(gameHours-18))/2.4);
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
@@ -4741,13 +4774,13 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1800,1800);
       activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-1535,1450);
       const previousSurfaceY=vehicleSurfaceY;
-      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
+      const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+vehicleRideClearance;
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
       vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,11.9);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,vehicleRideClearance,11.9+vehicleRideClearance);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
-      const vehicleHit=metro.blocked(activeVehicle.position.x,activeVehicle.position.z,1.65)||(vehicleSurfaceY>1.8?targetSurfaceY<.1:resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65));
+      const vehicleHit=metro.blocked(activeVehicle.position.x,activeVehicle.position.z,1.65)||(vehicleSurfaceY>1.8?targetSurfaceY<vehicleRideClearance+.1:resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65));
       let trafficImpact=null;
       if(!vehicleHit&&Math.abs(vehicleSpeed)>.55){for(const other of driveableVehicles){if(!other||other===activeVehicle||Math.abs(other.position.y-vehicleSurfaceY)>2||!other.visible)continue;const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;const gap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);if(Math.hypot(dx,dz)<gap){trafficImpact=other;other.position.x-=dx*.04;other.position.z-=dz*.04;break;}}}
       if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed),impactDirection=Math.sign(vehicleSpeed)||1;const crashVehicle=activeVehicle;const crashForward=new THREE.Vector3(Math.sin(crashVehicle.rotation.y),0,Math.cos(crashVehicle.rotation.y)).multiplyScalar(impactDirection);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;crashVehicle.position.x=previousVehicleX;crashVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}if(impact>=6.4){const wasMotorcycle=/motorcycle/i.test(crashVehicle.userData?.vehicleType||crashVehicle.userData?.vehicleLabel||'');player.position.copy(crashVehicle.position);player.position.x+=crashForward.x*.72;player.position.z+=crashForward.z*.72;player.position.y=-.1;playerYaw=crashVehicle.rotation.y;if(wasMotorcycle)resetMotorcycleRiderPose();riderPoseActive=false;player.visible=true;activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;speed=0;autoWalkActive=false;window.dispatchEvent(new CustomEvent('game-player-damage',{detail:{bodyPart:'chest',severity:THREE.MathUtils.clamp(impact/12,.82,1),impulseX:crashForward.x*impact,impulseZ:crashForward.z*impact,cause:wasMotorcycle?'motorcycle-crash':'car-crash'}}));window.dispatchEvent(new CustomEvent('game-player-vehicle-ejected',{detail:{vehicleType:wasMotorcycle?'motorcycle':'car',impactSpeed:impact,collision:trafficImpact?'vehicle':'world',direction:{x:crashForward.x,z:crashForward.z}}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false,crashed:true}}));}}
@@ -4850,7 +4883,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,y:player.position.y,z:player.position.z,yaw:playerYaw,ride:activeVehicle?(activeVehicle.userData.vehicleType==='motorcycle'?'motorcycle':'car'):''}}));}
     const ridingMotorcycle=!!activeVehicle&&/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
     const gaitAmount=!activeVehicle?THREE.MathUtils.smoothstep(speed,0.18,4.8):0;
-    const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.065;
+    const movementLean=THREE.MathUtils.clamp(turn,-1,1)*Math.min(speed/5,1)*.018;
     if(ragdollPoseActive){
       player.rotation.x=ragdollRootRotation.x;
       player.rotation.z=ragdollRootRotation.y;
@@ -4876,7 +4909,29 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
       keys.ActionFire=false;
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
-      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeVehicle?'shootCar':isCrouching?'shootCrouch':activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
+      else{
+        const weapon=activeWeaponId,throwable=['grenade','flashbang','molotov','bottle','rock'].includes(weapon);
+        try{
+          const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeVehicle?'shootCar':isCrouching?'shootCrouch':activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';
+          if(playerActions[shootPose])setPlayerAction(shootPose,true,.045);
+          if(!throwable){
+            const stats=artyWeaponStats(weapon);
+            spawnWeaponMuzzleFx(weapon);traceWeaponImpactFx(stats.accuracy);
+            player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);
+            try{awardWeaponPractice(weapon,'fire');publishWeaponProgress(weapon,'fire');}catch(error){console.warn('[ArtyWorld] Weapon practice update skipped',error);}
+          }else spawnWeaponThrowFx(weapon);
+          const stats=artyWeaponStats(weapon);
+          fireCooldown=throwable?.65:Math.max(.12,.24*(stats?.drawMultiplier||1));
+          window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon,amount:1}}));
+          window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));
+          if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon}}));
+          raiseWanted('weapon-discharge');
+        }catch(error){
+          fireCooldown=.28;
+          console.error('[ArtyWorld] Weapon fire recovered from optional effect error',error);
+          window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));
+        }
+      }
     }
     if(keys.ActionAim&&!climbing&&!transition&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&!/^shoot/.test(activePlayerActionName)&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     if(keys.ActionAim&&artyWeaponStats(activeWeaponId).scope){camera.fov=THREE.MathUtils.damp(camera.fov,42,9,dt);camera.updateProjectionMatrix();}else if(Math.abs(camera.fov-62)>.1){camera.fov=THREE.MathUtils.damp(camera.fov,62,7,dt);camera.updateProjectionMatrix();}
@@ -4914,8 +4969,6 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         else setPlayerAction('idle');
       }
       playerMixer.update(dt);
-      // Keep thighs and calves close to their authored neutral alignment in mid-air.
-      if(!isGrounded&&activePlayerAvatar){activePlayerAvatar.traverse(node=>{const neutral=node.userData?.artyJumpNeutralQuaternion;if(node.isBone&&neutral)node.quaternion.slerp(neutral,.62);});}
       updateRiggedWeaponPose(dt);
       if(activePlayerActionName==='walk'&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/(isCoverWalking?2.2:isCrouchWalking?2.5:3.1),isCoverWalking?0.48:isCrouchWalking?0.5:0.72,isCoverWalking?0.72:isCrouchWalking?0.82:1.25);
       if((activePlayerActionName==='run'||activePlayerActionName==='sprint')&&activePlayerAction)activePlayerAction.timeScale=THREE.MathUtils.clamp(speed/7.5,0.82,1.35);
@@ -5007,7 +5060,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     }
     worldBuilder.update();
-    artyAudio.update({moving:isWalking&&speed>.55,running:speed>5.3,driving:!!activeVehicle,speed:activeVehicle?vehicleSpeed:speed});
+    artyAudio.update({position:player.position,night,moving:isWalking&&speed>.55,running:speed>5.3,driving:!!activeVehicle,speed:activeVehicle?vehicleSpeed:speed});
     artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
@@ -5101,7 +5154,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
-    artyAudio.dispose();
+    life.dispose();artyAudio.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
     renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
     if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);
