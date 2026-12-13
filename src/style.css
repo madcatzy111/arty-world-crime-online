@@ -2120,3 +2120,32 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
 .river-panel input{flex:1;min-width:0;background:#0b1725}
 .river-panel summary{cursor:pointer;margin-top:12px}
 @media(max-width:600px){.river-badge{left:10px;transform:none;top:calc(max(10px,env(safe-area-inset-top)) + clamp(86px,23vh,144px) + 6px);font-size:10px;padding:5px 7px}}
+
+/* Reference HUD with unobstructed touch actions. */
+.game-shell .minimap.minimap-gta {
+  top:auto!important;bottom:max(12px,env(safe-area-inset-bottom))!important;
+  width:clamp(140px,21vw,260px)!important;height:clamp(90px,24vh,170px)!important;
+}
+.game-shell .gta-player-bars {
+  display:flex!important;top:auto!important;
+  bottom:calc(max(12px,env(safe-area-inset-bottom)) + clamp(90px,24vh,170px) + 8px)!important;
+  width:clamp(140px,21vw,260px)!important;pointer-events:none;
+}
+.game-shell .stamina-hud {
+  display:block!important;top:max(14px,env(safe-area-inset-top))!important;
+  left:max(12px,env(safe-area-inset-left))!important;bottom:auto!important;
+  width:clamp(150px,23vw,280px)!important;pointer-events:none;
+}
+.game-shell .gta-top-right .weapon-current-label {
+  background:none!important;border:0!important;box-shadow:none!important;
+  min-width:80px!important;min-height:40px!important;padding:0!important;
+}
+.weapon-current-copy>b {display:none!important}
+.game-shell .gta-top-right .survival-circles {display:flex!important}
+.game-shell .survival-circle {background:transparent!important;box-shadow:none!important}
+.game-shell .arrest-memory-hud {background:transparent!important;border:0!important;box-shadow:none!important}
+.game-shell .arrest-memory-hud>small {display:none!important}
+.game-shell .mobile-controls {pointer-events:none!important}
+.game-shell .mobile-controls .action-zone {pointer-events:auto!important;z-index:110!important}
+.game-shell .mobile-controls .direction-pad {pointer-events:auto!important}
+.game-shell .game-view {touch-action:none}

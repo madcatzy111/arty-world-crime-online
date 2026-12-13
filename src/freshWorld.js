@@ -1306,6 +1306,12 @@ export function createFreshWorld(host) {
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
   const getDriveSurfaceHeight=(x,z)=>{
+    if(Math.abs(z+78)<5.6 && Math.abs(x)<1138 && vehicleSurfaceY>6)return 11.8;
+    if(Math.abs(Math.abs(x)-1138)<5.3 && z>-870 && z<1380 && vehicleSurfaceY>6)return 11.8;
+    for(const side of [-1,1])for(const center of [350,1080]){
+      const progress=(z-(center-112))/224;
+      if(progress>=0&&progress<=1&&Math.abs(x-side*(1180-42*progress))<4.5)return progress*11.8;
+    }
     for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
     for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
     return 0;
@@ -4683,7 +4689,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
       vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,11.9);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);

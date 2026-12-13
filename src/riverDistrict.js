@@ -1,4 +1,5 @@
 import * as T from "three";
+import { makeAsset } from "./worldBuilder.js";
 export const avenues = [
   -858, -728, -598, -468, -338, -208, -78, 55, 185, 315, 445, 575, 705, 850,
   980, 1110, 1240, 1370,
@@ -29,6 +30,7 @@ export function parcels() {
                   12: "busStation",
                   14: "mall",
                 }[j] || kind;
+            if (side === 1 && Math.hypot(spines[i] + ox - 1650, avenues[j] + oz - 760) < 35) continue;
             lots.push({
               index,
               kind,
@@ -59,6 +61,10 @@ export function riverDistrict({
     roughness: 0.6,
   });
   const cells = [];
+  const temple = makeAsset("temple");
+  temple.position.set(1650, 0, 760);
+  temple.name = "วัดเคหะบางพลี";
+  scene.add(temple);
   for (const s of [-1, 1]) {
     for (const x of spines) {
       const g = makeEditableMapGroup(
@@ -121,20 +127,45 @@ export function riverDistrict({
       }
     }
   }
+  // Continuous elevated ring above the outer avenues, with level approaches.
+  const deckHeight = 11.8;
+  for (const side of [-1, 1]) {
+    const ringX = side * 1138;
+    const ring = makeEditableMapGroup("ทางด่วนวงแหวน", "express-ring-" + side, ringX, 255);
+    addBox(11, .85, 2260, concrete, 0, deckHeight - .5, 0, ring, false);
+    addBox(10.5, .12, 2260, asphalt, 0, deckHeight, 0, ring, false);
+    for (const offset of [-5.35, 5.35])
+      addBox(.35, .9, 2260, concrete, offset, deckHeight + .45, 0, ring, false);
+    for (let z = -1100; z <= 1100; z += 70)
+      addBox(2, deckHeight - 1, 2.6, concrete, 0, (deckHeight - 1) / 2, z, ring, false);
+    for (let z = -1100; z <= 1100; z += 16)
+      addBox(.15, .025, 6, roadMark, 0, deckHeight + .09, z, ring, false);
+    // Ramps enter from the service road beside the ring and meet the deck smoothly.
+    for (const z of [350, 1080]) {
+      const ramp = makeEditableMapGroup("ทางขึ้นลงทางด่วน", "express-ramp-" + side + "-" + z, side * 1180, z);
+      for (let step = 0; step < 16; step++) {
+        const progress = (step + .5) / 16;
+        const height = progress * deckHeight;
+        const segment = new T.Mesh(new T.BoxGeometry(8, .22, 14), asphalt);
+        segment.position.set(side * (-42 * progress), height, (step - 7.5) * 14);
+        ramp.add(segment);
+      }
+    }
+  }
   // Elevated bypass above the median. Local lanes remain open underneath.
-  const fly = makeEditableMapGroup("ทางยกระดับ 1006", "river-express", 90, -78);
-  addBox(480, 1.1, 12, concrete, 0, 12, 0, fly, false);
-  addBox(480, 0.15, 11.6, asphalt, 0, 12.63, 0, fly, false);
+  const fly = makeEditableMapGroup("ทางยกระดับ 1006", "river-express", 0, -78);
+  addBox(2276, 1.1, 12, concrete, 0, 11.2, 0, fly, false);
+  addBox(2276, 0.15, 11.6, asphalt, 0, 11.8, 0, fly, false);
   for (const k of [-1, 1]) {
-    addBox(480, 1, 0.38, concrete, 0, 13.1, k * 5.8, fly, false);
-    addBox(480, 0.12, 0.12, glow, 0, 13.55, k * 6.02, fly, false);
+    addBox(2276, 1, 0.38, concrete, 0, 12.3, k * 5.8, fly, false);
+    addBox(2276, 0.12, 0.12, glow, 0, 12.75, k * 6.02, fly, false);
   }
-  for (let x = -230; x < 240; x += 40) {
-    addBox(2, 11.5, 1.3, concrete, x, 5.75, 0, fly, false);
-    addBox(3, 1, 9, concrete, x, 11, 0, fly, false);
+  for (let x = -1090; x < 1090; x += 70) {
+    addBox(2, 10.5, 1.3, concrete, x, 5.25, 0, fly, false);
+    addBox(3, 1, 9, concrete, x, 10, 0, fly, false);
   }
-  for (let x = -235; x < 240; x += 10)
-    addBox(5, 0.03, 0.16, roadMark, x, 12.72, 0, fly, false);
+  for (let x = -1125; x < 1130; x += 15)
+    addBox(6, 0.03, 0.16, roadMark, x, 11.89, 0, fly, false);
   return (p, night) => {
     glow.emissiveIntensity = 0.08 + night * 2.1;
     for (const c of cells)

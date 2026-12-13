@@ -14,6 +14,7 @@ export const CATALOG = {
   water:{label:'บ่อน้ำ',w:24,d:18,h:.2,kind:'water'},
   bridge:{label:'สะพานข้ามคลอง',w:18,d:34,h:1,kind:'bridge'},
   house:{label:'บ้านไทยยกพื้น',w:12,d:14,h:8.2,kind:'home'},
+  temple:{label:'วัดและศาลาไทย',w:24,d:26,h:16,kind:'service'},
   townhouse:{label:'ตึกแถวไทย',w:9,d:13,h:12,kind:'shop'},
 
   shop:{label:'ร้านค้าชุมชน',w:10,d:9,h:8,kind:'shop'},
@@ -175,7 +176,7 @@ function getFacadePbrMaps(){
 const mat=(color,roughness=.82,metalness=0)=>new THREE.MeshStandardMaterial({color,roughness,metalness});
 const box=(group,w,h,d,material,x,y,z)=>{const mesh=new THREE.Mesh(new RoundedBoxGeometry(Math.max(.04,w),Math.max(.04,h),Math.max(.04,d),3,.075),material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;group.add(mesh);return mesh;};
 
-function makeAsset(type,ghost=false){
+export function makeAsset(type,ghost=false){
   const def=CATALOG[type]||CATALOG.shop,group=new THREE.Group();
   group.userData={builderObject:true,type,label:def.label,width:def.w,depth:def.d,worldSolid:['shop','market','service','home','tower','factory'].includes(def.kind)||['foodcart','streetlight','fence'].includes(type),walkIn:['shop','market','service','home','tower','factory'].includes(def.kind)};
   const fade=ghost?.48:1;
@@ -211,6 +212,18 @@ function makeAsset(type,ghost=false){
     const leaf=[0x356b3d,0x477f43,0x5d9148].map(c=>mat(c,.98));
     const stem=mat(0x65462f,.96);box(group,.22,1.1,.22,stem,0,.55,0);
     for(let i=0;i<9;i++){const angle=i*2.399,r=.45+(i%3)*.25;const crown=new THREE.Mesh(new THREE.IcosahedronGeometry(.72+(i%2)*.12,2),leaf[i%leaf.length]);crown.position.set(Math.cos(angle)*r,1.05+(i%3)*.22,Math.sin(angle)*r);crown.scale.set(1,.86,1);crown.castShadow=true;group.add(crown);}
+  } else if(type==='temple'){
+    const gold=mat(0xd9aa45,.38),tile=mat(0x9c4535,.8),cream=mat(0xf1e5c9,.85);
+    box(group,def.w,.3,def.d,cream,0,.15,0);
+    box(group,17,7,17,cream,0,3.8,0);
+    for(const side of [-1,1]){
+      const slope=box(group,19,.32,11,tile,0,9.2,side*4.1);
+      slope.rotation.x=side*.36;
+      box(group,19,.18,.32,gold,0,10.5,side*.25);
+    }
+    for(const x of [-7,7])for(const z of [-7,7])box(group,.7,7,.7,gold,x,3.7,z);
+    const spire=new THREE.Mesh(new THREE.ConeGeometry(1.5,6,8),gold);
+    spire.position.y=13.5;group.add(spire);
   } else if(type==='road'||type==='bridge'){
     box(group,def.w,.22,def.d,dark,0,.11,0);
     if(type==='road'){for(let x=-def.w/2+2;x<def.w/2-1;x+=5)box(group,2,.025,.16,trim,x,.24,0);}
