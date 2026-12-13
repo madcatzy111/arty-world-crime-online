@@ -2149,3 +2149,17 @@ body:has(.builder-panel) .camera-look-zone{display:none!important}
 .game-shell .mobile-controls .action-zone {pointer-events:auto!important;z-index:110!important}
 .game-shell .mobile-controls .direction-pad {pointer-events:auto!important}
 .game-shell .game-view {touch-action:none}
+
+.game-shell .capital-hud{position:fixed;right:max(18px,env(safe-area-inset-right));top:max(13px,env(safe-area-inset-top));z-index:130;display:flex;align-items:flex-end;flex-direction:column;pointer-events:none;color:#fff;filter:drop-shadow(1px 2px 2px #130608a8)}
+.capital-hud button{pointer-events:auto;background:none;border:none;box-shadow:none;color:inherit;padding:0}
+.capital-menu{position:absolute;top:0;right:121px;width:42px;height:42px;font-size:22px}
+.capital-stars{font:17px/1 sans-serif;letter-spacing:2px;color:#c5c1ae;-webkit-text-stroke:1px #37272a}
+.capital-icons{display:flex;gap:3px;margin:4px 0}
+.capital-icons span{width:16px;height:16px;border-radius:50%;display:grid;place-items:center;background:conic-gradient(#9a152a var(--fill),#30091499 0)}
+.capital-icons svg{background:#530d1c;width:14px;height:14px;padding:2px;border-radius:50%}
+.capital-weapon{display:flex;flex-direction:column;align-items:flex-end;min-width:48px;gap:2px}
+.capital-weapon strong{font:1000 17px/1.1 monospace;letter-spacing:-1px;text-shadow:1px 1px #161515;-webkit-text-stroke:.4px currentColor}
+.capital-weapon em{font-style:normal;color:#c6c4bb}
+.game-shell .capital-weapon .weapon-glyph{width:42px!important;height:29px!important;object-fit:contain;filter:grayscale(1);opacity:.89}
+.game-shell .capital-action{position:fixed;z-index:128;right:max(14px,env(safe-area-inset-right));bottom:clamp(147px,35vh,203px);height:43px;width:53px;color:white;border:1px solid #ffffff75;background:#101820a6;border-radius:22px;font:bold 10px system-ui;touch-action:none}
+@media(max-height:410px){.game-shell .capital-action{right:200px;bottom:16px}}
