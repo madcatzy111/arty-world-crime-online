@@ -41,10 +41,38 @@ export function createArtyAudio(){
     gain.gain.setValueAtTime(running?0.13:0.095,now);gain.gain.exponentialRampToValueAtTime(.0001,now+duration);
     source.connect(filter);filter.connect(gain);gain.connect(master);source.start(now);source.stop(now+duration+.01);
   };
-  const update=({moving=false,running=false,driving=false,speed=0}={})=>{
+  let nextCue=0,nextMix=0;
+  function chime(at,hz,end,duration,level){
+    const tone=context.createOscillator(),gain=context.createGain();
+    tone.frequency.setValueAtTime(hz,at);
+    tone.frequency.exponentialRampToValueAtTime(end,at+duration);
+    gain.gain.setValueAtTime(.0001,at);
+    gain.gain.exponentialRampToValueAtTime(level,at+.023);
+    gain.gain.exponentialRampToValueAtTime(.0001,at+duration);
+    tone.connect(gain);gain.connect(master);tone.start(at);tone.stop(at+duration+.02);
+  }
+  const update=({position,night=0,moving=false,running=false,driving=false,speed=0}={})=>{
     if(!context||context.state!=='running')return;
     const now=context.currentTime,velocity=Math.abs(Number(speed)||0);
-    if(ambientGain)ambientGain.gain.setTargetAtTime(.035,now,.6);
+    if(position&&now>=nextMix){
+      nextMix=now+.35;
+      const x=Math.abs(position.x),z=position.z;
+      const terminal=z<-1150&&x<880;
+      const busy=Math.max(0,1-Math.min(Math.abs(z+78),Math.abs(x-1080),Math.abs(z+1000))/85);
+      ambientGain.gain.setTargetAtTime((.023+.04*busy+.025*Number(terminal))*(1-night*.35),now,.65);
+      if(now>=nextCue&&!document.hidden){
+        nextCue=now+9+Math.random()*13;
+        if(terminal){
+          [660,880,784].forEach((hz,i)=>chime(now+i*.24,hz,hz,.7,.033));
+        }else if(busy>.6){
+          for(const hz of [311,392])chime(now,hz,hz*.985,.28,.013);
+        }else if(night<.35){
+          chime(now,1900,3300,.14,.012);chime(now+.18,2900,1650,.21,.009);
+        }else{
+          for(let i=0;i<4;i++)chime(now+i*.095,3800,3700,.08,.004);
+        }
+      }
+    }
     if(engineGain&&engineTone&&engineHarmonic){
       engineTone.frequency.setTargetAtTime(42+Math.min(175,velocity*10),now,.12);
       engineHarmonic.frequency.setTargetAtTime(84+Math.min(350,velocity*20),now,.12);

@@ -1,3 +1,5 @@
+import {cityPlan} from './cityPlan.js'
+import {streetLife} from './streetLife.js'
 import {capital} from './capital.js'
 import {roadLevel} from './interchange.js'
 import {riverDistrict,parcels,marketStreet,cityPalette} from './riverDistrict.js'
@@ -971,6 +973,19 @@ export function createFreshWorld(host) {
   // The procedural box-building generator has been retired for standard city parcels.
   const externalArchitectureLots=[];
   const metro=capital(scene,mobile);
+  const plan=cityPlan();
+  externalArchitectureLots.push(...plan.lots);
+  const life=streetLife(scene,plan,mobile);
+  for(const {x,z,w,d} of plan.roads){
+    const road=makeEditableMapGroup('ถนนเชื่อมชุมชน','link-'+x+'-'+z,x,z);
+    addBox(w,.18,d,asphalt,0,-.102,0,road,false);
+    const alongX=w>d,length=Math.max(w,d);
+    for(let a=12-length/2;a<length/2-10;a+=14){
+      const px=alongX?x+a:x,pz=alongX?z:z+a;
+      if(plan.roads.some(r=>(r.w>r.d)!==alongX&&Math.abs(px-r.x)<r.w/2+3&&Math.abs(pz-r.z)<r.d/2+3))continue;
+      addBox(alongX?5:.14,.015,alongX?.14:5,roadMark,alongX?a:0,.002,alongX?0:a,road,false);
+    }
+  }
   const marketLighting=marketStreet({scene,addBox,concrete,roadMark,makeEditableMapGroup});
   const updateDistrict=riverDistrict({scene,addBox,asphalt,concrete,roadMark,makeEditableMapGroup});
   function makeBuilding(x,z,kind,index) {
@@ -1488,10 +1503,11 @@ export function createFreshWorld(host) {
 
   // South of Khlong Bang Pu: logistics sheds, wide service roads and an open wetland belt.
   const southSheds=[];
-  for(const z of [850,1010])for(let x=-610;x<=610;x+=135)southSheds.push({x,z});
+  for(const x of [-630,-450,-270,-90,90,450,630])
+    for(const offset of [-40,0,40])southSheds.push({x:x+offset,z:825});
   // Southern logistics sheds are also real external architecture models, not box shells.
   southSheds.forEach((p,i)=>externalArchitectureLots.push({
-    x:p.x,z:p.z,kind:i%4===0?'factory':'warehouse',index:12000+i,rotation:i%2?Math.PI:0
+    x:p.x,z:p.z,kind:i%4===0?'factory':'warehouse',maxSpan:26,index:12000+i,rotation:i%2?Math.PI:0
   }));
   for(const z of [800,930,1090]){
     const road=makeEditableMapGroup('ถนนบริการฝั่งใต้คลอง','south-service-road-'+z,0,z);
@@ -1801,6 +1817,11 @@ export function createFreshWorld(host) {
       ],
       point:0,wait:0,baseY:model.position.y,isIdleAction:false
     });
+    if(plan.stations.some(stop=>stop.x-8===x&&stop.z+5===z)){
+      const walker=npcControllers.at(-1);
+      walker.points=[0,8,16,8].map(dx=>new THREE.Vector3(x+dx,0,z));
+      walker.point=1;
+    }
     if(Math.abs(x)>=5.8&&Math.abs(x)<7&&z>=14&&z<=80){
       const npc=npcControllers.at(-1);
       const end=z>46?Math.max(14,z-28):Math.min(80,z+28);
@@ -2871,6 +2892,10 @@ export function createFreshWorld(host) {
         activePeople.push(['tevy/people/'+slug+'-lod1.glb',x,z,1.68+.045*(i%4),i%2?Math.PI:0]);
       }
     }
+    for(const [i,stop] of plan.stations.entries()){
+      if(i%(mobile?4:2))continue;
+      activePeople.push(['tevy/people/casual-walker-lod1.glb',stop.x-8,stop.z+5,1.72,0]);
+    }
     await Promise.all(activePeople.map(args=>addImportedModel(...args)));
     if (!modelLoadActive) return;
 
@@ -3336,6 +3361,13 @@ export function createFreshWorld(host) {
   // These are lightweight local cars, independent of the player's drivable vehicles.
   for(const [x,z,label,color] of [[-7,29,'ลูกชิ้นทอด','#d75c31'],[7,38,'กาแฟเย็น','#256863'],[-7,48,'ข้าวแกง','#bc393c'],[7,60,'ผลไม้สด','#388145']])makeSidecarVendor(x,z,label,color,x<0?Math.PI/2:-Math.PI/2);
   const ambientTraffic=[];
+  for(const side of [-1,1])for(const dir of [-1,1]){
+    for(let n=0;n<(mobile?2:4);n++){
+      const car=makeCar(side*1080-dir*2.45,-850+n*450+(dir+1)*100,0xffffff);
+      car.rotation.y=dir>0?0:Math.PI;
+      ambientTraffic.push({car,axis:'z',dir,speed:12+n,currentSpeed:12,min:-995,max:1365});
+    }
+  }
   for(const side of [-1,1]){
     for(const x of [1200,1380,1560,1740])for(const dir of [-1,1]){
       const car=makeCar(x*side-dir*3,dir*450,0xffffff);
@@ -4618,7 +4650,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const sunAngle=(gameHours-6)/12*Math.PI;
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
-    metro.update(player.position,night,dt);updateDistrict(player.position,night);marketLighting(night);
+    life.update(player.position,night,dt);metro.update(player.position,night,dt);updateDistrict(player.position,night);marketLighting(night);
     peers.update(dt,player.position);
     const twilight=Math.max(0,1-Math.min(Math.abs(gameHours-6),Math.abs(gameHours-18))/2.4);
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
@@ -5028,7 +5060,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     }
     worldBuilder.update();
-    artyAudio.update({moving:isWalking&&speed>.55,running:speed>5.3,driving:!!activeVehicle,speed:activeVehicle?vehicleSpeed:speed});
+    artyAudio.update({position:player.position,night,moving:isWalking&&speed>.55,running:speed>5.3,driving:!!activeVehicle,speed:activeVehicle?vehicleSpeed:speed});
     artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
@@ -5122,7 +5154,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     pmremGenerator.dispose();
     cancelAnimationFrame(raf);
     worldBuilder.dispose();
-    artyAudio.dispose();
+    life.dispose();artyAudio.dispose();
     renderer.domElement.removeEventListener('webglcontextlost',onContextLost,false);
     renderer.domElement.removeEventListener('webglcontextrestored',onContextRestored,false);
     if(runtimePanel&&runtimePanel.parentNode)runtimePanel.parentNode.removeChild(runtimePanel);

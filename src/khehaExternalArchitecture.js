@@ -111,7 +111,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
         key: chunkKey,
         centerX: (cx + 0.5) * chunkSize,
         centerZ: (cz + 0.5) * chunkSize,
-        parts: new Map(),
+        roots: [], parts: new Map(),
         windowMatrices: { warm: [], cool: [] },
         lotCount: 0
       });
@@ -312,6 +312,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     };
     root.userData.editorSync();
     scene.add(root);
+    chunkBuckets.get(lot.chunkKey).roots.push(root);
     collisionRoots.push(root);
     window.dispatchEvent(new CustomEvent('game-world-collider-register', { detail: { object: root } }));
     window.dispatchEvent(new CustomEvent('game-builder-register', { detail: { object: root } }));
@@ -335,8 +336,7 @@ export async function createKhehaExternalArchitecture({ scene, mobile = false, l
     const limitSq = viewDistance * viewDistance;
     chunkGroups.forEach((chunk) => {
       const x = position.x - chunk.centerX, z = position.z - chunk.centerZ;
-      const editedBuildingNear = collisionRoots.some((building) => {
-        if (building.userData.editorChunkKey !== chunk.key) return false;
+      const editedBuildingNear = chunk.roots.some((building) => {
         const bx = position.x - building.position.x, bz = position.z - building.position.z;
         return bx * bx + bz * bz <= limitSq;
       });
