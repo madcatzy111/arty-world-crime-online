@@ -65,13 +65,13 @@ function detail(parent,name,color,g,x,y,z,rz=0){
 }
 const box=(w,h,d,r=.01)=>new RoundedBoxGeometry(w,h,d,2,r)
 const dark=0x161822,edge=0x34394a,white=0xe6e8f3
-detail('head','Teal hair',0x097f87,new T.SphereGeometry(1,30,14,0,2*Math.PI,0,1.77).scale(.104,.105,.117),0,.092,-.014)
-detail('head','Teal hair',0x097f87,new T.SphereGeometry(1,24,12).scale(.094,.089,.059),0,.062,-.065)
-for(let i=0;i<138;i++){
-  const a=i*2.4,r=.35+.65*i/138,x=Math.cos(a)*r,z=Math.sin(a)*r
+detail('head','Teal hair',0x235d61,new T.SphereGeometry(1,30,14,0,2*Math.PI,0,1.77).scale(.104,.105,.117),0,.092,-.014)
+detail('head','Teal hair',0x235d61,new T.SphereGeometry(1,24,12).scale(.094,.089,.059),0,.062,-.065)
+for(let i=0;i<172;i++){
+  const a=i*2.4,r=.35+.65*i/172,x=Math.cos(a)*r,z=Math.sin(a)*r
   const base=vec(.082*x,.188-.062*r,.093*z)
-  const tip=vec(.101*x+.017,.192-.133*r+.012*Math.sin(i*9)+.032*Math.min(0,z),.121*z-.006)
-  const mid=base.clone().lerp(tip,.48).add(vec(-.026,.025,.012*z))
+  const tip=vec(.101*x+.017,.198-.11*r+.012*Math.sin(i*9)+.032*Math.min(0,z),.113*z-.008)
+  const mid=base.clone().lerp(tip,.48).add(vec(-.037,.032,.012*z))
   const curve=new T.QuadraticBezierCurve3(base,mid,tip)
   const g=new T.TubeGeometry(curve,7,.019,6,false),p=g.attributes.position
   for(let k=0;k<p.count;k++){
@@ -80,7 +80,7 @@ for(let i=0;i<138;i++){
     p.setXYZ(k,v.x,v.y,v.z)
   }
   g.computeVertexNormals()
-  detail('head',i%3?'Mint fringe':'Hair highlights',i%3?0x10aaba:0x64e9eb,g,0,0,0)
+  detail('head',i%3?'Mint fringe':'Hair highlights',i%3?0x347e7d:0x9bcfc2,g,0,0,0)
 }
 detail('chest','Black pack',dark,box(.282,.355,.142,.055),0,.028,-.155)
 detail('chest','Black pocket',edge,box(.243,.123,.044,.018),0,-.057,-.234)
@@ -96,14 +96,20 @@ detail('chest','White crest',white,box(.044,.01,.006),0,.091,-.228)
 for(const side of [-1,1]){
   detail('chest','Black binding',edge,box(.009,.274,.008),side*.124,.035,-.215)
   detail('chest','Silver buckle',0x989ea6,box(.045,.028,.014),side*.125,.113,.137)
-  detail('chest','Silver chain',0xb5c0cd,box(.004,.176,.004),side*.041,.132,.15,-side*.47)
+  detail('chest','Silver chain',0xd9a84b,box(.004,.176,.004),side*.041,.132,.15,-side*.47)
   detail('chest','White crown',white,box(.008,.032,.006),side*.023,.17,-.229,-side*.5)
   detail('chest','White crown',white,box(.01,.026,.006),side*.007,.168,-.229,side*.4)
 }
-detail('chest','Silver pendant',0xb8bfcb,box(.029,.044,.007,.004),0,.036,.152)
+detail('chest','Silver pendant',0xffcb72,box(.029,.044,.007,.004),0,.036,.152)
 detail('chest','White crown',white,box(.052,.006,.006),0,.153,-.229)
 detail('hand_L','Black watch',dark,new T.TorusGeometry(.04,.008,8,32).rotateX(Math.PI/2),0,-.01,0)
-detail('hand_L','Silver dial',0xb6c3d1,new T.CylinderGeometry(.021,.021,.009,20).rotateX(Math.PI/2),0,-.01,.04)
+detail('hand_L','Silver dial',0xeabc67,new T.CylinderGeometry(.021,.021,.009,20).rotateX(Math.PI/2),0,-.01,.04)
+// Fine facial hair follows the head joint.
+for(const sign of [-1,1]){
+  const path=new T.QuadraticBezierCurve3(vec(0,.001,.087),vec(.015*sign,.005,.083),vec(.029*sign,-.006,.074))
+  detail('head','Stubble',0x372927,new T.TubeGeometry(path,12,.0034,6,false),0,0,0)
+}
+detail('head','Stubble',0x382b29,new T.SphereGeometry(1,20,12).scale(.021,.008,.006),0,-.039,.071)
 for(const {parent,name,color,parts} of batches.values()){
   const g=mergeGeometries(parts)
   const material=doc.materials.push({name,pbrMetallicRoughness:{baseColorFactor:[...new T.Color(color).toArray(),1],metallicFactor:0,roughnessFactor:.62}})-1
@@ -112,7 +118,7 @@ for(const {parent,name,color,parts} of batches.values()){
   doc.nodes[byName.get(parent)].children.push(doc.nodes.push({name,mesh,extras:{streetDetail:true}})-1)
 }
 // Solve directions in bind space, then transform back to local joints. Preserve limb lengths.
-const durations={run:.68,jump:.74,crouch:1.4,ride:1,aim:1.25,shoot:.26,punchLeft:.56,punchRight:.58,kickFront:.78,kickSide:.94,kickRoundhouse:.92,uppercut:.62,punchBoxing:.66,block:1.2,shootDual:.32,shootMilitary:.3,jog:.82}
+const durations={run:.68,jump:.74,crouch:1.4,ride:1,aim:1.25,shoot:.26,punchLeft:.56,punchRight:.58,kickFront:.78,kickSide:.94,kickRoundhouse:.92,uppercut:.62,punchBoxing:.66,block:1.2,shootDual:.32,shootMilitary:.3,jog:.82,cover:1.6,coverAim:1.4,coverWalk:1.12,crouchWalk:1.06,shootCrouch:.34,shootCar:.38,driveCar:2.1,climbWall:1.28,ladder:1,doorOpen:.6,doorClose:.52}
 for(const [key,duration] of Object.entries(durations)){
   const count=Math.ceil(duration*30),times=[],tracks=new Map()
   function write(name,q){
@@ -131,11 +137,14 @@ for(const [key,duration] of Object.entries(durations)){
   for(let i=0;i<=count;i++){
     const t=i/count,w=Math.sin(t*Math.PI*2),f=Math.sin(t*Math.PI)**2
     times.push(duration*t)
+    const seated=['ride','driveCar','shootCar'].includes(key)
+    const low=['crouch','crouchWalk','shootCrouch','cover','coverAim','coverWalk'].includes(key)
+    const door=key.startsWith('door')
     const kick=key.startsWith('kick'), punch=key.startsWith('punch')||key==='uppercut'
     const shot=key.startsWith('shoot'),moving=key==='run'||key==='jog'
     const pulse=shot?Math.sin(Math.PI*t)**4:0
-    const twist=punch?(key==='punchLeft'?-.43:.43)*(f**2-.23*w):kick?(key==='kickFront'?.16:.48)*f:moving?.17*w:0
-    const lean=kick?-.22*f:moving?.19:key==='crouch'?.3:punch?.12*f:shot?-.055*pulse:0
+    const twist=door?.38*f:key==='shootCar'?-.46:key.startsWith('cover')?.31:punch?(key==='punchLeft'?-.43:.43)*(f**2-.23*w):kick?(key==='kickFront'?.16:.48)*f:moving?.17*w:0
+    const lean=kick?-.22*f:moving?.19:low?.22:punch?.12*f:shot?-.055*pulse:0
     function turn(name,x,y,z){
       write(name,bone(name).quaternion.clone().multiply(new T.Quaternion().setFromEuler(new T.Euler(x,y,z))))
     }
@@ -153,11 +162,22 @@ for(const [key,duration] of Object.entries(durations)){
       }
       if(key==='jog'){thigh*=.66;knee*=.68;arm.z*=.62}
       if(key==='jump'){thigh=f*(s>0?1.05:.52);knee=1.29*f;arm.z=-.75*f;lower.z+=1.5*f}
-      if(key==='crouch'||key==='ride'){thigh=key==='ride'?1.49:.94;knee=key==='ride'?1.51:1.81;arm.z=.55;lower=vec(0,.21,1)}
+      if(low||seated){thigh=seated?1.49:.94;knee=seated?1.51:1.81;arm.z=.55;lower=vec(0,.21,1)}
       if(key==='aim'||shot){
         const dual=key==='shootDual',offset=key==='shootMilitary'?.16:0
         arm=vec(.13*s,-.24-.12*pulse-offset,1)
         lower=vec((dual?-.09:-.52)*s,.23+.32*pulse+offset,1)
+      }
+      if(key.endsWith('Walk')){thigh+=swing*.26;knee+=.22*Math.max(0,swing);arm.z-=swing*.16}
+      if(key==='cover'||key==='coverWalk'){arm=vec(.15*s,-.8,.36);lower=vec(-.25*s,1,.29)}
+      if(key==='coverAim'){arm=vec(.12*s,-.2,1);lower=vec(-.46*s,.26,1)}
+      if(key==='driveCar'||(key==='shootCar'&&s>0)){arm=vec(s*.11,-.64,.72);lower=vec(-s*.1,.3,1);thigh=1.32;knee=1.02}
+      if(key==='shootCar'&&s<0){arm=vec(-.68,-.15,.7);lower=vec(-.71,.18+.19*pulse,.7)}
+      if(door&&s<0){const a=key==='doorOpen'?t:1-t;arm=vec(-.34*f,-1+.67*f,.24+.63*f);lower=vec(-.5*a,.16,1)}
+      if(key==='ladder'||key==='climbWall'){
+        const reach=key==='ladder'?swing:1-2*t
+        arm=vec(.15*s,.18+.9*reach,.7);lower=vec(0,.8+.24*reach,.53)
+        thigh=.77-.53*reach;knee=1.15-.55*reach
       }
       if(punch||kick||key==='block'){
         const reach=(key==='punchLeft'?s>0:s<0)?f**2:0
@@ -202,8 +222,8 @@ for(const [key,duration] of Object.entries(durations)){
     })
     channels.push({sampler:samplers.push({input,output:save(values,'VEC3')})-1,target:{node:byName.get('hips'),path:'translation'}})
   }
-  if(key==='crouch'||key==='ride'){
-    const pos=bone('hips').position.clone();pos.y-=key==='ride'?.38:.31
+  if(/^(ride|driveCar|shootCar|crouch|crouchWalk|shootCrouch|cover|coverAim|coverWalk)$/.test(key)){
+    const pos=bone('hips').position.clone();pos.y-=/^(ride|driveCar|shootCar)$/.test(key)?.38:.31
     channels.push({sampler:samplers.push({input,output:save(times.flatMap(()=>pos.toArray()),'VEC3')})-1,target:{node:byName.get('hips'),path:'translation'}})
   }
   doc.animations.push({name:'arty_'+key,channels,samplers})

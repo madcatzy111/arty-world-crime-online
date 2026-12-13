@@ -1,3 +1,4 @@
+import {capital} from './capital.js'
 import {roadLevel} from './interchange.js'
 import {riverDistrict,parcels,marketStreet,cityPalette} from './riverDistrict.js'
 import {cityPeers} from './cityPeers.js'
@@ -969,6 +970,7 @@ export function createFreshWorld(host) {
   // Repeating district buildings are now placed from external textured GLB assets.
   // The procedural box-building generator has been retired for standard city parcels.
   const externalArchitectureLots=[];
+  const metro=capital(scene,mobile);
   const marketLighting=marketStreet({scene,addBox,concrete,roadMark,makeEditableMapGroup});
   const updateDistrict=riverDistrict({scene,addBox,asphalt,concrete,roadMark,makeEditableMapGroup});
   function makeBuilding(x,z,kind,index) {
@@ -1643,11 +1645,15 @@ export function createFreshWorld(host) {
     if(!parts.length)return;
     vehicleDoorMotion={vehicle,opening,closeAfterOpen,parts:parts.map(part=>({node:part.node,base:part.base,target:part.base+(part.side<0?-1:1)*(opening?0.82:0)}))};
   };
-  const onToggleVehicle=()=>{
+  let transition=null,climbing=null;
+  const onToggleVehicle=(ready=false)=>{
+    if(transition||climbing)return;
+
     autoWalkActive=false;
     if(activeVehicle){
       const exited=activeVehicle;
-      animateVehicleDoors(exited,true,false);
+      animateVehicleDoors(exited,true,true);
+      if(!/motorcycle/i.test(exited.userData.vehicleType))transition={key:'doorClose',time:.52,vehicle:exited};
       player.position.copy(exited.position);
       player.position.x+=Math.cos(exited.rotation.y)*2.2;
       player.position.z-=Math.sin(exited.rotation.y)*2.2;
@@ -1668,6 +1674,11 @@ export function createFreshWorld(host) {
       if(!vehicle?.visible||vehicle.userData?.driveable===false)continue;
       const d=Math.hypot(vehicle.position.x-player.position.x,vehicle.position.z-player.position.z);
       if(d<nearestDistance){nearest=vehicle;nearestDistance=d;}
+    }
+    if(nearest&&ready!==true&&!/motorcycle/i.test(nearest.userData.vehicleType)&&playerActions.doorOpen){
+      transition={key:'doorOpen',time:.6,vehicle:nearest};
+      playerYaw=Math.atan2(nearest.position.x-player.position.x,nearest.position.z-player.position.z)
+      animateVehicleDoors(nearest,true,false);return;
     }
     if(nearest){activeVehicle=nearest;vehicleSurfaceY=nearest.position.y;vehicleSurfaceVelocity=0;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;yaw=nearest.rotation.y;playerYaw=nearest.rotation.y;const ridingMotorcycle=/motorcycle/i.test(nearest.userData?.vehicleType||nearest.userData?.vehicleLabel||'');player.visible=ridingMotorcycle;if(ridingMotorcycle){riderPoseActive=true;if(playerMixer)setPlayerAction(playerActions.drive?'drive':'idle',false,.16);else{activePlayerAction=null;activePlayerActionName='motorcycle';}player.position.copy(nearest.position);player.position.y=-.02;}animateVehicleDoors(nearest,true);window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'enter',vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:true,vehicle:nearest.userData?.vehicleLabel||'รถยนต์'}}));}
     else window.dispatchEvent(new CustomEvent('game-vehicle-interaction',{detail:{nearby:false,message:'ไม่พบรถในระยะ 6.5 เมตร กรุณาเดินเข้าใกล้รถก่อนกด E'}}));
@@ -2298,7 +2309,7 @@ export function createFreshWorld(host) {
     action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
     action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
     action.fadeIn(fade).play();
-    if(previous&&previous!==action)previous.crossFadeTo(action,fade,true);
+    if(previous&&previous!==action)previous.crossFadeTo(action,fade,false);
     activePlayerAction=action;activePlayerActionName=name;
   }
   const onGamePlayAnimation=e=>{
@@ -2313,7 +2324,7 @@ export function createFreshWorld(host) {
   window.addEventListener('game-player-carry',onPlayerCarryState);
   function bindStreetActions(clips,mixer,actions){
     for(const clip of clips){
-      if(!/^arty_(run|jump|crouch|ride|aim|shoot|punchLeft|punchRight|kickFront|kickSide|kickRoundhouse|uppercut|punchBoxing|block|shootMilitary|shootDual|jog)$/.test(clip.name))continue;
+      if(!/^arty_(run|jump|crouch|ride|aim|shoot|punchLeft|punchRight|kickFront|kickSide|kickRoundhouse|uppercut|punchBoxing|block|shootMilitary|shootDual|jog|cover|coverAim|coverWalk|crouchWalk|shootCrouch|shootCar|driveCar|climbWall|ladder|doorOpen|doorClose)$/.test(clip.name))continue;
       const key=clip.name.slice(5);
       actions[key==='ride'?'drive':key]=mixer.clipAction(clip);
       if(key==='jump'){
@@ -4560,12 +4571,25 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
   let walkPhase=0;
   const cameraOffset=new THREE.Vector3();
   const lookAt=new THREE.Vector3();
+  let frameCount=0,frameTotal=0;
   const animate=()=>{
     if(contextLost)return;
     raf=requestAnimationFrame(animate);
     try{
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
-    const dt=Math.min(clock.getDelta(),0.04);
+    const frameTime=clock.getDelta(),dt=Math.min(frameTime,0.04);
+    if(frameTime<.25){
+      frameTotal+=frameTime;frameCount++;
+      if(frameTotal>2.5){
+        const fps=frameCount/frameTotal,ratio=renderer.getPixelRatio(),max=getGraphicsPixelRatio()
+        const next=Math.min(max,Math.max(mobile?.68:.8,ratio+(fps<29?-.12:fps>52?.06:0)))
+        if(Math.abs(next-ratio)>.035)renderer.setPixelRatio(next)
+        frameCount=frameTotal=0;
+      }
+    }
+    if(transition&&(transition.time-=dt)<=0){
+      const enter=transition.key==='doorOpen';transition=null;if(enter)onToggleVehicle(true)
+    }
     vehicleProximityTimer+=dt;
     if(vehicleProximityTimer>=0.22){
       vehicleProximityTimer=0;
@@ -4593,7 +4617,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const sunAngle=(gameHours-6)/12*Math.PI;
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
-    updateDistrict(player.position,night);marketLighting(night);
+    metro.update(player.position,night,dt);updateDistrict(player.position,night);marketLighting(night);
     peers.update(dt,player.position);
     const twilight=Math.max(0,1-Math.min(Math.abs(gameHours-6),Math.abs(gameHours-18))/2.4);
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
@@ -4715,7 +4739,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
       activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,-1800,1800);
-      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-950,1450);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,-1535,1450);
       const previousSurfaceY=vehicleSurfaceY;
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
@@ -4723,7 +4747,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,11.9);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
-      const vehicleHit=vehicleSurfaceY>1.8?targetSurfaceY<.1:resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
+      const vehicleHit=metro.blocked(activeVehicle.position.x,activeVehicle.position.z,1.65)||(vehicleSurfaceY>1.8?targetSurfaceY<.1:resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65));
       let trafficImpact=null;
       if(!vehicleHit&&Math.abs(vehicleSpeed)>.55){for(const other of driveableVehicles){if(!other||other===activeVehicle||Math.abs(other.position.y-vehicleSurfaceY)>2||!other.visible)continue;const dx=activeVehicle.position.x-other.position.x,dz=activeVehicle.position.z-other.position.z;const gap=(activeVehicle.userData.vehicleType==='motorcycle'?1.45:2.45)+(other.userData.vehicleType==='motorcycle'?1.1:1.9);if(Math.hypot(dx,dz)<gap){trafficImpact=other;other.position.x-=dx*.04;other.position.z-=dz*.04;break;}}}
       if(vehicleHit||trafficImpact){const impact=Math.abs(vehicleSpeed),impactDirection=Math.sign(vehicleSpeed)||1;const crashVehicle=activeVehicle;const crashForward=new THREE.Vector3(Math.sin(crashVehicle.rotation.y),0,Math.cos(crashVehicle.rotation.y)).multiplyScalar(impactDirection);vehicleSpeed=impact>5?-Math.sign(vehicleSpeed)*Math.min(1.1,impact*.12):0;vehicleLateralSpeed*=.18;crashVehicle.position.x=previousVehicleX;crashVehicle.position.z=previousVehicleZ;if(trafficImpact&&/police/i.test(String(trafficImpact.userData.vehicleType||trafficImpact.userData.vehicleLabel||''))&&performance.now()-lastVehicleCollisionAt>1800){lastVehicleCollisionAt=performance.now();wantedHeat=0;raiseWanted('police-vehicle-collision');}if(impact>=6.4){const wasMotorcycle=/motorcycle/i.test(crashVehicle.userData?.vehicleType||crashVehicle.userData?.vehicleLabel||'');player.position.copy(crashVehicle.position);player.position.x+=crashForward.x*.72;player.position.z+=crashForward.z*.72;player.position.y=-.1;playerYaw=crashVehicle.rotation.y;if(wasMotorcycle)resetMotorcycleRiderPose();riderPoseActive=false;player.visible=true;activeVehicle=null;vehicleSpeed=0;vehicleLateralSpeed=0;vehicleSteerInput=0;speed=0;autoWalkActive=false;window.dispatchEvent(new CustomEvent('game-player-damage',{detail:{bodyPart:'chest',severity:THREE.MathUtils.clamp(impact/12,.82,1),impulseX:crashForward.x*impact,impulseZ:crashForward.z*impact,cause:wasMotorcycle?'motorcycle-crash':'car-crash'}}));window.dispatchEvent(new CustomEvent('game-player-vehicle-ejected',{detail:{vehicleType:wasMotorcycle?'motorcycle':'car',impactSpeed:impact,collision:trafficImpact?'vehicle':'world',direction:{x:crashForward.x,z:crashForward.z}}}));window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false,crashed:true}}));}}
@@ -4733,7 +4757,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         activeVehicle.rotation.x=THREE.MathUtils.damp(activeVehicle.rotation.x,-longitudinalAccel*.0028+(vehicleSurfaceVelocity*.035),3.5,dt);
         if(curbStep>.035&&Math.abs(vehicleSpeed)>1.4)activeVehicle.rotation.z+=THREE.MathUtils.clamp(vehicleSurfaceVelocity*.018,-.035,.035);
         const ridingMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
-        player.visible=ridingMotorcycle;
+        player.visible=true;
         player.position.copy(activeVehicle.position);player.position.y=vehicleSurfaceY+(ridingMotorcycle?-.02:-0.1);
         playerYaw=activeVehicle.rotation.y;
         // Keep orbit yaw independent of vehicle heading so the player can look around the car through a full 360 degrees.
@@ -4752,6 +4776,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const localForward=autoWalkActive?1:hasStickInput?-analogMoveY:forwardInput;
       let moveX=Math.sin(yaw)*localForward+Math.cos(yaw)*localStrafe;
       let moveZ=Math.cos(yaw)*localForward-Math.sin(yaw)*localStrafe;
+      if(transition||climbing){moveX=moveZ=0;playerVelocity.set(0,0,0)}
       const inputLength=Math.hypot(moveX,moveZ);
       if(inputLength>1){moveX/=inputLength;moveZ/=inputLength;}
       const previousPlayerX=player.position.x,previousPlayerZ=player.position.z;
@@ -4768,9 +4793,26 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(inputLength<=0.001&&playerVelocity.lengthSq()<0.0025)playerVelocity.set(0,0,0);
       player.position.addScaledVector(playerVelocity,dt);
       const impactX=playerVelocity.x,impactZ=playerVelocity.z,impactSpeed=playerVelocity.length();
-      const hitBuilding=resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
-      if(hitBuilding){playerVelocity.multiplyScalar(.12);if(impactSpeed>6.4)startPlayerRagdoll(-impactX,-impactZ);}
+      const hitBuilding=!climbing&&metro.blocked(player.position.x,player.position.z,.58)||resolveWorldCollision(player,previousPlayerX,previousPlayerZ,.58);
+      if(hitBuilding){if(player.position.z< -990){player.position.x=previousPlayerX;player.position.z=previousPlayerZ;}playerVelocity.multiplyScalar(.12);if(impactSpeed>6.4)startPlayerRagdoll(-impactX,-impactZ);}
       speed=Math.hypot(playerVelocity.x,playerVelocity.z);
+    }
+    if(!activeVehicle&&!transition&&!climbing&&keys.Space&&isGrounded&&!ragdollActive){
+      const p=player.position
+      const edge=metro.climbs.find(o=>Math.abs(o.x-p.x)<4&&Math.abs(o.z-p.z)<2.1)
+      if(edge){
+        keys.Space=false
+        const ladder=Math.abs(p.x-edge.x)<.95&&p.z>edge.z
+        climbing={key:ladder?'ladder':'climbWall',duration:ladder?2:1.28,t:0,z:p.z,end:edge.z+(p.z>edge.z?-1.55:1.55)}
+        playerYaw=p.z>edge.z?Math.PI:0
+      }
+    }
+    if(climbing){
+      keys.Space=false
+      const c=climbing,t=Math.min(1,c.t+=dt/c.duration)
+      player.position.z=THREE.MathUtils.lerp(c.z,c.end,THREE.MathUtils.smoothstep(t,.35,.8))
+      jumpHeight=1.88*(THREE.MathUtils.smoothstep(t,0,.4)-THREE.MathUtils.smoothstep(t,.8,1))
+      if(t>=1)climbing=null
     }
     // Jump uses the imported take-off/air/landing clips while the controller retains world movement.
     landingCooldown=Math.max(0,landingCooldown-dt);
@@ -4794,12 +4836,15 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const mountedMotorcycle=/motorcycle/i.test(activeVehicle.userData?.vehicleType||activeVehicle.userData?.vehicleLabel||'');
       // Keep the rider attached to the vehicle's suspension height; ground-following
       // must not overwrite the seat position after the vehicle controller updates it.
-      player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:-.1);
+      player.position.y=vehicleSurfaceY+(mountedMotorcycle?-.02:.015);
+      if(!mountedMotorcycle){
+        player.position.x+=Math.cos(playerYaw)*.36;player.position.z-=Math.sin(playerYaw)*.36;
+      }
     }else{
       player.position.y=-0.1+jumpHeight-(ragdollActive?0.24:0);
     }
     player.position.x=THREE.MathUtils.clamp(player.position.x,-1800,1800);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,-950,1450);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,-1535,1450);
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,y:player.position.y,z:player.position.z,yaw:playerYaw,ride:activeVehicle?(activeVehicle.userData.vehicleType==='motorcycle'?'motorcycle':'car'):''}}));}
@@ -4820,20 +4865,20 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     updateWanted(dt);
     fireCooldown=Math.max(0,fireCooldown-dt);reloadCooldown=Math.max(0,reloadCooldown-dt);updateArtyWeaponFx(dt);
     if(keys.ActionReload&&reloadCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'){
-      keys.ActionReload=false;setPlayerAction('reload',true,.08);spawnWeaponReloadFx(activeWeaponId);{const stats=artyWeaponStats(activeWeaponId);reloadCooldown=Math.max(.45,(playerActions.reload?.getClip().duration||1.25)*stats.reloadMultiplier);awardWeaponPractice(activeWeaponId,'reload');publishWeaponProgress(activeWeaponId,'reload');}
+      keys.ActionReload=false;window.dispatchEvent(new Event("city-reload"));setPlayerAction('reload',true,.08);spawnWeaponReloadFx(activeWeaponId);{const stats=artyWeaponStats(activeWeaponId);reloadCooldown=Math.max(.45,(playerActions.reload?.getClip().duration||1.25)*stats.reloadMultiplier);awardWeaponPractice(activeWeaponId,'reload');publishWeaponProgress(activeWeaponId,'reload');}
     }
     if(keys.ActionDrop&&!activeVehicle&&activeWeaponId!=='unarmed'){
       keys.ActionDrop=false;setPlayerAction('drop',true,.08);window.dispatchEvent(new CustomEvent('game-weapon-dropped',{detail:{weapon:activeWeaponId}}));activeWeaponId='unarmed';window.dispatchEvent(new CustomEvent('game-weapon-hud',{detail:{weapon:activeWeaponId}}));
     }
-    if(keys.ActionFire&&fireCooldown<=0&&!activeVehicle&&activeWeaponId!=='unarmed'&&!keys.ActionReload){
+    if(keys.ActionFire&&fireCooldown<=0&&!transition&&!climbing&&activeWeaponId!=='unarmed'&&!keys.ActionReload){
       const inventory=window.__artyWeaponInventory;
       const hasTrackedAmmo=inventory?.items?.includes(activeWeaponId);
       const remaining=hasTrackedAmmo?Number(inventory.ammo?.[activeWeaponId]||0):Infinity;
       keys.ActionFire=false;
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
-      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
+      else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeVehicle?'shootCar':isCrouching?'shootCrouch':activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
     }
-    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&!/^shoot/.test(activePlayerActionName)&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
+    if(keys.ActionAim&&!climbing&&!transition&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&!/^shoot/.test(activePlayerActionName)&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     if(keys.ActionAim&&artyWeaponStats(activeWeaponId).scope){camera.fov=THREE.MathUtils.damp(camera.fov,42,9,dt);camera.updateProjectionMatrix();}else if(Math.abs(camera.fov-62)>.1){camera.fov=THREE.MathUtils.damp(camera.fov,62,7,dt);camera.updateProjectionMatrix();}
     punchCooldown=Math.max(0,punchCooldown-dt);
     kickCooldown=Math.max(0,kickCooldown-dt);
@@ -4848,8 +4893,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       punchCooldown=Math.max(0.58,playerActions[punchPose]?.getClip().duration||playerActions.punch?.getClip().duration||0.72);
     }
     if(playerMixer&&!ragdollActive&&ragdollRecover<=0){
-      if(ridingMotorcycle&&activeVehicle){
-        setPlayerAction(playerActions.drive?'drive':'idle',false,.18);
+      if(transition)setPlayerAction(transition.key,false,.1)
+      else if(climbing)setPlayerAction(climbing.key,false,.09)
+      else if(activeVehicle){
+        if(!(fireCooldown>0&&activePlayerActionName==='shootCar'))setPlayerAction(ridingMotorcycle?'drive':'driveCar',false,.18);
       }else if(isGrounded){
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
         else if((punchCooldown>0&&/^(punch|punchBoxing|punchLeft|punchRight|uppercut|elbow|meleeCombo|meleeWeaponSwing|batSwing)$/.test(activePlayerActionName))||(kickCooldown>0&&/^(kick|kickFront|kickRoundhouse|kickSide|taekwondoKick)$/.test(activePlayerActionName))){}
@@ -4932,9 +4979,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       headGroup.rotation.y=THREE.MathUtils.damp(headGroup.rotation.y,Math.sin(worldElapsed*.55)*.018*(1-gaitBlend),5,dt);
       headGroup.rotation.z=THREE.MathUtils.damp(headGroup.rotation.z,Math.sin(walkPhase*.5)*.012*gaitWeight,5,dt);
     }
-    if(riderPoseActive)applyMotorcycleRiderPose();
+    if(riderPoseActive&&activePlayerAction?.getClip().name!=='arty_ride')applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(!activeVehicle&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(!activeVehicle&&!climbing&&player.children.length&&isGrounded)player.position.y=-0.1+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     // Advance short-lived blood droplets with gravity and ground fade.
     for(let i=playerBloodDrops.length-1;i>=0;i--){
       const item=playerBloodDrops[i];item.life-=dt;item.velocity.y-=7.8*dt;item.mesh.position.addScaledVector(item.velocity,dt);
@@ -4949,7 +4996,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     if(vehicleDoorMotion){
       let settled=true;
       for(const part of vehicleDoorMotion.parts){part.node.rotation.y=THREE.MathUtils.damp(part.node.rotation.y,part.target,9,dt);if(Math.abs(part.node.rotation.y-part.target)>.025)settled=false;}
-      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen&&motion.vehicle===activeVehicle){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
+      if(settled){const motion=vehicleDoorMotion;if(motion.opening&&motion.closeAfterOpen){motion.opening=false;for(const part of motion.parts)part.target=part.base;window.dispatchEvent(new CustomEvent('game-vehicle-door',{detail:{action:'close'}}));}else vehicleDoorMotion=null;}
     }
     camera.position.copy(player.position).add(cameraOffset);
     lookAt.copy(player.position).add(new THREE.Vector3(0,1.36,0));

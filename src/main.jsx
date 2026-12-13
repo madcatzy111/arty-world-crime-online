@@ -50,7 +50,14 @@ function RingMap({x,y,stop}){
  <rect x={x(side<0?-1850:1200)} y="0" width="271" height="1200" fill="#243d40" stroke="none"/>
  {spines.map(v=><path key={v} d={'M'+x(v*side)+' '+y(-858)+'V'+y(1370)}/>)}
  {avenues.map(z=><path key={z} d={'M'+x((links.includes(z)?1120:1200)*side)+' '+y(z)+'H'+x(side*1740)}/>)}
- </g>)}{stop&&<circle cx={x(stop[0])} cy={y(stop[1])} r="12" fill="#24ffd0" stroke="#172140" strokeWidth="4"/>}</>
+ </g>)}
+ <g stroke="#acbec5" strokeWidth="5">
+  <rect x={x(-1800)} y={y(-1550)} width="1500" height="300" fill="#294449" stroke="none"/>
+  {[-1000,-1160,-1320,-1490].map(z=><path key={z} d={'M'+x(-1750)+' '+y(z)+'H'+x(1750)}/>)}
+  {[-1740,-1560,-1380,-1200,-960,-720,-480,-240,0,240,480,720,960,1200,1380,1560,1740].map(a=><path key={a} d={'M'+x(a)+' '+y(Math.abs(a)>=1200?-858:-1000)+'V'+y(Math.abs(a)<960?-1160:-1490)}/>)}
+  <path d={'M'+x(-880)+' '+y(-1400)+'H'+x(880)} strokeDasharray="18 6" stroke="#f4cd86"/>
+  <text x={x(0)} y={y(-1225)} fontSize="24" fill="white" stroke="none" textAnchor="middle">✈ สนามบินบางพลี</text>
+ </g>{stop&&<circle cx={x(stop[0])} cy={y(stop[1])} r="12" fill="#24ffd0" stroke="#172140" strokeWidth="4"/>}</>
 }
 function DistrictPlanMap({stop,position={x:-9,z:18,yaw:0}}){
   const mapX=x=>(x+1200)/2400*1000;
@@ -109,14 +116,14 @@ function DistrictPlanMap({stop,position={x:-9,z:18,yaw:0}}){
     {x:50,z:145,label:'AU',name:'ร้านทองและร้านค้า',kind:'retail'},
     {x:-50,z:345,label:'PH',name:'ร้านซ่อมโทรศัพท์',kind:'retail'}
   ];
-  const district=Math.abs(position.x)>1190?(position.x<0?'วงแหวนตะวันตก':'วงแหวนตะวันออก'):position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
+  const district=position.z< -990?(Math.abs(position.x)>960?(position.x<0?'เมืองตะวันตก':'นครตะวันออก'):position.z< -1160?'สนามบินบางพลี':'บางพลี ซิตี้'):Math.abs(position.x)>1190?(position.x<0?'วงแหวนตะวันตก':'วงแหวนตะวันออก'):position.z<-600?'นิคมอุตสาหกรรม':position.z<-245?'เขตถนนสายหลัก 1006':position.z<735?'เคหะบางพลีและเมืองใหม่':position.z<1450?'ชุมชนฝั่งใต้คลองบางปู':'เขตชานเมือง';
   return <div className="district-plan">
     <div className="district-plan-header">
       <b>ARTY WORLD • KEHA BANG PHLI / CONNECTED CITY</b>
       <small>แผนที่อ้างอิงพิกัดโลกในเกมเดียวกัน • ทิศเหนืออยู่ด้านบน • แสดงตำแหน่งผู้เล่นแบบเรียลไทม์</small>
     </div>
     <div className="map-live-readout"><span><i className="map-live-dot"/> ตำแหน่งปัจจุบัน</span><b>{district}</b><small>X {position.x.toFixed(1)} • Z {position.z.toFixed(1)}</small></div>
-    <svg className="district-plan-svg live-city-map" viewBox="-270 0 1540 1200" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
+    <svg className="district-plan-svg live-city-map" viewBox="-270 -300 1540 1500" role="img" aria-label="แผนที่เมืองทั้งผืน มีถนน 1006 ถนน 3268 คลองบางปู เขตโรงงาน เขตเคหะ และตำแหน่งผู้เล่น">
       <defs>
         <pattern id="live-map-ground" width="26" height="26" patternUnits="userSpaceOnUse"><rect width="26" height="26" fill="#54734e"/><path d="M0 8L26 2M3 26L19 0" stroke="#aeb2b4" strokeWidth="1" opacity=".28"/></pattern>
         <pattern id="live-map-industrial" width="18" height="18" patternUnits="userSpaceOnUse"><rect width="18" height="18" fill="#586e5c"/><path d="M0 4H18M0 12H18" stroke="#aeb3b6" strokeWidth="2"/></pattern>
@@ -186,7 +193,7 @@ function DistrictMiniMap({stop,position={x:-9,z:18,yaw:0},wantedState={},classNa
   // rather than shrinking the entire district into an indistinguishable grey disc.
   const viewSize=420;
   const viewX=Math.max(-270,Math.min(1270-viewSize,x(position.x)-viewSize/2));
-  const viewY=Math.max(0,Math.min(1200-viewSize,y(position.z)-viewSize/2));
+  const viewY=Math.max(-300,Math.min(1200-viewSize,y(position.z)-viewSize/2));
   const vertical=[...Array.from({length:33},(_,i)=>-720+i*45),-1140,-1080,-900,900,1080,1140,-150,-75,0,75,150,300,600].sort((a,b)=>a-b);
   const horizontal=[-910,-780,-650,-590,-490,-420,-300,-275,-205,-145,-78,-5,95,195,295,395,495,595,695,850,980,1110,1240,1370];
   const pois=[[-562.5,345,'P'],[500,345,'H'],[382.5,345,'BC'],[202.5,245,'7'],[-382.5,545,'L'],[562.5,545,'M'],[650,45,'G'],[-150,845,'⌂'],[50,445,'⚒']];
@@ -2580,6 +2587,16 @@ renderer.render(scene,camera);
   const startLook=e=>{if(builderModeRef.current)return;const touchMode=window.matchMedia('(pointer:coarse)').matches||window.innerWidth<900;if(touchMode&&e.clientX<window.innerWidth*0.46)return;if(!document.fullscreenElement)document.documentElement.requestFullscreen?.().catch(()=>{});if(screen.orientation?.lock)screen.orientation.lock('landscape').catch(()=>{});cameraDrag.current={active:true,x:e.clientX,y:e.clientY};e.currentTarget.setPointerCapture?.(e.pointerId);};
   const moveLook=e=>{if(builderModeRef.current)return;if(!cameraDrag.current.active)return;const dx=e.clientX-cameraDrag.current.x,dy=e.clientY-cameraDrag.current.y;cameraDrag.current.x=e.clientX;cameraDrag.current.y=e.clientY;window.dispatchEvent(new CustomEvent('game-camera-drag',{detail:{dx,dy}}));};
   const stopLook=()=>{cameraDrag.current.active=false;};
+  const armed=selectedWeapon!=='unarmed'&&activeWeapon.kind!=='melee';
+  const rounds=Number(inventoryAmmo[selectedWeapon])||0;
+  const [clipStart,setClipStart]=useState({});
+  useEffect(()=>{
+    const reload=()=>setClipStart(v=>({...v,[selectedWeapon]:rounds}));
+    window.addEventListener('city-reload',reload);
+    return ()=>window.removeEventListener('city-reload',reload);
+  },[selectedWeapon,rounds]);
+  useEffect(()=>{if(armed)setClipStart(v=>({...v,[selectedWeapon]:Math.max(v[selectedWeapon]||0,rounds)}))},[selectedWeapon,rounds,armed]);
+  const loadedRounds=Math.min(rounds,15-Math.max(0,(clipStart[selectedWeapon]||rounds)-rounds)%15);
   const policeMemory=Math.max(0,Math.min(100,Math.round((Number(wantedState.heat)||0)/6)));
 
   return <main className="game-shell">
@@ -2591,17 +2608,25 @@ renderer.render(scene,camera);
     </div>
     <div className="minimap minimap-gta" role="img" aria-label="แผนที่ย่อเมืองและตำแหน่งผู้เล่น" style={{position:"fixed",left:"max(10px, env(safe-area-inset-left))",right:"auto",top:"auto",bottom:"max(18px, env(safe-area-inset-bottom))",width:"clamp(190px, 18vw, 270px)",height:"clamp(102px, 15vh, 138px)",zIndex:70,display:"block",visibility:"visible",opacity:1,pointerEvents:"none"}}><DistrictMiniMap stop={city.account?.room==='RP'?city.account.stop:null} position={playerMapPosition} wantedState={wantedState}/><span className="minimap-north">N</span><span className="minimap-distance">GPS • BANG PHLI</span><div className="map-health-edge" role="meter" aria-label={'สุขภาพ '+Math.round(playerHudVitals.health)+' เปอร์เซ็นต์'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))}><b>HP</b><i><em style={{width:Math.max(0,Math.min(100,Number(playerHudVitals.health)||0))+'%'}}/></i></div><div className="map-armor-edge" role="meter" aria-label={'เกราะ '+Math.round(playerHudVitals.armor)+' เปอร์เซ็นต์'} aria-valuemin={0} aria-valuemax={100} aria-valuenow={Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))}><b>AP</b><i><em style={{height:Math.max(0,Math.min(100,Number(playerHudVitals.armor)||0))+'%'}}/></i></div></div>
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
-    <div className="gta-top-right">
-      <button className="weapon-current-label" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}><span className="weapon-current-copy"><b>{activeWeapon.name}</b><small>{activeWeapon.kind==='melee'?'MELEE':(selectedWeapon==='unarmed'?'READY':((inventoryAmmo[selectedWeapon]??0)+' นัด'))}</small></span><span className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span></button>
-      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle stat-'+x.key+' '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
-      <div className="arrest-memory-hud" role="meter" aria-label={"ค่าการจดจำการจับกุม "+policeMemory+" เปอร์เซ็นต์"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={policeMemory} title="ค่านี้คำนวณจากระดับการไล่ล่าและความร้อนของคดีปัจจุบัน">
-        <div><span>ARREST MEMORY</span><b>{policeMemory}%</b></div>
-        <i><em style={{width:policeMemory+'%'}}/></i>
-        <small>ค่าการจดจำการจับกุม</small>
+    {!panel&&!weaponWheelOpen&&<aside className="capital-hud">
+      <button className="capital-menu" aria-label="เปิดเมนูเมือง" onClick={()=>setPanel('main')}>☰</button>
+      {wantedState.level>0&&<div className="capital-stars" aria-label={'ระดับการไล่ล่า '+wantedState.level}>{Array.from({length:6},(_,i)=><span key={i} style={{opacity:i<6-wantedState.level?.18:1}}>★</span>)}</div>}
+      <div className="capital-icons">
+        {[
+          ['การจดจำ',policeMemory,policeMemory>0,'M2 5h13v10H2zM16 8l6-3v10l-6-3zM6 16h5v3H6z'],
+          ['อาหาร',survival.hunger,survival.hunger<78,'M3 2h2v6h2V2h2v6h2V2h2v8l-4 3v9H6v-9l-3-3zM16 2q8 3 4 12v8h-3z'],
+          ['การปกปิดตัวตน',identityMask,policeMemory>0,'M10 6a3 3 0 1 1 4 0l-1 1v2l10 8v2H1v-2l10-8V6zm2 5-7 6h14z'],
+          ['น้ำ',survival.thirst,survival.thirst<78,'M12 1Q2 13 7 17Q12 21 17 17Q22 13 12 1M4 21h16v2H4z'],
+          ['พลังงาน',survival.energy,survival.energy<78,'M14 1 4 14h7l-1 9 11-14h-8z'],
+          ['อาวุธ',100,armed,'M2 5h20v6H12l-3 8H3l3-9H2z']
+        ].map(([label,val,show,path])=>show?<span key={label} title={label+' '+Math.round(val)+'%'} style={{'--fill':val*3.6+'deg'}}><svg viewBox="0 0 24 24"><path fill="currentColor" fillRule="evenodd" d={path}/></svg></span>:null)}
       </div>
-      {wantedState.level>0&&<div className="gta-wanted-stack"><div className="gta-wanted-stars" aria-label={"ระดับการไล่ล่า "+wantedState.level+" ดาว"}>{Array.from({length:6},(_,i)=><i key={i} className={i<wantedState.level?"wanted-lit":""}>★</i>)}</div>{(wantedState.heat||0)>0&&<div className="wanted-heat-track"><i style={{width:(((wantedState.heat||0)%100)||((wantedState.heat||0)>=600?100:0))+"%"}}/></div>}<small className="wanted-status">{wantedState.escaped?"SEARCH AREA • ESCAPED":"POLICE SEARCHING"}</small><small className="wanted-disguise">ปกปิดตัวตน {identityMask}%</small></div>}
-      <button className="gta-menu-trigger" aria-label="เปิดเมนูเมือง" onClick={()=>setPanel(panel?'':'main')}>☰</button>
-    </div>
+      {armed&&<button className="capital-weapon" onClick={()=>setWeaponWheelOpen(true)} aria-label={activeWeapon.name}>
+        <strong>{loadedRounds} <em>{rounds-loadedRounds}</em></strong>
+        <WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/>
+      </button>}
+    </aside>}
+    {!panel&&!weaponWheelOpen&&<button className="capital-action" onPointerDown={e=>pressAction(driving?'fire':'cover',e)} onPointerUp={e=>releaseAction(driving?'fire':'cover',e)} onPointerCancel={e=>releaseAction(driving?'fire':'cover',e)} onLostPointerCapture={e=>releaseAction(driving?'fire':'cover',e)}>{driving?'FIRE':'COVER'}</button>}
     {nearbyVehicle?.nearby&&!driving&&!panel&&!weaponWheelOpen&&<div className="vehicle-proximity-prompt" role="status" aria-live="polite">
       <kbd>E</kbd><span><b>ขึ้นรถ</b><small>{nearbyVehicle.vehicle||'ยานพาหนะ'} • กด E หรือแตะ ENTER</small></span>
     </div>}
