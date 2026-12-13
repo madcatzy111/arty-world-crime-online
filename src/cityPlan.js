@@ -61,7 +61,7 @@ export function cityPlan(){
     for(const x of [1290,1470,1650]){
       for(let j=0;j<17;j++){
         const z=-858+130*j+(j>6?3:0)+(j>12?15:0)
-        for(const dx of [-20,20])trees.push([s*(x+dx),z+24])
+        for(const dx of [-13,13])trees.push([s*(x+dx),z+24])
         if(j%3===1)stations.push({x:s*x,z:z+23,name:['ศาลาริมทาง','ตลาดนัด','ร้านกาแฟ'][Math.floor(j/3)%3]})
       }
     }
