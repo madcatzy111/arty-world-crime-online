@@ -2509,7 +2509,7 @@ renderer.render(scene,camera);
   const moveAnalog=e=>{if(analogPointer.current!==e.pointerId)return;e.preventDefault();updateAnalog(e);};
   const stopAnalog=e=>{if(analogPointer.current!==null&&e.pointerId!==undefined&&analogPointer.current!==e.pointerId)return;analogPointer.current=null;setAnalogActive(false);setAnalogStick({x:0,y:0});window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x:0,y:0}}));};
   useEffect(()=>{
-    const moveZone=nippleZoneRef.current,lookZone=lookZoneRef.current;
+    const moveZone=nippleZoneRef.current,lookZone=null;
     if(!moveZone)return;
     let moveManager,lookManager;
     const sendVector=(x=0,y=0)=>window.dispatchEvent(new CustomEvent('game-analog-move',{detail:{x,y}}));
@@ -2593,7 +2593,7 @@ renderer.render(scene,camera);
     {staminaVisible&&<div className="stamina-hud" aria-label={'Stamina '+Math.round(stamina)+' percent'}><span>STAMINA</span><div><i style={{width:stamina+'%'}}/></div></div>}
     <div className="gta-top-right">
       <button className="weapon-current-label" onClick={()=>setWeaponWheelOpen(v=>!v)} aria-label={"เลือกอาวุธ: "+activeWeapon.name} title={activeWeapon.name}><span className="weapon-current-copy"><b>{activeWeapon.name}</b><small>{activeWeapon.kind==='melee'?'MELEE':(selectedWeapon==='unarmed'?'READY':((inventoryAmmo[selectedWeapon]??0)+' นัด'))}</small></span><span className="weapon-model-preview"><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span></button>
-      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy},{key:'health',icon:'♥',label:'สุขภาพ',value:survival.health}].filter(x=>x.key==='hunger'||x.value<78).map(x=><div key={x.key} className={'survival-circle stat-'+x.key+' '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
+      <div className="survival-circles" aria-label="สถานะชีวิต">{[{key:'hunger',icon:'🍗',label:'หิว',value:survival.hunger},{key:'thirst',icon:'💧',label:'กระหายน้ำ',value:survival.thirst},{key:'energy',icon:'⚡',label:'พลังงาน',value:survival.energy}].filter(x=>x.value<78).map(x=><div key={x.key} className={'survival-circle stat-'+x.key+' '+(x.value<28?'critical':'')} title={x.label+' '+Math.round(x.value)+'%'}><span>{x.icon}</span><b>{Math.round(x.value)}</b><i style={{background:`conic-gradient(#ff4554 ${x.value*3.6}deg,#24151b 0)`}}/></div>)}</div>
       <div className="arrest-memory-hud" role="meter" aria-label={"ค่าการจดจำการจับกุม "+policeMemory+" เปอร์เซ็นต์"} aria-valuemin={0} aria-valuemax={100} aria-valuenow={policeMemory} title="ค่านี้คำนวณจากระดับการไล่ล่าและความร้อนของคดีปัจจุบัน">
         <div><span>ARREST MEMORY</span><b>{policeMemory}%</b></div>
         <i><em style={{width:policeMemory+'%'}}/></i>
@@ -2609,9 +2609,6 @@ renderer.render(scene,camera);
       <div ref={nippleZoneRef} className="direction-pad floating-steering-pad" aria-label={driving?'จอยหมุนเลี้ยวรถ':'จอยควบคุมการเดิน'}>
          {analogActive&&<div className="floating-steering-visual" style={{left:analogOrigin.x,top:analogOrigin.y}}><div className="floating-steering-ring"/><div className="floating-steering-knob" style={{left:analogStick.x*38,top:analogStick.y*38}}/><small>{driving?'STEER':'MOVE'}</small></div>}
        </div>
-      <div ref={lookZoneRef} className={"camera-look-zone "+(panel==='builder'?'camera-look-zone-disabled':'')} aria-label="จอยหมุนกล้องและเลี้ยว">
-        {lookStick.active&&<div className="camera-look-visual" style={{left:lookStick.x,top:lookStick.y}}><div className="camera-look-ring"/><div className="camera-look-knob" style={{left:lookStick.dx*31,top:lookStick.dy*31}}/><small>LOOK</small></div>}
-      </div>
       <div className={driving?"action-zone vehicle-action-zone":"action-zone on-foot-action-zone"}>
         {driving?<><button className="action-btn interact" aria-label="ลงจากรถ" onClick={toggleVehicle}>⇥<small>EXIT</small></button><button className="vehicle-pedal gas" aria-label="คันเร่ง" onPointerDown={e=>pressMove('gas',e)} onPointerUp={e=>releaseMove('gas',e)} onPointerCancel={e=>releaseMove('gas',e)} onLostPointerCapture={e=>releaseMove('gas',e)}>▲<small>GAS</small></button><button className="vehicle-pedal brake" aria-label="เบรก" onPointerDown={e=>pressMove('brake',e)} onPointerUp={e=>releaseMove('brake',e)} onPointerCancel={e=>releaseMove('brake',e)} onLostPointerCapture={e=>releaseMove('brake',e)}>■<small>BRAKE</small></button><button className="vehicle-pedal reverse" aria-label="เกียร์ถอยหลัง" onPointerDown={e=>pressMove('reverse',e)} onPointerUp={e=>releaseMove('reverse',e)} onPointerCancel={e=>releaseMove('reverse',e)} onLostPointerCapture={e=>releaseMove('reverse',e)}>▼<small>REV</small></button></>:<>
           <button className="action-btn gta-action-fire" aria-label="ยิง / โจมตี" onPointerDown={e=>pressAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerUp={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onPointerCancel={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)} onLostPointerCapture={e=>releaseAction(activeWeapon.kind==='melee'?'punch':'fire',e)}><span><WeaponGlyph type={activeWeapon.icon} weaponId={activeWeapon.id}/></span><small>{activeWeapon.kind==='melee'?'ATTACK':'FIRE'}</small></button>

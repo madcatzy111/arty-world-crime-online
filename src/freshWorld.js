@@ -1306,6 +1306,12 @@ export function createFreshWorld(host) {
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
   const getDriveSurfaceHeight=(x,z)=>{
+    if(Math.abs(z+78)<5.6 && Math.abs(x)<1138 && vehicleSurfaceY>6)return 11.8;
+    if(Math.abs(Math.abs(x)-1138)<5.3 && z>-870 && z<1380 && vehicleSurfaceY>6)return 11.8;
+    for(const side of [-1,1])for(const center of [350,1080]){
+      const progress=(z-(center-112))/224;
+      if(progress>=0&&progress<=1&&Math.abs(x-side*(1180-42*progress))<4.5)return progress*11.8;
+    }
     for(const segment of verticalWalkSegments){if(Math.abs(x-segment.x)<=sidewalkWidth*.5&&Math.abs(z-segment.z)<=segment.length*.5)return sidewalkSurfaceHeight;}
     for(const segment of horizontalWalkSegments){if(Math.abs(z-segment.z)<=sidewalkWidth*.5&&Math.abs(x-segment.x)<=segment.length*.5)return sidewalkSurfaceHeight;}
     return 0;
@@ -2301,6 +2307,19 @@ export function createFreshWorld(host) {
   let playerCarryActive=false;
   const onPlayerCarryState=e=>{playerCarryActive=Boolean(e.detail?.active);};
   window.addEventListener('game-player-carry',onPlayerCarryState);
+  function bindStreetActions(clips,mixer,actions){
+    for(const clip of clips){
+      if(!/^arty_(run|jump|crouch|ride|aim|shoot|punchLeft|punchRight|kickFront)$/.test(clip.name))continue;
+      const key=clip.name.slice(5);
+      actions[key==='ride'?'drive':key]=mixer.clipAction(clip);
+      if(key==='jump'){
+        // Play the entire native arc instead of swapping skeletons mid-air.
+        actions.jumpTakeoff=null;actions.jumpAir=null;actions.jumpLand=null;
+      }
+      if(key==='kickFront')actions.kick=actions.kickFront;
+      if(key==='punchRight')actions.punch=actions.punchRight;
+    }
+  }
   async function loadPlayerAnimationSet(avatar){
     const token=++playerAnimationLoadToken;
     // Start the authored hero's own animation clips immediately. The optional CC0
@@ -2320,6 +2339,7 @@ export function createFreshWorld(host) {
     bindBootstrap('crouch',/^arty[_ -]?crouch$/i);
     bindBootstrap('aim',/^arty[_ -]?aim$/i);
     bindBootstrap('drive',/^arty[_ -]?ride$/i);
+    bindStreetActions(nativeClipsAtStart,bootstrapMixer,bootstrapActions);
     if(bootstrapActions.idle&&bootstrapActions.walk){
       playerMixer?.stopAllAction();
       playerMixer=bootstrapMixer;playerMixerRoot=avatar;playerActions=bootstrapActions;
@@ -2492,6 +2512,7 @@ export function createFreshWorld(host) {
       if(!actions.sprint)actions.sprint=actions.run;
       if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
       if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      bindStreetActions(nativeClips,mixer,actions);
       const previousMixer=playerMixer;
       previousMixer?.stopAllAction();
       playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
@@ -2521,6 +2542,7 @@ export function createFreshWorld(host) {
         const clip=nativeClips.find(item=>pattern.test(item.name||''));
         if(clip)playerActions[key]=mixer.clipAction(clip);
       };
+      bindStreetActions(nativeClips,mixer,playerActions);
       bindFallback('idle',/arty[_ -]?idle|idle/i);
       bindFallback('walk',/arty[_ -]?walk|walk/i);
       bindFallback('run',/arty[_ -]?run|run/i);
@@ -3992,6 +4014,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       for(const material of materials){
         if(!material?.color)continue;
         const label=((node.name||'')+' '+(material.name||'')).toLowerCase();
+        if(node.userData.streetDetail||node.geometry?.attributes?.color&&/casual.walker/.test(label))continue;
         if(/skin|face|hand|body_skin|head_skin/.test(label)){
           if(Number.isFinite(Number(profile.skinColor)))material.color.setHex(Number(profile.skinColor));
         }else if(/hair|brow|mint/.test(label)){
@@ -4261,7 +4284,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     styleImportedModel(avatar,file);
     applyImportedAvatarProfile(avatar,profile);
-    applyRiggedAvatarDetails(avatar);
+    let hasStreetKit=false;
+    avatar.traverse(node=>{if(node.userData.streetDetail)hasStreetKit=true;});
+    if(!hasStreetKit)applyRiggedAvatarDetails(avatar);
     // Save natural leg alignment to suppress extreme split-leg jump poses.
     avatar.traverse(node=>{if(node.isBone&&/(left|right).*(upperleg|thigh|lowerleg|calf)/i.test(node.name||''))node.userData.artyJumpNeutralQuaternion=node.quaternion.clone();});
     if(activePlayerAvatar){
@@ -4683,7 +4708,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z);
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
       vehicleSurfaceVelocity+=surfaceAcceleration*dt;vehicleSurfaceY+=vehicleSurfaceVelocity*dt;
-      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,.15);
+      vehicleSurfaceY=THREE.MathUtils.clamp(vehicleSurfaceY,-.015,11.9);
       activeVehicle.position.y=vehicleSurfaceY;
       const curbStep=Math.abs(targetSurfaceY-previousSurfaceY);
       const vehicleHit=resolveWorldCollision(activeVehicle,previousVehicleX,previousVehicleZ,1.65);
@@ -4796,7 +4821,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       if(remaining<=0){window.dispatchEvent(new CustomEvent('game-weapon-empty',{detail:{weapon:activeWeaponId}}));}
       else{const throwable=['grenade','flashbang','molotov','bottle','rock'].includes(activeWeaponId);const shootPose=throwable?(playerActions.throw?'throw':'shoot'):activeFireStyle==='dual'&&playerActions.shootDual?'shootDual':activeFireStyle==='military'&&playerActions.shootMilitary?'shootMilitary':'shoot';setPlayerAction(shootPose,true,.045);if(!throwable){const stats=artyWeaponStats(activeWeaponId);spawnWeaponMuzzleFx(activeWeaponId);traceWeaponImpactFx(stats.accuracy);player.rotation.x=THREE.MathUtils.clamp(player.rotation.x-stats.recoil*.012,-.08,.08);awardWeaponPractice(activeWeaponId,'fire');publishWeaponProgress(activeWeaponId,'fire');}else spawnWeaponThrowFx(activeWeaponId);fireCooldown=throwable?.65:Math.max(.12,.24*artyWeaponStats(activeWeaponId).drawMultiplier);window.dispatchEvent(new CustomEvent('game-combat-progress',{detail:{kind:'fire',weapon:activeWeaponId,amount:1}}));window.dispatchEvent(new CustomEvent('game-player-fire',{detail:{weapon:activeWeaponId,style:activeFireStyle,position:player.position.toArray(),yaw:playerYaw}}));if(throwable)window.dispatchEvent(new CustomEvent('game-player-throw',{detail:{weapon:activeWeaponId}}));raiseWanted('weapon-discharge');}
     }
-    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&activePlayerActionName!=='shoot'&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
+    if(keys.ActionAim&&!activeVehicle&&activeWeaponId!=='unarmed'&&playerActions.aim&&!/^shoot/.test(activePlayerActionName)&&activePlayerActionName!=='reload')setPlayerAction('aim',false,.12);
     if(keys.ActionAim&&artyWeaponStats(activeWeaponId).scope){camera.fov=THREE.MathUtils.damp(camera.fov,42,9,dt);camera.updateProjectionMatrix();}else if(Math.abs(camera.fov-62)>.1){camera.fov=THREE.MathUtils.damp(camera.fov,62,7,dt);camera.updateProjectionMatrix();}
     punchCooldown=Math.max(0,punchCooldown-dt);
     kickCooldown=Math.max(0,kickCooldown-dt);
@@ -4817,7 +4842,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         if(landingCooldown>0&&activePlayerActionName==='jumpLand'){}
         else if((punchCooldown>0&&/^(punch|punchBoxing|punchLeft|punchRight|uppercut|elbow|meleeCombo|meleeWeaponSwing|batSwing)$/.test(activePlayerActionName))||(kickCooldown>0&&/^(kick|kickFront|kickRoundhouse|kickSide|taekwondoKick)$/.test(activePlayerActionName))){}
         else if(reloadCooldown>0&&activePlayerActionName==='reload'){}
-        else if(fireCooldown>0&&activePlayerActionName==='shoot'){}
+        else if(fireCooldown>0&&/^shoot/.test(activePlayerActionName)){}
         else if(isCovering&&keys.ActionAim&&playerActions.coverAim)setPlayerAction('coverAim',false,.1);
         else if(isCovering)setPlayerAction(isCoverWalking?(playerActions.coverWalk?'coverWalk':'walk'):'cover');
         else if(keys.ActionAim&&playerActions.aim)setPlayerAction('aim');

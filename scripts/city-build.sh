@@ -6,3 +6,5 @@ git archive refs/remotes/origin/preview-dist assets/models assets/animations ass
 tar -xf dist/city-assets.tar -C dist
 rm dist/city-assets.tar
 test -s dist/assets/models/tevy/people/arty-hero-lod0.glb
+
+node scripts/arty-street.mjs

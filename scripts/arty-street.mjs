@@ -1,0 +1,168 @@
+// Preserve the CC0 body, indexed skin, KTX2 textures and compressed views verbatim.
+import fs from 'node:fs'
+import * as T from 'three'
+import {RoundedBoxGeometry} from 'three/addons/geometries/RoundedBoxGeometry.js'
+import {mergeGeometries} from 'three/addons/utils/BufferGeometryUtils.js'
+const dir='dist/assets/models/tevy/people/'
+const input=dir+'casual-walker-lod0.glb'
+if(!fs.existsSync(input)){
+  console.warn('Street avatar skipped: city models absent')
+  process.exit(0)
+}
+const src=fs.readFileSync(input), end=20+src.readUInt32LE(12)
+const doc=JSON.parse(src.subarray(20,end))
+const chunks=[src.subarray(end+8)]
+let offset=chunks[0].length
+function save(data,type){
+  const n=Number(type.at(-1))||1
+  const a=new Float32Array(data)
+  if(!a.every(Number.isFinite)||a.length%n)throw Error('Invalid attribute')
+  const bufferView=doc.bufferViews.push({buffer:0,byteOffset:offset,byteLength:a.byteLength})-1
+  chunks.push(Buffer.from(a.buffer));offset+=a.byteLength
+  const entry={bufferView,type,count:a.length/n,componentType:5126}
+  if(type!=='VEC4'){
+    entry.min=Array(n).fill(Infinity);entry.max=Array(n).fill(-Infinity)
+    a.forEach((v,i)=>{entry.min[i%n]=Math.min(v,entry.min[i%n]);entry.max[i%n]=Math.max(v,entry.max[i%n])})
+  }
+  return doc.accessors.push(entry)-1
+}
+// Tint the jacket and cargos on the single UV atlas, leaving face and hands untouched.
+import {MeshoptDecoder} from 'three/addons/libs/meshopt_decoder.module.js'
+await MeshoptDecoder.ready
+const attrs=doc.meshes[0].primitives[0].attributes
+const posView=doc.bufferViews[doc.accessors[attrs.POSITION].bufferView]
+const ext=posView.extensions.EXT_meshopt_compression
+const data=new Uint8Array(posView.byteLength)
+MeshoptDecoder.decodeGltfBuffer(data,ext.count,ext.byteStride,chunks[0].subarray(ext.byteOffset,ext.byteOffset+ext.byteLength),ext.mode,ext.filter)
+const samples=new DataView(data.buffer), colors=[]
+for(let i=0;i<ext.count;i++){
+  const coord=k=>samples.getInt16(i*ext.byteStride+2*k,true)/32767*.9
+  const x=Math.abs(coord(0)),y=coord(1)+.9,z=coord(2)
+  let tint=[1,1,1]
+  if(y>.135&&y<.858&&x<.26)tint=[.72,.49,.22]
+  if(y>=.858&&y<1.55&&x<.57)tint=x<.063&&z>.039?[2.1,2.1,2.1]:[.052,.06,.09]
+  colors.push(...tint)
+}
+attrs.COLOR_0=save(colors,'VEC3')
+const byName=new Map(doc.nodes.map((n,i)=>[n.name,i]))
+const rig=doc.nodes.map(n=>{
+  const o=new T.Group()
+  if(n.translation)o.position.fromArray(n.translation)
+  if(n.rotation)o.quaternion.fromArray(n.rotation)
+  return o
+})
+doc.nodes.forEach((n,i)=>n.children?.forEach(k=>rig[i].add(rig[k])))
+const bone=name=>rig[byName.get(name)]
+const world=o=>o.getWorldQuaternion(new T.Quaternion())
+const vec=(...v)=>new T.Vector3(...v)
+const batches=new Map()
+function detail(parent,name,color,g,x,y,z,rz=0){
+  const id=parent+'/'+name
+  if(!batches.has(id))batches.set(id,{parent,name,color,parts:[]})
+  g=g.index?g.toNonIndexed():g
+  g.deleteAttribute('uv')
+  batches.get(id).parts.push(g.rotateZ(rz).translate(x,y,z))
+}
+const box=(w,h,d,r=.01)=>new RoundedBoxGeometry(w,h,d,2,r)
+const dark=0x161822,edge=0x34394a,white=0xe6e8f3
+detail('head','Teal hair',0x097f87,new T.SphereGeometry(1,30,14,0,2*Math.PI,0,1.77).scale(.104,.105,.117),0,.092,-.014)
+detail('head','Teal hair',0x097f87,new T.SphereGeometry(1,24,12).scale(.094,.089,.059),0,.062,-.065)
+for(let i=0;i<76;i++){
+  const a=i*2.4,r=.35+.65*i/76,x=Math.cos(a)*r,z=Math.sin(a)*r
+  const base=vec(.082*x,.188-.062*r,.093*z)
+  const tip=vec(.101*x+.017,.192-.133*r+.012*Math.sin(i*9)+.032*Math.min(0,z),.121*z-.006)
+  const mid=base.clone().lerp(tip,.48).add(vec(-.026,.025,.012*z))
+  const curve=new T.QuadraticBezierCurve3(base,mid,tip)
+  const g=new T.TubeGeometry(curve,7,.027,6,false),p=g.attributes.position
+  for(let k=0;k<p.count;k++){
+    const t=Math.floor(k/7)/7,c=curve.getPointAt(t)
+    const v=vec().fromBufferAttribute(p,k).lerp(c,t*t)
+    p.setXYZ(k,v.x,v.y,v.z)
+  }
+  g.computeVertexNormals()
+  detail('head',i%3?'Mint fringe':'Hair highlights',i%3?0x14c5ca:0x6aeceb,g,0,0,0)
+}
+detail('chest','Black pack',dark,box(.282,.355,.142,.055),0,.028,-.155)
+detail('chest','Black pocket',edge,box(.243,.123,.044,.018),0,-.057,-.234)
+detail('chest','Black zipper',white,box(.206,.005,.006),0,-.018,-.257)
+for(const s of [-1,1]){
+  detail('chest','Black harness',edge,box(.041,.265,.035),s*.119,.068,.115,-s*.17)
+  detail('chest','White crest',white,box(.013,.088,.007),s*.017,.103,-.228,s*.4)
+  detail('chest','Black collar',dark,box(.071,.119,.049),s*.085,.152,.094,s*.49)
+  detail('thigh_'+(s>0?'L':'R'),'Black cargo',0x383c38,box(.05,.146,.129),s*.089,.211,0)
+}
+detail('chest','White crest',white,box(.044,.01,.006),0,.091,-.228)
+for(const {parent,name,color,parts} of batches.values()){
+  const g=mergeGeometries(parts)
+  const material=doc.materials.push({name,pbrMetallicRoughness:{baseColorFactor:[...new T.Color(color).toArray(),1],metallicFactor:0,roughnessFactor:.62}})-1
+  const attributes={POSITION:save(g.attributes.position.array,'VEC3'),NORMAL:save(g.attributes.normal.array,'VEC3')}
+  const mesh=doc.meshes.push({name,primitives:[{attributes,material}]})-1
+  doc.nodes[byName.get(parent)].children.push(doc.nodes.push({name,mesh,extras:{streetDetail:true}})-1)
+}
+// Solve directions in bind space, then transform back to local joints. Preserve limb lengths.
+const durations={run:.68,jump:.74,crouch:1.4,ride:1,aim:1.25,shoot:.26,punchLeft:.56,punchRight:.58,kickFront:.78}
+for(const [key,duration] of Object.entries(durations)){
+  const count=Math.ceil(duration*30),times=[],tracks=new Map()
+  function write(name,q){
+    if(!tracks.has(name))tracks.set(name,[])
+    const a=tracks.get(name),v=q.normalize().toArray()
+    const flip=a.length&&v.reduce((sum,x,i)=>sum+x*a[a.length-4+i],0)<0
+    a.push(...v.map(x=>flip?-x:x))
+  }
+  function point(name,child,target,parentQ){
+    const b=bone(name),q=world(b)
+    const dir=bone(child).position.clone().normalize().applyQuaternion(q)
+    const next=new T.Quaternion().setFromUnitVectors(dir,target.normalize()).multiply(q)
+    write(name,(parentQ||world(b.parent)).clone().invert().multiply(next))
+    return next
+  }
+  for(let i=0;i<=count;i++){
+    const t=i/count,w=Math.sin(t*Math.PI*2),f=Math.sin(t*Math.PI)**2
+    times.push(duration*t)
+    for(const side of ['L','R']){
+      const s=side==='L'?1:-1,swing=s*w
+      let arm=vec(.14*s,-1,.04),lower=vec(.02*s,-1,.32)
+      let thigh=0,knee=0
+      if(key==='run'){
+        thigh=.27+.77*swing;knee=.58+.65*Math.max(0,-swing)+.32*Math.max(0,s*Math.cos(t*2*Math.PI))
+        arm=vec(.19*s,-1,-.96*swing);lower=vec(-.13*s,-.35-.73*swing,1)
+      }
+      if(key==='jump'){thigh=f*(s>0?1.05:.52);knee=1.29*f;arm.z=-.75*f;lower.z+=1.5*f}
+      if(key==='crouch'||key==='ride'){thigh=key==='ride'?1.49:.94;knee=key==='ride'?1.51:1.81;arm.z=.55;lower=vec(0,.21,1)}
+      if(key==='aim'||key==='shoot'){
+        const pulse=key==='shoot'?Math.sin(Math.PI*t)**4:0
+        arm=vec(.13*s,-.24-.12*pulse,1);lower=vec(-.52*s,.23+.32*pulse,1)
+      }
+      if(key.startsWith('punch')||key==='kickFront'){
+        const reach=key.endsWith(side==='L'?'Left':'Right')?f**2:0
+        arm=vec(.18*s,-.88+.84*reach,.36+.64*reach)
+        lower=vec(-.24*s,.9-.83*reach,.46+.54*reach)
+        if(key==='kickFront'&&s<0){thigh=1.67*f;knee=1.05*Math.sin(2*Math.PI*t)**2}
+      }
+      const elbow=point('upperarm_'+side,'forearm_'+side,arm)
+      point('forearm_'+side,'hand_'+side,lower,elbow)
+      const leg=a=>vec(.01*s,-Math.cos(a),Math.sin(a))
+      const hip=point('thigh_'+side,'calf_'+side,leg(thigh))
+      const shin=point('calf_'+side,'foot_'+side,leg(thigh-knee),hip)
+      write('foot_'+side,shin.clone().invert().multiply(world(bone('foot_'+side))))
+    }
+  }
+  const input=save(times,'SCALAR'),samplers=[],channels=[]
+  for(const [name,values] of tracks){
+    const sampler=samplers.push({input,output:save(values,'VEC4'),interpolation:'LINEAR'})-1
+    channels.push({sampler,target:{node:byName.get(name),path:'rotation'}})
+  }
+  if(key==='crouch'||key==='ride'){
+    const pos=bone('hips').position.clone();pos.y-=key==='ride'?.38:.31
+    channels.push({sampler:samplers.push({input,output:save(times.flatMap(()=>pos.toArray()),'VEC3')})-1,target:{node:byName.get('hips'),path:'translation'}})
+  }
+  doc.animations.push({name:'arty_'+key,channels,samplers})
+}
+doc.buffers[0].byteLength=offset
+const json=Buffer.from(JSON.stringify(doc)),len=Math.ceil(json.length/4)*4
+const header=Buffer.alloc(20+len+8,32)
+header.write('glTF');header.writeUInt32LE(2,4);header.writeUInt32LE(header.length+offset,8)
+header.writeUInt32LE(len,12);header.write('JSON',16);json.copy(header,20)
+header.writeUInt32LE(offset,20+len);header.write('BIN\0',24+len)
+fs.writeFileSync(dir+'arty-hero-lod0.glb',Buffer.concat([header,...chunks]))
+console.log('Arty Street',doc.skins[0].joints.length,'joints',doc.animations.length,'clips')
