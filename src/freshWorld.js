@@ -1,6 +1,3 @@
-Warning: truncated output (original token count: 90490)
-Total output lines: 5177
-
 import {capital} from './capital.js'
 import {roadLevel} from './interchange.js'
 import {riverDistrict,parcels,marketStreet,cityPalette} from './riverDistrict.js'
@@ -1899,7 +1896,1702 @@ export function createFreshWorld(host) {
     }
     else if(path.includes('/characters/')) palette=[0x24558c,0xb64c35,0x3b7952,0xd0a16b,0x393a42,0xdec09b];
     else if(isMintAsset) palette=[0xc9bca8];
-    else palette=[0x777777…30490 tokens truncated…hWrite:false,side:THREE.DoubleSide});
+    else palette=[0x777777];
+
+    let index=0;
+    object.traverse(node=>{
+      if(!node.isMesh)return;
+      const sourceMaterials=Array.isArray(node.material)?node.material:[node.material];
+      const styled=sourceMaterials.map(source=>{
+        const material=source?source.clone():new THREE.MeshStandardMaterial({color:palette[index%palette.length],roughness:0.82});
+        if(!material.color)material.color=new THREE.Color(0xffffff);
+        const label=((node.name||'')+' '+(source?.name||'')).toLowerCase();
+        if(preservePbr && /window|glass|glazing|windshield/i.test(label)){
+          material.emissive=new THREE.Color(0xffb85e); material.emissiveIntensity=.22;
+          if(!material.userData.artyBuildingWindowLight){material.userData.artyBuildingWindowLight=true;cityBuildingWindowMaterials.push({material,base:.22});}
+        }
+        if(isArtyHero||isSamHero){
+          // Generate runtime UVs and PBR maps only where the source GLB lacks them.
+          // This keeps the original weighted skeleton and existing authored textures intact.
+          const generatedUv=ensureArtyHeroUv(node);
+          const profile=/skin|face|hand|arm/.test(label)?'skin':/gold|chain|watch|ring/.test(label)?'gold':/hair|mint/.test(label)?'hair':/eye/.test(label)?'eye':/shirt|jacket|cloth|fabric|pants|shoe|boot/.test(label)?'fabric':'fabric';
+          if(generatedUv||!material.map){
+            const maps=createArtyHeroPbrTextures(profile);
+            if(!material.map)material.map=maps.map;
+            if(!material.normalMap)material.normalMap=maps.normalMap;
+            if(!material.roughnessMap)material.roughnessMap=maps.roughnessMap;
+            if(profile==='gold'&&!material.metalnessMap)material.metalnessMap=maps.metalnessMap;
+            material.normalScale.set(profile==='fabric'?.46:profile==='hair'?.28:profile==='skin'?.16:.22,profile==='fabric'?.46:profile==='hair'?.28:profile==='skin'?.16:.22);
+          }
+          if(isArtyHero){
+          // Character surfaces are solid opaque layers. The torso coverage mask below removes the
+          // source skin shell under the jacket instead of letting overlapping anatomy show through.
+          material.transparent=false;material.opacity=1;material.depthWrite=true;material.alphaTest=0;material.side=THREE.FrontSide;
+          // Hero GLB currently has a weighted rig; retain subtle world-space micro-roughness response.
+          // Add a restrained world-space micro-roughness response without inventing texture maps.
+          let surfaceProfile='fabric',grain=0.12,frequency=132;
+          if(/skin|face|hand/.test(label)){
+            surfaceProfile='skin';grain=0.075;frequency=92;
+            material.color?.setRGB?.(.78,.55,.43);
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=.68;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.62:.88;
+          }else if(/gold/.test(label)){
+            surfaceProfile='gold';grain=.045;frequency=145;
+            if('metalness' in material)material.metalness=.86;
+            if('roughness' in material)material.roughness=.23;
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.8:1.18;
+          }else if(/hair|mint/.test(label)){
+            surfaceProfile='hair';grain=.065;frequency=165;
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=.43;
+          }else if(/eye/.test(label)){
+            surfaceProfile='eye';grain=.025;frequency=180;
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=.24;
+          }else{
+            if('metalness' in material)material.metalness=0;
+            if('roughness' in material)material.roughness=/pants|shoe|boot/.test(label)?.78:/black|jacket/.test(label)?.68:.74;
+          }
+          if(!material.userData.artyMicroSurface){
+            const profile=surfaceProfile,amplitude=grain,scale=frequency;
+            material.onBeforeCompile=shader=>{
+              shader.vertexShader=shader.vertexShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\n'+(profile==='skin'?'varying vec3 vArtyLocalPosition;':''));
+              shader.vertexShader=shader.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+(profile==='skin'?'vArtyLocalPosition=transformed;':''));
+              shader.vertexShader=shader.vertexShader.replace('#include <worldpos_vertex>','#include <worldpos_vertex>\nvArtyWorldPosition = (modelMatrix * vec4(transformed,1.0)).xyz;');
+              shader.fragmentShader=shader.fragmentShader.replace('#include <common>','#include <common>\nvarying vec3 vArtyWorldPosition;\n'+(profile==='skin'?'varying vec3 vArtyLocalPosition;':'')+'\nfloat artySurfaceNoise(vec3 p){vec3 cell=floor(p);return fract(sin(dot(cell,vec3(127.1,311.7,74.7)))*43758.5453);}');
+              if(profile==='skin')shader.fragmentShader=shader.fragmentShader.replace('#include <clipping_planes_fragment>','#include <clipping_planes_fragment>\n// The source skin shell runs underneath the jacket. Hide only the covered central torso so it cannot show through the outfit.\nif(abs(vArtyLocalPosition.x)<0.19 && vArtyLocalPosition.y>0.83 && vArtyLocalPosition.y<1.59) discard;');
+              shader.fragmentShader=shader.fragmentShader.replace('#include <roughnessmap_fragment>','#include <roughnessmap_fragment>\nfloat artyGrain=artySurfaceNoise(vArtyWorldPosition*'+scale.toFixed(1)+');\nroughnessFactor=clamp(roughnessFactor+(artyGrain-0.5)*'+amplitude.toFixed(3)+',0.08,1.0);');
+            };
+            material.customProgramCacheKey=()=> 'arty-hero-micro-surface-v1-'+profile+'-'+amplitude+'-'+scale;
+            material.userData.artyMicroSurface=true;
+            material.userData.artySurfaceProfile=profile;
+          }
+          }
+        }
+
+        // Preserve original PBR base colors and all embedded maps on Mint, Sam and Tevy CC0 models.
+        // Kenney's neutral meshes receive category colors, with vertex colors disabled on characters
+        // so a white vertex-color channel cannot wash out the material palette.
+        if(!preservePbr) {
+          let color=palette[index++ % palette.length];
+          if(/window|glass|windshield/.test(label)) color=0x31566a;
+          else if(/roof|tile/.test(label)) color=path.includes('/vehicles/')?0x30343a:0x56504a;
+          else if(/trunk|wood|bark/.test(label)) color=0x765033;
+          else if(/leaf|foliage|crown/.test(label)) color=0x397b3b;
+          else if(/road|asphalt|pavement/.test(label)) color=0x343a3d;
+          else if(/line|marking/.test(label)) color=0xe8dfbf;
+          else if(/wheel|tire|rubber/.test(label)) color=0x202326;
+          else if(/skin|face|hand/.test(label)) color=0xc99068;
+          else if(/metal|chrome|bumper/.test(label)) color=0x858d91;
+          material.color.setHex(color);
+          if(path.includes('/characters/') && node.geometry?.getAttribute('color')) material.vertexColors=false;
+          if('roughness' in material && !/glass|window|windshield/.test(label)) material.roughness=Math.max(material.roughness||0.5,0.58);
+        } else {
+          // Keep supplied PBR maps, but avoid mirror-like plastic on outdoor assets.
+          if(!isArtyHero){
+            if('roughness' in material) {
+              if(/glass|window|windshield/.test(label)) material.roughness=Math.min(material.roughness??0.34,0.34);
+              else if(/metal|chrome|rim/.test(label)) material.roughness=Math.max(material.roughness??0.48,0.28);
+              else material.roughness=Math.max(material.roughness??0.72,0.52);
+            }
+            if('metalness' in material) material.metalness=THREE.MathUtils.clamp(material.metalness??0,0,0.72);
+          }
+        }
+        // Keep every imported asset sharp at oblique viewing angles and preserve
+        // the correct color-space treatment for embedded GLB texture maps.
+        const textureSlots=['map','normalMap','roughnessMap','metalnessMap','aoMap','emissiveMap','alphaMap','bumpMap'];
+        const anisotropy=Math.min(renderer.capabilities.getMaxAnisotropy(),mobile?(mobilePerformanceTier?4:8):16);
+        for(const slot of textureSlots){
+          const texture=material[slot];
+          if(!texture?.isTexture)continue;
+          texture.anisotropy=Math.max(texture.anisotropy||1,anisotropy);
+          texture.generateMipmaps=true;
+          texture.minFilter=THREE.LinearMipmapLinearFilter;
+          texture.magFilter=THREE.LinearFilter;
+          if(slot==='map'||slot==='emissiveMap')texture.colorSpace=THREE.SRGBColorSpace;
+          texture.needsUpdate=true;
+        }
+        const isVehicleAsset=path.includes('/vehicles/')||path.includes('motorcycle')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/police-car');
+        if(isVehicleAsset){
+          if(/window|glass|windshield|lens/.test(label)){
+            if('roughness' in material)material.roughness=Math.min(material.roughness??.24,.22);
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.72:1.15;
+          }else if(/tire|rubber|wheel.?well/.test(label)){
+            if('roughness' in material)material.roughness=Math.max(material.roughness??.9,.88);
+            if('metalness' in material)material.metalness=0;
+          }else if(/chrome|metal|rim|exhaust|disc|brake/.test(label)){
+            if('roughness' in material)material.roughness=Math.min(material.roughness??.3,.3);
+            if('metalness' in material)material.metalness=Math.max(material.metalness??.55,.58);
+          }else if(/body|paint|fairing|tank|bonnet|hood|fender|door|bumper/.test(label)){
+            if('roughness' in material)material.roughness=THREE.MathUtils.clamp(material.roughness??.36,.24,.46);
+            if('metalness' in material)material.metalness=THREE.MathUtils.clamp(material.metalness??.12,0,.28);
+            if('envMapIntensity' in material)material.envMapIntensity=mobile?.78:1.22;
+          }
+        }
+        material.needsUpdate=true;
+        return material;
+      });
+      node.material=Array.isArray(node.material)?styled:styled[0];
+      node.castShadow=renderer.shadowMap.enabled;
+      node.receiveShadow=true;
+    });
+  }
+
+  function addImportedModel(file,x,z,height,rotation=0,fitLongest=false) {
+    return loadModel(file).then(source => {
+      if (!source || !modelLoadActive) return null;
+      const model=fitModel(source,height,fitLongest);
+      styleImportedModel(model,file);
+      model.position.x=x;
+      model.position.z=z;
+      model.rotation.y=rotation;
+      const doorParts=[];
+      model.traverse(node=>{if(node.isMesh&&/door|porte|tuer|puerta/i.test(node.name||'')){const side=/left|_l\b|\.l\b/i.test(node.name||'')?-1:1;doorParts.push({node,base:node.rotation.y,side});}});
+      model.userData.doorParts=doorParts;
+      const path=file.toLowerCase();
+      // Slightly wider cabins and wheelbase keep CC0 GLB vehicles proportionate to the 1.75 m hero.
+      const isVehicleAsset=path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('mint/thai-tuk-tuk')||path.includes('mint/city-transit-bus')||path.includes('k-car-');
+      if(isVehicleAsset){
+        const widthBoost=path.includes('motorcycle')?1.07:1.11;
+        const lengthBoost=path.includes('motorcycle')?1.035:1.04;
+        model.scale.x*=widthBoost;model.scale.z*=lengthBoost;model.updateMatrixWorld(true);
+        model.userData.artyVehicleProportionScale={width:widthBoost,length:lengthBoost};
+      }
+      const isEditableBuilding=/house|building|storefront|supermarket|shopping-mall|department-store|fast-food|apartment|warehouse|factory|thai-stilt|bus-station/i.test(path)&&!/pedestrian|character|vehicle|car-|motorcycle|palm|tree/i.test(path);
+      const isEditableStreetProp=/traffic.?light|streetlight|street.?lamp|double-arm|bus-stop|bench|bridge|overpass|flyover|metro|rail|fence|market.?stall|food.?cart|telephone|phone.?booth|fire.?extinguisher|hydrant|vending|mailbox/i.test(path)&&!/character|vehicle/i.test(path);
+      const isEditableNature=/palm|tree|bush|nature/i.test(path)&&!/pedestrian|character|vehicle/i.test(path);
+      if(isEditableBuilding||isEditableStreetProp||isEditableNature){
+        model.userData.walkIn=isEditableBuilding&&/storefront-row|supermarket|thai-stilt-house|apartment/.test(path);
+        if(model.userData.walkIn)model.traverse(node=>{if(node.isMesh)node.userData.worldCollisionWall=true;});
+        model.userData.worldSolid=isEditableBuilding||(/traffic.?light|streetlight|street.?lamp|fence/i.test(path)&&!isEditableNature);
+        if(model.userData.worldSolid)registerWorldSolid(model);
+        const kind=isEditableBuilding?(/shopping-mall/i.test(path)?'mall':/department-store/i.test(path)?'department':/fast-food/i.test(path)?'fastFood':/supermarket/i.test(path)?'bigc':/bus-station/i.test(path)?'busStation':/apartment/i.test(path)?'apartment':/warehouse|factory/i.test(path)?'warehouse':/house|thai-stilt/i.test(path)?'house':'shop'):isEditableNature?'tree':/metro|rail/i.test(path)?'metroStation':/bus-stop/i.test(path)?'busStop':/traffic.?light/i.test(path)?'trafficlight':/streetlight|street.?lamp|double-arm/i.test(path)?'streetlight':/flyover|bridge|overpass/i.test(path)?'bridge':/telephone|phone.?booth/i.test(path)?'telephone':/fire.?extinguisher/i.test(path)?'fire-extinguisher':/fence/i.test(path)?'fence':'street';
+        model.userData.editorSelectable=true;model.userData.editorKind=kind;
+        model.userData.editorLabel=isEditableNature?'ต้นไม้/พุ่มไม้ 3 มิติ':isEditableBuilding?(kind==='mall'?'ห้างสรรพสินค้า GLB':kind==='department'?'ห้าง/ดีพาร์ตเมนต์ GLB':kind==='fastFood'?'ร้านฟาสต์ฟู้ด GLB':kind==='busStation'?'สถานีรถเมล์ GLB':kind==='bigc'?'อาคารซูเปอร์มาร์เก็ต':kind==='apartment'?'อพาร์ตเมนต์':kind==='warehouse'?'คลังสินค้า':kind==='house'?'บ้านไทย':'อาคารพาณิชย์'):kind==='metroStation'?'สถานีรถไฟฟ้า GLB':kind==='busStop'?'ศาลารถเมล์ GLB':kind==='trafficlight'?'ไฟจราจร':kind==='streetlight'?'เสาไฟถนน':kind==='bridge'?'สะพาน GLB':kind==='telephone'?'ตู้โทรศัพท์ GLB':kind==='fire-extinguisher'?'ถังดับเพลิง GLB':'สิ่งตกแต่งถนน';
+        model.userData.editorKey='imported:'+file+':'+x+':'+z;
+        model.userData.editorNoOverlap=!isEditableBuilding;
+        const modelBounds=new THREE.Box3().setFromObject(model),modelSize=modelBounds.getSize(new THREE.Vector3());
+        model.userData.editorWidth=modelSize.x;model.userData.editorDepth=modelSize.z;model.userData.editorHeight=modelSize.y;
+      }
+      model.userData.lodManaged=true;
+      model.userData.maxViewDistance=path.includes('pedestrian') || path.includes('/characters/') || path.startsWith('tevy/people/') ? (mobile?130:190) :
+        path.includes('palm') || path.includes('/nature/') ? (mobile?175:230) :
+        path.includes('/vehicles/') || path.includes('sedan') || path.includes('pickup') || path.includes('motorcycle') || path.includes('police-car') ? (mobile?700:1100) : (mobile ? 210 : 300);
+      const maxViewDistance=model.userData.maxViewDistance;
+      model.visible=isWithinInitialView(x,z,maxViewDistance);
+      distanceManagedModels.push(model);
+      scene.add(model);
+      if(isEditableBuilding||isEditableStreetProp||isEditableNature)window.dispatchEvent(new CustomEvent('game-builder-register',{detail:{object:model}}));
+      if(path.includes('pedestrian')||path.includes('/characters/')||path.startsWith('tevy/people/'))attachNpcController(model,file,x,z,npcControllers.length);
+      if(path.includes('/vehicles/')||path.includes('mint/sedan')||path.includes('mint/pickup')||path.includes('mint/motorcycle')||path.includes('mint/police-car')||path.includes('mint/auto-rickshaw')||path.includes('mint/thai-tuk-tuk')||path.includes('mint/city-transit-bus')){model.userData.driveable=true;model.userData.vehicleType=path.includes('motorcycle')?'motorcycle':path.includes('pickup')?'pickup':path.includes('tuk-tuk')?'tuktuk':path.includes('transit-bus')?'bus':path.includes('police')?'police':path.includes('taxi')?'taxi':path.includes('delivery')?'delivery':'car';model.userData.vehicleLabel=path.includes('tuk-tuk')?'รถตุ๊กตุ๊กไทย':path.includes('transit-bus')?'รถเมล์ไทย':path.includes('motorcycle')?'มอเตอร์ไซค์':path.includes('pickup')?'รถกระบะ':path.includes('police')?'รถตำรวจ':path.includes('taxi')?'รถแท็กซี่':path.includes('delivery')?'รถส่งของ':'รถยนต์';driveableVehicles.push(model);}
+      console.info('[ArtyWorld] GLB model added:',file,'at',x,z);
+      return model;
+    }).catch(error => {
+      console.warn('[ArtyWorld] GLB model could not be added:',file,error);
+      return null;
+    });
+  }
+
+  let playerMixer=null,playerActions=Object.create(null),activePlayerAction=null,activePlayerActionName='idle';
+  let jumpVelocity=0,jumpHeight=0,isGrounded=true,punchCooldown=0,jumpAnimationElapsed=0,landingCooldown=0,fireCooldown=0,reloadCooldown=0;
+  // Lightweight articulated ragdoll: each avatar bone is driven by a damped angular
+  // joint with limits, impact impulses and a controlled recovery to the animation pose.
+  let ragdollBones=[],ragdollActive=false,ragdollTimer=0,ragdollRecover=0,ragdollFallDirection=1;
+  // Procedural motorcycle pose for the actual player avatar skeleton.
+  let riderPoseBones=[],weaponPoseBones=[],riderPoseActive=false;
+  const riderPoseEuler=new THREE.Euler(),riderPoseQuat=new THREE.Quaternion();
+  const resetMotorcycleRiderPose=()=>{for(const item of riderPoseBones)item.node.quaternion.copy(item.base);riderPoseActive=false;};
+  const applyMotorcycleRiderPose=()=>{if(!riderPoseActive)return;for(const item of riderPoseBones)item.node.quaternion.copy(item.base).multiply(riderPoseQuat.setFromEuler(riderPoseEuler.set(item.pose.x,item.pose.y,item.pose.z,'XYZ')));if(fallbackAvatarGroup.visible){avatarArms.forEach((arm,i)=>{arm.rotation.x=-.88;arm.rotation.z=i===0?-.08:.08;});avatarLegs.forEach((leg,i)=>{leg.rotation.x=-.82;leg.rotation.z=i===0?-.2:.2;});}};
+  const ragdollRootVelocity=new THREE.Vector2(),ragdollRootRotation=new THREE.Vector2();
+  const ragdollEuler=new THREE.Euler(),ragdollQuat=new THREE.Quaternion();
+  function preparePlayerRagdoll(avatar){
+    ragdollBones=[];riderPoseBones=[];weaponPoseBones=[];
+    avatar.traverse(node=>{
+      if(node.isBone){
+        const name=(node.name||'').toLowerCase(),side=/left|\.l\b|_l\b/.test(name)?-1:1;let pose=null;
+        if(/spine|chest|torso/.test(name))pose={x:-.16,y:0,z:0};
+        else if(/upper.?arm|armupper|shoulder|leftarm|rightarm/.test(name)&&!/forearm|lower/.test(name))pose={x:-.92,y:0,z:side*.1};
+        else if(/forearm|lower.?arm|arm.?lower/.test(name))pose={x:-.72,y:0,z:side*.08};
+        else if(/hand|wrist/.test(name))pose={x:-.22,y:0,z:0};
+        else if(/upper.?leg|thigh|upleg/.test(name))pose={x:-1.02,y:side*.04,z:side*.22};
+        else if(/lower.?leg|calf|shin|leg.?lower/.test(name))pose={x:1.28,y:0,z:side*.06};
+        else if(/foot|ankle/.test(name))pose={x:-.18,y:0,z:0};
+        if(pose)riderPoseBones.push({node,base:node.quaternion.clone(),pose});
+      const isLeft=/left|\.l\b|_l\b/.test(name);
+      const armSegment=/upper.?arm|armupper|shoulder|leftarm|rightarm/.test(name)&&!/forearm|lower/.test(name)?'upper':/forearm|lower.?arm|arm.?lower/.test(name)?'forearm':/hand|wrist/.test(name)?'hand':null;
+      if(armSegment)weaponPoseBones.push({node,base:node.quaternion.clone(),side:isLeft?'left':'right',segment:armSegment});
+      }
+      if(!node.isBone)return;
+      const name=(node.name||'').toLowerCase();
+      if(!/hips|pelvis|spine|chest|neck|head|arm|forearm|hand|shoulder|leg|thigh|calf|shin|foot/i.test(name))return;
+      const isRoot=/hips|pelvis|spine/i.test(name);
+      ragdollBones.push({node,name,base:node.quaternion.clone(),offset:new THREE.Vector3(),velocity:new THREE.Vector3(),stiffness:isRoot?13:18,limit:isRoot?.62:1.05});
+    });
+  }
+  const updateRiggedWeaponPose=dt=>{
+    if(/^arty_(aim|shoot)/.test(activePlayerAction?.getClip()?.name||''))return;
+    if(!activePlayerAvatar||!weaponPoseBones.length||ragdollActive||ragdollRecover>0)return;
+    const active=!activeVehicle&&activeWeaponId!=='unarmed'&&(keys.ActionAim||['aim','shoot','shootDual','shootMilitary','reload','draw'].includes(activePlayerActionName));
+    const dual=activeFireStyle==='dual';
+    const blend=active?(keys.ActionAim||activePlayerActionName==='aim'?1:.82):0;
+    const q=new THREE.Quaternion(),e=new THREE.Euler();
+    for(const item of weaponPoseBones){
+      let x=0,y=0,z=0;
+      if(active){
+        if(item.segment==='upper'){x=item.side==='right'?-0.88:-0.78;z=item.side==='right'?.22:-.2;}
+        else if(item.segment==='forearm'){x=item.side==='right'?-.76:-.66;z=item.side==='right'?.14:-.1;}
+        else{x=-.16;z=item.side==='right'?.04:-.04;}
+        if(dual&&item.side==='left'){x+=.08;z-=.04;}
+        if(!dual&&item.side==='left'&&item.segment==='upper'){x+=.28;z-=.18;}
+      }
+      q.setFromEuler(e.set(x*blend,y*blend,z*blend,'XYZ'));
+      const target=item.base.clone().multiply(q);
+      item.node.quaternion.slerp(target,1-Math.exp(-Math.max(0,dt)*13));
+    }
+  };
+  function startPlayerRagdoll(impulseX=0,impulseZ=0,cause='damage'){
+    if(ragdollActive||ragdollRecover>0||!ragdollBones.length||activeVehicle)return;
+    autoWalkActive=false;
+    const impact=new THREE.Vector2(Number(impulseX)||0,Number(impulseZ)||0);
+    const impactStrength=THREE.MathUtils.clamp(impact.length()/12,0,1);
+    const facingX=Math.sin(playerYaw),facingZ=Math.cos(playerYaw);
+    const forwardImpact=impact.x*facingX+impact.y*facingZ;
+    const sideImpact=impact.x*facingZ-impact.y*facingX;
+    const crash=/crash|collision|eject/i.test(String(cause));
+    // A push from behind tips the hero forward; a frontal impact tips them backward.
+    const fallSign=Math.abs(forwardImpact)>.15?Math.sign(forwardImpact):((Math.random()>.5)?1:-1);
+    ragdollFallDirection=fallSign;
+    ragdollActive=true;ragdollTimer=crash?1.85:1.45;ragdollRecover=0;
+    playerMixer?.stopAllAction();activePlayerAction=null;activePlayerActionName='ragdoll';
+    ragdollRootVelocity.set(impact.y*.075,-impact.x*.075);
+    ragdollRootRotation.set(fallSign*(.42+impactStrength*.48),(sideImpact*.018)+((Math.random()-.5)*.16));
+    for(const bone of ragdollBones){
+      const side=/left|\.l\b|_l\b/.test(bone.name)?-1:1;
+      const name=bone.name||'';
+      const arm=/arm|hand|shoulder/i.test(name),leg=/leg|thigh|calf|shin|foot/i.test(name);
+      const brace=arm?(1.8+impactStrength*1.4):leg?(1.0+impactStrength*.9):(.8+impactStrength*.7);
+      bone.velocity.set((Math.random()-.5)*2.6+impact.x*.018,side*brace,(Math.random()-.5)*2.6+impact.y*.018);
+      if(/spine|chest|hips|pelvis/i.test(name))bone.velocity.x+=fallSign*(.55+impactStrength*.8);
+    }
+    isGrounded=true;jumpVelocity=0;jumpHeight=0;playerVelocity.set(impact.x*.12,0,impact.y*.12);
+    window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:true,cause:String(cause),direction:fallSign>0?'forward':'backward',impact:impactStrength}}));
+  }
+  function updatePlayerRagdoll(dt){
+    if(!ragdollActive&&ragdollRecover<=0)return false;
+    if(ragdollActive){ragdollTimer-=dt;if(ragdollTimer<=0){ragdollActive=false;ragdollRecover=.9;const recoveryAction=ragdollFallDirection>0&&playerActions.getUpFront?'getUpFront':ragdollFallDirection<0&&playerActions.getUpBack?'getUpBack':'getUp';if(playerActions[recoveryAction])setPlayerAction(recoveryAction,true,.12);}}
+    const recovering=!ragdollActive;
+    for(const bone of ragdollBones){
+      const stiffness=recovering?27:bone.stiffness;
+      const damping=recovering?8.5:4.8;
+      bone.velocity.x+=(-bone.offset.x*stiffness-bone.velocity.x*damping)*dt;
+      bone.velocity.y+=(-bone.offset.y*stiffness-bone.velocity.y*damping)*dt;
+      bone.velocity.z+=(-bone.offset.z*stiffness-bone.velocity.z*damping)*dt;
+      bone.offset.addScaledVector(bone.velocity,dt);
+      bone.offset.x=THREE.MathUtils.clamp(bone.offset.x,-bone.limit,bone.limit);
+      bone.offset.y=THREE.MathUtils.clamp(bone.offset.y,-bone.limit,bone.limit);
+      bone.offset.z=THREE.MathUtils.clamp(bone.offset.z,-bone.limit,bone.limit);
+      bone.node.quaternion.copy(bone.base).multiply(ragdollQuat.setFromEuler(ragdollEuler.set(bone.offset.x,bone.offset.y,bone.offset.z,'XYZ')));
+    }
+    ragdollRootVelocity.x+=(-ragdollRootRotation.x*11-ragdollRootVelocity.x*5.2)*dt;
+    ragdollRootVelocity.y+=(-ragdollRootRotation.y*11-ragdollRootVelocity.y*5.2)*dt;
+    ragdollRootRotation.addScaledVector(ragdollRootVelocity,dt);
+    if(recovering){
+      ragdollRecover=Math.max(0,ragdollRecover-dt);
+      if(ragdollRecover===0){
+        for(const bone of ragdollBones){bone.offset.set(0,0,0);bone.velocity.set(0,0,0);bone.node.quaternion.copy(bone.base);}
+        ragdollRootRotation.set(0,0);ragdollRootVelocity.set(0,0);
+        activePlayerAction=null;activePlayerActionName='idle';setPlayerAction('idle',false,.3);
+        window.dispatchEvent(new CustomEvent('game-player-ragdoll',{detail:{active:false}}));
+      }
+    }
+    return true;
+  }
+  // Player injury presentation: lightweight, event-driven wound marks and blood droplets.
+  // Gameplay systems can dispatch game-player-damage with {bodyPart, severity, impulseX, impulseZ, cause}.
+  const playerWoundMaterials={
+    blood:new THREE.MeshStandardMaterial({color:0x3b080d,roughness:.94,metalness:0}),
+    fabric:new THREE.MeshStandardMaterial({color:0x211719,roughness:.98,metalness:0})
+  };
+  const playerBloodDrops=[];
+  const playerWoundBonePattern={
+    head:/head|neck/i, chest:/chest|spine|torso/i, leftArm:/left.*(arm|hand)|arm.*left|hand_l/i,
+    rightArm:/right.*(arm|hand)|arm.*right|hand_r/i, leftLeg:/left.*(leg|thigh|calf)|leg.*left/i,
+    rightLeg:/right.*(leg|thigh|calf)|leg.*right/i
+  };
+  function clearPlayerWounds(){
+    if(!activePlayerAvatar)return;
+    const wounds=activePlayerAvatar.userData.artyWounds||[];
+    for(const item of wounds){item.parent?.remove(item);item.geometry?.dispose?.();}
+    activePlayerAvatar.userData.artyWounds=[];
+    for(const drop of playerBloodDrops){scene.remove(drop.mesh);drop.mesh.geometry?.dispose?.();}
+    playerBloodDrops.length=0;
+    window.dispatchEvent(new CustomEvent('game-player-wounds-cleared'));
+  }
+  function addPlayerWound(bodyPart='chest',severity=.5){
+    if(!activePlayerAvatar)return;
+    const pattern=playerWoundBonePattern[bodyPart]||playerWoundBonePattern.chest;
+    let target=null;activePlayerAvatar.traverse(node=>{if(!target&&node.isBone&&pattern.test(node.name||''))target=node;});
+    if(!target){target=activePlayerAvatar;}
+    const radius=THREE.MathUtils.clamp(.018+severity*.022,.018,.042);
+    const mark=new THREE.Mesh(new THREE.SphereGeometry(radius,10,8),playerWoundMaterials.blood);
+    mark.name='ArtyPlayerWoundMark';mark.position.set((Math.random()-.5)*.08,.035+(Math.random()-.5)*.08,.045);
+    mark.scale.set(1,.72,.28);mark.renderOrder=5;target.add(mark);
+    const wounds=activePlayerAvatar.userData.artyWounds||(activePlayerAvatar.userData.artyWounds=[]);
+    wounds.push(mark);
+    while(wounds.length>12){const old=wounds.shift();old.parent?.remove(old);old.geometry?.dispose?.();}
+    // Short-lived droplets are stylized game VFX, not persistent terrain blood decals.
+    for(let i=0;i<Math.min(5,Math.ceil(severity*6));i++){
+      const drop=new THREE.Mesh(new THREE.SphereGeometry(.012+Math.random()*.012,7,6),playerWoundMaterials.blood);
+      drop.position.copy(player.getWorldPosition(new THREE.Vector3())).add(new THREE.Vector3((Math.random()-.5)*.32,.65+Math.random()*.8,(Math.random()-.5)*.32));
+      scene.add(drop);playerBloodDrops.push({mesh:drop,life:1.2+Math.random()*.8,velocity:new THREE.Vector3((Math.random()-.5)*1.4,.7+Math.random()*1.2,(Math.random()-.5)*1.4)});
+    }
+  }
+  window.addEventListener('game-player-damage',event=>{
+    const detail=event.detail||{},severity=THREE.MathUtils.clamp(Number(detail.severity)||.35,0,1);
+    const bodyPart=String(detail.bodyPart||'chest');
+    const current=window.__artyPlayerVitals||{health:100,maxHealth:100};
+    const maxHealth=Math.max(1,Number(current.maxHealth)||100);
+    const currentHealth=Number.isFinite(Number(current.health))?Number(current.health):maxHealth;
+    const health=THREE.MathUtils.clamp(currentHealth-Math.max(1,severity*28),0,maxHealth);
+    window.__artyPlayerVitals={...current,health,maxHealth,lastHitBodyPart:bodyPart,lastDamageCause:String(detail.cause||'unknown')};
+    addPlayerWound(bodyPart,severity);
+    if(health<=0||severity>=.82){
+      startPlayerRagdoll(Number(detail.impulseX)||0,Number(detail.impulseZ)||0,String(detail.cause||'damage'));
+      window.dispatchEvent(new CustomEvent('game-player-knocked-down',{detail:{bodyPart,cause:detail.cause||'damage',health}}));
+    }else if(!activeVehicle){
+      const hitAction=bodyPart==='head'&&playerActions.hitReactHead?'hitReactHead':/Arm/.test(bodyPart)&&playerActions.hitReactArm?'hitReactArm':/Leg/.test(bodyPart)&&playerActions.hitReactLeg?'hitReactLeg':'hitReact';
+      if(playerActions[hitAction])setPlayerAction(hitAction,true,.06);
+      window.dispatchEvent(new CustomEvent('game-player-hit-react',{detail:{bodyPart,severity,health}}));
+    }
+    window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
+  });
+  window.addEventListener('game-player-heal',event=>{
+    const detail=event.detail||{},current=window.__artyPlayerVitals||{health:100,maxHealth:100};
+    const maxHealth=Math.max(1,Number(current.maxHealth)||100);
+    window.__artyPlayerVitals={...current,health:maxHealth,maxHealth,lastTreatment:String(detail.treatment||'first-aid')};
+    clearPlayerWounds();
+    window.dispatchEvent(new CustomEvent('game-player-vitals',{detail:window.__artyPlayerVitals}));
+  });
+  const normalizeBoneName=value=>String(value||'').toLowerCase().replace(/mixamorig|armature|skeleton|rig/g,'').replace(/upleg/g,'upperleg').replace(/loleg/g,'lowerleg').replace(/[^a-z0-9]/g,'');
+  function retargetPlayerClip(sourceClip,sourceRoot,targetRoot,actionName){
+    const targetBones=new Map();
+    targetRoot.traverse(node=>{if(node.isBone){targetBones.set(normalizeBoneName(node.name),node.name);}});
+    const tracks=[];
+    for(const track of sourceClip.tracks){
+      const match=track.name.match(/^(.*)\.(quaternion|position|scale)$/);
+      if(!match)continue;
+      const path=match[1],property=match[2];
+      const bracket=path.match(/\[([^\]]+)\]$/);
+      const sourceBone=(bracket?bracket[1]:path.split(/[|/]/).pop()).replace(/^.*:/,'');
+      const targetName=targetBones.get(normalizeBoneName(sourceBone));
+      if(!targetName)continue;
+      // Retarget local rotations only. Source translations can overwrite the target rig's
+      // different bone offsets, and source scales can squash the target mesh. The game
+      // controller owns world motion, while Tevy keeps its own bind-pose bone positions.
+      if(property!=='quaternion')continue;
+      const cloned=track.clone();cloned.name=targetName+'.quaternion';tracks.push(cloned);
+    }
+    if(tracks.length<6){
+      console.warn('[ArtyWorld] Animation skeleton mismatch:',actionName,'matched',tracks.length,'tracks');
+      return null;
+    }
+    return new THREE.AnimationClip(actionName,sourceClip.duration,tracks);
+  }
+  function setPlayerAction(name,oneShot=false,fade=0.16){
+    if(!playerMixer)return;
+    const action=playerActions[name]||playerActions.idle||playerActions.walk;
+    if(!action)return;
+    if(activePlayerAction===action){
+      if(oneShot){action.reset();action.enabled=true;action.clampWhenFinished=true;action.setLoop(THREE.LoopOnce,1);action.fadeIn(fade).play();}
+      return;
+    }
+    const previous=activePlayerAction;
+    action.reset();action.enabled=true;action.clampWhenFinished=oneShot;
+    action.setLoop(oneShot?THREE.LoopOnce:THREE.LoopRepeat,oneShot?1:Infinity);
+    action.fadeIn(fade).play();
+    if(previous&&previous!==action)previous.crossFadeTo(action,fade,false);
+    activePlayerAction=action;activePlayerActionName=name;
+  }
+  const onGamePlayAnimation=e=>{
+    const key=String(e.detail?.key||'');
+    if(!key||!playerActions[key])return;
+    setPlayerAction(key,e.detail?.once!==false,0.18);
+  };
+  window.addEventListener('game-play-animation',onGamePlayAnimation);
+  // Inventory/interaction systems can toggle a carried-object locomotion pose.
+  let playerCarryActive=false;
+  const onPlayerCarryState=e=>{playerCarryActive=Boolean(e.detail?.active);};
+  window.addEventListener('game-player-carry',onPlayerCarryState);
+  function bindStreetActions(clips,mixer,actions){
+    for(const clip of clips){
+      if(!/^arty_(run|jump|crouch|ride|aim|shoot|punchLeft|punchRight|kickFront|kickSide|kickRoundhouse|uppercut|punchBoxing|block|shootMilitary|shootDual|jog|cover|coverAim|coverWalk|crouchWalk|shootCrouch|shootCar|driveCar|climbWall|ladder|doorOpen|doorClose)$/.test(clip.name))continue;
+      const key=clip.name.slice(5);
+      actions[key==='ride'?'drive':key]=mixer.clipAction(clip);
+      if(key==='jump'){
+        // Play the entire native arc instead of swapping skeletons mid-air.
+        actions.jumpTakeoff=null;actions.jumpAir=null;actions.jumpLand=null;
+      }
+      if(key==='kickFront')actions.kick=actions.kickFront;
+      if(key==='punchRight')actions.punch=actions.punchRight;
+    }
+  }
+  async function loadPlayerAnimationSet(avatar){
+    const token=++playerAnimationLoadToken;
+    // Start the authored hero's own animation clips immediately. The optional CC0
+    // library can take several seconds to download/retarget; never leave the player
+    // frozen in the GLB bind pose (arms-out/T-pose) while that work is happening.
+    const nativeClipsAtStart=modelAnimations.get(activePlayerAvatarFile)||[];
+    const bootstrapMixer=new THREE.AnimationMixer(avatar);
+    const bootstrapActions=Object.create(null);
+    const bindBootstrap=(key,pattern)=>{
+      const clip=nativeClipsAtStart.find(item=>pattern.test(item.name||''));
+      if(clip&&clip.duration>0&&clip.tracks?.length)bootstrapActions[key]=bootstrapMixer.clipAction(clip);
+    };
+    bindBootstrap('idle',/^(?:arty[_ -]?)?idle$/i);
+    bindBootstrap('walk',/^(?:arty[_ -]?)?walk$/i);
+    bindBootstrap('run',/^arty[_ -]?run$/i);
+    bindBootstrap('jump',/^arty[_ -]?jump$/i);
+    bindBootstrap('crouch',/^arty[_ -]?crouch$/i);
+    bindBootstrap('aim',/^arty[_ -]?aim$/i);
+    bindBootstrap('drive',/^arty[_ -]?ride$/i);
+    bindStreetActions(nativeClipsAtStart,bootstrapMixer,bootstrapActions);
+    if(bootstrapActions.idle&&bootstrapActions.walk){
+      playerMixer?.stopAllAction();
+      playerMixer=bootstrapMixer;playerMixerRoot=avatar;playerActions=bootstrapActions;
+      activePlayerAction=null;activePlayerActionName='idle';
+      setPlayerAction('idle',false,0);
+      console.info('[ArtyWorld] Native Arty Bentley locomotion started immediately:',Object.keys(bootstrapActions).join(', '));
+    }else{
+      console.warn('[ArtyWorld] Authored hero clips missing or empty; native bind-pose safeguard required.',nativeClipsAtStart.map(clip=>({name:clip.name,duration:clip.duration,tracks:clip.tracks?.length})));
+    }
+    try{
+      if(!playerAnimationManifestPromise){
+        playerAnimationManifestPromise=(async()=>{
+          const response=await fetch(import.meta.env.BASE_URL+'assets/animations/manifest.json',{cache:'force-cache'});
+          if(!response.ok)throw new Error('Animation manifest HTTP '+response.status);
+          return response.json();
+        })();
+      }
+      const manifest=await playerAnimationManifestPromise;
+      const files=manifest.files||[];
+      const mixer=new THREE.AnimationMixer(avatar);
+      const actions=Object.create(null),libraryEntries=[];
+      let cursor=0;
+      const workers=Array.from({length:mobile?2:3},async()=>{
+        while(cursor<files.length){
+          const file=files[cursor++];
+          if(!file?.file)continue;
+          try{
+            if(!playerAnimationGltfCache.has(file.file)){
+              playerAnimationGltfCache.set(file.file,modelLoader.loadAsync(import.meta.env.BASE_URL+'assets/animations/cc0/'+file.file).then(gltf=>{
+                // Retargeting needs only source bone names. Keep a tiny bone-only hierarchy in memory
+                // and release the source animation GLB's render meshes/materials immediately.
+                const root=new THREE.Group();
+                gltf.scene.traverse(node=>{
+                  if(node.isBone&&(!node.parent||!node.parent.isBone))root.add(node.clone(true));
+                  if(node.isMesh){
+                    node.geometry?.dispose();
+                    for(const material of Array.isArray(node.material)?node.material:[node.material]){
+                      if(material?.map)material.map.dispose();if(material?.normalMap)material.normalMap.dispose();
+                      material?.dispose?.();
+                    }
+                  }
+                });
+                return {root,animations:gltf.animations||[]};
+              }));
+            }
+            const gltf=await playerAnimationGltfCache.get(file.file);
+            for(const sourceClip of (gltf.animations||[])){
+              const label=sourceClip.name||file.name||'motion';
+              const key='library_'+String(label).toLowerCase().replace(/[^a-z0-9]+/g,'_').replace(/^_|_$/g,'');
+              const clip=retargetPlayerClip(sourceClip,gltf.root,avatar,key);
+              if(!clip)continue;
+              actions[key]=mixer.clipAction(clip);
+              libraryEntries.push({name:label,key,duration:sourceClip.duration,retargetedRotationTracks:clip.tracks.length});
+            }
+          }catch(error){console.warn('[ArtyWorld] Skipped CC0 animation:',file.name,error);}
+        }
+      });
+      await Promise.all(workers);
+      if(token!==playerAnimationLoadToken||avatar!==activePlayerAvatar){mixer.stopAllAction();mixer.uncacheRoot(avatar);return;}
+      const findAction=(patterns,exclude=[])=>{
+        // Respect pattern priority first, then manifest order. Exclusions stop a broad
+        // "walk" match from accidentally binding a backward, crouched or strafing clip.
+        for(const pattern of patterns){
+          const entry=libraryEntries.find(item=>pattern.test(item.name)&&!exclude.some(block=>block.test(item.name)));
+          if(entry)return actions[entry.key];
+        }
+        return null;
+      };
+      actions.idle=findAction([/idle.*relax/i,/idle/i],[/look.?around|sit|sleep/i]);
+      actions.walk=findAction([/walk.*relaxed/i,/walk.*forward/i,/forward.*walk/i,/walk/i],[/backward|backpedal|crouch|strafe|side.?step|run|sprint|brisk|carry/i]);
+      // Preserve distinct locomotion variants instead of collapsing every pace into walk/run.
+      actions.walkBrisk=findAction([/walk.*brisk/i,/brisk.*walk/i],[/backward|strafe|crouch/i]);
+      actions.jog=findAction([/^jog$/i,/jog.*forward/i,/forward.*jog/i],[/backward|strafe/i]);
+      actions.walkCarry=findAction([/walk.*carry/i,/carry.*walk/i],[/backward|strafe/i]);
+      actions.sitStand=findAction([/sit.*stand/i,/stand.*sit/i,/sit.?to.?stand/i]);
+      actions.run=findAction([/run.*jog/i,/run.*forward/i,/jog.*forward/i,/sprint/i,/^run$/i,/run/i],[/run.*back|backward|strafe/i]);
+      actions.sprint=findAction([/run.*sprint/i,/sprint/i],[/backward|strafe/i]);
+      actions.jumpTakeoff=findAction([/jump.*take.?off/i,/jump.*start/i]);
+      actions.jumpAir=findAction([/jump.*air/i,/fall/i]);
+      actions.jumpLand=findAction([/jump.*land/i,/landing/i]);
+      actions.jump=findAction([/jump/i]);
+      actions.punch=findAction([/punch/i,/jab/i,/hook/i,/cross/i]);
+      actions.batSwing=findAction([/baseball.*swing/i,/bat.*swing/i,/swing.*bat/i,/club.*swing/i]);
+      actions.cover=findAction([/cover.*idle/i,/idle.*cover/i,/block/i,/guard/i,/defend/i]);
+      actions.coverWalk=findAction([/cover.*walk/i,/walk.*cover/i,/cover.*move/i,/move.*cover/i]);
+      actions.coverAim=findAction([/cover.*aim/i,/aim.*cover/i,/crouch.*aim/i]);
+      actions.crouch=findAction([/idle.*crouch/i,/crouch.*idle/i]);
+      actions.crouchWalk=findAction([/walk.*crouch/i,/crouch.*walk/i]);
+      actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i,/crouch.*left/i]);
+      actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i,/crouch.*right/i]);
+      actions.walkBackward=findAction([/walk.*backward/i,/backpedal/i,/walk.*back/i]);
+      actions.strafeLeft=findAction([/strafe.*left/i,/side.*step.*left/i]);
+      actions.strafeRight=findAction([/strafe.*right/i,/side.*step.*right/i]);
+      actions.turnLeft=findAction([/turn.*left/i,/rotate.*left/i]);
+      actions.turnRight=findAction([/turn.*right/i,/rotate.*right/i]);
+      actions.hitReact=findAction([/hit.*react/i,/take.*damage/i,/flinch/i]);
+      actions.hitReactHead=findAction([/head.*hit|hit.*head/i,/head.*flinch/i]);
+      actions.hitReactArm=findAction([/arm.*hit|hit.*arm/i,/arm.*flinch/i]);
+      actions.hitReactLeg=findAction([/leg.*hit|hit.*leg/i,/leg.*flinch/i]);
+      actions.getUpFront=findAction([/get.*up.*front/i,/front.*get.*up/i,/prone.*front.*stand/i]);
+      actions.getUpBack=findAction([/get.*up.*back/i,/back.*get.*up/i,/prone.*back.*stand/i]);
+      actions.getUp=findAction([/get.*up/i,/stand.*up/i,/recover.*stand/i]);
+      actions.interact=findAction([/interact/i,/use.*object/i,/pickup/i]);
+      actions.sit=findAction([/sit.*idle/i,/sitting/i]);
+      actions.drive=findAction([/drive.*idle/i,/driving/i,/motorcycle.*idle/i]);
+      actions.aim=findAction([/aim.*pistol/i,/aim.*rifle/i,/aim.*weapon/i,/aim/i]);
+      actions.shoot=findAction([/shoot.*pistol/i,/shoot.*rifle/i,/fire.*weapon/i,/shoot/i]);
+      actions.shootMilitary=findAction([/military.*shoot/i,/rifle.*combat.*fire/i,/combat.*shoot/i]);
+      actions.shootDual=findAction([/dual.*wield.*shoot/i,/dual.*pistol/i,/akimbo.*shoot/i]);
+      actions.punchBoxing=findAction([/boxing.*punch/i,/box.*punch/i,/jab.*cross/i]);
+      actions.kick=findAction([/kick/i,/front.*kick/i]);
+      actions.taekwondoKick=findAction([/taekwondo/i,/roundhouse.*kick/i,/martial.*kick/i]);
+      actions.punchLeft=findAction([/left.*jab/i,/jab.*left/i,/left.*punch/i,/punch.*left/i])||actions.punchBoxing||actions.punch;
+      actions.punchRight=findAction([/right.*cross/i,/cross.*right/i,/right.*punch/i,/punch.*right/i])||actions.punchBoxing||actions.punch;
+      actions.uppercut=findAction([/upper.?cut/i,/uppercut/i])||actions.punchBoxing||actions.punch;
+      actions.elbow=findAction([/elbow/i,/elbow.*strike/i])||actions.punch;
+      actions.meleeCombo=findAction([/melee.*combo/i,/combo.*attack/i,/combat.*combo/i,/boxing.*combo/i])||actions.punchBoxing||actions.punch;
+      actions.kickFront=findAction([/front.*kick/i,/kick.*front/i])||actions.kick;
+      actions.kickRoundhouse=findAction([/round.?house/i,/roundhouse.*kick/i,/turning.*kick/i])||actions.taekwondoKick||actions.kick;
+      actions.kickSide=findAction([/side.*kick/i,/kick.*side/i])||actions.kick;
+      actions.block=findAction([/block/i,/guard/i,/defend/i])||actions.cover;
+      actions.dodgeLeft=findAction([/dodge.*left/i,/evade.*left/i,/roll.*left/i]);
+      actions.dodgeRight=findAction([/dodge.*right/i,/evade.*right/i,/roll.*right/i]);
+      actions.weaponJam=findAction([/weapon.*jam/i,/clear.*jam/i,/malfunction/i])||actions.reload;
+      actions.weaponJamClear=findAction([/clear.*malfunction/i,/clear.*jam/i,/tap.*rack/i,/reload.*pistol/i])||actions.reload;
+      actions.reloadFast=findAction([/fast.*reload/i,/quick.*reload/i,/reload.*speed/i])||actions.reload;
+      actions.drawFast=findAction([/quick.*draw/i,/fast.*draw/i,/draw.*weapon/i])||actions.draw;
+      actions.meleeWeaponSwing=findAction([/sword.*slash/i,/melee.*swing/i,/knife.*slash/i,/weapon.*swing/i])||actions.batSwing||actions.punch;
+      // Keep combat input responsive when a specific clip is absent from the downloaded library.
+      actions.punch=actions.punch||actions.punchBoxing||actions.punchLeft||actions.punchRight||actions.meleeCombo;
+      actions.kick=actions.kick||actions.kickFront||actions.kickRoundhouse||actions.kickSide;
+      actions.shoot=actions.shoot||actions.shootMilitary||actions.shootDual||actions.aim;
+      actions.reload=actions.reload||actions.reloadFast||actions.draw;
+      actions.draw=actions.draw||actions.aim;
+      actions.holster=actions.holster||actions.idle;
+      actions.throwObject=findAction([/throw.*object/i,/throw.*grenade/i,/overhand.*throw/i,/throw/i]);
+      actions.reload=findAction([/reload.*pistol/i,/reload.*rifle/i,/reload.*weapon/i,/reload/i]);
+      actions.draw=findAction([/draw.*weapon/i,/equip.*weapon/i,/weapon.*draw/i]);
+      actions.holster=findAction([/holster.*weapon/i,/stow.*weapon/i,/weapon.*holster/i]);
+      actions.drop=findAction([/drop.*weapon/i,/throw.*weapon/i,/weapon.*drop/i]);
+      actions.crouchTurnLeft=findAction([/crouch.*turn.*left/i,/crouch.*rotate.*left/i]);
+      actions.crouchTurnRight=findAction([/crouch.*turn.*right/i,/crouch.*rotate.*right/i]);
+      // Prefer animations embedded in the active hero GLB for its core locomotion.
+      // These clips share the exact skeleton and avoid retarget drift; external CC0
+      // clips remain available to fill combat and traversal actions not shipped natively.
+      const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
+      const nativeAction=pattern=>nativeClips.find(clip=>pattern.test(clip.name||''));
+      const bindNative=(key,pattern)=>{
+        const clip=nativeAction(pattern);
+        if(!clip)return actions[key]||null;
+        actions[key]=mixer.clipAction(clip);
+        libraryEntries.push({name:clip.name||key,key:'native_'+key,duration:clip.duration});
+        return actions[key];
+      };
+      bindNative('idle',/arty[_ -]?idle|idle/i);
+      bindNative('walk',/arty[_ -]?walk|walk/i);
+      // Keep the staged Sam's additional authored locomotion clips independently
+      // addressable so gameplay can select a natural pace/carry transition.
+      bindNative('walkBrisk',/walk[_ -]?brisk|brisk[_ -]?walk/i);
+      bindNative('jog',/^jog$|jog[_ -]?forward|forward[_ -]?jog/i);
+      bindNative('walkCarry',/walk[_ -]?carry|carry[_ -]?walk/i);
+      bindNative('sitStand',/sit[_ -]?stand|stand[_ -]?sit|sit[_ -]?to[_ -]?stand/i);
+      bindNative('run',/arty[_ -]?run|^run$|run[_ -]?forward/i);
+      bindNative('jump',/arty[_ -]?jump|jump/i);
+      bindNative('crouch',/arty[_ -]?crouch|crouch/i);
+      bindNative('aim',/arty[_ -]?aim|aim/i);
+      bindNative('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      if(!actions.walk)actions.walk=actions.idle||mixer.clipAction(new THREE.AnimationClip('walk',0,[]));
+      if(!actions.run)actions.run=actions.walk;
+      if(!actions.sprint)actions.sprint=actions.run;
+      if(!actions.jump&&!actions.jumpTakeoff)actions.jump=actions.jumpAir||actions.jumpLand;
+      if(!actions.idle)actions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      bindStreetActions(nativeClips,mixer,actions);
+      const previousMixer=playerMixer;
+      previousMixer?.stopAllAction();
+      playerMixer=mixer;playerMixerRoot=avatar;playerActions=actions;activePlayerAction=null;activePlayerActionName='idle';
+      const combatKeys=['punch','punchBoxing','punchLeft','punchRight','uppercut','elbow','meleeCombo','kick','kickFront','kickRoundhouse','kickSide','taekwondoKick','block','cover','dodgeLeft','dodgeRight','batSwing','meleeWeaponSwing','aim','shoot','shootMilitary','shootDual','reload','reloadFast','draw','drawFast','holster','drop','throwObject','weaponJam','weaponJamClear'];
+      window.__artyCombatAnimationCatalog=combatKeys.map(key=>({key,available:Boolean(actions[key]),clip:actions[key]?.getClip?.().name||null,duration:actions[key]?.getClip?.().duration||0}));
+      window.dispatchEvent(new CustomEvent('game-combat-animation-catalog-ready',{detail:{avatarFile:activePlayerAvatarFile,available:window.__artyCombatAnimationCatalog.filter(item=>item.available),missing:window.__artyCombatAnimationCatalog.filter(item=>!item.available)}}));
+      window.__artyAnimationLibrary=libraryEntries;
+      window.__artyAnimationDiagnostics={
+        avatarFile:activePlayerAvatarFile,
+        retargetMode:'native-active-hero-clips-plus-local-quaternion-retargeting',
+        importedClipCount:libraryEntries.length,
+        clips:libraryEntries.map(({name,key,duration,retargetedRotationTracks})=>({name,key,duration,retargetedRotationTracks:retargetedRotationTracks||null})),
+        availableActions:Object.keys(actions).filter(key=>Boolean(actions[key])).sort(),
+        nativeLocomotionActions:['idle','walk','walkBrisk','jog','walkCarry','run','sitStand'].filter(key=>Boolean(actions[key])&&libraryEntries.some(entry=>entry.key==='native_'+key)),
+        missingCoreActions:['idle','walk','run','jump','crouch','aim','drive'].filter(key=>!actions[key])
+      };
+      window.dispatchEvent(new CustomEvent('game-animation-library-ready',{detail:{items:libraryEntries,diagnostics:window.__artyAnimationDiagnostics}}));
+      if(riderPoseActive){mixer.stopAllAction();activePlayerAction=null;activePlayerActionName='motorcycle';}else setPlayerAction('idle',false,0.12);
+      console.info('[ArtyWorld] Rigged Sam hero + native/CC0 animation set loaded:',Object.keys(playerActions).join(', '));
+    }catch(error){
+      if(token!==playerAnimationLoadToken)return;
+      playerMixer=null;playerActions=Object.create(null);activePlayerAction=null;activePlayerActionName='idle';
+      console.warn('[ArtyWorld] CC0 animation set unavailable; using native Sam hero clips:',error);
+      const nativeClips=modelAnimations.get(activePlayerAvatarFile)||[];
+      const mixer=new THREE.AnimationMixer(avatar);
+      const bindFallback=(key,pattern)=>{
+        const clip=nativeClips.find(item=>pattern.test(item.name||''));
+        if(clip)playerActions[key]=mixer.clipAction(clip);
+      };
+      bindStreetActions(nativeClips,mixer,playerActions);
+      bindFallback('idle',/arty[_ -]?idle|idle/i);
+      bindFallback('walk',/arty[_ -]?walk|walk/i);
+      bindFallback('run',/arty[_ -]?run|run/i);
+      bindFallback('jump',/arty[_ -]?jump|jump/i);
+      bindFallback('crouch',/arty[_ -]?crouch|crouch/i);
+      bindFallback('aim',/arty[_ -]?aim|aim/i);
+      bindFallback('drive',/arty[_ -]?ride|arty[_ -]?drive|motorcycle|ride|drive/i);
+      if(!playerActions.idle)playerActions.idle=mixer.clipAction(new THREE.AnimationClip('idle',0,[]));
+      if(!playerActions.walk)playerActions.walk=playerActions.idle;
+      if(!playerActions.run)playerActions.run=playerActions.walk;
+      if(!playerActions.sprint)playerActions.sprint=playerActions.run;
+      if(!playerActions.jump)playerActions.jump=playerActions.idle;
+      playerMixer=mixer;playerMixerRoot=avatar;
+      if(riderPoseActive){activePlayerAction=null;activePlayerActionName='motorcycle';}
+      else setPlayerAction('idle',false,.12);
+      console.info('[ArtyWorld] Native Sam hero animation clips active:',Object.keys(playerActions).join(', '));
+    }
+  }
+  async function populateImportedModels() {
+    // Honor a saved custom character asset on first boot. Place custom GLBs under
+    // public/assets/models/ and store their relative path in profile.characterAsset.
+    // Load the staged rigged Sam human hero as the default playable avatar.
+    const heroFile=window.__artyProfile?.characterAsset||'ArtyBentley_Hero_Complete_Animations.glb';
+    void addImportedModel('mint/motorcycle.glb',-3.35,16,2.4,0,true);
+    void addImportedModel('mint/pickup.glb',3.2,26,5.4,0,true);
+    const heroReady=await setPlayerAvatar(heroFile,window.__artyProfile||{});
+    if(!heroReady)fallbackAvatarGroup.visible=true;
+    if (!modelLoadActive) return;
+
+    // City props stream in after the player is visible.
+    const buildings = [
+      ['mint/asian-shophouse-row.glb',-155,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',-75,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',5,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',85,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',165,-105,8.8,0],
+      ['mint/asian-shophouse-row.glb',-155,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',-75,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',5,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',85,-49,8.8,Math.PI],
+      ['mint/asian-shophouse-row.glb',165,-49,8.8,Math.PI],
+      ['mint/supermarket.glb',-88,245,12,Math.PI/2],
+      ['mint/modern-apartment-building.glb',90,145,28,0],
+      ['mint/modern-apartment-building.glb',-90,445,28,Math.PI],
+      ['mint/modern-apartment-building.glb',-30,45,8.2,0],
+      ['mint/modern-apartment-building.glb',30,145,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-30,445,8.2,0],
+      ['mint/modern-apartment-building.glb',30,545,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-90,95,8.2,Math.PI/2],
+      ['mint/modern-apartment-building.glb',90,295,8.2,-Math.PI/2],
+      // Replace more box-built parcels with bundled PBR GLB architecture.
+      ['mint/modern-apartment-building.glb',-90,345,28,0],
+      ['mint/modern-apartment-building.glb',30,245,8.2,0],
+      ['mint/asian-shophouse-row.glb',90,345,8.8,Math.PI],
+      ['mint/modern-apartment-building.glb',-90,545,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',30,645,18,0],
+      ['mint/asian-shophouse-row.glb',90,645,8.8,0],
+      ['mint/modern-apartment-building.glb',-30,545,8.2,0],
+      ['mint/modern-apartment-building.glb',30,445,18,Math.PI],
+      ['mint/asian-shophouse-row.glb',-30,345,8.8,Math.PI],
+      ['mint/modern-apartment-building.glb',-90,645,8.2,0],
+      // Two distinct CC0 house models fill reserved residential parcels for less repetition.
+      ['mint/asian-shophouse-row.glb',-90,245,7.8,Math.PI],
+      ['mint/modern-apartment-building.glb',90,245,7.8,0],
+      // Replace seven empty-looking central lawn parcels with paired high-detail Thai homes.
+      ['mint/modern-apartment-building.glb',-105,45,8.2,0],['mint/modern-apartment-building.glb',-75,45,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-105,145,18,0],['mint/modern-apartment-building.glb',-75,145,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-45,245,8.2,0],['mint/asian-shophouse-row.glb',-15,245,7.8,Math.PI],
+      ['mint/modern-apartment-building.glb',15,345,8.2,0],['mint/modern-apartment-building.glb',45,345,18,Math.PI],
+      ['mint/modern-apartment-building.glb',75,445,8.2,0],['mint/asian-shophouse-row.glb',105,445,7.8,Math.PI],
+      ['mint/modern-apartment-building.glb',75,545,18,0],['mint/modern-apartment-building.glb',105,545,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-45,645,8.2,0],['mint/modern-apartment-building.glb',-15,645,8.2,Math.PI],
+      // High-detail Thai homes are distributed across outer sois to replace isolated empty lawn plots.
+      ['mint/modern-apartment-building.glb',-705.8,35,8.2,0],
+      ['mint/modern-apartment-building.glb',-599.2,135,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-435.8,235,8.2,0],
+      ['mint/modern-apartment-building.glb',-329.2,335,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',-165.8,435,8.2,0],
+      ['mint/modern-apartment-building.glb',165.8,535,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',329.2,635,8.2,0],
+      ['mint/modern-apartment-building.glb',435.8,35,8.2,Math.PI],
+      ['mint/modern-apartment-building.glb',599.2,135,8.2,0],
+      ['mint/modern-apartment-building.glb',705.8,235,8.2,Math.PI],
+      ...outerPbrLots,
+      ...southPbrLots.map(([x,z],i)=>[i%4===0?'mint/modern-apartment-building.glb':i%3===0?'mint/asian-shophouse-row.glb':'mint/modern-apartment-building.glb',x,z,i%4===0?18:i%3===0?8.8:8.2,(Math.round(x/90)+Math.round(z/130))%2?Math.PI:0]),
+      ['mint/modern-apartment-building.glb',450,-715,28,Math.PI],
+      ['mint/modern-school-building.glb',-88,545,12,0],
+      ['mint/police-station-building.glb',-562.5,345,9.5,0],
+    ];
+    await Promise.all(buildings.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+
+    northIndustrialLots.forEach(([x,z],i)=>externalArchitectureLots.push({x,z,kind:i%3===0?'factory':'warehouse',index:8000+i,rotation:i%2?Math.PI:0}));
+    [
+      {x:560,z:1045,kind:'mall',index:61001,rotation:Math.PI},
+      {x:-560,z:1175,kind:'mall',index:61002,rotation:0},
+      {x:560,z:1305,kind:'department',index:61003,rotation:Math.PI},
+      {x:-560,z:915,kind:'department',index:61004,rotation:0},
+      {x:560,z:915,kind:'fastFood',index:61005,rotation:Math.PI},
+      {x:-560,z:1045,kind:'busStation',index:61006,rotation:0}
+    ].forEach(lot=>externalArchitectureLots.push(lot));
+    // Four external GLB market clusters form the V5 canal-side market site.
+    [[-5.2,-5.2],[5.2,-5.2],[-5.2,5.2],[5.2,5.2]].forEach(([dx,dz],i)=>externalArchitectureLots.push({x:270+dx,z:795+dz,kind:'market',index:50000+i,rotation:i%2?Math.PI:0}));
+    // Expand the connected road grid east/west and add 40 new real-GLB building parcels.
+    artyOpenWorldExpansion=createArtyOpenWorldExpansion({ scene, addBox, asphalt, concrete, roadMark, makeEditableMapGroup, lots: externalArchitectureLots, mobile });
+
+    externalArchitectureLots.push(...parcels());
+    const externalArchitectureDisabled = new URLSearchParams(window.location.search).get('externalArchitecture') === '0';
+    if (!externalArchitectureDisabled) {
+      khehaExternalArchitecture = await createKhehaExternalArchitecture({
+        scene, mobile, loadModel, lots: externalArchitectureLots
+      });
+      if (!modelLoadActive) {
+        khehaExternalArchitecture?.dispose();
+        khehaExternalArchitecture = null;
+        return;
+      }
+    }
+
+    artyCityInfrastructure = await createArtyCityInfrastructure({ scene, mobile, loadModel });
+    if (!modelLoadActive) { artyCityInfrastructure?.dispose(); artyCityInfrastructure = null; return; }
+
+    const roads = []; // The procedural road is the single surface of truth; avoid stacked GLB road meshes and z-fighting;
+    await Promise.all(roads.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+
+    // Map V1 replaces one-object-per-tree imports with district InstancedMesh batches.
+    // The same licensed GLB sources are reused; near and far LOD groups follow the player.
+    const mapV1Disabled = new URLSearchParams(window.location.search).get('khehaMapV1') === '0';
+    if (!mapV1Disabled) {
+      khehaBangphliMapV1 = await createKhehaBangphliMapV1({ scene, mobile, loadModel });
+      if (!modelLoadActive) {
+        khehaBangphliMapV1?.dispose();
+        khehaBangphliMapV1 = null;
+        return;
+      }
+    }
+
+    const streetFurniture=[
+      // Traffic signals are grouped at the Route 1006 / Route 3268 junction only.
+      ['quaternius/traffic-light.glb',-249,-101,4.5,0],
+      ['quaternius/traffic-light.glb',-157,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-249,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-157,-55,4.5,-Math.PI/2],
+      // Additional signal heads control the main residential intersections on Route 1006.
+      ['quaternius/traffic-light.glb',-128,-101,4.5,0],
+      ['quaternius/traffic-light.glb',-112,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-128,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-112,-55,4.5,-Math.PI/2],
+      ['quaternius/traffic-light.glb',112,-101,4.5,0],
+      ['quaternius/traffic-light.glb',128,-101,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',112,-55,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',128,-55,4.5,-Math.PI/2],
+      // Pedestrian-scale lamps mark the outer greenbelt paths without narrowing sidewalks.
+      ['quaternius/streetlight-single.glb',-810,210,6.4,0],
+      ['quaternius/streetlight-single.glb',-810,430,6.4,0],
+      ['quaternius/streetlight-single.glb',810,230,6.4,Math.PI],
+      ['quaternius/streetlight-single.glb',810,450,6.4,Math.PI],
+      // CC0 GLB road overpass and steel-truss canal bridges. Existing decks remain driveable.
+      ['tevy/city/concrete-overpass-lod1.glb',-203,-78,42,Math.PI/2,true],
+      ['tevy/city/concrete-overpass-lod1.glb',-900,980,48,Math.PI/2,true],
+      ['tevy/city/concrete-overpass-lod1.glb',900,1240,48,Math.PI/2,true],
+      // Covered pedestrian footbridge with proper stair towers across the main arterial.
+      ['tevy/city/track-footbridge-lod1.glb',420,-78,38,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',-360,-245,44,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',360,-245,44,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',-360,735,44,Math.PI/2,true],
+      ['tevy/city/steel-truss-bridge-lod1.glb',360,735,44,Math.PI/2,true],
+      ['tevy/city/telephone-booth-lod2.glb',590,278,2.31,0],
+      ['tevy/city/telephone-booth-lod2.glb',-590,378,2.31,Math.PI],
+      ['tevy/city/telephone-booth-lod2.glb',650,365,2.31,Math.PI/2],
+      ['tevy/city/telephone-booth-lod2.glb',-360,578,2.31,-Math.PI/2],
+      ['tevy/city/telephone-booth-lod2.glb',360,928,2.31,Math.PI/2],
+      ['mint/thai-tuk-tuk.glb',-545,995,3.4,Math.PI/2,true],
+      ['mint/thai-tuk-tuk.glb',545,1125,3.4,-Math.PI/2,true],
+      ['mint/city-transit-bus.glb',-545,1255,10.4,Math.PI/2,true],
+      ['mint/city-transit-bus.glb',545,1385,10.4,-Math.PI/2,true],
+      ['mint/fast-food-restaurant.glb',-455,995,8.5,0],
+      ['mint/department-store.glb',455,1125,18,Math.PI],
+      // Neighbourhood telephone booths and traffic signals in the new east/west grid.
+      ['tevy/city/telephone-booth-lod2.glb',-892.65,1045,2.31,Math.PI],
+      ['tevy/city/telephone-booth-lod2.glb',892.65,1045,2.31,0],
+      ['tevy/city/telephone-booth-lod2.glb',-1072.65,1175,2.31,Math.PI],
+      ['tevy/city/telephone-booth-lod2.glb',1072.65,1175,2.31,0],
+      ['quaternius/traffic-light.glb',892.65,842.65,4.5,0],
+      ['quaternius/traffic-light.glb',907.35,857.35,4.5,Math.PI],
+      ['quaternius/traffic-light.glb',-907.35,1102.65,4.5,Math.PI/2],
+      ['quaternius/traffic-light.glb',-892.65,1117.35,4.5,-Math.PI/2],
+      // CC0 Mint palm GLBs form continuous green boulevards on the outer edges
+      // of the new east/west districts without blocking sidewalks or drive lanes.
+      ...[-1,1].flatMap(side=>[900,980,1060,1140,1220,1300].map(z=>[
+        'mint/palm-tree.glb',side*1164,z,8.5,side<0?Math.PI:0
+      ]))
+    ];
+    await Promise.all(streetFurniture.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+    const extinguisherSpots=[[212,260],[392,360],[-372,558],[570,260],[-570,360],[650,350],[205,560],[-450,930]];
+    const extinguisherModels=await Promise.all(extinguisherSpots.map(([x,z],i)=>addImportedModel('tevy/city/fire-extinguisher-lod2.glb',x,z,.53,(i%2)*Math.PI)));
+    extinguisherModels.forEach(model=>{if(model)model.position.y=.12;});
+    if (!modelLoadActive) return;
+
+    const people = [
+      ...[-1,1].flatMap(side=>[104,234,364,494,624,899,1029,1159,1289].map((z,i)=>['tevy/people/casual-walker-lod1.glb',side*(i%2?1390:1550),z,1.82,Math.PI/2])),
+      ['tevy/people/casual-walker-lod1.glb',5.6,36,1.82,0],
+      ['tevy/people/hiker-lod1.glb',-5.6,60,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-128,-48,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',128,-28,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-54,45,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',54,145,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',-54,245,1.82,Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',54,445,1.82,-Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',-114,545,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',114,645,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-126,165,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',126,265,1.82,-Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',-66,365,1.82,Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',66,465,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-126,565,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,665,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-66,85,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',66,585,1.82,-Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',-492,915,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',-312,1045,1.82,Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-132,1175,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',228,915,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',408,1175,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',408,1280,1.82,Math.PI],
+      // Extra residents animate along the established residential footpaths.
+      // Keep the mobile population increase small to protect frame time.
+      ['tevy/people/casual-walker-lod1.glb',-126,-185,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,-155,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-126,315,1.82,Math.PI/2],
+      ['tevy/people/cyclist-lod1.glb',126,345,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-126,735,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',126,755,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-306,515,1.82,Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',306,545,1.82,-Math.PI/2],
+      ['tevy/people/casual-walker-lod1.glb',-584,365,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',584,265,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',640,365,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',-380,565,1.82,Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',420,925,1.82,Math.PI],
+      ['tevy/people/pit-crew-lod1.glb',-220,1185,1.82,-Math.PI/2],
+      // Outer sois: residents, cyclists and municipal workers continue through the new east/west districts.
+      ['tevy/people/casual-walker-lod1.glb',-817.35,915,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',817.35,915,1.82,0],
+      ['tevy/people/dog-walker-lod1.glb',-817.35,1045,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',817.35,1045,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',-817.35,1175,1.82,Math.PI],
+      ['tevy/people/pit-crew-lod1.glb',817.35,1175,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-817.35,1305,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',817.35,1305,1.82,0],
+      // East/west Thai neighbourhood sidewalks: commuters, dog walkers, cyclists and maintenance crews.
+      ['tevy/people/casual-walker-lod1.glb',907.35,925,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',907.35,1055,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',907.35,1185,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',907.35,1315,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',1087.35,925,1.82,Math.PI],
+      ['tevy/people/casual-walker-lod1.glb',1087.35,1055,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',1087.35,1185,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',1087.35,1315,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-907.35,925,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-907.35,1055,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',-907.35,1185,1.82,0],
+      ['tevy/people/hiker-lod1.glb',-907.35,1315,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-1087.35,925,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-1087.35,1055,1.82,Math.PI],
+      ['tevy/people/pit-crew-lod1.glb',-1087.35,1185,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-1087.35,1315,1.82,Math.PI],
+      // Bang Pu south neighbourhood sidewalks: residents, dog walkers and city maintenance.
+      ['tevy/people/casual-walker-lod1.glb',-532.65,885,1.82,0],
+      ['tevy/people/dog-walker-lod1.glb',367.35,885,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',-172.65,1015,1.82,0],
+      ['tevy/people/road-worker-lod1.glb',547.35,1015,1.82,Math.PI],
+      ['tevy/people/hiker-lod1.glb',-352.65,1145,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',187.35,1145,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',-532.65,1275,1.82,0],
+      ['tevy/people/pit-crew-lod1.glb',367.35,1275,1.82,Math.PI]
+    ];
+    people.push(
+      ['tevy/people/casual-walker-lod1.glb',-1082.65,922,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',1082.65,922,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-1082.65,1052,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',1082.65,1052,1.82,0],
+      ['tevy/people/hiker-lod1.glb',-1082.65,1182,1.82,Math.PI],
+      ['tevy/people/casual-walker-lod1.glb',1082.65,1182,1.82,0],
+      ['tevy/people/dog-walker-lod1.glb',-1082.65,1312,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',1082.65,1312,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',-750,922,1.82,Math.PI/2],
+      ['tevy/people/hiker-lod1.glb',750,1052,1.82,-Math.PI/2],
+      ['tevy/people/dog-walker-lod1.glb',-750,1182,1.82,Math.PI/2],
+      ['tevy/people/road-worker-lod1.glb',750,1312,1.82,-Math.PI/2],
+      ['tevy/people/pit-crew-lod1.glb',-930,962,1.82,0],
+      ['tevy/people/casual-walker-lod1.glb',930,1092,1.82,Math.PI],
+      ['tevy/people/cyclist-lod1.glb',-930,1222,1.82,0],
+      ['tevy/people/hiker-lod1.glb',930,1352,1.82,Math.PI],
+      // Additional residents and a cyclist populate the new 720 m connector sidewalks.
+      ['tevy/people/casual-walker-lod1.glb',-727.35,972,1.82,Math.PI],
+      ['tevy/people/dog-walker-lod1.glb',727.35,1102,1.82,0],
+      ['tevy/people/cyclist-lod1.glb',-727.35,1232,1.82,Math.PI],
+      ['tevy/people/road-worker-lod1.glb',727.35,1362,1.82,0]
+    );
+    const outerDistrictPeople=people.filter(([,x,z])=>Math.abs(x)>780&&z>850);
+    const activePeople=mobile?[...new Set([...people.slice(0,54),...outerDistrictPeople.slice(0,26),...people.slice(-8)])]:people;
+    for(const side of [-1,1]){
+      const count=mobile?6:10;
+      for(let i=0;i<count;i++){
+        const x=side*(i%2?5.82:6.88),z=14+i*64/count;
+        const slug=['casual-walker','hiker','road-worker','pit-crew'][i%4];
+        activePeople.push(['tevy/people/'+slug+'-lod1.glb',x,z,1.68+.045*(i%4),i%2?Math.PI:0]);
+      }
+    }
+    await Promise.all(activePeople.map(args=>addImportedModel(...args)));
+    if (!modelLoadActive) return;
+
+    const vehicles = [
+      // Fuller real-world vehicle proportions: sedan 5.25 m, patrol 5.35 m, pickup 5.9 m.
+      ['mint/sedan.glb',-145,-84,5.25,Math.PI/2,true],
+      ['mint/sedan.glb',95,-72,5.25,-Math.PI/2,true],
+      ['mint/sedan.glb',-20,18,5.25,Math.PI/2,true],
+      ['mint/police-car.glb',145,-84,5.35,-Math.PI/2,true],
+      ['mint/sedan.glb',-90,395,5.25,Math.PI/2,true],
+      ['mint/pickup.glb',90,595,5.9,-Math.PI/2,true],
+      ['mint/pickup.glb',-30,195,5.9,Math.PI/2,true],
+      ['mint/motorcycle.glb',30,295,2.4,-Math.PI/2,true],
+      ['mint/police-car.glb',30,495,5.35,Math.PI/2,true],
+      // Supplementary taxis, SUVs and delivery traffic are loaded from the verified CC0 vehicle pack.
+      ['kenney/vehicles/k-car-taxi.glb',-430,295,5.25,Math.PI/2,true],
+      ['kenney/vehicles/k-car-suv.glb',430,495,5.3,-Math.PI/2,true],
+      ['kenney/vehicles/k-car-delivery.glb',-430,695,5.25,Math.PI/2,true],
+      // Parked PBR vehicles give the new stadium car park and southern shops believable street life.
+      ['mint/sedan.glb',430,1340,5.25,Math.PI/2,true],
+      ['mint/pickup.glb',470,1340,5.9,-Math.PI/2,true],
+      ['mint/motorcycle.glb',405,1345,2.4,Math.PI/2,true],
+      ['mint/motorcycle.glb',495,1345,2.4,-Math.PI/2,true],
+      ['mint/sedan.glb',630,270,4.95,Math.PI/2,true],
+      ['mint/motorcycle.glb',630,285,2.4,Math.PI/2,true],
+      // Keep the immediate player area on full PBR Mint vehicles, not brightly tinted low-detail stand-ins.
+      ['mint/sedan.glb',-34,58,4.95,Math.PI/2,true],
+      ['mint/pickup.glb',3,68,5.55,-Math.PI/2,true],
+      ['mint/police-car.glb',34,58,5.05,Math.PI/2,true],
+      ['mint/sedan.glb',-34,88,4.95,-Math.PI/2,true],
+      ['mint/pickup.glb',34,88,5.55,Math.PI/2,true]
+    ];
+    await Promise.all(vehicles.map(args=>addImportedModel(...args)));
+
+    // Player avatar is already visible; the environment continues streaming around it.
+  }
+  // Everyday Bang Phli landmarks and street life. All footprints sit on reserved
+  // parcels between the existing sois; no new geometry is placed on the road lanes.
+  function makeSignTexture(label,bg,fg='#ffffff',sub=''){
+    const canvas=document.createElement('canvas');canvas.width=768;canvas.height=220;
+    const ctx=canvas.getContext('2d');ctx.fillStyle=bg;ctx.fillRect(0,0,768,220);
+    ctx.fillStyle=fg;ctx.font='bold 78px sans-serif';ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillText(label,384,94);if(sub){ctx.font='bold 30px sans-serif';ctx.fillText(sub,384,174);}
+    const texture=new THREE.CanvasTexture(canvas);texture.colorSpace=THREE.SRGBColorSpace;return texture;
+  }
+  function makeCitySign(x,y,z,w,h,label,bg,fg='#ffffff',sub=''){
+    const plane=new THREE.Mesh(new THREE.PlaneGeometry(w,h),new THREE.MeshBasicMaterial({map:makeSignTexture(label,bg,fg,sub),side:THREE.DoubleSide}));
+    plane.position.set(x,y,z);scene.add(plane);return plane;
+  }
+  function makeModelRetailAnchor(x,z,w,d,label,brandColor,subtitle,kind='shop'){
+    // A raised, drained forecourt ties the imported structure into the sidewalk rather than
+    // leaving a floating GLB on the terrain.
+    addBox(w+1,0.2,d+6,concrete,x,-0.02,z,scene,false);
+    addBox(w+1.4,0.12,0.34,mat(0x777d79,0.94),x,0.06,z+d/2+2.5,scene,false);
+    const file=kind==='supermarket'?'mint/supermarket.glb':'mint/storefront-row.glb';
+    const height=kind==='supermarket'?12:7.8;
+    addImportedModel(file,x,z,height,0).then(model=>{
+      if(!model)return;
+      model.updateMatrixWorld(true);
+      const bounds=new THREE.Box3().setFromObject(model),size=bounds.getSize(new THREE.Vector3());
+      const horizontalFit=Math.min(w/Math.max(size.x,0.01),d/Math.max(size.z,0.01));
+      model.scale.x*=horizontalFit;model.scale.z*=horizontalFit;model.updateMatrixWorld(true);
+      const fitted=new THREE.Box3().setFromObject(model),front=fitted.max.z+0.24;
+      const facadeWidth=Math.min(w*0.9,Math.max(8,size.x*horizontalFit*.92));
+      const fasciaY=Math.max(3.8,fitted.max.y-1.1);
+      const trim=mat(brandColor,0.42,{metalness:0.12});
+      const glass=mat(0x31566a,0.22,{metalness:0.28,transparent:true,opacity:0.82});
+      const dark=mat(0x252c30,0.72);
+      // Deep fascia, layered brand strip, recessed glazing and entrance doors.
+      addBox(facadeWidth,0.78,0.42,trim,x,fasciaY,front,scene,false);
+      addBox(facadeWidth,0.11,0.46,mat(0xf2eee0,0.48),x,fasciaY-0.48,front+0.025,scene,false);
+      addBox(facadeWidth*0.88,0.075,0.12,neonPinkMat,x,fasciaY-0.57,front+0.12,scene,false);
+      makeCitySign(x,fasciaY,front+0.24,Math.min(facadeWidth*.84,Math.max(7,size.x*horizontalFit*.78)),0.72,label,brandColor,'#ffffff',subtitle);
+      // Distinctive real-world brand colour blocking, rendered as physical fascia trims.
+      if(label==='7-ELEVEN'){
+        const stripeW=facadeWidth*.86;
+        addBox(stripeW,0.09,0.16,mat(0xe43a32,0.42),x,fasciaY+0.34,front+0.25,scene,false);
+        addBox(stripeW,0.09,0.16,mat(0xf28b28,0.42),x,fasciaY+0.23,front+0.25,scene,false);
+        addBox(stripeW,0.09,0.16,mat(0x087b45,0.42),x,fasciaY+0.12,front+0.25,scene,false);
+      }else if(label==='BIG C'){
+        const logo=new THREE.Mesh(new THREE.CircleGeometry(0.72,32),mat(0xe43b32,0.32));
+        logo.position.set(x-facadeWidth*.34,fasciaY,front+0.28);scene.add(logo);
+      }else if(label.startsWith('Lotus')){
+        addBox(facadeWidth*.82,0.1,0.16,mat(0x7e2a8b,0.42),x,fasciaY+0.34,front+0.25,scene,false);
+        addBox(facadeWidth*.82,0.1,0.16,mat(0x72a84a,0.42),x,fasciaY+0.22,front+0.25,scene,false);
+      }
+      const windowY=Math.max(1.75,fasciaY*.43),windowW=facadeWidth*.72;
+      addBox(windowW,Math.max(1.25,fasciaY*.48),0.12,glass,x,windowY,front+0.10,scene,false);
+      addBox(Math.max(1.2,windowW*.12),Math.max(1.3,fasciaY*.5),0.18,dark,x,windowY,front+0.19,scene,false);
+      addBox(Math.max(1.1,windowW*.18),Math.max(1.45,fasciaY*.54),0.2,mat(0x26343a,0.3,{metalness:0.18}),x,Math.max(1.65,fasciaY*.35),front+0.22,scene,false);
+      // Awnings, drain pipes, wall-mounted AC condensers, meter boxes and entrance bollards.
+      const awningY=Math.max(2.9,fasciaY*.64);
+      addBox(facadeWidth*.92,0.16,1.65,mat(brandColor,0.58),x,awningY,front+0.78,scene,false);
+      addBox(0.16,Math.max(2.4,fasciaY*.72),0.16,mat(0xb4b8b2,0.78),x-facadeWidth*.48,fasciaY*.38,front-0.12,scene,false);
+      for(const side of [-1,1]){
+        addBox(1.35,0.72,0.82,mat(0xd4d7d2,0.72),x+side*facadeWidth*.38,fasciaY*.72,front-0.42,scene,false);
+        addBox(0.62,0.9,0.42,mat(0x9da6a4,0.76),x+side*facadeWidth*.48,1.15,front+0.25,scene,false);
+        addBox(0.18,0.95,0.18,mat(0x7a8583,0.62,{metalness:0.35}),x+side*facadeWidth*.31,0.58,front+1.35,scene,false);
+      }
+      if(kind==='supermarket'){
+        // Supermarket forecourt: covered trolley bay, glazed double doors, loading/service detail.
+        addBox(facadeWidth*.42,0.16,3.2,mat(0xbac3c0,0.52,{metalness:0.25}),x,Math.max(3.2,fasciaY*.58),front+2.1,scene,false);
+        for(let i=-1;i<=1;i++)addBox(0.12,1.25,0.12,mat(0x626e70,0.55,{metalness:0.45}),x+i*1.35,0.64,front+1.1,scene,false);
+        for(let i=0;i<3;i++){
+          const cart=new THREE.Group();
+          const steel=mat(0x9aa6a6,0.38,{metalness:0.72});
+          addBox(0.72,0.08,0.78,steel,x-facadeWidth*.28+i*0.82,0.55,front+2.15,cart,false);
+          for(const wx of [-0.28,0.28])for(const wz of [-0.28,0.28]){
+            const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.09,0.035,6,10),dark);
+            wheel.position.set(x-facadeWidth*.28+i*0.82+wx,0.12,front+2.15+wz);cart.add(wheel);
+          }
+          scene.add(cart);
+        }
+        addBox(2.8,0.22,1.8,mat(0x9da5a3,0.72),x+facadeWidth*.32,fasciaY+0.85,z-d*.22,scene,false);
+      }
+    });
+  }
+  function makeShopUnit(x,z,label,color){
+    // Reuse the detailed, textured CC0 storefront GLB for Thai gold, repair and laundry shops.
+    makeModelRetailAnchor(x,z,24,24,label,color,label==='ซักอบรีด 24 ชม.'?'OPEN 24 HOURS':'COMMUNITY SHOP','shop');
+  }
+  function makeMotorcycle(x,z,rotation=0,color=0x252a2e){
+    const g=new THREE.Group(),rubber=mat(0x17191b,0.98),metal=mat(0x858e91,0.62,{metalness:0.55});
+    for(const wz of [-1.25,1.25]){
+      const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.12,8,14),rubber);wheel.rotation.y=Math.PI/2;wheel.position.set(0,0.48,wz);g.add(wheel);
+    }
+    addBox(0.68,0.52,1.35,mat(color,0.48,{metalness:0.2}),0,1.05,0,g,false);
+    addBox(0.54,0.34,0.65,mat(0x252b30,0.55),0,1.46,-0.12,g,false);
+    addBox(1.0,0.08,0.12,metal,0,1.68,0.72,g,false);
+    addBox(0.5,0.12,0.55,mat(0x34383a),0,1.42,-0.82,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  function makeSidecarVendor(x,z,label,color,rotation=0){
+    const g=new THREE.Group(),cartMat=mat(color,0.55),wheelMat=mat(0x1b1d1f,0.98);
+    // A small recessed paved lay-by keeps the cart's footprint defined and off the walking line.
+    addBox(4.8,0.08,3.8,mat(0xb8b9b2,0.96),0,-0.035,0,g,false);
+    addBox(2.5,1.15,1.75,cartMat,0,1.15,0,g,false);
+    addBox(2.35,0.14,1.62,mat(0xddd6c5),0,1.8,0,g,false);
+    addBox(2.85,0.18,2.05,mat(0xe7d7ae),0,3.1,0,g,false);
+    for(const px of [-0.95,0.95]){const wheel=new THREE.Mesh(new THREE.TorusGeometry(0.42,0.13,8,14),wheelMat);wheel.rotation.y=Math.PI/2;wheel.position.set(px,0.52,-0.3);g.add(wheel);}
+    const sign=new THREE.Mesh(new THREE.PlaneGeometry(2.2,0.62),new THREE.MeshBasicMaterial({map:makeSignTexture(label,'#3c5547','#fff7df'),side:THREE.DoubleSide}));
+    sign.position.set(0,2.35,0.9);g.add(sign);
+    // Street-food counter details: stainless trays, bowls, condiment jars and a textured menu panel.
+    const stainless=mat(0xb9c4c3,0.34,{metalness:0.62});
+    const foodColors=[0xd58a32,0x6d9c43,0xc74c35,0xe6c66b,0x9a5b37];
+    for(let i=0;i<3;i++){
+      const tray=new THREE.Mesh(new THREE.CylinderGeometry(0.34,0.38,0.09,20),stainless);
+      tray.position.set(-0.68+i*0.68,1.92,0.12);g.add(tray);
+      const food=new THREE.Mesh(new THREE.SphereGeometry(0.22,14,10),mat(foodColors[i],0.78));
+      food.scale.set(1,0.42,1);food.position.set(-0.68+i*0.68,2.04,0.12);g.add(food);
+    }
+    for(let i=0;i<2;i++){
+      const bowl=new THREE.Mesh(new THREE.CylinderGeometry(0.17,0.12,0.22,16),mat(i?0xe5e1d4:0xd7a34b,0.5,{metalness:i?0.05:0.18}));
+      bowl.position.set(-0.38+i*0.76,2.02,-0.42);g.add(bowl);
+    }
+    const menu=new THREE.Mesh(new THREE.PlaneGeometry(0.92,0.58),new THREE.MeshBasicMaterial({map:makeSignTexture('เมนู  •  MENU','#263b3b','#fff0ce'),side:THREE.DoubleSide}));
+    menu.position.set(0,2.48,-0.89);menu.rotation.y=Math.PI;g.add(menu);
+    // Segmented market canopy and support posts read as a real roadside stall, not a single low-poly cone.
+    const canopyMat=mat(0xd7a34b,0.72);
+    const umbrella=new THREE.Mesh(new THREE.ConeGeometry(1.75,0.72,20,2),canopyMat);umbrella.position.y=3.55;g.add(umbrella);
+    const canopyHub=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8),stainless);canopyHub.position.y=3.88;g.add(canopyHub);
+    for(const px of [-1.18,1.18])for(const pz of [-0.92,0.92]){
+      const post=new THREE.Mesh(new THREE.CylinderGeometry(0.035,0.045,2.45,8),stainless);
+      post.position.set(px,1.35,pz);g.add(post);
+    }
+    const warmLamp=new THREE.Mesh(new THREE.SphereGeometry(0.12,12,8),new THREE.MeshStandardMaterial({color:0xffd48a,emissive:0xff9c35,emissiveIntensity:0.8,roughness:0.4}));
+    warmLamp.position.set(0,2.78,-0.48);g.add(warmLamp);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+
+  // 7-Eleven, Big C and Lotus's use detailed imported PBR storefront models with branded fascia.
+  makeModelRetailAnchor(202.5,245,29,34,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(382.5,345,30,58,'BIG C',0xe6b92f,'SUPERCENTER','supermarket');
+  makeModelRetailAnchor(-382.5,545,30,58,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
+
+  // Neighbourhood gold shops, phone repair and 24-hour laundromats.
+  makeShopUnit(247.5,145,'ร้านทอง',0xb88a2e);
+  makeShopUnit(292.5,145,'ซ่อมมือถือ',0x2875a5);
+  makeShopUnit(247.5,445,'ซักอบรีด 24 ชม.',0x278b91);
+  makeShopUnit(292.5,445,'ร้านทอง',0xb88a2e);
+  // Small forecourt parking is clearly marked beside the three retail anchors.
+  function makeParkingBay(x,z,count,spacing=3.4){
+    addBox(count*spacing+3,0.08,10,mat(0x4a5154,0.9),x,-0.01,z,scene,false);
+    for(let i=0;i<=count;i++)addBox(0.12,0.035,9,roadMark,x-count*spacing/2+i*spacing,0.045,z,scene,false);
+    for(let i=0;i<count;i++)makeMotorcycle(x-count*spacing/2+(i+0.5)*spacing,z,0,(i%3===0)?0x234f75:0x292d31);
+  }
+  // Keep the 7-Eleven entrance apron clear; place motorcycles in a side bay instead of across the doors.
+  makeParkingBay(202.5,215,5,3.2);
+  makeParkingBay(382.5,382,7,3.5);
+  makeParkingBay(-382.5,582,7,3.5);
+  // Main fresh market is composed of imported CC0 market GLB clusters, not procedural roof/stall boxes.
+  externalArchitectureLots.push(
+    {x:557.3,z:245,kind:'market',index:31000,rotation:0},
+    {x:567.7,z:245,kind:'market',index:31001,rotation:Math.PI}
+  );
+  makeCitySign(562.5,6.5,259,24,2.0,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
+  // Police station with a forecourt, blue fascia and a parked patrol motorcycle.
+  addBox(30,0.2,44,concrete,-562.5,-0.03,345,scene,false);
+  makeCitySign(-562.5,8.6,359.55,24,2.1,'สถานีตำรวจ','#174b79','#ffffff','POLICE STATION');
+  makeMotorcycle(-549,329,Math.PI,0x1f4f86);
+  // Children's playground: fenced soft ground, colourful slides, swings and climbing frame.
+  addBox(30,0.18,50,mat(0x6d9b55,0.96),-607.5,-0.02,145,scene,false);
+  for(const x of [-622,-593])for(const z of [122,168])addBox(0.22,1.3,0.22,mat(0xe4e1d5),x,0.65,z,scene,false);
+  for(const z of [122,168])addBox(30,0.12,0.12,mat(0xe4e1d5),-607.5,1.1,z,scene,false);
+  addBox(1.2,3.5,0.7,mat(0xe45c46),-617,1.75,143,scene,false);
+  addBox(4.5,0.25,0.7,mat(0xe8c34f),-615,3.35,143,scene,false);
+  addBox(3.8,0.18,2.1,mat(0x3984ad),-599,0.55,146,scene,false);
+  for(const x of [-620,-613])addBox(0.14,3.2,0.14,mat(0x48545a),x,1.6,158,scene,false);
+  addBox(7,0.12,0.12,mat(0x48545a),-616.5,3.15,158,scene,false);
+  for(const x of [-620,-613]){const swing=new THREE.Mesh(new THREE.BoxGeometry(0.12,1.7,0.12),mat(0xc2c5c5));swing.position.set(x,2.25,158);scene.add(swing);}
+  // Community sports ground with football pitch, basketball court and a proper swimming pool.
+  addBox(30,0.2,68,mat(0x4e8a50,0.96),-607.5,-0.03,545,scene,false);
+  addBox(24,0.12,42,mat(0x397c4b,0.92),-612.5,0.08,540,scene,false);
+  for(const z of [519,561])addBox(24,0.04,0.18,white,-612.5,0.17,z,scene,false);
+  addBox(14,0.14,26,mat(0x4c83a2,0.82),-601,0.08,560,scene,false);
+  for(const x of [-608,-594])addBox(0.16,0.18,26,white,x,0.2,560,scene,false);
+  addBox(15,0.5,18,mat(0xd7dedb,0.78),-607.5,0.18,568,scene,false);
+  addBox(12,0.35,14,mat(0x2996c0,0.36,{metalness:0.12}),-607.5,0.48,568,scene,false);
+  for(const x of [-616,-599])for(const z of [560,576])addBox(0.22,1.5,0.22,mat(0xe4e1d5),x,0.75,z,scene,false);
+  makeCitySign(-607.5,7.1,578,30,1.8,'สนามกีฬาและสระว่ายน้ำ','#236b45','#ffffff','COMMUNITY SPORTS');
+  // Taxi and songthaew waiting area: covered passenger shelter, marked bays and local vehicles.
+  addBox(30,0.18,52,concrete,652.5,-0.03,345,scene,false);
+  addBox(30,0.35,11,mat(0x4d626a,0.82),652.5,4.1,332,scene,false);
+  for(const x of [642,663])addBox(0.35,4,0.35,mat(0x687477),x,2,332,scene,false);
+  for(let i=0;i<4;i++)addBox(0.14,0.04,13,roadMark,638+i*9,0.08,361,scene,false);
+  makeCitySign(652.5,5.1,338,29,2.1,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
+  // Local songthaew pickup and taxi queue parked inside the terminal lay-by.
+  function makeSongthaew(x,z){
+    const g=new THREE.Group();
+    addBox(2.7,1.0,4.8,mat(0x2d7d91,0.5,{metalness:0.12}),0,1.0,0,g,false);
+    addBox(2.45,0.65,2.9,mat(0x343b3e,0.6),0,1.85,-0.1,g,false);
+    addBox(2.55,0.18,3.2,mat(0xe5e4dc,0.55),0,2.35,-0.1,g,false);
+    for(const side of [-1,1])for(const wz of [-0.9,0,0.9])addBox(0.12,0.8,0.12,mat(0xb8c0c0,0.6),side*1.18,1.75,wz,g,false);
+    addBox(0.9,0.15,0.9,mat(0x24282b),0,1.65,-1.65,g,false);
+    g.position.set(x,0,z);g.rotation.y=Math.PI/2;scene.add(g);return g;
+  }
+  let trafficVehicleIndex=0;
+  const terminalTaxi=makeCar(640,352,0xe3bd38);terminalTaxi.rotation.y=Math.PI/2;
+  makeSongthaew(661,352);
+  // A few sidecar vendors occupy paved market lay-bys, never the live carriageway.
+  makeSidecarVendor(607.5,258,'ลูกชิ้นทอด','#b44d32',Math.PI/2);
+  makeSidecarVendor(607.5,268,'ผลไม้สด','#4d8d4e',Math.PI/2);
+  makeSidecarVendor(547.5,278,'กาแฟ • เครื่องดื่ม','#4d718e',Math.PI/2);
+  makeSidecarVendor(202.5,278,'อาหารตามสั่ง','#b87537',Math.PI/2);
+  // Extra orderly motorbike bays at busy shopfronts and the transit stop.
+  makeParkingBay(247.5,172,4,3.2);
+  makeParkingBay(292.5,472,4,3.2);
+  makeParkingBay(652.5,380,6,3.2);
+
+  // Additional 24-hour convenience stores and regional retail anchors spread through the housing estate.
+  makeModelRetailAnchor(-202.5,245,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(562.5,545,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(-562.5,645,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(382.5,145,27,32,'7-ELEVEN',0x087b45,'OPEN 24 HOURS','shop');
+  makeModelRetailAnchor(-382.5,245,30,48,'BIG C',0xe6b92f,'MINI / MARKET','supermarket');
+  makeModelRetailAnchor(562.5,645,30,48,'BIG C',0xe6b92f,'MINI / MARKET','supermarket');
+  makeModelRetailAnchor(202.5,545,30,48,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
+  makeModelRetailAnchor(-382.5,145,30,48,'Lotus’s',0x9c267e,'GO FRESH','supermarket');
+
+  // Repeated neighbourhood gold, phone-repair and 24-hour laundry shop-houses.
+  for(const [x,z,label,color] of [
+    [-247.5,145,'ร้านทอง',0xb88a2e],[-292.5,145,'ซ่อมมือถือ',0x2875a5],
+    [-247.5,445,'ซักอบรีด 24 ชม.',0x278b91],[-292.5,445,'ร้านทอง',0xb88a2e],
+    [427.5,245,'ร้านทอง',0xb88a2e],[472.5,245,'ซ่อมมือถือ',0x2875a5],
+    [427.5,545,'ซักอบรีด 24 ชม.',0x278b91],[472.5,545,'ร้านทอง',0xb88a2e]
+  ])makeShopUnit(x,z,label,color);
+
+  // Covered fresh markets at three additional neighbourhood centres.
+  let externalMarketLotIndex=30000;
+  function makeNeighbourhoodMarket(x,z){
+    // Two external CC0 Open-Air Street Market GLB clusters replace the old box-built canopy/stalls.
+    externalArchitectureLots.push(
+      {x:x-5.2,z,kind:'market',index:externalMarketLotIndex++,rotation:0},
+      {x:x+5.2,z,kind:'market',index:externalMarketLotIndex++,rotation:Math.PI}
+    );
+    makeCitySign(x,6.2,z+13,24,1.9,'ตลาดสดชุมชน','#a13d32','#fff4dc','FRESH MARKET');
+  }
+  makeNeighbourhoodMarket(-202.5,545);
+  makeNeighbourhoodMarket(562.5,145);
+  makeNeighbourhoodMarket(-652.5,345);
+
+  // Small police service posts for neighbourhood coverage; the main police station remains intact.
+  function makePolicePost(x,z){
+    // A scaled external police station GLB replaces the procedural box post.
+    addImportedModel('mint/police-station-building.glb',x,z,6.5,0);
+    addBox(24,0.18,25,concrete,x,-0.02,z,scene,false);
+    makeCitySign(x,6.8,z+9.7,19,1.7,'ป้อมตำรวจ','#174b79','#ffffff','POLICE POST');
+    makeMotorcycle(x+8,z-5,Math.PI,0x1f4f86);
+  }
+  makePolicePost(-652.5,645);
+  makePolicePost(652.5,545);
+
+  // Extra pocket playgrounds only; do not duplicate the single full sports ground and swimming pool.
+  function makePocketPlayground(x,z){
+    addBox(30,0.16,38,mat(0x79a95a,0.96),x,-0.02,z,scene,false);
+    for(const dx of [-13,13])for(const dz of [-16,16])addBox(0.18,1.15,0.18,mat(0xe4e1d5),x+dx,0.58,z+dz,scene,false);
+    addBox(1.1,2.8,0.65,mat(0xe45c46),x-7,1.4,z-3,scene,false);
+    addBox(4.2,0.22,0.7,mat(0xe8c34f),x-5,2.7,z-3,scene,false);
+    addBox(3.8,0.18,2.1,mat(0x3984ad),x+7,0.5,z+5,scene,false);
+    for(const dx of [-3,3])addBox(0.14,2.7,0.14,mat(0x48545a),x+dx,1.35,z+12,scene,false);
+    addBox(6,0.12,0.12,mat(0x48545a),x,2.65,z+12,scene,false);
+    makeCitySign(x,4.8,z+19,23,1.45,'สนามเด็กเล่น','#397b43','#ffffff','PLAYGROUND');
+  }
+  makePocketPlayground(-652.5,245);
+  makePocketPlayground(652.5,145);
+  makePocketPlayground(202.5,645);
+
+  // More taxi / songthaew stops, with separate marked waiting bays and passenger shelters.
+  function makeNeighbourhoodTaxiStop(x,z){
+    addBox(30,0.16,38,concrete,x,-0.03,z,scene,false);
+    addBox(26,0.3,9,mat(0x4d626a,0.82),x,3.5,z-11,scene,false);
+    for(const dx of [-11,11])addBox(0.3,3.4,0.3,mat(0x687477),x+dx,1.7,z-11,scene,false);
+    for(let i=0;i<3;i++)addBox(0.14,0.04,10,roadMark,x-8+i*8,0.08,z+10,scene,false);
+    makeCitySign(x,4.8,z-5,26,1.8,'แท็กซี่ • สองแถว','#d7a62c','#222b31','TAXI / SONGTHAEW');
+    const taxi=makeCar(x-7,z+1,0xe3bd38);taxi.rotation.y=Math.PI/2;
+    makeSongthaew(x+8,z+1);
+  }
+  makeNeighbourhoodTaxiStop(652.5,245);
+  makeNeighbourhoodTaxiStop(-652.5,545);
+
+  // Sidecar food carts along paved lay-bys beside local footpaths, not on the asphalt lanes.
+  for(const [x,z,label,color] of [
+    [-202.5,278,'ลูกชิ้นทอด','#b44d32'],[-202.5,268,'ผลไม้สด','#4d8d4e'],
+    [-157.5,278,'เครื่องดื่ม','#4d718e'],[427.5,278,'อาหารตามสั่ง','#b87537'],
+    [457.5,578,'ลูกชิ้นทอด','#b44d32'],[457.5,568,'ผลไม้สด','#4d8d4e'],
+    [-562.5,478,'กาแฟ • เครื่องดื่ม','#4d718e'],[-562.5,468,'ของทอด','#b87537'],
+    [547.5,178,'อาหารตามสั่ง','#b87537'],[547.5,168,'ผลไม้สด','#4d8d4e'],
+    [202.5,578,'ลูกชิ้นทอด','#b44d32'],[202.5,568,'เครื่องดื่ม','#4d8d4e']
+  ])makeSidecarVendor(x,z,label,color,Math.PI/2);
+
+  // Marked motorcycle parking clusters beside the added shops, markets and transit bays.
+  // Distributed motorcycle bays are offset to the sides of shopfronts and terminal shelters.
+  // This leaves automatic doors, vendor lay-bys and pedestrian approaches unobstructed.
+  for(const [x,z,count] of [
+    [-157.5,269,6],[607.5,569,6],[-517.5,669,6],[427.5,169,6],
+    [-337.5,278,6],[247.5,578,6],[427.5,215,5],[517.5,572,5],
+    [-607.5,378,5],[697.5,278,5]
+  ])makeParkingBay(x,z,count,3.1);
+
+  // Roadside LED lamps are integrated into the correctly aligned utility poles above.
+  // Small urban details: planted median islands and pedestrian refuge points at selected junctions.
+  const medianGrass=mat(0x668d48,1);
+  for(const x of [-540,-360,-180,180,360,540]){
+    addBox(3.2,0.18,18,medianGrass,x,-0.01,-78,scene,false);
+      for(const dz of [-6,0,6])makeTree(x,-78+dz,0.22);
+  }
+
+  // Upload all city tree geometry as instanced batches after the final tree placement.
+  flushTreeInstances();
+  // Three-dimensional grass blades add real silhouette and contact shading to canal banks and green verges.
+  const grassBladePositions=[];
+  const bridgeClearanceXs=[-720,-540,-360,-180,0,180,360,540,720];
+  for(let x=-710;x<=710;x+=5.5){
+    if(bridgeClearanceXs.some(bx=>Math.abs(x-bx)<20))continue;
+    grassBladePositions.push([x,0,704+(Math.sin(x*.071)*1.8)],[x,0,766+(Math.cos(x*.063)*1.8)]);
+  }
+  for(let z=875;z<=1360;z+=18){grassBladePositions.push([-555,0,z],[555,0,z]);}
+  const grassBladeGeometry=new THREE.BufferGeometry();
+  grassBladeGeometry.setAttribute('position',new THREE.Float32BufferAttribute([
+    -.075,0,0,.075,0,0,-.018,.78,.045,
+    -.075,0,0,-.018,.78,.045,-.018,.78,-.045,
+    -.075,0,0,-.018,.78,-.045,.075,0,0
+  ],3));
+  grassBladeGeometry.computeVertexNormals();
+  const grassBladeMaterial=new THREE.MeshStandardMaterial({color:0x6b9d45,roughness:1,side:THREE.DoubleSide,vertexColors:false});
+  const grassBladeMesh=new THREE.InstancedMesh(grassBladeGeometry,grassBladeMaterial,grassBladePositions.length*3);
+  const grassBladeDummy=new THREE.Object3D();
+  let grassBladeIndex=0;
+  for(let i=0;i<grassBladePositions.length;i++){
+    const [x,y,z]=grassBladePositions[i];
+    for(let blade=0;blade<3;blade++){
+      grassBladeDummy.position.set(x+(blade-1)*.1,y,z+(blade%2)*.12);
+      grassBladeDummy.rotation.set(0,(i*1.71+blade*2.1),0);
+      const scale=.65+((i*7+blade*3)%9)*.055;
+      grassBladeDummy.scale.set(scale,scale,scale);grassBladeDummy.updateMatrix();
+      grassBladeMesh.setMatrixAt(grassBladeIndex,grassBladeDummy.matrix);
+      grassBladeMesh.setColorAt(grassBladeIndex,new THREE.Color([0x4f8438,0x659b42,0x83a94e,0x3d7336][(i+blade)%4]));
+      grassBladeIndex++;
+    }
+  }
+  grassBladeMesh.count=grassBladeIndex;grassBladeMesh.instanceMatrix.needsUpdate=true;
+  if(grassBladeMesh.instanceColor)grassBladeMesh.instanceColor.needsUpdate=true;
+  grassBladeMesh.castShadow=!mobile;grassBladeMesh.receiveShadow=true;grassBladeMesh.frustumCulled=false;scene.add(grassBladeMesh);
+
+  // Neighbourhood roads use simple priority markings; traffic lights are reserved for the main arterial junction.
+  function makeStreetBench(x,z,rotation=0){
+    const g=new THREE.Group(),wood=mat(0x8b6647,0.82),metal=mat(0x343d42,0.55,{metalness:0.55});
+    addBox(2.2,0.14,0.55,wood,0,0.72,0,g,false);
+    for(let i=0;i<3;i++)addBox(2.2,0.12,0.55,wood,0,1.05+i*0.13,0,g,false);
+    for(const sx of [-0.78,0.78]){
+      addBox(0.12,0.76,0.12,metal,sx,0.38,0,g,false);
+      addBox(0.12,0.85,0.12,metal,sx,0.8,-0.2,g,false);
+    }
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);
+  }
+  for(const z of [42,126,216,300,390,474,564,654]){
+    makeStreetBench(-18.2,z,Math.PI/2);
+    makeStreetBench(18.2,z+24,-Math.PI/2);
+  }
+
+  // Thai neighbourhood street furniture: covered waste bins, planting tubs and readable local wayfinding.
+  const binBodyMat=mat(0x27734f,0.82),binLidMat=mat(0x1c2928,0.68),binRimMat=mat(0xadb8b5,0.48,{metalness:0.42});
+  function makeStreetBin(x,z,rotation=0,bodyMaterial=binBodyMat){
+    const g=new THREE.Group();
+    addBox(0.58,0.76,0.58,bodyMaterial,0,0.48,0,g,false);
+    addBox(0.66,0.09,0.66,binLidMat,0,0.91,0,g,false);
+    addBox(0.34,0.08,0.035,binRimMat,0,0.96,0.31,g,false);
+    addBox(0.28,0.035,0.04,mat(0xe5e9e6,0.72),0,0.72,0.305,g,false);
+    for(const sx of [-0.2,0.2])for(const sz of [-0.2,0.2])addBox(0.08,0.12,0.08,binRimMat,sx,0.06,sz,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  const recyclingBinMat=mat(0x286c9a,0.82);
+  const wayfindingCanvas=document.createElement('canvas');wayfindingCanvas.width=512;wayfindingCanvas.height=256;
+  const wayfindingCtx=wayfindingCanvas.getContext('2d');
+  wayfindingCtx.fillStyle='#173d58';wayfindingCtx.fillRect(0,0,512,256);
+  wayfindingCtx.strokeStyle='#f5d56c';wayfindingCtx.lineWidth=12;wayfindingCtx.strokeRect(9,9,494,238);
+  wayfindingCtx.fillStyle='#fff';wayfindingCtx.font='bold 54px sans-serif';wayfindingCtx.textAlign='center';
+  wayfindingCtx.fillText('ป้ายชุมชน',256,100);
+  wayfindingCtx.font='bold 36px sans-serif';wayfindingCtx.fillText('ชุมชนเคหะบางพลี',256,165);
+  wayfindingCtx.font='28px sans-serif';wayfindingCtx.fillText('รถสองแถว • ตลาด • สถานี',256,215);
+  const wayfindingTexture=new THREE.CanvasTexture(wayfindingCanvas);
+  wayfindingTexture.colorSpace=THREE.SRGBColorSpace;
+  const wayfindingMaterial=new THREE.MeshStandardMaterial({map:wayfindingTexture,roughness:0.78});
+  function makeCommunitySign(x,z,rotation=0){
+    const g=new THREE.Group(),postMat=mat(0x59666b,0.62,{metalness:0.38});
+    const post=new THREE.Mesh(new THREE.CylinderGeometry(0.065,0.085,2.25,8),postMat);
+    post.position.y=1.12;g.add(post);
+    addBox(1.7,0.86,0.12,wayfindingMaterial,0,2.02,0,g,false);
+    addBox(1.78,0.08,0.16,binRimMat,0,2.48,0,g,false);
+    g.position.set(x,0,z);g.rotation.y=rotation;scene.add(g);return g;
+  }
+  for(const z of [42,126,216,300,390,474,564,654]){
+    makeStreetBin(-21.2,z+3,0,z%2?recyclingBinMat:binBodyMat);
+    makeStreetBin(21.2,z+27,Math.PI/2,z%2?binBodyMat:recyclingBinMat);
+  }
+  for(const [x,z,rot] of [[-23,78,Math.PI/2],[23,246,-Math.PI/2],[-23,438,Math.PI/2],[23,606,-Math.PI/2]]){
+    makeCommunitySign(x,z,rot);
+  }
+
+  // All visible street traffic uses complete external textured GLB vehicles.
+  // No box-built/2D polygon traffic cars are generated in the world.
+  function makeCar(x,z,color) {
+    const g=new THREE.Group();g.userData.dynamic=true;g.userData.externalVehicle=true;
+    g.position.set(x,0,z);scene.add(g);
+    const models=['mint/sedan.glb','mint/pickup.glb','mint/police-car.glb'];
+    const file=models[trafficVehicleIndex++%models.length];
+    loadModel(file).then(source=>{
+      if(!source||!modelLoadActive||!g.parent)return;
+      const visual=fitModel(source,5.3,true);
+      styleImportedModel(visual,file);
+      visual.userData.contactShadow=true;
+      g.add(visual);
+      g.userData.vehicleAsset=file;
+      g.userData.driveable=false;
+      g.userData.vehicleType=file.includes('pickup')?'pickup':file.includes('police')?'police':'car';
+      g.traverse(node=>{if(node.isMesh){node.castShadow=renderer.shadowMap.enabled;node.receiveShadow=true;}});
+    }).catch(error=>console.warn('[ArtyWorld] Traffic GLB unavailable:',file,error));
+    return g;
+  }
+  makeCar(-15,35,0xe1e6e8); makeCar(15,94,0xc74b3c); makeCar(-15,220,0x3675a2); makeCar(15,355,0xd9bd57);
+
+  // Ambient traffic follows the four marked lanes on Route 1006.
+  // These are lightweight local cars, independent of the player's drivable vehicles.
+  for(const [x,z,label,color] of [[-7,29,'ลูกชิ้นทอด','#d75c31'],[7,38,'กาแฟเย็น','#256863'],[-7,48,'ข้าวแกง','#bc393c'],[7,60,'ผลไม้สด','#388145']])makeSidecarVendor(x,z,label,color,x<0?Math.PI/2:-Math.PI/2);
+  const ambientTraffic=[];
+  for(const side of [-1,1]){
+    for(const x of [1200,1380,1560,1740])for(const dir of [-1,1]){
+      const car=makeCar(x*side-dir*3,dir*450,0xffffff);
+      car.rotation.y=dir>0?0:Math.PI;
+      ambientTraffic.push({car,axis:'z',dir,speed:14,currentSpeed:14,min:-850,max:1365});
+    }
+    for(let i=0;i<4;i++){
+      const car=makeCar(-140+i*120,-78+side*2.75,0xffffff);
+      car.position.y=12.72;car.rotation.y=side*Math.PI/2;
+      ambientTraffic.push({car,dir:side,speed:23,currentSpeed:23,min:-145,max:325,elevated:true});
+    }
+  }
+  const trafficLanes=[
+    {z:-90.7,dir:1,speed:12.5,colors:[0xe5e8e7,0x3475a8,0xc74b3c]},
+    {z:-82.2,dir:1,speed:16,colors:[0xd9bd57,0x68777b,0xe1e6e8]},
+    {z:-73.8,dir:-1,speed:13.5,colors:[0x3675a2,0xe1e6e8,0xc74b3c]},
+    {z:-65.3,dir:-1,speed:15.5,colors:[0xc9c5bb,0x3475a8,0x68777b]},
+    // Open-world district avenues; matched to the new east/west road grid.
+    {z:847.7,dir:1,speed:9.5,colors:[0xe5e8e7,0xc74b3c,0x3675a2]},
+    {z:852.3,dir:-1,speed:10.2,colors:[0xd9bd57,0x68777b,0xe1e6e8]},
+    {z:1107.7,dir:1,speed:10.8,colors:[0x3675a2,0xe1e6e8,0xc74b3c]},
+    {z:1112.3,dir:-1,speed:9.8,colors:[0xc9c5bb,0x3475a8,0x68777b]}
+  ];
+  trafficLanes.forEach((lane,laneIndex)=>{
+    for(let i=0;i<(mobile?2:3);i++){
+      const expandedLane=lane.z>800;
+      const x=expandedLane
+        ? (lane.dir>0?-1110+i*560:1110-i*560)
+        : (lane.dir>0?-720+i*720:720-i*720);
+      const car=makeCar(x,lane.z,lane.colors[i%lane.colors.length]);
+      car.rotation.y=lane.dir>0?Math.PI/2:-Math.PI/2;
+      const speed=lane.speed+(i%2)*1.2;
+      ambientTraffic.push({car,dir:lane.dir,speed,currentSpeed:speed});
+    }
+  });
+
+  // Neighbourhood traffic: a small, mobile-safe stream travels both directions
+  // along selected residential sois. Vehicles stay inside their marked lanes.
+  const neighbourhoodTrafficLanes=[
+    {x:-510,dir:1,colors:[0xe5e8e7,0xc74b3c]},
+    {x:-510,dir:-1,colors:[0x3475a8,0xd9bd57]},
+    {x:-240,dir:1,colors:[0x68777b,0xe1e6e8]},
+    {x:-240,dir:-1,colors:[0xc74b3c,0x3675a2]},
+    {x:240,dir:1,colors:[0xd9bd57,0xe5e8e7]},
+    {x:240,dir:-1,colors:[0x3475a8,0x68777b]},
+    {x:510,dir:1,colors:[0xc74b3c,0xe1e6e8]},
+    {x:510,dir:-1,colors:[0x3675a2,0xd9bd57]}
+  ];
+  for(const lane of neighbourhoodTrafficLanes.filter((_,index)=>!mobile||index%2===0)){
+    const z=lane.dir>0?-520:520;
+    const car=makeCar(lane.x+(lane.dir>0?-2.65:2.65),z,lane.colors[0]);
+    car.rotation.y=lane.dir>0?0:Math.PI;
+    const speed=7.5+(Math.abs(lane.x)%3)*0.35;
+    ambientTraffic.push({car,dir:lane.dir,speed,currentSpeed:speed,axis:'z',laneX:car.position.x});
+  }
+
+  // Thai-language district signs, generated locally as canvas textures (no image downloads).
+  function makeThaiSign(x,z,title,subtitle,rotation=0) {
+    const canvas=document.createElement('canvas');
+    canvas.width=1024;canvas.height=320;
+    const ctx=canvas.getContext('2d');
+    ctx.fillStyle='#123c58';ctx.fillRect(0,0,1024,320);
+    ctx.strokeStyle='#f4d47b';ctx.lineWidth=14;ctx.strokeRect(12,12,1000,296);
+    ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#fff4d1';ctx.font='bold 92px sans-serif';ctx.fillText(title,512,126);
+    ctx.fillStyle='#d6ecf4';ctx.font='42px sans-serif';ctx.fillText(subtitle,512,232);
+    const texture=new THREE.CanvasTexture(canvas);
+    texture.colorSpace=THREE.SRGBColorSpace;
+    const board=new THREE.Mesh(new THREE.BoxGeometry(12,3.8,0.28),mat(0x163d55));
+    const face=new THREE.Mesh(new THREE.PlaneGeometry(11.7,3.5),new THREE.MeshBasicMaterial({map:texture,side:THREE.DoubleSide}));
+    face.position.z=0.16;board.add(face);
+    const legMat=mat(0x58656a,0.55,{metalness:0.45});
+    for(const lx of [-4.2,4.2]){
+      const leg=new THREE.Mesh(new THREE.CylinderGeometry(0.14,0.18,5.8,8),legMat);
+      leg.position.set(lx,-4.65,0);board.add(leg);
+    }
+    board.position.set(x,8,z);board.rotation.y=rotation;scene.add(board);
+  }
+  makeThaiSign(0,-112,'ถนน 1006','ทางหลวงสายหลัก • บางพลี',0);
+  makeThaiSign(-145,20,'ถนน 3268','ทางเชื่อมเขตเคหะบางพลี',route3268.angle);
+  makeThaiSign(0,330,'เคหะบางพลี','ตลาดชุมชน • ร้านค้า • ที่อยู่อาศัย',Math.PI);
+  makeThaiSign(-40,490,'เมืองใหม่บางพลี 2','เขตชุมชนและสถานศึกษา',Math.PI/2);
+  makeThaiSign(40,610,'เมืองใหม่บางพลี 6','เชื่อมต่อบางเสาธง',-Math.PI/2);
+
+  // Detailed articulated hero fallback. This is a complete visible human model, not a capsule placeholder.
+  const player = new THREE.Group();player.userData.dynamic=true;
+  const fallbackAvatarGroup=new THREE.Group();fallbackAvatarGroup.visible=false;fallbackAvatarGroup.scale.setScalar(1.075);fallbackAvatarGroup.name='ARTY_CUSTOM_HERO_REFERENCE_MODEL';player.add(fallbackAvatarGroup);
+  const avatarClothMat=new THREE.MeshStandardMaterial({color:0x171b20,roughness:.72,metalness:.08});
+  const avatarSkinMat=new THREE.MeshStandardMaterial({color:0xc98f6d,roughness:.78});
+  const avatarHairMat=new THREE.MeshStandardMaterial({color:0x75e6d0,roughness:.36,metalness:.04});
+  const avatarPantsMat=new THREE.MeshStandardMaterial({color:0x3b432c,roughness:.9});
+  const avatarShoeMat=new THREE.MeshStandardMaterial({color:0xf0f0eb,roughness:.58});
+  const avatarGoldMat=new THREE.MeshStandardMaterial({color:0xd9ad48,metalness:.9,roughness:.2});
+  const avatarDetailMat=new THREE.MeshStandardMaterial({color:0x303a43,metalness:.48,roughness:.42});
+  const avatarShirtMat=new THREE.MeshStandardMaterial({color:0xe9e9e2,roughness:.88});
+  const avatarTattooMat=new THREE.MeshStandardMaterial({color:0x29383c,roughness:.92,transparent:true,opacity:.82});
+  const avatarSoleMat=new THREE.MeshStandardMaterial({color:0xf4f3ed,roughness:.8});
+  const avatarBackpackMat=new THREE.MeshStandardMaterial({color:0x171b1d,roughness:.84});
+  const avatarStitchMat=new THREE.MeshStandardMaterial({color:0x596064,roughness:.75});
+  const avatarEyeMat=new THREE.MeshStandardMaterial({color:0xf1eee8,roughness:.5});
+  const avatarPupilMat=new THREE.MeshStandardMaterial({color:0x211b18,roughness:.45});
+  const avatarLipMat=new THREE.MeshStandardMaterial({color:0x754c46,roughness:.86});
+  const heroMesh=(geo,material,parent,x,y,z)=>{const mesh=new THREE.Mesh(geo,material);mesh.position.set(x,y,z);mesh.castShadow=true;mesh.receiveShadow=true;parent.add(mesh);return mesh;};
+  const torso=new THREE.Group();torso.position.y=1.05;fallbackAvatarGroup.add(torso);
+  // Layered anatomical base under the outfit: chest, rib cage, waist and pelvis.
+  const ribCage=heroMesh(new THREE.SphereGeometry(.31,28,22),avatarShirtMat,torso,0,.39,.025);ribCage.scale.set(1.16,.82,.72);
+  for(const side of [-1,1]){
+    const pectoral=heroMesh(new THREE.SphereGeometry(.19,24,18),avatarShirtMat,torso,side*.155,.43,.145);pectoral.scale.set(1.05,.66,.42);
+    const oblique=heroMesh(new THREE.CapsuleGeometry(.065,.23,7,14),avatarShirtMat,torso,side*.245,.16,.105);oblique.rotation.z=side*.16;
+    const deltoid=heroMesh(new THREE.SphereGeometry(.145,22,18),avatarShirtMat,torso,side*.345,.49,.005);deltoid.scale.set(1,.92,.88);
+  }
+  const abdomen=heroMesh(new THREE.CapsuleGeometry(.205,.31,8,18),avatarShirtMat,torso,0,.105,.09);abdomen.scale.set(1,.95,.68);
+  const pelvis=heroMesh(new THREE.SphereGeometry(.27,24,18),avatarPantsMat,torso,0,-.035,0);pelvis.scale.set(1.12,.5,.76);
+  const trapezius=heroMesh(new THREE.CapsuleGeometry(.105,.22,7,16),avatarShirtMat,torso,0,.61,-.005);trapezius.rotation.z=Math.PI/2;trapezius.scale.set(1.1,.9,.9);
+  heroMesh(new THREE.CapsuleGeometry(.34,.42,8,20),avatarClothMat,torso,0,.29,0);
+  heroMesh(new THREE.BoxGeometry(.76,.12,.42),avatarClothMat,torso,0,.43,0);
+  heroMesh(new THREE.BoxGeometry(.055,.62,.018),avatarDetailMat,torso,0,.28,.213);
+  heroMesh(new THREE.BoxGeometry(.12,.28,.018),avatarDetailMat,torso,-.2,.2,.215);
+  heroMesh(new THREE.BoxGeometry(.12,.28,.018),avatarDetailMat,torso,.2,.2,.215);
+  // Custom reference outfit: white tee under a fitted black bomber jacket.
+  const tee=heroMesh(new RoundedBoxGeometry(.34,.57,.055,4,.035),avatarShirtMat,torso,0,.29,.205);tee.name='ArtyHeroWhiteTee';
+  const jacketLeft=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,-.19,.29,.235);jacketLeft.rotation.z=-.035;
+  const jacketRight=heroMesh(new RoundedBoxGeometry(.245,.66,.075,4,.045),avatarClothMat,torso,.19,.29,.235);jacketRight.rotation.z=.035;
+  heroMesh(new THREE.BoxGeometry(.018,.58,.012),avatarGoldMat,torso,0,.29,.278);
+  // Tailored bomber collar, shoulder yoke and ribbed hem.
+  const collarL=heroMesh(new RoundedBoxGeometry(.13,.17,.07,3,.025),avatarClothMat,torso,-.105,.59,.19);collarL.rotation.z=-.32;
+  const collarR=heroMesh(new RoundedBoxGeometry(.13,.17,.07,3,.025),avatarClothMat,torso,.105,.59,.19);collarR.rotation.z=.32;
+  heroMesh(new THREE.BoxGeometry(.58,.035,.025),avatarStitchMat,torso,0,-.035,.24);
+  heroMesh(new THREE.BoxGeometry(.68,.025,.025),avatarStitchMat,torso,0,.58,-.015);
+  for(const side of [-1,1]){
+    const pocket=heroMesh(new RoundedBoxGeometry(.13,.19,.025,3,.018),avatarDetailMat,torso,side*.22,.13,.284);pocket.rotation.z=side*.08;
+    heroMesh(new THREE.BoxGeometry(.14,.018,.018),avatarStitchMat,torso,side*.22,.235,.298);
+    const strap=heroMesh(new RoundedBoxGeometry(.075,.78,.045,4,.025),avatarBackpackMat,torso,side*.31,.31,-.035);strap.rotation.z=side*.16;
+    heroMesh(new THREE.BoxGeometry(.09,.035,.035),avatarGoldMat,torso,side*.31,.48,.0);
+  }
+  const backpack=heroMesh(new RoundedBoxGeometry(.48,.66,.19,5,.055),avatarBackpackMat,torso,0,.27,-.285);backpack.name='ArtyHeroBackpack';
+  heroMesh(new RoundedBoxGeometry(.32,.13,.025,3,.02),avatarDetailMat,torso,0,.06,-.39);
+  // A subtle raised collar, seams and shoulder yoke make the jacket read as clothing rather than a block.
+  const neck=heroMesh(new THREE.CylinderGeometry(.105,.12,.16,14),avatarSkinMat,fallbackAvatarGroup,0,1.78,0);
+  const headGroup=new THREE.Group();headGroup.position.set(0,1.98,0);fallbackAvatarGroup.add(headGroup);
+  const faceShell=heroMesh(new THREE.SphereGeometry(.235,40,32),avatarSkinMat,headGroup,0,0,0);faceShell.scale.set(.91,1.08,.91);
+  // Sculpted facial planes: jaw, cheek volume, ears and a softer nose bridge.
+  const jaw=heroMesh(new THREE.SphereGeometry(.16,28,20),avatarSkinMat,headGroup,0,-.105,.045);jaw.scale.set(1.12,.62,.88);
+  for(const side of [-1,1]){
+    const ear=heroMesh(new THREE.SphereGeometry(.052,18,14),avatarSkinMat,headGroup,side*.218,-.005,0);ear.scale.set(.62,1.18,.72);
+    const cheek=heroMesh(new THREE.SphereGeometry(.075,20,16),avatarSkinMat,headGroup,side*.13,-.055,.145);cheek.scale.set(1,.72,.55);
+  }
+  heroMesh(new THREE.SphereGeometry(.238,32,24,0,Math.PI*2,0,Math.PI*.56),avatarHairMat,headGroup,0,.095,-.015);
+  const fringe=heroMesh(new THREE.SphereGeometry(.18,20,14),avatarHairMat,headGroup,-.095,.12,.12);fringe.scale.set(1.25,.48,.82);fringe.rotation.z=-.26;
+  const swept=heroMesh(new THREE.SphereGeometry(.13,24,16),avatarHairMat,headGroup,.12,.18,-.035);swept.scale.set(1.35,.5,.7);swept.rotation.z=.28;
+  // Layered tapered locks create a sculpted side-swept mint hairstyle silhouette.
+  for(let strand=0;strand<4;strand++){
+    const lock=heroMesh(new THREE.SphereGeometry(.105,20,14),avatarHairMat,headGroup,-.16+strand*.085,.16+strand*.018,.095-strand*.012);
+    lock.scale.set(.52,1.45,.58);lock.rotation.z=-.38+strand*.13;lock.rotation.x=-.18;
+  }
+  heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,-.085,-.015,.205);
+  heroMesh(new THREE.SphereGeometry(.025,10,8),avatarDetailMat,headGroup,.085,-.015,.205);
+  // Face details, eyebrows, nose, lips and stubble give the hero a recognizable adult face.
+  heroMesh(new THREE.SphereGeometry(.038,14,10),avatarEyeMat,headGroup,-.082,.018,.205);
+  heroMesh(new THREE.SphereGeometry(.038,14,10),avatarEyeMat,headGroup,.082,.018,.205);
+  heroMesh(new THREE.SphereGeometry(.018,12,8),avatarPupilMat,headGroup,-.082,.018,.237);
+  heroMesh(new THREE.SphereGeometry(.018,12,8),avatarPupilMat,headGroup,.082,.018,.237);
+  const browL=heroMesh(new THREE.BoxGeometry(.09,.018,.025),avatarHairMat,headGroup,-.083,.077,.208);browL.rotation.z=-.08;
+  const browR=heroMesh(new THREE.BoxGeometry(.09,.018,.025),avatarHairMat,headGroup,.083,.077,.208);browR.rotation.z=.08;
+  const nose=heroMesh(new THREE.ConeGeometry(.035,.095,10),avatarSkinMat,headGroup,0,-.025,.24);nose.rotation.x=-Math.PI/2;
+  heroMesh(new THREE.BoxGeometry(.09,.018,.018),avatarLipMat,headGroup,0,-.095,.217);
+  const stubble=heroMesh(new THREE.SphereGeometry(.13,18,10,0,Math.PI,0,Math.PI*.48),avatarDetailMat,headGroup,0,-.12,.07);stubble.scale.set(1,.62,.72);
+  // Swept-back mint hair with layered locks, rather than a single green cap.
+  const avatarArms=[],avatarLegs=[],avatarForearms=[],avatarShins=[],avatarShoes=[];
+  for(const side of [-1,1]){
+    const shoulder=new THREE.Group();shoulder.position.set(side*.43,1.48,0);fallbackAvatarGroup.add(shoulder);avatarArms.push(shoulder);
+    const shoulderCap=heroMesh(new THREE.SphereGeometry(.16,24,18),avatarClothMat,shoulder,0,0,0);shoulderCap.scale.set(1.08,1.02,.98);
+    const upperArm=heroMesh(new THREE.CapsuleGeometry(.115,.34,8,20),avatarClothMat,shoulder,0,-.22,0);upperArm.scale.set(1.12,1,.98);
+    const sleeveCap=heroMesh(new THREE.SphereGeometry(.12,20,16),avatarClothMat,shoulder,0,-.06,.012);sleeveCap.scale.set(1.12,.68,1.02);
+    const elbow=new THREE.Group();elbow.position.set(0,-.43,.005);shoulder.add(elbow);avatarForearms.push(elbow);
+    const forearm=heroMesh(new THREE.CapsuleGeometry(.095,.31,8,18),avatarSkinMat,elbow,0,-.18,0);forearm.scale.set(1.08,1,.98);
+    const forearmVolume=heroMesh(new THREE.SphereGeometry(.092,20,16),avatarSkinMat,elbow,0,-.24,.018);forearmVolume.scale.set(.92,1.55,.92);
+    const rolledCuff=heroMesh(new THREE.CylinderGeometry(.108,.108,.075,18),avatarClothMat,elbow,0,-.015,0);rolledCuff.rotation.z=0;
+    heroMesh(new THREE.SphereGeometry(.09,14,10),avatarSkinMat,elbow,0,-.39,.01);
+    // Individually modeled fingers and thumbs follow the wrist pivot for grip poses.
+    for(let finger=0;finger<4;finger++){
+      const fx=(finger-1.5)*.038, length=.105-Math.abs(finger-1.5)*.009;
+      const digit=heroMesh(new THREE.CapsuleGeometry(.018,length*.42,5,10),avatarSkinMat,elbow,fx,-.455-length*.25,.045);
+      digit.rotation.z=(1.5-finger)*.035;
+      heroMesh(new THREE.SphereGeometry(.018,10,8),avatarSkinMat,elbow,fx,-.455-length*.49,.045);
+      heroMesh(new THREE.SphereGeometry(.019,10,8),avatarSkinMat,elbow,fx,-.43,.045);
+    }
+    const thumb=heroMesh(new THREE.CapsuleGeometry(.02,.075,5,10),avatarSkinMat,elbow,-.09,-.425,.012);thumb.rotation.z=-.72;
+    heroMesh(new THREE.SphereGeometry(.021,10,8),avatarSkinMat,elbow,-.12,-.45,.038);
+    // Fine tattoo bands and linework are attached to the exposed forearms.
+    for(let mark=0;mark<4;mark++){
+      const tattoo=heroMesh(new THREE.TorusGeometry(.098-mark*.008,.004,5,22),avatarTattooMat,elbow,0,-.13-mark*.055,.002);tattoo.rotation.x=Math.PI/2;
+    }
+    const handRing=heroMesh(new THREE.TorusGeometry(.028,.006,5,16),avatarGoldMat,elbow,.045,-.385,.02);handRing.rotation.x=Math.PI/2;
+    const leg=new THREE.Group();leg.position.set(side*.205,1.0,0);fallbackAvatarGroup.add(leg);avatarLegs.push(leg);
+    heroMesh(new THREE.CapsuleGeometry(.145,.36,7,16),avatarPantsMat,leg,0,-.22,0);
+    const knee=new THREE.Group();knee.position.set(0,-.43,0);leg.add(knee);avatarShins.push(knee);
+    heroMesh(new THREE.CapsuleGeometry(.115,.34,8,18),avatarPantsMat,knee,0,-.19,0);
+    const shinPanel=heroMesh(new RoundedBoxGeometry(.17,.28,.025,4,.02),avatarDetailMat,knee,0,-.19,.103);shinPanel.rotation.z=side*.025;
+    heroMesh(new THREE.BoxGeometry(.13,.012,.012),avatarStitchMat,knee,0,-.08,.12);
+    const cargo=heroMesh(new RoundedBoxGeometry(.23,.24,.07,3,.025),avatarPantsMat,leg,side*.13,-.25,.105);cargo.rotation.z=side*.04;
+    heroMesh(new THREE.BoxGeometry(.18,.018,.012),avatarStitchMat,leg,side*.13,-.17,.145);
+    const shoe=heroMesh(new RoundedBoxGeometry(.27,.15,.43,5,.045),avatarShoeMat,knee,0,-.39,.075);avatarShoes.push(shoe);
+    heroMesh(new RoundedBoxGeometry(.275,.035,.44,4,.012),avatarSoleMat,knee,0,-.46,.075);
+    heroMesh(new RoundedBoxGeometry(.19,.055,.018,3,.008),avatarDetailMat,knee,0,-.36,.295);
+    for(let lace=0;lace<4;lace++)heroMesh(new THREE.BoxGeometry(.09,.009,.012),avatarStitchMat,knee,0,-.35+lace*.022,.272);
+  }
+  // Gold watch, bracelet and rings are attached to the moving wrist/hand pivots.
+  const watch=heroMesh(new THREE.TorusGeometry(.102,.018,8,24),avatarGoldMat,avatarForearms[1],0,-.33,0);watch.rotation.x=Math.PI/2;
+  const watchFace=heroMesh(new THREE.BoxGeometry(.085,.055,.022),avatarGoldMat,avatarForearms[1],0,-.33,.095);watchFace.rotation.z=.08;
+  const necklace=new THREE.Group();necklace.name='ArtyHeroGoldChain';torso.add(necklace);
+  const chainArc=heroMesh(new THREE.TorusGeometry(.205,.012,7,48,Math.PI),avatarGoldMat,necklace,0,.57,.145);chainArc.rotation.x=Math.PI;
+  for(let link=0;link<13;link++){const a=Math.PI+(Math.PI*link/12);const bead=heroMesh(new THREE.SphereGeometry(.012,8,6),avatarGoldMat,necklace,Math.cos(a)*.205,.57+Math.sin(a)*.205,.15);}
+  // Small neck tattoo visible above the white shirt collar.
+  heroMesh(new THREE.TorusGeometry(.065,.008,5,18),avatarTattooMat,fallbackAvatarGroup,0,1.79,.095).rotation.x=Math.PI/2;
+  const wristChain=heroMesh(new THREE.TorusGeometry(.098,.009,6,24),avatarGoldMat,avatarForearms[0],0,-.32,0);wristChain.rotation.x=Math.PI/2;
+  heroMesh(new THREE.TorusGeometry(.045,.009,7,20),avatarGoldMat,avatarForearms[1],.035,-.39,.015).rotation.x=Math.PI/2;
+  const avatarCap=new THREE.Group();
+  const capCrown=new THREE.Mesh(new THREE.CylinderGeometry(.25,.29,.2,16),avatarClothMat);capCrown.position.y=2.28;avatarCap.add(capCrown);
+  const capBrim=new THREE.Mesh(new THREE.BoxGeometry(.58,.045,.34),avatarClothMat);capBrim.position.set(0,2.2,.16);avatarCap.add(capBrim);avatarCap.visible=false;fallbackAvatarGroup.add(avatarCap);
+  const avatarBadge=new THREE.Mesh(new THREE.BoxGeometry(.2,.24,.035),mat(0xe7c86a,.45,.35));avatarBadge.position.set(0,1.45,.47);avatarBadge.visible=false;fallbackAvatarGroup.add(avatarBadge);
+  const avatarVest=new THREE.Mesh(new THREE.BoxGeometry(.72,.72,.52),mat(0xd7a52e,.72));avatarVest.position.set(0,1.1,.015);avatarVest.visible=false;fallbackAvatarGroup.add(avatarVest);
+  const applyAvatarProfile=profile=>{
+    const data=profile||{};
+    const outfit=String(data.outfit||'ชุดพลเมือง');
+    const referenceStreetLook=/ชุดพลเมือง|ชุดสตรีท|civilian|street/i.test(outfit);
+    // Keep the supplied reference look as the real default; old saved green outfit
+    // colors must not repaint the whole hero when no alternate outfit was selected.
+    if(referenceStreetLook){
+      avatarClothMat.color.setHex(0x111518);
+      avatarHairMat.color.setHex(0x75e6d0);
+      avatarPantsMat.color.setHex(0x3b432c);
+      avatarShoeMat.color.setHex(0xf0f0eb);
+      avatarShirtMat.color.setHex(0xe9e9e2);
+    }else{
+      if(data.outfitColor!==undefined&&data.outfitColor!==null&&Number.isFinite(Number(data.outfitColor)))avatarClothMat.color.setHex(Number(data.outfitColor));
+      else avatarClothMat.color.setHex(0x111518);
+      if(Number.isFinite(Number(data.hairColor)))avatarHairMat.color.setHex(Number(data.hairColor));
+      avatarPantsMat.color.setHex(/ตำรวจ/.test(outfit)?0x202f4a:/นักกีฬา/.test(outfit)?0x244c39:/กู้ภัย/.test(outfit)?0x30343a:0x3b432c);
+      avatarShoeMat.color.setHex(/ตำรวจ|กู้ภัย/.test(outfit)?0x20252b:0xf0f0eb);
+    }
+    if(Number.isFinite(Number(data.skinColor)))avatarSkinMat.color.setHex(Number(data.skinColor));
+    avatarCap.visible=/ตำรวจ|นักกีฬา|กู้ภัย/.test(outfit);
+    avatarBadge.visible=/ตำรวจ|กู้ภัย/.test(outfit);
+    avatarVest.visible=/กู้ภัย|ช่าง/.test(outfit);
+  };
+  const playerOutfitAssets={
+    'ชุดพลเมือง':'tevy/people/arty-hero-lod0.glb',
+    'ชุดตำรวจ':'tevy/people/arty-hero-lod0.glb',
+    'ชุดช่าง':'tevy/people/arty-hero-lod0.glb',
+    'ชุดสตรีท':'tevy/people/arty-hero-lod0.glb',
+    'ชุดนักกีฬา':'tevy/people/arty-hero-lod0.glb',
+    'ชุดกู้ภัย':'tevy/people/arty-hero-lod0.glb'
+  };
+  let wantedLevel=0,wantedHeat=0,wantedZone=null,wantedElapsed=0,escapedElapsed=0,wantedPoliceBlips=[],wantedWorldRing=null,lastCrimeAt=0;
+  const wantedRingMaterial=new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.18,depthWrite:false,side:THREE.DoubleSide});
   const wantedRingEdgeMaterial=new THREE.MeshBasicMaterial({color:0xff3838,transparent:true,opacity:.86,depthWrite:false});
   const createWantedVisuals=()=>{
     if(wantedWorldRing)return;
