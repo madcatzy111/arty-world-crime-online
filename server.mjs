@@ -21,10 +21,10 @@ const wss = new WebSocketServer({
 const epoch = Date.now();
 const players = new Map();
 const stops = [
-  [0, 95, "ตลาดเคหะ"],
-  [120, 95, "ซอยตะวันออก"],
-  [120, 295, "ชุมชนใต้"],
-  [0, 295, "จุดรับสินค้า"],
+  [4388, 7785, "พัสดุด่วน"],
+  [4430, 7782, "ร้านสะดวกซื้อ"],
+  [4472, 7785, "คลินิก"],
+  [4416, 7805, "ป้ายรถเมล์"],
 ];
 const send = (s, data) => {
   if (s.readyState === 1 && s.bufferedAmount < 65536)
@@ -131,9 +131,8 @@ wss.on("connection", (s) => {
     if (
       m.type === "move" &&
       [m.x, m.z, m.y, m.yaw].every(Number.isFinite) &&
-      Math.abs(m.x) <= 1801 &&
-      m.z >= -1050 &&
-      m.z <= 1550 &&
+      ((Math.abs(m.x) <= 1801 && m.z >= -1050 && m.z <= 1550) ||
+       (Math.abs(m.x) <= 8000 && m.z >= 4000 && m.z <= 20000)) &&
       Math.abs(m.y) < 40 &&
       Math.abs(m.yaw) < 1e6
     ) {

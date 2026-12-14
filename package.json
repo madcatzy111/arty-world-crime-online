@@ -5,7 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "vite build",
+    "build": "python3 blender279/build.py && vite build",
     "postbuild": "node scripts/arty-street.mjs",
     "preview": "vite preview --host 0.0.0.0",
     "start": "node server.mjs",
