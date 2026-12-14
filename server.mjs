@@ -21,10 +21,10 @@ const wss = new WebSocketServer({
 const epoch = Date.now();
 const players = new Map();
 const stops = [
-  [4388, 7785, "พัสดุด่วน"],
-  [4430, 7782, "ร้านสะดวกซื้อ"],
-  [4472, 7785, "คลินิก"],
-  [4416, 7805, "ป้ายรถเมล์"],
+  [25, 11985, "พัสดุด่วน"],
+  [65, 11985, "ร้านสะดวกซื้อ"],
+  [115, 11985, "คลินิก"],
+  [155, 11985, "ป้ายรถเมล์"],
 ];
 const send = (s, data) => {
   if (s.readyState === 1 && s.bufferedAmount < 65536)

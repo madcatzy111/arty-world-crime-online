@@ -108,23 +108,6 @@ def tree(x,y):
    a=X+1.7*sin(j*3.8);b=Y+1.7*cos(j*3.8)
    cone(a,b,3+i*.6,1.35,.3,2.6,'leaf' if j%2 else 'fern',6)
   cone(X,Y,2+i*.6,.6,2.8,2,'leaf',7);cone(X,Y,4+i*.6,2.8,.55,2.2,'fern' if i%2 else 'lime',7)
-def person(x,y,z=.16):
- k=r.choice(['red','blue','ivory','mint','pink','gold','ink'])
- for i in [-1,1]:
-  line((x+i*.09,y,z+.85),(x+i*.14,y+i*.17,z+.08),.15,'ink')
-  line((x+i*.22,y,z+1.37),(x+i*.25,y-i*.14,z+.84),.095,'skin')
- cone(x,y,z+.76,.18,.24,.64,k,8);cone(x,y,z+1.4,.12,.14,.26,'skin',8);cone(x,y,z+1.62,.15,.1,.09,'ink',8)
-def car(x,y,k):
- box(x,y,.65,1.86,4.45,.76,k);box(x,y,1.2,1.69,2.56,.6,'glass')
- box(x,y,1.52,1.72,2.59,.09,k)
- for i in [-1,1]:
-  box(x+i*.84,y,1.2,.06,.12,.65,k)
-  box(x+i*.62,y-2.24,.77,.48,.04,.17,'lamp')
-  box(x+i*.62,y+2.24,.77,.48,.04,.17,'neon')
-  for j in [-1,1]:
-   p=y+1.38*j
-   line((x+.77*i,p,.32),(x+.99*i,p,.32),.49,'ink')
-   line((x+.99*i,p,.32),(x+1*i,p,.32),.26,'iron')
 def room(x,y,w,d,h,k,kind):
  # south entrance, 3.4 m opening
  front=y-d/2
@@ -231,51 +214,6 @@ def cart(x,y):
   box(x+a*.82,y,.46,.55,1,.55,'ink')
  cone(x,y,2.63,1.83,.18,.56,r.choice(['red','gold','blue','orange']),10)
  for i in range(9):cone(x-.9+i*.23,y,1.4,.1,.1,.27,r.choice(['lime','orange','red']),6)
-# Local blocks centre on 200 m cells, road centre lines on multiples of 200.
-def block(kind,variant):
- box(0,0,.039,184,184,.16,'walk')
- box(0,0,.125,168,134,.02,'lawn')
- for side in [-1,1]:
-  for x in range(-88,90,8):
-   box(x,side*91.8,.11,4,.45,.21,'red' if variant else 'ink')
-   box(x+4,side*91.8,.11,4,.45,.21,'ivory')
-  for x in range(-70,90,40):
-   palm(x,side*89,.12) if kind in ('coast','villa','core') else tree(x,side*89)
-   cone(x+9,side*91,0,.14,.075,8,'iron',6)
-   box(x+9,side*92,8,.3,2.4,.16,'iron');box(x+9,side*93,7.9,.36,.8,.13,'lamp')
- for x in [-88,88]:
-  for y in range(-72,91,36):tree(x,y)
- for i in range(10):person(r.randint(-82,82),r.choice([-87,87]))
- if kind=='garden':
-  for i in range(55):tree(r.randint(-80,80),r.randint(-60,60))
-  box(0,0,.17,160,6,.12,'sand')
- elif kind=='works':
-  for y in (-49,46):
-   room(0,y,151,63,12,'walk','Depot')
-   for j in range(6):
-    box(j*25-62,y,12.2,24.8,65,.45,'blue' if variant else 'iron')
-    box(j*25-62,y-31.6,6,14,.2,4,'iron')
-   cone(74,y,0,2,1,25,'clay')
- elif kind in ('villa','home'):
-  for y in (-54,-7,40):
-   box(0,y-21,.15,184,7,.045,'road')
-   for x in range(-70,80,28):villa(x,y,kind=='villa')
- elif kind!='special':
-  for y in [-44,14,66]:
-   for x in [-59,0,59]:
-    h=r.randint(24,146) if kind=='core' else r.randint(13,37) if kind=='coast' else r.randint(9,21)
-    tower(x,y,39,32,h,r.choice(['ivory','mint','pink','sand'] if kind=='coast' else ['wall','iron','sand','walk']))
-  for i in range(16):shop(i*10-75,-82,i)
-  for x in range(-70,80,20):cart(x,-86)
-  for x in range(-80,81,40):
-   box(x,-90,5,.35,.35,10,'walk');box(x,-90,9,2,.25,.18,'iron')
-   if x<80:
-    for j in range(5):
-     for a in range(4):
-      def wire(t):return (x+t*10,-90+j*.21,9.6-j*.36-.21*t*(4-t))
-      line(wire(a),wire(a+1),.052,'ink')
-  for i in range(42):person(r.uniform(-82,82),r.uniform(-89,-84))
- return mesh(kind+str(variant))
 font=None
 for f in [os.path.join(base,'Thai.ttf'),'/usr/share/fonts/truetype/noto/NotoSansThai-Bold.ttf','C:/Windows/Fonts/tahomabd.ttf']:
  if os.path.isfile(f):font=D.fonts.load(f);break
@@ -303,501 +241,126 @@ def camera(name,p,q,lens=38):
  c=D.cameras.new(name);c.lens=lens;c.clip_end=35000;c.clip_start=.17
  o=obj(name,c,p);o.rotation_euler=(Vector(q)-Vector(p)).to_track_quat('-Z','Y').to_euler()
  return o
-# South-facing open store in the east-side extension.
-X,Y=4430,4220
-def storefront():
- box(0,5.7,.09,14,13,.18,'walk')
- for side in (-1,1):
-  box(6.38*side,5.8,2.52,.28,11.8,4.75,'wall')
-  box(3.94*side,0,.54,4.9,.24,.82,'walk')
-  box(3.94*side,0,3.44,4.9,.24,.46,'iron')
-  for u in (1.55,3.95,6.28):
-   box(u*side,0,2,.14,.26,3.6,'iron')
- box(0,11.5,2.48,13,.35,4.68,'wall')
- box(0,5.4,4.65,13.6,12.8,.4,'walk')
- box(0,5.4,4.97,12.7,12,.25,'iron')
- box(0,-.26,4.06,13.25,.65,1.42,'ivory')
- for i,k in enumerate(('mint','red','orange')):
-  box(0,-.606,3.66+i*.39,13.15,.05,.27,k)
- box(0,-.69,4.06,4,.16,1.45,'mint')
- box(0,-.9,3.27,13.5,2.2,.15,'iron')
- for i in range(-6,7):
-  box(i,-.9,3.38,.09,2.24,.09,'ivory')
- for u in (-5,-2.5,0,2.5,5):
-  box(u,-1.83,3.16,1.85,.11,.09,'lamp')
-  box(u,5.5,4.39,.24,9.7,.1,'lamp')
- o=part('Hero • Bang Phli 24',(X,Y,0),.028);o['BP_hero']=True
- text=sign('7-ELEVEN',X,Y-.81,3.83,4,.64);s.update()
- if text.type=='FONT':
-  letters=text.to_mesh(s,True,'RENDER')
-  title=obj('Shop lettering',letters,text.location);title.rotation_euler=text.rotation_euler
-  title['BP_hero']=True;D.objects.remove(text,do_unlink=True)
- for x in (-4,0,4):
-  fixture(X+x,Y-1.7,3.06,'SPOT',-.35)
-  fixture(X+x,Y+5,4.13)
- for side in (-1,1):
-  for a in (2.25,4.78):
-   x=side*a
-   box(x,6.5,1.12,.76,5.8,1.86,'ivory')
-   for j in range(5):
-    box(x,6.5,.4+j*.39,1.08,5.9,.06,'wood')
-    for i in range(22):
-     cone(x-side*.37,3.8+i*.25,.44+j*.39,.1,.09,.31,r.choice(['mint','pink','red','gold','blue']),16)
-  for i in range(5):
-   x=side*(.64+i*1.2)
-   box(x,10.7,1.56,1.17,1,2.8,'glass');box(x+.52,10.16,1.56,.05,.07,2.65,'ice')
-  part('Cold aisle',(X,Y,0))['BP_hero']=True
- box(3.9,1.7,.78,3.6,1.1,1.22,'mint');box(3.9,1.7,1.43,3.75,1.25,.14,'ivory')
- box(3.5,1.9,1.78,.75,.2,.55,'ink')
- for i in (-1,1):
-  cone(i*5.85,-1.45,.18,.33,.31,.8,'gold',32)
-  for j in range(16):
-   line((i*5.85,-1.45,.95),(i*5.85+.44*cos(j),-1.45+.42*sin(j),1.36+.3*sin(j*6)),.12,'fern')
- part('Counter and planters',(X,Y,0),.025)['BP_hero']=True
- marker('7-ELEVEN',X,Y-2,.2,'groceries')
-storefront()
+# One continuous 16 km city. Street centre lines every 200 metres.
 def avenue():
- box(0,-13,-.18,116,16,.38,'road')
- box(0,-2.6,.06,116,5,.15,'walk')
- for i in range(-55,55):
-  box(i,-5,.08,1,.3,.22,'red' if i%2 else 'ivory')
- for i in range(-50,55,7):box(i,-12,.034,3,.13,.015,'gold')
+ box(0,0,-.17,200,200,.31,'road')
+ box(0,0,.03,180,180,.18,'walk')
  for side in (-1,1):
-  x=side*9
-  cone(x,-4.4,0,.12,.09,6.5,'iron',32);box(x,-5,6.44,.14,1.5,.12,'iron')
-  box(x,-5.6,6.34,.47,.92,.15,'lamp');fixture(X+x,Y-5.6,6.15)
-  palm(x+side*2,-3)
- part('High Street',(X,Y,0))
-avenue()
-s.camera=camera('Night market',(X+9,Y-17,3.5),(X,Y+1,2.45),40)
-
-
-# 8 km survey-derived core. Units are metres. No remote requests.
-import gzip
-geo=json.loads(gzip.decompress(b''.join(open(os.path.join(base,'MapData','sector%02d'%i),'rb').read() for i in range(2))).decode('utf8'))
-def sheet(P,z,k):
- P=[(a,b,z) for a,b in P]
- if P[0]==P[-1]:P.pop()
- if len(P)<3:return
- if sum(a*d-b*c for (a,b,_),(c,d,_) in zip(P,P[1:]+P[:1]))<0:P.reverse()
- poly(P,[tuple(range(len(P)))],k)
-def edge(a,b,z,w,h,k,extra=0):
- x,y=a;u,v=b;L=math.hypot(u-x,v-y)
- if L>.001:box((x+u)/2,(y+v)/2,z,L+extra,w,h,k,math.atan2(v-y,u-x))
-def flush(name,n=11000):
- if len(V)>n:part(name)
-for u in range(-8,8):
- for v in range(-8,8):box(500+u*1000,500+v*1000,-.253,1000,1000,.5,'lawn')
- part('Land '+str(u))
-for typ,areas in geo['areas'].items():
- for p in areas:sheet(p,dict(water=.03,grass=.009,leaf=.01,cement=.045)[typ],dict(water='river',grass='lawn',leaf='fern',cement='walk')[typ])
- part('Site '+typ)
-gates=[]
-for typ,paths in geo['lines'].items():
- for p,w,z,style,bridge in paths:
-  for a,b in zip(p,p[1:]):
-   edge(a,b,z-.018,w,.036,dict(water='river',cement='walk',road='road')[typ],.19*w)
-   if typ=='road' and w>=6:
-    edge(a,b,z+.006,.103,.009,'gold' if w>7 else 'ivory')
-    if bridge:
-     t=math.atan2(b[1]-a[1],b[0]-a[0])
-     for j in (-w/2,w/2):
-      edge(*[(x-j*sin(t),y+j*cos(t)) for x,y in (a,b)],z+.55,.15,1.1,'iron')
-  if typ=='road':
-   for x,y in (p[0],p[-1]):
-    if max(abs(x),abs(y))>=3999.999:
-     dest=(math.copysign(4207,x),y) if abs(x)>abs(y) else (x,math.copysign(4207,y))
-     edge((x,y),dest,.04,max(7,w),.08,'road');gates.append(dest)
-  flush('Survey '+typ)
- part('Survey '+typ)
-for p in geo['poles']:
- for x,y in p:
-  box(x,y,4.5,.29,.29,9,'walk');box(x,y,8.6,2.2,.16,.12,'iron')
- for a,b in zip(p,p[1:]):
-  for dx in (-.9,0,.9):
-   x,y=a;u,v=b;m=((x+u)/2+dx,(y+v)/2,7.65)
-   line((x+dx,y,8.7),m,.046,'ink');line(m,(u+dx,v,8.7),.046,'ink')
- flush('Grid')
-part('Grid')
-for name,x,y in geo['labels']:marker(name,x,y,.25,'reference')
-for x,y in geo['trees']:
- h=r.uniform(3,7);cone(x,y,0,.18,.12,h,'wood',6)
- for j in (0,1,2):
-  cone(x+cos(j*2),y+sin(j*2),h-2,1.2,1.94,1.9,'leaf',8)
-  cone(x+cos(j*2),y+sin(j*2),h-.1,1.94,.34,1.9,'fern' if j else 'lime',8)
- flush('Grove')
-part('Grove')
-def plan(P,H,kind):
- if P[0]==P[-1]:P=P[:-1]
- if len(P)<3:return
- edges=sorted([(math.hypot(u-x,v-y),(x,y),(u,v)) for (x,y),(u,v) in zip(P,P[1:]+P[:1])],reverse=True)
- L,(x,y),(u,v)=edges[0]
- if L<.35:return
- X=sum(a for a,b in P)/len(P);Y=sum(b for a,b in P)/len(P)
- theta=math.atan2(v-y,u-x)
- dense=math.hypot(X,Y)<1020 and L>15 and kind!='warehouse'
- H=max(4.2,H)
- if dense:H=r.uniform(31,147)
- k=r.choice(['wall','walk','ivory','sand','clay'] if not dense else ['iron','wall','mint'])
- sheet(P,.155,'walk');sheet(P,3.72,'ivory');sheet(P,H,'iron' if dense else r.choice(['clay','iron','blue','walk']))
- for length,a,b in edges[1:]:edge(a,b,H/2,.18,H,k,.08)
- # Separate return walls either side of a real opening on the longest facade.
- gap=min(2.6,L*.62)
- for sgn in [-1,1]:
-  t=(L+gap)/4*sgn
-  box((x+u)*.5+t*cos(theta),(y+v)*.5+t*sin(theta),1.34,(L-gap)/2,.2,2.68,k,theta)
- edge((x,y),(u,v),(H+2.68)*.5,.2,H-2.68,k)
- edge((x,y),(u,v),2.94,1.1,.14,r.choice(['iron','red','mint','gold','blue']),.04)
- if L>6:
-  for i in (-1,1):
-   t=i*L*.35
-   box((x+u)*.5+t*cos(theta),(y+v)*.5+t*sin(theta),1.65,L*.19,.23,1.38,'glass',theta)
-  if len(P)==4:
-   box(X,Y,.59,1.7,.8,.82,'wood',theta)
-   box(X,Y,3.56,.3,1.4,.09,'lamp',theta)
- if dense or H>=9:
-  for i in range(5,int(H)-1,4):
-   for _,a,b in edges[:6]:edge(a,b,i+.4,.28,2.28,'lamp' if r.random()<.06 else 'glass')
-   edge((x,y),(u,v),i-.95,.94,.19,'ivory')
-  cone(X,Y,H,1.19,1.13,2.3,'iron',16)
-for tile,buildings in sorted(geo['buildings'].items()):
- for P,H,kind in buildings:
-  plan(P,H,kind);flush('Kheha '+tile)
- part('Kheha '+tile)
-print('Core complete. Boundary roads',len(gates),flush=True)
-
-
-# Conservative 20 m occupancy grid in the fictional CBD. Do not replace survey objects.
-def infill():
- blocked=set()
- def reserve(P,gap):
-  X,Y=zip(*P)
-  for i in range(math.floor((min(X)-gap)/20),math.floor((max(X)+gap)/20)+1):
-   for j in range(math.floor((min(Y)-gap)/20),math.floor((max(Y)+gap)/20)+1):blocked.add((i,j))
- for group in geo['areas'].values():
-  for p in group:reserve(p,3)
- for group in geo['lines'].values():
-  for p,w,z,style,bridge in group:
-   for a,b in zip(p,p[1:]):reserve([a,b],w/2+3)
- for buildings in geo['buildings'].values():
-  for p,h,k in buildings:reserve(p,2)
- for p in geo['trees']:reserve([p],2)
- choices=[];rng=random.Random(48)
- for i in range(-63,64,3):
-  for j in range(-63,64,3):
-   x=i*20;y=j*20
-   if x*x+y*y>1280**2 or any((i+a,j+b) in blocked for a in [-1,0] for b in [-1,0]):continue
-   choices.append((x,y))
- for n,(x,y) in enumerate(choices):
-  box(0,0,.03,39,39,.16,'walk')
-  k=rng.choice(['ivory','iron','wall','clay','sand'])
-  h=rng.randrange(5,27)*3.45
-  if n%4==1:
-   room(0,0,22,22,4,k,'Lobby')
-   cone(0,0,4,15.6,14.2,h,'glass',48)
-   for i in range(int(h/3.45)):
-    radius=15.6-i*4.83/h
-    cone(0,0,4+i*3.45,radius+.63,radius+.6,.28,k,48)
-   for i in range(20):
-    u=cos(pi*i/10);v=sin(pi*i/10)
-    line((15.6*u,15.6*v,4),(14.2*u,14.2*v,h+4),.24,k)
-   cone(0,0,h+4,14.65,14.65,.55,'ivory',48)
-   cone(0,0,h+4.6,8,8,2.5,'iron',32)
-   cone(0,0,h+7.1,8,8,.14,'ice',32)
-  elif n%4==2:
-   for u in (-10,0,10):shop(u,-9,n+int(u/10))
-  elif n%4==3:villa(0,1,True)
-  else:tower(0,0,28,24,h,k)
-  for a in [-16,16]:palm(a,-16)
-  for j in range(4):person(rng.uniform(-13,13),-17)
-  part('CBD addition '+str(n),(x,y,0),.036 if n%4==0 else 0)
- print('CBD additions',len(choices),flush=True)
-if os.getenv('BP_INFILL','1')=='1':
- state=r.getstate();infill();r.setstate(state)
-
-
-# Towns, jobs and mixed housing beyond the surveyed rectangle
-def place(name,m,x,y):return obj(name,m,(x,y,0))
-def paving(skip):
- for a in [0,pi/2]:
-  for i in [-1,1]:
-   if not a and i==skip:continue
-   box(0,i*96,.005,200,8,.065,'road',0) if not a else box(i*96,0,.005,8,200,.065,'road')
-   for j in range(-86,90,10):
-    if a:box(i*96,j,.044,.12,4,.01,'ivory')
-    else:box(j,i*96,.044,4,.12,.01,'ivory')
-   for j in range(9):
-    if a:box(i*(91+j),87,.048,.55,4,.012,'ivory')
-    else:box(87,i*(91+j),.048,4,.55,.012,'ivory')
- for i in [-1,1]:
-  if i==skip:continue
-  box(0,i*99.8,.045,183,.12,.01,'gold');box(i*99.8,0,.045,.12,183,.01,'gold')
- 
- return mesh('Thai boulevard')
-road=paving(0)
-
-centres=[(-30,30),(30,30),(30,-30),(-30,-30)]
-places={(-30,30):'Siam Wheel',(-31,30):'YES Plaza',(-30,29):'Kheha Market',(-31,29):'Wat Bang Phli',
- (30,30):'City Hospital',(29,30):'City Hall Police',(30,29):'School',(-33,-33):'Prison',
- (29,-30):'Zoo',(30,-30):'Arena',(-30,-30):'Marina Club',(30,-31):'Baan Rahat Nam',(29,-31):'Sub Daeng',
- (-29,29):'Fresh Market',(29,29):'Clock Tower'}
-def village(kind,i):
- if kind not in ('flats','compact'):return block(kind,i)
- box(0,0,.03,184,184,.16,'walk')
- if kind=='flats':
-  for a in (-57,0,57):
-   for b in (-56,0,56):
-    tower(a,b,45,29,17+i*3,'sand')
-    for j in (5,9,13):
-     for k in range(-18,20,5):box(a+k,b-15,j,3,1,.7,'ivory')
- else:
-  for y in range(-74,80,25):
-   box(0,y-9,.124,184,5,.02,'road')
-   for x in range(-78,80,13):
-    room(x,y,10,12,4,r.choice(['wood','walk','sand']),'Hut')
-    box(x,y,4.24,11,13,.23,r.choice(['iron','blue','clay']))
-    box(x-3,y-6,1.9,1.65,.35,1.4,'glass')
- return mesh(kind+str(i))
-templates={kind:[village(kind,i) for i in range(3)] for kind in 'core works coast home market villa garden flats compact special'.split()}
-for (i,j),title in zip(centres,['เมืองนครตลาด','เมืองสวนแก้ว','เมืองริมน้ำ','เมืองโรงงาน']):
- marker(title,i*200,j*200,.2,'town')
- for u in range(-7,7):
-  for v in range(-7,7):
-   a,b=i+u,j+v;x,y=a*200+100,b*200+100
-   place('Soi',road,x,y)
-   dist=math.hypot(u+.5,v+.5)
-   kind=('core' if dist<2 else 'market' if dist<3.2 else
-    'works' if i<0 and j<0 and v>0 else 'coast' if i>0 and j<0 and v<0 else
-    'villa' if i>0 and j>0 and v>0 else
-    'compact' if u<-4 else 'flats' if v<-3 else 'garden' if (u+v)%7==1 else 'home')
-   if abs(u)==4 and abs(v)==4:places[a,b]='Fuel 24'
-   if (a,b) in places:kind='special'
-   place(kind, r.choice(templates[kind]),x,y)
-   if dist<3.3:
-    fixture(x-61,y-93,7.6);fixture(x+59,y-93,7.6)
-   if kind=='market':
-    for k,title2 in enumerate(['7-ELEVEN','ก๋วยเตี๋ยวเรือ','เสื้อผ้า','ร้านทอง','อาหารตามสั่ง','ร้านอาวุธ','รถมือสอง','ร้านยา']):
-     sign(title2,x-75+10*k,y-82.8,3.88,9,.76)
-    marker('รับงานส่งอาหาร',x-65,y-86,.22,'food_delivery')
-   if kind=='works':marker('คลังรับสินค้า',x,y-83,.16,'freight')
-for u in (-1,1):
- for v in (-1,1):
-  for i in range(7):
-   x=u*(800+i*460);y=v*5210
-   box(x,y,.08,410,396,.16,'lawn')
-   if i%3==0:
-    for j in range(-2,3):box(x+j*78,y,.18,72,349,.12,'river')
-    for j in range(9):palm(x+20*j,y-180)
-    job='fishing'
-   elif i%3==1:
-    for j in range(-18,19):box(x+j*10,y,.19,6,350,.15,'fern' if j%2 else 'lime')
-    job='agriculture'
-   else:
-    for j in range(85):tree(x+r.randint(-164,164),y+r.randint(-142,142))
-    for j in range(14):cone(x+6*j,y-156,.14,2,1.9,4,'wood')
-    job='sawmill'
-   room(x,y-194,29,10,6,'wall','Depot')
-   part(job);marker(job,x,y-202,.15,job)
-  for i in range(8):
-   x=u*5300;y=v*(360+i*490)
-   for j in range(6):cone(x,y,.1+2*j,170-j*17,168-j*17,2,'iron' if j%2 else 'walk',40)
-   for j in range(48):cone(x+r.randint(-130,130),y+r.randint(-130,130),.1,11,4,r.randint(6,17),'clay',7)
-   part('Quarry');marker('แร่',x-180,y,.2,'mining')
-for (i,j),name in places.items():
- X=i*200+100;Y=j*200+100
- marker(name,X,Y-72,.18,'landmark')
- if name=='Clock Tower':
-  for z,b,t,h,c in [(0,16,15,2,'walk'),(2,7,4,33,'wall'),(35,7,7,8,'blue'),(43,8,.1,14,'gold')]:
-   cone(0,0,z,b,t,h,c,48)
-  for j in range(12):
-   a=pi*j/6;box(3*cos(a),-7.1,39+3*sin(a),.33,.37,.38,'lamp')
-  line((0,-7.2,39),(2,-7.2,40),.25,'gold');line((0,-7.2,39),(0,-7.2,41.7),.24,'gold')
- elif name=='Siam Wheel':
-  for n in range(32):
-   def rim(t):return (37*cos(t*pi/16),0,43+37*sin(t*pi/16))
-   line(rim(n),rim(n+1),.84,'neon');line((0,0,43),rim(n),.23,'ice')
-   a,b,c=rim(n);box(a,b,c-1.8,3,4,3,'red' if n%2 else 'blue');box(a,b,c-1.5,3.1,4.1,1.4,'lamp')
+  for j in range(-86,90,8):
+   box(j,side*95,.015,4,.14,.025,'ivory')
+   box(side*95,j,.015,.14,4,.025,'ivory')
   for a in (-1,1):
-   for b in (-1,1):line((a*19,b*12,0),(0,b*3,43),1.7,'ivory')
-   cone(59*a,12,0,13,13,4,'mint');cone(59*a,12,4,15,0,10,'red')
-  for u in range(-64,70,12):cart(u,-50)
- elif name=='Wat Bang Phli':
-  room(0,0,35,62,12,'ivory','Hall')
-  for l in range(3):
-   for side in [-1,1]:
-    for y in range(-35+l*4,36-l*4):
-     line((0,y,24+l*4),(side*(22-4*l),y,11+l*5),1.14,'gold' if abs(y)==35-l*4 else 'red')
-    line((side*(22-l*4),-35+l*4,11+l*5),(side*(25-l*4),-35+l*4,17+l*5),.8,'gold')
-  for x in [-50,50]:
-   cone(x,0,0,13,8,12,'gold',32);cone(x,0,12,8,.1,28,'gold',32)
-   for z in range(12,26,2):cone(x,0,z,9-(z-12)*.32,8-(z-12)*.32,1,'gold',32)
- elif name in ('Kheha Market','Fresh Market'):
-  for row in (-60,-30,0,30,60):
-   for a in range(-72,75,8):cart(a,row);person(a+1,row-2)
- elif name=='Fuel 24':
-  shop(0,24,0);box(0,-24,6,48,21,.6,'blue');box(0,-24,5.7,48.2,21.2,.18,'ice')
-  for x in range(-18,19,9):
-   box(x,-24,3,.5,.5,6,'iron');box(x,-24,1.2,1.6,1,2.2,'red');box(x,-24,1.6,1.7,1.1,.7,'ivory')
- elif name=='Prison':
-  for a in [-1,1]:
-   box(a*74,0,4,1,150,8,'walk');box(-40,a*74,4,70,1,8,'walk');box(40,a*74,4,70,1,8,'walk')
-   for b in [-1,1]:tower(a*72,b*72,9,9,15,'walk')
-  for y in [-45,0,45]:tower(0,y,96,22,12,'iron')
- elif name=='Zoo':
-  for x in [-40,40]:
-   for y in [-40,40]:
-    cone(x,y,.15,31,31,1,'wood',32);cone(x,y,1.15,30,30,.1,'lawn',32)
-    for u in range(6):tree(x+u*6-18,y+13)
-    for a in [-8,8]:
-     box(x+a,y,3.5,3,1.4,1.6,'gold')
-     for b in [-1,1]:
-      for t in [-1,1]:box(x+a+b,y+t*.5,2,.26,.26,2,'clay')
-     line((x+a+1,y,4),(x+a+2,y,6),.65,'gold');box(x+a+2.4,y,6,1.4,.68,.74,'gold')
- elif name=='Arena':
-  box(0,0,.2,105,68,.13,'fern')
-  for a in (-1,1):
-   for t in range(12):box(0,a*(37+2*t),t*.75,125,2,.85,'blue' if t%2 else 'ivory')
-  box(0,0,.31,.2,68,.03,'ivory');box(69,0,.21,20,50,.2,'river')
- else:
-  tower(0,20,134,74,16 if name=='YES Plaza' else 25,'wall')
-  box(0,-18,9,134,2,6,'mint' if name=='YES Plaza' else 'clay')
-  box(0,-21,5,138,12,.4,'ivory')
-  for x in [v for v in range(-60,65,6) if v]:car(x,-42,r.choice(['ivory','red','blue']))
- box(0,-79,5,32,.5,5,'ink')
- for x in [-13,13]:box(x,-79,2,.3,.3,4,'iron')
- sign(name,X,Y-79.3,3.3,30,2.5)
- place(name,mesh(name),X,Y)
- fixture(X,Y-81,7,'SPOT',.6)
-# Airport, runway and terminal
-box(0,0,.12,2398,798,.26,'lawn')
-box(0,135,.28,2280,60,.14,'road');box(0,-12,.28,2300,185,.14,'walk')
-for x in range(-1100,1101,30):
- box(x,135,.36,15,1,.016,'ivory')
- for t in [-1,1]:box(x,135+t*29,.41,.5,.5,.3,'ice')
-tower(0,-175,620,98,24,'glass');cone(-400,-160,0,6,10,62,'walk');cone(-400,-160,62,16,19,10,'glass')
-for x in range(-275,300,110):
- box(x,-41,5,5,52,6,'ivory')
- for a in [-1,1]:box(x+12*a,-43,5,27,6,1,'ivory',a*.32)
- box(x,-64,10,1,7,9,'blue')
-place('BPL International',mesh('Airport'),2100,6400)
-marker('สนามบิน',2100,6150,.2,'airport')
-
-
-# Commercial high street, bus/taxi interchange, furniture & a covered crossing
-for side in [-1,1]:
+   box(0,side*100+a*.28,.009,180,.12,.02,'gold')
+   box(side*100+a*.28,0,.009,.12,180,.02,'gold')
+  for i in range(90):
+   c='red' if i%2 else 'ivory'
+   box(-89+i*2,side*90,.065,2,.28,.19,c)
+   box(side*90,-89+i*2,.065,.28,2,.19,c)
+  for j in range(-80,81,40):
+   palm(j,side*88,.12)
+   cone(j+4,side*88,.12,.115,.07,7,'iron')
+   line((j+4,side*88,7),(j+4,side*91,7.4),.13,'iron')
+   box(j+4,side*91,7.35,.5,1.4,.13,'lamp')
+  for j in range(10):
+   box(side*86,91+j,.024,4,.5,.03,'ivory')
+   box(91+j,side*86,.024,.5,4,.03,'ivory')
+ return mesh('Boulevard')
+street=avenue()
+def slab(which):
+ # Active street frontage with open ground floors, recessed windows and brass sun screens.
  for j in range(4):
-  x=4430+side*(12+j*10);y=4220
-  label=['ร้านทอง','ข้าวแกง','เสื้อผ้า','พัสดุด่วน','รถยนต์','กาแฟ','ร้านอาวุธ','คลินิก'][j+(4 if side==1 else 0)]
-  shop(0,0,1+j+(4 if side==1 else 0));part('Soi '+label,(x,y,0),.018)
-  sign(label,x,y-.78,3.89,8,.77)
-  fixture(x,y-2,3,'SPOT',-.25)
-  marker(label,x,y-3,.2,'parcel_delivery' if label=='พัสดุด่วน' else 'store')
-  if j%2:cart(x,y-3)
-  # Live pedestrians are placed by the game.
-  part('Hawker')
-for j in range(4):
- x=4390+26*j;y=4193
- for k in (-5,5):box(x+k,y,1.7,.15,.17,3.4,'iron')
- box(x,y,3.5,12,3,.28,'blue');box(x,y,.68,10,.62,.22,'wood')
- box(x,y-1.3,2,12,.13,2.9,'glass')
- label=['รถตู้','รถเมล์','สองแถว','วินมอเตอร์ไซค์'][j]
- sign(label,x,y-1.42,1.7,10,.95);marker(label,x,y+1,.2,'transit')
- for k in (-9,9):palm(x+k,y)
- box(x+7,y,1.26,1.15,1,2.52,'glass');box(x+7,y,2.55,1.35,1.29,.21,'mint')
- box(x+8,y,.82,.65,.6,1.44,'red');box(x+8,y-.32,1.25,.42,.02,.12,'ink')
- cone(x+8,y,1.54,.51,.15,.21,'red',32)
- part('Bus queue '+label,bevel=.018)
-for j in range(-1,2):
- x=4430+j*21
- car(0,0,['red','blue','gold'][j]);part('Taxi',(x,4203,0),.08).rotation_euler.z=pi/2
-for j in range(9):
- box(4379,4200+1.7*j,.039,4,.9,.016,'ivory')
-box(4484,4207,5.9,3.2,24,.24,'walk')
-for a in (-1,1):
- box(4484,4207+11.2*a,3,.8,.8,6,'walk')
- for j in range(32):box(4484+.37*j,4207+11.2*a,5.92-.18*j,.38,2,.23,'walk')
- for j in (-1,1):
-  box(4484+1.55*j,4207,6.62,.09,24,1.1,'iron')
-  line((4484,4207+11.2*a+j,7),(4495.7,4207+11.2*a+j,1.35),.12,'iron')
-part('Footbridge')
-
-
-# Road ring plus four regional corridors. Ground carriageway, elevated express,
-# and higher rail have independent elevations at crossings.
-def span(a,b,width):
- x,y,z=a;u,v,w=b
- L=math.hypot(u-x,v-y);t=math.atan2(v-y,u-x)
- def point(frac,d,h):
-  return (x+(u-x)*frac-sin(t)*d,y+(v-y)*frac+cos(t)*d,z+(w-z)*frac+h)
- poly([point(f,d,h) for h in (-.7,0) for f,d in ((0,-width/2),(1,-width/2),(1,width/2),(0,width/2))],Q,'road')
- for side in (-1,1):
-  line(point(0,side*(width/2-.35),.04),point(1,side*(width/2-.35),.04),.08,'ivory')
-  if min(z,w)>1 and L<1000:
-   line(point(0,side*width/2,.45),point(1,side*width/2,.45),.44,'walk')
- for j in range(0,int(L)-4,12):line(point(j/L,0,.03),point((j+4)/L,0,.03),.07,'gold')
- for j in range(20,int(L),45):
-  X,Y,Z=point(j/L,0,0)
-  if Z>1.2:cone(X,Y,0,.83,1.1,Z-.5,'walk',12)
-def square(d,h):return [(d,d,h),(-d,d,h),(-d,-d,h),(d,-d,h),(d,d,h)]
-for d,h in ((4207,.023),(4520,8.5),(6000,.024)):
- for a,b in zip(square(d,h),square(d,h)[1:]):
-  if d==6000:
-   for f,g in ((-.3834,.3834),):
-    x,y,z=a;u,v,w=b
-    span(((x+u)/2+f*(u-x),(y+v)/2+f*(v-y),z),((x+u)/2+g*(u-x),(y+v)/2+g*(v-y),w),15)
-  else:span(a,b,17)
-  if h>1:box(a[0],a[1],h-.37,17,17,.74,'road')
-  part('Ring '+str(d))
-for k in range(4):
- a=k*pi/2
- def tr(x,y,z):return (x*cos(a)-y*sin(a),x*sin(a)+y*cos(a),z)
- for side in (-1,1):
-  span(tr(4207,side*2100,.05),tr(6000,side*2100,.05),15)
-  span(tr(4520,side*2100,8.5),tr(5600,side*2100,8.5),15)
-  span(tr(5600,side*2100,8.5),tr(5800,side*2100,.07),15)
-  span(tr(4520,side*780,8.5),tr(4590,side*1040,.08),9)
-  span(tr(4590,side*1040,.08),tr(4590,side*2100,.076),9)
-  span(tr(4207*side,4207,.05),tr(4600*side,4600,.05),15)
-  for lane in (-5,0,5):
-   box(*tr(4870,side*2100+lane,10.2),3,1.42,3.4,'mint',a)
-   box(*tr(4870,side*2100+lane,10.6),3.1,1.5,1.16,'glass',a)
-  box(*tr(4870,side*2100,12.2),9,18,.65,'blue',a)
-  marker('ด่านทางด่วน',*tr(4870,side*2102,8.6),kind='toll')
-  part('Exit '+str(k))
- # Regional collector spines on both sides of the farmland
- for lane in (4970,):
-  span(tr(lane,-4600,.02),tr(lane,4600,.02),12)
-  for v in (-4100,-2060,0,2060,4100):span(tr(lane,v,.034),tr(6000,v,.034),12)
- part('Collectors')
-# Above grade covered U-turn under the express deck, via raised embankments
-turn=[(4400,-800,.09),(4520,-800,.09)]+[(4520+43*cos(j*pi/24),-757+43*sin(j*pi/24),.09) for j in range(-12,13)]+[(4400,-714,.09)]
-for a,b in zip(turn,turn[1:]):
- if a==b:continue
- span(a,b,8)
- if a[0]>=4520 and b[0]>=4520:
-  edge(a[:2],b[:2],5.3,11,.48,'walk',.9)
-  for side in (-1,1):
-   edge(*[ (4520+(x-4520)*(1+side*.11),-757+(y+757)*(1+side*.11)) for x,y,z in (a,b)],2.54,.6,5.08,'walk',1.2)
-for y in (-800,-714):span((4207,y,.065),(4400,y,.065),8)
-part('Covered U-turn')
-span((2100,6000,.075),(2100,6170,.075),12)
-part('Terminal drive')
-# Canal along the southern edge and a raised bridge with ramps
-box(0,-6850,.04,8960,68,.08,'river')
-box(0,-6806,.043,8960,6,.08,'clay')
-for x in (-3230,-1850,0,1850,3230):
- for p,q in zip([(-7550,.06),(-7000,.06),(-6890,5),(-6810,5),(-6700,.06)],[(-7000,.06),(-6890,5),(-6810,5),(-6700,.06),(-6000,.06)]):
-  span((x,p[0],p[1]),(x,q[0],q[1]),15)
-span((-3240,-7550,.05),(3240,-7550,.05),13)
-part('Canal run and bridges')
-
-
+  x=10*j-15
+  shop(x,0,which+j)
+  for u in (-4.25,-2.1,0,2.1,4.25):
+   box(x+u,-.19,8.4,.11,.23,6.7,'wood')
+  for u in (-4,4):
+   box(x+u,-2.62,2.84,.08,.08,.67,'iron')
+   cone(x+u,-2.62,2.25,.23,.16,.38,'lamp',16)
+ return mesh('Arcade '+str(which))
+arcades=[slab(i) for i in range(5)]
+def crown(i):
+ h=45+9*i
+ tower(0,0,36,32,h,['iron','ivory','clay','sand'][i%4])
+ for s1 in (-1,1):
+  for j in range(-16,17,2):
+   box(j,16.45*s1,h/2+2,.12,.32,h-4,'iron' if i%2 else 'sand')
+  for j in range(-14,15,2):
+   box(18.38*s1,j,h/2+2,.3,.13,h-4,'iron')
+  box(17.6*s1,-16.65,h/2+2,.24,.2,h-4,'ice' if i%2 else 'lamp')
+ return mesh('Skyline '+str(i))
+towers=[crown(i) for i in range(14)]
+def homes(i):
+ for x in (-54,0,54):
+  for y in (-50,0,50):
+   villa(x,y,i%2)
+   palm(x+18,y-10)
+   box(x,y-19,.14,11,9,.05,'walk')
+ for x in (-27,27):box(x,0,.135,8,180,.03,'road')
+ for y in (-74,-24,26,76):box(0,y,.14,180,7,.03,'road')
+ return mesh('Garden homes '+str(i))
+houses=[homes(i) for i in range(4)]
+def water():
+ box(0,0,-.2,200,200,.35,'road')
+ box(0,0,.013,180,94,.06,'river')
+ for a in (-1,1):
+  box(0,a*68,.05,180,44,.17,'walk')
+  box(0,a*46,.41,180,.5,.8,'iron')
+  for j in range(-80,86,10):
+   palm(j,a*55,.14)
+   box(j,a*48,.5,4,.7,.6,'wood')
+  for j in range(-80,81,40):cart(j,a*77)
+  box(a*90,0,.62,.3,92,1.23,'iron')
+ return mesh('Canal promenade')
+canal=water()
+for i in range(-40,40):
+ for j in range(-40,40):
+  x=200*i+100;y=200*j+100
+  if j==-2:
+   obj('Bang Pu',canal,(x,y,0));continue
+  obj('Avenue',street,(x,y,0))
+  radius=math.hypot(x,y)
+  if radius>1600 and r.random()<min(.84,radius/6500):
+   obj('House court',r.choice(houses),(x,y,0));continue
+  for dx in (-52,0,52):
+   for dy in (-45,32):
+    limit=14 if radius<1150 else 7 if radius<2900 else 3
+    obj('Office',towers[r.randrange(limit)],(x+dx,y+dy,0))
+  if radius<740:
+   for side in (-1,1):
+    for dx in (-60,-20,20,60):
+     o=obj('Retail',r.choice(arcades),(x+dx,y+side*81,0))
+     if side==1:o.rotation_euler.z=pi
+# Thai market and transit square
+names=['โรงคั่วบางพลี','ครัวริมน้ำ','ห้างทองเจริญ','ร้านยา','ข้าวมันไก่','ตลาดเคหะ','ชานม','สยามแอร์','ขนมไทย','บุปผา','เสื้อผ้า','บางพลีโฟโต้','ส้มตำ','ก๋วยเตี๋ยว','ร้านหนังสือ','คลินิก']
+for i in range(16):
+ x=i*10+25
+ sign(names[i],x,18.17,3.91,9,.78)
+ if i%3==0:cart(x+3,13)
+ fixture(x,16,4)
+for x in range(22,182,20):
+ cone(x,11,.15,.4,.31,9,'iron')
+ for k in range(4):
+  for m in range(5):
+   def wire(u):return (x+4*u,11+.14*k,8.7-.28*k-.7*sin(pi*u/5))
+   line(wire(m),wire(m+1),.042,'ink')
+part('Night bazaar')
+# Clock spire on the median
+for z,b,t,h,c in [(0,2.7,2.5,.55,'iron'),(.55,2.1,1.3,9,'wood'),(9.55,2.4,2.4,.4,'gold'),(9.95,2,2,4,'iron'),(14,3,.35,4,'gold'),(18,.4,.04,4,'lamp')]:
+ cone(100,0,z,b,t,h,c,32)
+for j in range(12):
+ a=j*pi/6
+ box(100+1.44*sin(a),-2.04,12+1.44*cos(a),.14,.12,.18,'lamp')
+line((100,-2.13,12),(101,-2.13,12.6),.13,'ivory')
+line((100,-2.13,12),(99.55,-2.13,13.2),.1,'ivory')
+part('Clock')
+marker('ตลาดเคหะ',65,15,.15,'market')
+s.camera=camera('One Bang Phli',(36,-6,2.5),(81,17,6),30)
 route=[];stops=[];timetable=[]
 for n in range(4):
  a=n*pi/2
  for j in range(13):
   t=a+j*pi/24
-  route.append((4000*(cos(a)-sin(a))+140*cos(t),4000*(sin(a)+cos(a))+140*sin(t),11))
+  route.append((100+800*(cos(a)-sin(a))+140*cos(t),-940+800*(sin(a)+cos(a))+140*sin(t),11))
 route.append(route[0])
 for p,q in zip(route,route[1:]):
  x,y,z=p;dx=q[0]-x;dy=q[1]-y;L=math.hypot(dx,dy);a=math.atan2(dy,dx)
@@ -826,7 +389,7 @@ for p,q in zip(route,route[1:]):
      box(*rail(t+side*(37+.32*i)/L,-4,10.98-i*.183),.33,3.4,.18,'walk',a)
     for k in [-5.6,-2.4]:line(rail(t+side*37/L,k,12),rail(t+side*56.2/L,k,1.1),.1,'iron')
    marker(id,*rail(t,-3,11.1),kind='station');stops.append(rail(t,-3,11.1))
-   for k in (-1,1):span(rail(t+k*56/L,-6,.059),rail(t+k*56/L,-67,.059),4)
+
   part('Skyloop')
 part('Skyloop')
 timetable.append((route[-1],timetable[0][1],0))
@@ -873,7 +436,7 @@ for i in range(6):
  if i==0:
   o['BP_train']=True
   passenger=camera('Ride | BP01',(0,-.4,1.64),(1,-5,1.3),24);passenger.parent=o
-s.frame_set(int(next(t for t,p,a in keys if abs(p[0]-4140)<1 and abs(p[1]-2000)<1))+1)
+s.frame_set(int(next(t for t,p,a in keys if abs(p[0]-100)<1 and abs(p[1])<1))+1)
 camera('Central',(760,-920,535),(0,0,12),34)
 camera('North West',(-6480,5390,325),(-6000,6000,4),39)
 for a in bpy.context.screen.areas:
@@ -882,7 +445,7 @@ for a in bpy.context.screen.areas:
   a.spaces.active.region_3d.view_distance=12300
 if os.getenv('BP_MANIFEST'):
  with open(os.getenv('BP_MANIFEST'),'w',encoding='utf8') as ff:
-  json.dump(dict(points=jobs,keys=[[t,[x,z,-y],heading] for t,(x,y,z),heading in keys],fps=24,extent=16000,realCore=8000),ff,ensure_ascii=False)
+  json.dump(dict(points=jobs,keys=[[t,[x,z,-y],heading] for t,(x,y,z),heading in keys],fps=24,extent=16000,realCore=0),ff,ensure_ascii=False)
 print('STATS',len(s.objects),len(jobs),sum(len(m.polygons) for m in D.meshes),flush=True)
 
 s.update()

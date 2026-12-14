@@ -1,3 +1,4 @@
+import {refineCitizen} from './citizens.js'
 import {capital16} from './capital16.js'
 import {openCapital,fetchCapital} from './openCapital.js'
 import {cityPlan} from './cityPlan.js'
@@ -1608,6 +1609,9 @@ export function createFreshWorld(host) {
   async function loadModel(file) {
     if (modelCache.has(file)) return modelCache.get(file);
     const promise = modelLoader.loadAsync(modelRoot + file).then(gltf => {
+      if(requested && /^tevy\/people\/(?!arty-hero).*lod0/.test(file))gltf.scene.traverse(m=>{
+        if(m.isSkinnedMesh)m.geometry=refineCitizen(m.geometry)
+      })
       modelAnimations.set(file,gltf.animations||[]);
       return gltf.scene;
     }).catch(error => {
@@ -2619,6 +2623,7 @@ export function createFreshWorld(host) {
     if(!heroReady)fallbackAvatarGroup.visible=true;
     if (!modelLoadActive) return;
 
+    if(requested)return
     // City props stream in after the player is visible.
     const buildings = [
       ['mint/asian-shophouse-row.glb',-155,-105,8.8,0],
@@ -4420,27 +4425,23 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       camera.far=mobile?195:370;camera.updateProjectionMatrix()
       activeVehicle=null;transition=null;player.visible=true
       player.position.copy(start)
-      yaw=playerYaw=hd&&new URLSearchParams(location.search).get('stop')==='1'?-1.25:Math.PI
+      yaw=playerYaw=hd?2.08:Math.PI
       playerVelocity.set(0,0,0)
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}))
-      void addImportedModel('mint/motorcycle.glb',hd?4434:-172,hd?7794:6294,2.4,0,true)
-      void addImportedModel('mint/pickup.glb',hd?4441:-164,hd?7796:6296,5.4,0,true)
+      void addImportedModel('mint/motorcycle.glb',hd?69:-172,hd?11991.6:6294,2.4,0,true)
+      void addImportedModel('mint/pickup.glb',hd?79:-164,hd?11991.6:6296,5.4,0,true)
       if(hd){
         window.bpReady=true
         const walker=(id,x,z,span,y=.14)=>addImportedModel('tevy/people/'+id+'-lod0.glb',x,z,1.73).then(model=>{
           if(!model)return
           const npc=npcControllers.find(n=>n.model===model)
           if(!npc)return
-          npc.baseY=model.position.y+=y
+          npc.baseY=model.position.y+=y;npc.point=1;npc.model.visible=true;npc.street=true
           npc.points=[new THREE.Vector3(x,0,z),new THREE.Vector3(x+span,0,z)]
         })
-        for(let i=0;i<10;i++)walker(['casual-walker','hiker','road-worker','pit-crew'][i%4],4385+9*i,7784+i%2,7)
-        walker('pit-crew',4434,7777,0,.18)
-        walker('casual-walker',4422,7776,0)
-        for(let i=0;i<4;i++)walker('casual-walker',1980+10*i,7856,6,11.1)
-        for(const x of [-6000,6000])for(const y of [-6000,6000]){
-          walker('hiker',x+8,12000-y+6,28)
-          walker('road-worker',x-38,12000-y-6,23)
+        for(let i=0;i<14;i++){
+          const x=24+(i*13)%143
+          walker(['casual-walker','hiker','road-worker','pit-crew','dog-walker'][i%5],x,12000-(i%3===0?-15:15+i%2),i%2?13:-10)
         }
         for(const [i,type] of ['sedan','pickup','thai-tuk-tuk','city-transit-bus'].entries()){
           loadModel('mint/'+type+'.glb').then(source=>{
@@ -4452,7 +4453,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
           })
         }
       }
-      note.textContent=hd?'บางพลี 2027 • 16 × 16 กม. • แตะเลือกย่าน':'บางพลี 2027 • เดินตรงเข้าร้าน 7-ELEVEN'
+      note.textContent=hd?'บางพลี 2027 • เมืองเดียว • 16 × 16 กม.':'บางพลี 2027 • เดินตรงเข้าร้าน 7-ELEVEN'
     }).catch(error=>{
       console.error('Capital load',error)
       note.textContent='โหลดเมืองไม่สำเร็จ • '+error.message.slice(0,60)+' • แตะลองใหม่'
@@ -5137,6 +5138,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     artyCityInfrastructure?.update?.(dt,player.position);
     // Pedestrians use articulated ragdoll on hard vehicle impacts, then recover into their walk cycle.
     for(const npc of npcControllers){
+      if(npc.street && !npc.model.visible && !npc.ragdollTimer && Math.hypot(npc.model.position.x-player.position.x,npc.model.position.z-player.position.z)>200){
+        const dx=200*Math.round((player.position.x-npc.model.position.x)/200)
+        const dz=200*Math.round((player.position.z-npc.model.position.z)/200)
+        npc.model.position.x+=dx;npc.model.position.z+=dz
+        for(const p of npc.points){p.x+=dx;p.z+=dz}
+      }
       if(!npc.model.visible&&npc.ragdollTimer<=0)continue;
       if(activeVehicle&&Math.abs(vehicleSpeed)>3.2&&npc.ragdollTimer<=0&&npc.ragdollRecover<=0){
         const dx=npc.model.position.x-activeVehicle.position.x,dz=npc.model.position.z-activeVehicle.position.z;
@@ -5213,8 +5220,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     khehaExternalArchitecture?.update(player.position);
     for(const car of bpTraffic){
       const i=car.userData.route,dir=i%2?1:-1
-      car.position.x=4430+dir*((worldElapsed*10+110+i*156)%624-312)
-      car.position.z=7793-dir*2.4
+      car.position.x=100+dir*((worldElapsed*10+110+i*156)%624-312)
+      car.position.z=12000-dir*5.9
       car.rotation.y=dir*Math.PI/2
     }
     district?.update(player.position,camera,dt,night,worldElapsed,!!activeVehicle);
