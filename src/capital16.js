@@ -14,7 +14,9 @@ export async function capital16(scene){
  root.position.z=origin
  root.name='ARTY • Bang Phli 2027'
  const stop=Number(new URLSearchParams(location.search).get('stop'))
- const start=[[4430,4211],[2000,4144],[-6000,6000],[6000,6000],[6000,-6000],[-6000,-6000],[2100,6150],[0,0],[-2688.39,-3954.2]][stop]||[4430,4211]
+ const start=[[4430,4211],[2000,4144],[-6000,6000],[6000,6000],[6000,-6000],[-6000,-6000],[2100,6150],[-30,-30],[-2688.39,-3954.2]][stop]||[4430,4211]
+ const firstArrival=keys.find(([frame,pos])=>pos[0]===2000&&pos[2]===-4140)
+ let timetableStart
  let disposed=false,px=start[0],py=start[1],sun=1,train
  const queue=[]
  let active=0
@@ -217,8 +219,9 @@ export async function capital16(scene){
   if(Math.hypot(px-sx,py-sy)>32)stream().catch(e=>{last='';sx=Infinity;console.error(e)})
   if(train){
    const cycle=keys.at(-1)[0]-1
+   if(timetableStart===undefined)timetableStart=stop===1&&firstArrival?firstArrival[0]-1-time*24:0
    for(let j=0;j<6;j++){
-    const f=1+(time*24+j*cycle/6)%cycle
+    const f=1+(time*24+timetableStart+j*cycle/6)%cycle
     let i=1;while(i<keys.length-1&&keys[i][0]<f)i++
     const [a,u,h]=keys[i-1],[b,v,k]=keys[i],t=(f-a)/(b-a)
     const pos=new T.Vector3(...u).lerp(new T.Vector3(...v),t)
