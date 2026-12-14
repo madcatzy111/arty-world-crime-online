@@ -1,4 +1,6 @@
 node_modules
+/blender279/BP_Textures/
+/public/river/
 dist
 .DS_Store
 .env

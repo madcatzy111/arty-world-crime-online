@@ -1,7 +1,6 @@
 import * as T from 'three'
-import {GLTFLoader} from 'three/addons/loaders/GLTFLoader.js'
 import {gunzipSync} from 'three/addons/libs/fflate.module.js'
-const url=import.meta.env.BASE_URL+'bp/'
+const url=import.meta.env.BASE_URL+'river/'
 const origin=12000
 async function get(file){
  const res=await fetch(url+file)
@@ -9,35 +8,42 @@ async function get(file){
  return new Uint8Array(await res.arrayBuffer())
 }
 export async function capital16(scene){
- const [tiles,palette,shadows,counts,keys]=JSON.parse(new TextDecoder().decode(gunzipSync(await get('atlas.dat'))))
- const geoRefs=JSON.parse(new TextDecoder().decode(await get('geoparts.json')))
- const geoFiles=await Promise.all([get('geopart0'),get('geopart1')])
- const modelRefs=JSON.parse(new TextDecoder().decode(await get('models.json')))
- const modelFile=await get('models.dat')
- const root=new T.Group(),loader=new GLTFLoader(),packs=new Map(),pending=new Map(),live=new Map()
+ const [tiles,palette,shadows,sizes,keys,points]=JSON.parse(new TextDecoder().decode(gunzipSync(await get('atlas.dat'))))
+ const cabin=tiles.splice(tiles.findIndex(t=>t[7]==='Cabin'),1)[0]
+ const root=new T.Group(),packs=new Map(),pending=new Map(),live=new Map()
  root.position.z=origin
- let disposed=false,px=4430,py=4211,sun=1
- async function file(name){
-  const keys=Object.keys(modelRefs).filter(k=>k.startsWith(name)).sort()
-  if(!keys.length)throw Error('missing model '+name)
-  return new Blob(keys.map(k=>{const [start,length]=modelRefs[k];return modelFile.subarray(start,start+length)}))
- }
- async function glb(name){
-  let g=(await loader.parseAsync(await (await file(name)).arrayBuffer(),'')).scene
-  g.traverse(o=>{if(o.material){o.material.toneMapped=false;o.material.fog=false;o.material.map.anisotropy=8}})
-  return g
- }
- async function surface(name){
-  const src=URL.createObjectURL(await file(name))
-  try{
-   const map=await new T.TextureLoader().loadAsync(src)
-   map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.wrapS=map.wrapT=T.RepeatWrapping
-   return map
-  }finally{URL.revokeObjectURL(src)}
+ root.name='ARTY • Bang Phli 2027'
+ const stop=Number(new URLSearchParams(location.search).get('stop'))
+ const start=[[4430,4211],[2000,4144],[-6000,6000],[6000,6000],[6000,-6000],[-6000,-6000],[2100,6150],[-30,-30],[-2688.39,-3954.2]][stop]||[4430,4211]
+ const firstArrival=keys.find(([frame,pos])=>pos[0]===2000&&pos[2]===-4140)
+ let timetableStart
+ let disposed=false,px=start[0],py=start[1],sun=1,train
+ const queue=[]
+ let active=0
+ function drain(){
+  while(active<5 && queue.length){
+   const {id,resolve,reject}=queue.shift()
+   active++
+   get('geo'+id).then(b=>{
+    if(b.length!==sizes[id])throw Error('Incomplete city pack '+id)
+    resolve(b)
+    if(packs.size>32)for(const [key,value] of packs){
+     if(value.ready){packs.delete(key);if(packs.size<=32)break}
+    }
+    if(packs.has(id))packs.get(id).ready=true
+   }).catch(e=>{packs.delete(id);reject(e)}).finally(()=>{active--;drain()})
+  }
  }
  async function bytes([id,start,len]){
-  const ref=geoRefs[id]||[0,start,len]
-  return gunzipSync(geoFiles[ref[0]].subarray(ref[1],ref[1]+ref[2]))
+  if(!packs.has(id))packs.set(id,new Promise((resolve,reject)=>{queue.push({id,resolve,reject});drain()}))
+  const b=await packs.get(id)
+  if(start+len>b.length)throw Error('City index outside pack '+id)
+  return gunzipSync(b.subarray(start,start+len))
+ }
+ async function surface(name){
+  const map=await new T.TextureLoader().loadAsync(url+name+'.jpg')
+  map.colorSpace=T.SRGBColorSpace;map.anisotropy=8;map.wrapS=map.wrapT=T.RepeatWrapping
+  return map
  }
  const maps=await Promise.all(['road','grass','cement','wall'].map(surface))
  const size=3072,raw=new Uint16Array(size*size)
@@ -51,7 +57,11 @@ export async function capital16(scene){
  varying vec4 base;
  varying vec3 world;
  void main(){
- vec4 v=modelMatrix*vec4(position,1.);
+ vec4 local=vec4(position,1.);
+ #ifdef USE_INSTANCING
+ local=instanceMatrix*local;
+ #endif
+ vec4 v=modelMatrix*local;
  world=vec3(v.x,12000.-v.z,v.y);base=paint;
  gl_Position=projectionMatrix*viewMatrix*v;
  }`,
@@ -79,10 +89,18 @@ export async function capital16(scene){
  vis+=step(h,world.z+.65)/9.;
  }
  vec3 light=mix(vec3(.13,.16,.24),vec3(.48,.54,.64)+vec3(1.14,.95,.76)*vis*max(0.,dot(n,normalize(vec3(.064,-1.205,1.)))),day);
- gl_FragColor=vec4(k>4.5?c*(3.-2.*day):c*light,1.);
+ vec3 rgb=k>4.5?c*(3.-2.*day):c*light;
+ if(k>7.5){
+  vec3 view=normalize(cameraPosition-vec3(world.x,world.z,12000.-world.y));
+  float f=pow(1.-abs(dot(view,vec3(n.x,n.z,-n.y))),3.);
+  rgb=mix(rgb,vec3(.28,.52,.68)*(.28+.72*day),.17+.6*f);
+  if(k>8.5)rgb+=vec3(.04,.125,.12)*(.5+.5*sin(world.x*2.+world.y*8.));
+ }
+ float haze=smoothstep(115.,385.,distance(cameraPosition,vec3(world.x,world.z,12000.-world.y)));
+ gl_FragColor=vec4(mix(rgb,mix(vec3(.025,.036,.08),vec3(.66,.77,.89),day),haze),1.);
  #include <colorspace_fragment>
  }`})
- const colors=Object.entries(palette).map(([k,c])=>[...c,Math.max(0,['','road','lawn','walk','wall','neon','lamp','ice'].indexOf(k))])
+ const colors=Object.entries(palette).map(([k,c])=>[...c,Math.max(0,['','road','lawn','walk','wall','neon','lamp','ice','glass','river'].indexOf(k))])
  function decode(t,b){
   const [nv,nt]=new Uint32Array(b.buffer,0,2),v=new Float32Array(b.buffer,8,3*nv)
   const ix=new (nv<65536?Uint16Array:Uint32Array)(b.buffer,8+12*nv,nt*3)
@@ -93,9 +111,12 @@ export async function capital16(scene){
   }
   const g=new T.BufferGeometry()
   g.setAttribute('position',new T.BufferAttribute(pos,3));g.setAttribute('paint',new T.BufferAttribute(paint,4))
+  if(t===cabin){
+   train=new T.InstancedMesh(g,material,6);train.frustumCulled=false;root.add(train);return
+  }
   const m=new T.Mesh(g,material),a=new T.Matrix4().set(...t[6].flat()),rot=new T.Matrix4().makeRotationX(-Math.PI/2)
   m.matrix.multiplyMatrices(rot,a).multiply(rot.clone().invert());m.matrixAutoUpdate=false
-  m.name=t[7];root.add(m);live.set(t,m)
+  m.name=t[7];root.add(m);m.updateMatrixWorld(true);live.set(t,m)
  }
 
 
@@ -163,34 +184,20 @@ export async function capital16(scene){
    return pending.get(t)
   })])
  }
- let shop,train,period,loading=false
- async function lightShop(){
-  const key=sun>.43?'day':'night'
-  if(period===key||loading||Math.hypot(px-4430,py-4220)>400)return
-  loading=true
-  try{
-   const next=await glb(key)
-   if(disposed){free(next);return}
-   if(shop)free(shop)
-   period=key;shop=next;root.add(shop)
-  }finally{loading=false}
- }
- function free(g){g.removeFromParent();g.traverse(m=>{m.geometry?.dispose();if(m.material){m.material.map?.dispose();m.material.dispose()}})}
  function dispose(){
   disposed=true;root.removeFromParent();material.dispose();atlas.dispose();maps.forEach(m=>m.dispose())
   for(const m of live.values())m.geometry.dispose()
-  if(shop)free(shop)
-  if(train)free(train)
+  packs.clear();if(train){train.geometry.dispose();train.dispose()}
  }
- try{await Promise.all([stream(),lightShop()])}catch(e){dispose();throw e}
+ try{await Promise.all([stream(),bytes(cabin).then(b=>decode(cabin,b))])}catch(e){dispose();throw e}
  scene.add(root)
- glb('train').then(g=>{if(disposed)return free(g);train=g;root.add(g)}).catch(console.error)
+
  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),up=new T.Vector3(0,1,0)
- let floor=.13
+ let floor=stop===1?11.1:.13
  function nearby(x,z){
   const objects=[]
   for(const [t,m] of live)if(Math.hypot(t[3]-x,t[4]+z-origin)<t[5]+6)objects.push(m)
-  if(shop&&Math.hypot(4430-x,origin-z-4220)<25)objects.push(shop)
+
   return objects
  }
  function height(x,z){
@@ -210,12 +217,17 @@ export async function capital16(scene){
  function update(p,camera,dt,night,time,driving){
   px=p.x;py=origin-p.z;sun=1-night;uniforms.day.value=sun
   if(Math.hypot(px-sx,py-sy)>32)stream().catch(e=>{last='';sx=Infinity;console.error(e)})
-  lightShop().catch(console.error)
   if(train){
-   const f=1+(time*24)%(keys.at(-1)[0]-1)
-   let i=1;while(keys[i][0]<f)i++
-   const [a,u,h]=keys[i-1],[b,v,k]=keys[i],t=(f-a)/(b-a)
-   train.position.fromArray(u).lerp(new T.Vector3(...v),t);train.rotation.y=h+(k-h)*t
+   const cycle=keys.at(-1)[0]-1
+   if(timetableStart===undefined)timetableStart=stop===1&&firstArrival?firstArrival[0]-1-time*24:0
+   for(let j=0;j<6;j++){
+    const f=1+(time*24+timetableStart+j*cycle/6)%cycle
+    let i=1;while(i<keys.length-1&&keys[i][0]<f)i++
+    const [a,u,h]=keys[i-1],[b,v,k]=keys[i],t=(f-a)/(b-a)
+    const pos=new T.Vector3(...u).lerp(new T.Vector3(...v),t)
+    train.setMatrixAt(j,new T.Matrix4().makeRotationY(h+(k-h)*t).setPosition(pos))
+   }
+   train.instanceMatrix.needsUpdate=true
   }
   if(!driving){
    const eye=new T.Vector3(px,p.y+1.58,p.z),delta=camera.position.clone().sub(eye)
@@ -225,6 +237,6 @@ export async function capital16(scene){
   }
  }
  root.updateMatrixWorld(true)
- return {update,resolve,height,dispose}
+ return {update,resolve,height,dispose,points,start:new T.Vector3(px,height(px,origin-py),origin-py)}
 }
 

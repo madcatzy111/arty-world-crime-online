@@ -26,6 +26,7 @@ export function useCity(name) {
   useEffect(() => {
     const move = (e) => {
       pos.current = e.detail;
+      if (!window.bpReady && new URLSearchParams(location.search).get("city") !== "classic") return;
       send({ ...e.detail, type: "move" });
     };
     const punch = () => send({ type: "punch" });
@@ -55,7 +56,8 @@ export function useCity(name) {
       ws.onopen = () => {
         if (ws === socket.current) {
           send({ type: "join", room, name, token });
-          send({ ...pos.current, type: "move" });
+          if (window.bpReady || new URLSearchParams(location.search).get("city")==="classic")
+            send({ ...pos.current, type: "move" });
         }
       };
       ws.onmessage = (e) => {
@@ -140,6 +142,17 @@ export function RiverPanel({ city }) {
       </h3>
       {!a ? (
         <>
+          <label>เดินทางในเมือง 2027 · โหมดสำรวจ
+            <select style={{display:"block",width:"100%",margin:"8px 0 16px",padding:10,borderRadius:10,background:"#102b39",color:"#fff"}} defaultValue="" onChange={e=>{
+              const u=new URL(location.href)
+              u.searchParams.set("city","2027")
+              u.searchParams.set("stop",e.target.value)
+              location.assign(u.href)
+            }}>
+              <option value="" disabled>เลือกจุดเริ่มเล่น</option>
+              {["ถนนตลาดใหม่","สถานี BP01","เมืองนครตลาด","เมืองสวนแก้ว","เมืองริมน้ำ","เมืองโรงงาน","สนามบิน","ใจกลางเมือง","ถนนเคหะบางพลี"].map((name,i)=><option key={i} value={i}>{name}</option>)}
+            </select>
+          </label>
           <button onClick={() => join("RP")}>เข้า RP • ส่งของ</button>{" "}
           <button onClick={() => join("DM")}>เข้า DM • ประลอง</button>
           <p>
@@ -213,7 +226,7 @@ export function CityBadge({ city, position, open }) {
   const { account: a, me, list } = city;
   return (
     <button className="river-badge" onClick={open}>
-      <b>{a ? a.room + " • " + list.length : "เคหะบางพลี"}</b>{" "}
+      <b>{a ? a.room + " • " + list.length : "บางพลี 2027"}</b>{" "}
       {a
         ? a.room === "RP"
           ? a.stop[2] +
@@ -223,7 +236,7 @@ export function CityBadge({ city, position, open }) {
             ) +
             " ม."
           : (me?.hp ?? 100) + " HP • " + (me?.score || 0) + " แต้ม"
-        : "ออนไลน์ ↗"}
+        : "เลือกย่าน ↗"}
     </button>
   );
 }

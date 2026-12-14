@@ -84,13 +84,14 @@ test(
     b.send("kick", { id: c.account.id });
     assert.equal((await kicked)[0], 4003);
     await delay(1100);
-    a.move(0, 95);
+    assert.deepEqual(a.account.stop.slice(0, 2), [4388, 7785]);
+    a.move(4388, 7785);
     await delay(150);
     assert.equal(a.account.xp, 25);
     a.socket.close();
     await once(a.socket, "close");
     const again = await join("RP", token);
     assert.equal(again.account.credits, 120);
-    assert.equal(again.account.stop[0], 120);
+    assert.deepEqual(again.account.stop.slice(0, 2), [4430, 7782]);
   },
 );

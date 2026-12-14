@@ -4412,26 +4412,57 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     ;(hd?capital16(scene):fetchCapital()).then(bytes=>{
       if(worldDisposed){bytes.dispose?.();return}
       const map=hd?bytes:openCapital(scene,mobile,bytes)
-      const start=hd?new THREE.Vector3(4430,.15,7790):new THREE.Vector3(-175,.05,6290)
+      const start=hd?map.start:new THREE.Vector3(-175,.05,6290)
       map.refresh?.(start)
       district=map
       for(const light of [...cityLightFixtures,...neonLightFixtures])light.visible=false
       scene.fog.near=mobile?72:160;scene.fog.far=mobile?175:345
       camera.far=mobile?195:370;camera.updateProjectionMatrix()
       activeVehicle=null;transition=null;player.visible=true
-      player.position.copy(start);yaw=playerYaw=Math.PI
+      player.position.copy(start)
+      yaw=playerYaw=hd&&new URLSearchParams(location.search).get('stop')==='1'?-1.25:Math.PI
       playerVelocity.set(0,0,0)
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}))
       void addImportedModel('mint/motorcycle.glb',hd?4434:-172,hd?7794:6294,2.4,0,true)
       void addImportedModel('mint/pickup.glb',hd?4441:-164,hd?7796:6296,5.4,0,true)
-      note.textContent=hd?'บางพลี 16 × 16 กม. • ถนนตลาดใหม่':'บางพลี 2027 • เดินตรงเข้าร้าน 7-ELEVEN'
+      if(hd){
+        window.bpReady=true
+        const walker=(id,x,z,span,y=.14)=>addImportedModel('tevy/people/'+id+'-lod0.glb',x,z,1.73).then(model=>{
+          if(!model)return
+          const npc=npcControllers.find(n=>n.model===model)
+          if(!npc)return
+          npc.baseY=model.position.y+=y
+          npc.points=[new THREE.Vector3(x,0,z),new THREE.Vector3(x+span,0,z)]
+        })
+        for(let i=0;i<10;i++)walker(['casual-walker','hiker','road-worker','pit-crew'][i%4],4385+9*i,7784+i%2,7)
+        walker('pit-crew',4434,7777,0,.18)
+        walker('casual-walker',4422,7776,0)
+        for(let i=0;i<4;i++)walker('casual-walker',1980+10*i,7856,6,11.1)
+        for(const x of [-6000,6000])for(const y of [-6000,6000]){
+          walker('hiker',x+8,12000-y+6,28)
+          walker('road-worker',x-38,12000-y-6,23)
+        }
+        for(const [i,type] of ['sedan','pickup','thai-tuk-tuk','city-transit-bus'].entries()){
+          loadModel('mint/'+type+'.glb').then(source=>{
+            if(!source||worldDisposed)return
+            const car=fitModel(source,[4.6,5.2,3.2,10][i],true)
+            car.position.y+=.09
+            car.userData.route=i
+            scene.add(car);bpTraffic.push(car)
+          })
+        }
+      }
+      note.textContent=hd?'บางพลี 2027 • 16 × 16 กม. • แตะเลือกย่าน':'บางพลี 2027 • เดินตรงเข้าร้าน 7-ELEVEN'
     }).catch(error=>{
       console.error('Capital load',error)
-      note.textContent='โหลดเมืองใหม่ไม่สำเร็จ • ใช้เมืองเดิม'
+      note.textContent='โหลดเมืองไม่สำเร็จ • '+error.message.slice(0,60)+' • แตะลองใหม่'
+      note.style.pointerEvents='auto'
+      note.onclick=()=>location.reload()
       if(!worldDisposed)void initializeRapierPhysics()
-    }).finally(()=>setTimeout(()=>note.remove(),4500))
+    }).finally(()=>{if(!note.onclick)setTimeout(()=>note.remove(),4500)})
     scene.userData.cityNote=note
   }
+  const bpTraffic=[]
   const keys = Object.create(null);
   const weaponPickups=[],thrownProps=[];
   const spawnWeaponPickup=(weapon,ammo=0,spawnPosition=null)=>{
@@ -5180,6 +5211,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     khehaBangphliMapV1?.update(player.position);
     khehaExternalArchitecture?.update(player.position);
+    for(const car of bpTraffic){
+      const i=car.userData.route,dir=i%2?1:-1
+      car.position.x=4430+dir*((worldElapsed*10+110+i*156)%624-312)
+      car.position.z=7793-dir*2.4
+      car.rotation.y=dir*Math.PI/2
+    }
     district?.update(player.position,camera,dt,night,worldElapsed,!!activeVehicle);
     renderer.render(scene,camera);
     lastRenderStats={calls:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures};
