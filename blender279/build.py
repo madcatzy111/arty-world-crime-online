@@ -1,5 +1,6 @@
 """Build the streamed world from the Blender 2.79b source on Linux."""
 from pathlib import Path
+import zipfile
 import hashlib, os, subprocess, tempfile, shutil, json, gzip, sys
 
 here = Path(__file__).resolve().parent
@@ -28,6 +29,14 @@ for name in ["SOURCES.txt","CDLA-Permissive-2.0.md","Noto-License.txt"]:
     shutil.copyfile(str(here/name),str(target/name))
 if "--textures" in sys.argv:
     sys.exit()
+with zipfile.ZipFile(str(target/"BangPhli279.zip"),"w",zipfile.ZIP_DEFLATED) as bundle:
+    for pattern in ("*.py","*.cpp","*.md","*.txt","Thai.ttf","MapData/sector??","BP_Textures/*.jpg"):
+        for p in sorted(here.glob(pattern)):
+            bundle.write(str(p),str(p.relative_to(here.parent)))
+if os.getenv("GITHUB_ACTIONS")=="true" and not os.getenv("BLENDER279"):
+    subprocess.check_call(["sudo","apt-get","update","-qq"])
+    subprocess.check_call(["sudo","apt-get","install","-y","--no-install-recommends",
+                           "libglu1-mesa","libxi6","libxrender1","libxfixes3","libxxf86vm1","libxkbcommon0","libsm6"])
 with tempfile.TemporaryDirectory() as folder:
     tmp=Path(folder)
     blender=os.environ.get("BLENDER279")
