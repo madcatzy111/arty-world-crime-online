@@ -4419,7 +4419,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       scene.fog.near=mobile?72:160;scene.fog.far=mobile?175:345
       camera.far=mobile?195:370;camera.updateProjectionMatrix()
       activeVehicle=null;transition=null;player.visible=true
-      player.position.copy(start);yaw=playerYaw=Math.PI
+      player.position.copy(start)
+      yaw=playerYaw=hd&&new URLSearchParams(location.search).get('stop')==='1'?-1.25:Math.PI
       playerVelocity.set(0,0,0)
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}))
       void addImportedModel('mint/motorcycle.glb',hd?4434:-172,hd?7794:6294,2.4,0,true)
