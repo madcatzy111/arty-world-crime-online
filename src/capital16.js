@@ -13,9 +13,8 @@ export async function capital16(scene){
  const root=new T.Group(),packs=new Map(),pending=new Map(),live=new Map()
  root.position.z=origin
  root.name='ARTY • Bang Phli 2027'
- const stop=Number(new URLSearchParams(location.search).get('stop'))
- const start=[[4430,4211],[2000,4144],[-6000,6000],[6000,6000],[6000,-6000],[-6000,-6000],[2100,6150],[-30,-30],[-2688.39,-3954.2]][stop]||[4430,4211]
- const firstArrival=keys.find(([frame,pos])=>pos[0]===2000&&pos[2]===-4140)
+ const start=[64,8]
+ const firstArrival=keys.find(([frame,pos])=>pos[0]===100&&pos[2]===0)
  let timetableStart
  let disposed=false,px=start[0],py=start[1],sun=1,train
  const queue=[]
@@ -120,46 +119,6 @@ export async function capital16(scene){
  }
 
 
- // Add local access streets along the common edges of adjoining infill parcels.
- const blocks=new Set(tiles.filter(t=>t[7].startsWith('CBD addition')).map(t=>[Math.round(t[6][0][3]),Math.round(t[6][1][3])].join()))
- const lanes=[]
- for(const key of blocks){
-  const [x,y]=key.split(',').map(Number)
-  if(blocks.has([x+60,y].join()))lanes.push([x+30,y,10,70,.071])
-  if(blocks.has([x,y+60].join()))lanes.push([x,y+30,70,10,.071])
- }
- // Market road and the links to the station, outer ring, farms and quarries
- lanes.push([4430,4207,116,15.8,.084],[4480,4317,10,212,.078],[4430,4420,110,10,.078],
- [4380,4317,10,212,.078],[4430,4155,10,74,.082])
- for(const sign of [-1,1]){
-  lanes.push([0,sign*4970,9180,12,.061])
-  for(let i=0;i<8;i++){
-   const y=sign*(360+i*490)
-   for(const side of [-1,1])lanes.push([side*5050,y,172,9,.07])
-  }
- }
- for(const [x,y,w,h,z] of lanes){
-  const id=tiles.length
-  tiles.push([-1,id,0,x,y,Math.hypot(w,h)/2,[[1,0,0,x],[0,1,0,y],[0,0,1,z],[0,0,0,1]],'Access road',w,h])
- }
- function access(t){
-  const w=t[8],d=t[9],v=[],ix=[],mat=[]
-  function rect(x,y,z,a,b,k){
-   const j=v.length
-   v.push([x-a/2,y-b/2,z],[x+a/2,y-b/2,z],[x+a/2,y+b/2,z],[x-a/2,y+b/2,z])
-   ix.push(j,j+1,j+2,j,j+2,j+3);mat.push(k,k)
-  }
-  const keys=Object.keys(palette)
-  rect(0,0,0,w,d,keys.indexOf('road'))
-  for(let i=6-Math.max(w,d)/2;i<Math.max(w,d)/2-4;i+=9)
-   rect(w>d?i:0,d>w?i:0,.009,w>d?4:.15,d>w?4:.15,keys.indexOf('gold'))
-  const b=new Uint8Array(8+v.length*12+ix.length*2+mat.length)
-  new Uint32Array(b.buffer,0,2).set([v.length,mat.length])
-  new Float32Array(b.buffer,8,v.length*3).set([0,1,2].flatMap(k=>v.map(p=>p[k])))
-  new Uint16Array(b.buffer,8+v.length*12,ix.length).set(ix)
-  b.set(mat,b.length-mat.length)
-  return Promise.resolve(b)
- }
  let last='',version=0,sx=1e6,sy=1e6
  async function shade(){
   const x=Math.min(13,Math.max(0,Math.floor(px/1024)+7)),y=Math.min(13,Math.max(0,Math.floor(py/1024)+7))
@@ -177,10 +136,10 @@ export async function capital16(scene){
  function distance(t){return Math.hypot(px-t[3],py-t[4])-t[5]}
  async function stream(){
   sx=px;sy=py
-  for(const [t,m] of live)if(distance(t)>460){root.remove(m);m.geometry.dispose();live.delete(t)}
-  const sorted=tiles.filter(t=>distance(t)<350&&!live.has(t)).sort((a,b)=>distance(a)-distance(b))
+  for(const [t,m] of live)if(distance(t)>290){root.remove(m);m.geometry.dispose();live.delete(t)}
+  const sorted=tiles.filter(t=>distance(t)<215&&!live.has(t)).sort((a,b)=>distance(a)-distance(b))
   await Promise.all([shade(),...sorted.map(t=>{
-   if(!pending.has(t))pending.set(t,(t[0]===-1?access(t):bytes(t)).then(b=>{if(!disposed&&distance(t)<460)decode(t,b)}).finally(()=>pending.delete(t)))
+   if(!pending.has(t))pending.set(t,bytes(t).then(b=>{if(!disposed&&distance(t)<290)decode(t,b)}).finally(()=>pending.delete(t)))
    return pending.get(t)
   })])
  }
@@ -193,7 +152,7 @@ export async function capital16(scene){
  scene.add(root)
 
  const ray=new T.Raycaster(),down=new T.Vector3(0,-1,0),up=new T.Vector3(0,1,0)
- let floor=stop===1?11.1:.13
+ let floor=.13
  function nearby(x,z){
   const objects=[]
   for(const [t,m] of live)if(Math.hypot(t[3]-x,t[4]+z-origin)<t[5]+6)objects.push(m)
@@ -219,7 +178,7 @@ export async function capital16(scene){
   if(Math.hypot(px-sx,py-sy)>32)stream().catch(e=>{last='';sx=Infinity;console.error(e)})
   if(train){
    const cycle=keys.at(-1)[0]-1
-   if(timetableStart===undefined)timetableStart=stop===1&&firstArrival?firstArrival[0]-1-time*24:0
+   if(timetableStart===undefined)timetableStart=firstArrival?firstArrival[0]-1-time*24:0
    for(let j=0;j<6;j++){
     const f=1+(time*24+timetableStart+j*cycle/6)%cycle
     let i=1;while(i<keys.length-1&&keys[i][0]<f)i++

@@ -30,7 +30,7 @@ for name in ["SOURCES.txt","CDLA-Permissive-2.0.md","Noto-License.txt"]:
 if "--textures" in sys.argv:
     sys.exit()
 with zipfile.ZipFile(str(target/"BangPhli279.zip"),"w",zipfile.ZIP_DEFLATED) as bundle:
-    for pattern in ("*.py","*.cpp","*.md","*.txt","Thai.ttf","MapData/sector??","BP_Textures/*.jpg"):
+    for pattern in ("*.py","*.cpp","*.md","*.txt","Thai.ttf","BP_Textures/*.jpg"):
         for p in sorted(here.glob(pattern)):
             bundle.write(str(p),str(p.relative_to(here.parent)))
 if os.getenv("GITHUB_ACTIONS")=="true" and not os.getenv("BLENDER279"):
