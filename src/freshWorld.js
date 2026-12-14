@@ -1,3 +1,4 @@
+import {capital16} from './capital16.js'
 import {openCapital,fetchCapital} from './openCapital.js'
 import {cityPlan} from './cityPlan.js'
 import {streetLife} from './streetLife.js'
@@ -49,7 +50,7 @@ export function createFreshWorld(host) {
   if(mobile){camera.far=520;camera.updateProjectionMatrix();scene.fog.near=160;scene.fog.far=505;}
   const mobilePerformanceTier = mobile && (deviceMemoryGB <= 4 || cpuThreads <= 4);
   const renderer = new THREE.WebGLRenderer({
-    antialias: !mobile || !mobilePerformanceTier,
+    antialias: requested || !mobile || !mobilePerformanceTier,
     alpha: false,
     powerPreference: mobile ? 'high-performance' : 'high-performance',
     precision: 'highp',
@@ -59,7 +60,7 @@ export function createFreshWorld(host) {
   });
   // Render at a real device-pixel scale instead of the previous sub-native 0.48–0.62 buffer.
   const graphicsProfiles={
-    high:mobile?(mobilePerformanceTier?.78:.96):Math.min(window.devicePixelRatio||1,1.6),
+    high:mobile?Math.min(window.devicePixelRatio||1,1.45):Math.min(window.devicePixelRatio||1,1.6),
     balanced:mobile?(mobilePerformanceTier?.68:.82):1.25,
     low:mobile?0.72:1.0,
     auto:mobile?(mobilePerformanceTier?.72:.88):1.4
@@ -1329,6 +1330,7 @@ export function createFreshWorld(host) {
   // Cars climb the 12cm curb with a damped suspension response instead of clipping through it.
   const sidewalkSurfaceHeight=0.075;
   const getDriveSurfaceHeight=(x,z)=>{
+    if(district?.height)return district.height(x,z)
     if(district)return .12;
     const level=roadLevel(x,z,vehicleSurfaceY);
     if(level!==null)return level;
@@ -1728,7 +1730,7 @@ export function createFreshWorld(host) {
     }
     const kind=String(event.detail?.kind||'sedan'),spec=adminVehicleCatalog[kind];
     if(!spec)return;
-    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,district?-3996:-1170,district?3996:1170),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,district?2504:-930,district?10496:1430);
+    const heading=playerYaw,spawnX=THREE.MathUtils.clamp(player.position.x+Math.sin(heading)*13,district?.height?-7996:district?-3996:-1170,district?.height?7996:district?3996:1170),spawnZ=THREE.MathUtils.clamp(player.position.z+Math.cos(heading)*13,district?.height?4004:district?2504:-930,district?.height?19996:district?10496:1430);
     try{
       const vehicle=await addImportedModel(spec.file,spawnX,spawnZ,spec.height,heading,true);
       if(!vehicle){window.dispatchEvent(new CustomEvent('game-vehicle-spawned',{detail:{ok:false,message:'โหลดโมเดลรถไม่สำเร็จ: '+spec.label}}));return;}
@@ -4405,11 +4407,12 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     note.style.cssText='position:absolute;top:16%;left:50%;transform:translateX(-50%);z-index:10;color:white;background:#052033dd;padding:6px 14px;border-radius:16px;pointer-events:none;white-space:nowrap'
     note.textContent='กำลังโหลดมหานครบางพลี 2027'
     host.appendChild(note)
-    fetchCapital().then(bytes=>{
-      if(worldDisposed)return
-      const map=openCapital(scene,mobile,bytes)
-      const start=new THREE.Vector3(-175,.05,6290)
-      map.refresh(start)
+    const hd=new URLSearchParams(location.search).get('city')!=='2027'
+    ;(hd?capital16(scene):fetchCapital()).then(bytes=>{
+      if(worldDisposed){bytes.dispose?.();return}
+      const map=hd?bytes:openCapital(scene,mobile,bytes)
+      const start=hd?new THREE.Vector3(4430,.15,7790):new THREE.Vector3(-175,.05,6290)
+      map.refresh?.(start)
       district=map
       for(const light of [...cityLightFixtures,...neonLightFixtures])light.visible=false
       scene.fog.near=mobile?72:160;scene.fog.far=mobile?175:345
@@ -4418,9 +4421,9 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       player.position.copy(start);yaw=playerYaw=Math.PI
       playerVelocity.set(0,0,0)
       window.dispatchEvent(new CustomEvent('game-vehicle-state',{detail:{driving:false}}))
-      void addImportedModel('mint/motorcycle.glb',-172,6294,2.4,0,true)
-      void addImportedModel('mint/pickup.glb',-164,6296,5.4,0,true)
-      note.textContent='บางพลี 2027 • เดินตรงเข้าร้าน 7-ELEVEN'
+      void addImportedModel('mint/motorcycle.glb',hd?4434:-172,hd?7794:6294,2.4,0,true)
+      void addImportedModel('mint/pickup.glb',hd?4441:-164,hd?7796:6296,5.4,0,true)
+      note.textContent=hd?'บางพลี 16 × 16 กม. • ถนนตลาดใหม่':'บางพลี 2027 • เดินตรงเข้าร้าน 7-ELEVEN'
     }).catch(error=>{
       console.error('Capital load',error)
       note.textContent='โหลดเมืองใหม่ไม่สำเร็จ • ใช้เมืองเดิม'
@@ -4648,7 +4651,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     try{
     if(renderer.getContext().isContextLost()){onContextLost({preventDefault:()=>{}});return;}
     const frameTime=clock.getDelta(),dt=Math.min(frameTime,0.04);
-    if(frameTime<.25){
+    if(frameTime<.25&&!(district?.height&&activeGraphicsMode==="high")){
       frameTotal+=frameTime;frameCount++;
       if(frameTotal>2.5){
         const fps=frameCount/frameTotal,ratio=renderer.getPixelRatio(),max=getGraphicsPixelRatio()
@@ -4809,8 +4812,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
       vehicleLateralSpeed=THREE.MathUtils.damp(vehicleLateralSpeed,vehicleSteerInput*vehicleSpeed*.018,5.2,dt);
       activeVehicle.position.addScaledVector(carForward,vehicleSpeed*dt);
       activeVehicle.position.addScaledVector(carRight,vehicleLateralSpeed*dt);
-      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,district?-3996:-1800,district?3996:1800);
-      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,district?2504:-1535,district?10496:1450);
+      activeVehicle.position.x=THREE.MathUtils.clamp(activeVehicle.position.x,district?.height?-7996:district?-3996:-1800,district?.height?7996:district?3996:1800);
+      activeVehicle.position.z=THREE.MathUtils.clamp(activeVehicle.position.z,district?.height?4004:district?2504:-1535,district?.height?19996:district?10496:1450);
       const previousSurfaceY=vehicleSurfaceY;
       const targetSurfaceY=getDriveSurfaceHeight(activeVehicle.position.x,activeVehicle.position.z)+vehicleRideClearance;
       const surfaceAcceleration=(targetSurfaceY-vehicleSurfaceY)*42-vehicleSurfaceVelocity*11;
@@ -4912,10 +4915,10 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
         player.position.x+=Math.cos(playerYaw)*.36;player.position.z-=Math.sin(playerYaw)*.36;
       }
     }else{
-      player.position.y=(district ? .055 : -.1)+jumpHeight-(ragdollActive?0.24:0);
+      player.position.y=(district?.height ? district.height(player.position.x,player.position.z) : district ? .055 : -.1)+jumpHeight-(ragdollActive?0.24:0);
     }
-    player.position.x=THREE.MathUtils.clamp(player.position.x,district?-3996:-1800,district?3996:1800);
-    player.position.z=THREE.MathUtils.clamp(player.position.z,district?2504:-1535,district?10496:1450);
+    player.position.x=THREE.MathUtils.clamp(player.position.x,district?.height?-7996:district?-3996:-1800,district?.height?7996:district?3996:1800);
+    player.position.z=THREE.MathUtils.clamp(player.position.z,district?.height?4004:district?2504:-1535,district?.height?19996:district?10496:1450);
     player.rotation.y=playerYaw;
     mapUpdateElapsed+=dt;
     if(mapUpdateElapsed>=0.12){mapUpdateElapsed=0;window.dispatchEvent(new CustomEvent('game-map-position',{detail:{x:player.position.x,y:player.position.y,z:player.position.z,yaw:playerYaw,ride:activeVehicle?(activeVehicle.userData.vehicleType==='motorcycle'?'motorcycle':'car'):''}}));}
@@ -5072,7 +5075,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     }
     if(riderPoseActive&&activePlayerAction?.getClip().name!=='arty_ride')applyMotorcycleRiderPose();
     // Small, weighted footfall bounce; jump height is owned by the jump controller above.
-    if(!activeVehicle&&!climbing&&player.children.length&&isGrounded)player.position.y=(district ? .055 : -.1)+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
+    if(!activeVehicle&&!climbing&&player.children.length&&isGrounded)player.position.y=(district?.height ? district.height(player.position.x,player.position.z) : district ? .055 : -.1)+(ragdollActive?-.24:0)+(isWalking?Math.abs(Math.sin(walkPhase*2))*0.018*gaitAmount:0);
     // Advance short-lived blood droplets with gravity and ground fade.
     for(let i=playerBloodDrops.length-1;i>=0;i--){
       const item=playerBloodDrops[i];item.life-=dt;item.velocity.y-=7.8*dt;item.mesh.position.addScaledVector(item.velocity,dt);
