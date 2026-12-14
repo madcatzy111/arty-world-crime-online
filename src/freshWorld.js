@@ -4407,7 +4407,8 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     note.style.cssText='position:absolute;top:16%;left:50%;transform:translateX(-50%);z-index:10;color:white;background:#052033dd;padding:6px 14px;border-radius:16px;pointer-events:none;white-space:nowrap'
     note.textContent='กำลังโหลดมหานครบางพลี 2027'
     host.appendChild(note)
-    const hd=new URLSearchParams(location.search).get('city')!=='2027'
+    const cityParam=new URLSearchParams(location.search).get('city')
+    const hd=cityParam!=='classic'
     ;(hd?capital16(scene):fetchCapital()).then(bytes=>{
       if(worldDisposed){bytes.dispose?.();return}
       const map=hd?bytes:openCapital(scene,mobile,bytes)
