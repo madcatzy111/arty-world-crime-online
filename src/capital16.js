@@ -10,10 +10,13 @@ async function get(file){
 }
 export async function capital16(scene){
  const [tiles,palette,shadows,counts,keys]=JSON.parse(new TextDecoder().decode(gunzipSync(await get('atlas.dat'))))
- const geoRefs=JSON.parse(new TextDecoder().decode(await get('geoparts.json')))
- const geoFiles=await Promise.all([get('geopart0'),get('geopart1')])
+ const partIndex=JSON.parse(new TextDecoder().decode(await get('direct-parts.json')))
  const modelRefs=JSON.parse(new TextDecoder().decode(await get('models.json')))
- const modelFile=await get('models.dat')
+ const geoRefs=JSON.parse(new TextDecoder().decode(await get('geoparts.json')))
+ const geoParts=await Promise.all(partIndex.geo.map(x=>get(x[0])))
+ const modelParts=await Promise.all(partIndex.models.map(x=>get(x[0])))
+ const modelFile=new Uint8Array(modelParts.reduce((n,x)=>n+x.length,0))
+ let modelOffset=0;for(const x of modelParts){modelFile.set(x,modelOffset);modelOffset+=x.length}
  const root=new T.Group(),loader=new GLTFLoader(),packs=new Map(),pending=new Map(),live=new Map()
  root.position.z=origin
  let disposed=false,px=4430,py=4211,sun=1
@@ -37,7 +40,9 @@ export async function capital16(scene){
  }
  async function bytes([id,start,len]){
   const ref=geoRefs[id]||[0,start,len]
-  return gunzipSync(geoFiles[ref[0]].subarray(ref[1],ref[1]+ref[2]))
+  let offset=ref[1],remaining=ref[2],out=new Uint8Array(remaining)
+  for(const p of geoParts){const take=Math.min(remaining,p.length-offset);if(take>0){out.set(p.subarray(offset,offset+take),ref[2]-remaining);remaining-=take}offset=0;if(!remaining)break}
+  return gunzipSync(out)
  }
  const maps=await Promise.all(['road','grass','cement','wall'].map(surface))
  const size=3072,raw=new Uint16Array(size*size)
