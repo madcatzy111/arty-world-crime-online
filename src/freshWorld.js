@@ -26,6 +26,7 @@ import { createKhehaExternalArchitecture } from './khehaExternalArchitecture.js'
 import { createKhehaExternalPbrMaterials } from './khehaExternalPbrMaterials.js';
 import { createArtyOpenWorldExpansion } from './artyOpenWorldExpansion.js';
 import { createArtyCityInfrastructure } from './artyCityInfrastructure.js';
+import { createBangPhliGeoTiles } from './bangphliGeoTiles.js';
 
 /**
  * Fresh, asset-independent world foundation.
@@ -1609,6 +1610,8 @@ export function createFreshWorld(host) {
     modelCache.set(file, promise);
     return promise;
   }
+  // Stream the Blender-derived Bang Phli geometry by quadrant. The layer is optional.
+  const bangPhliGeoTiles = window.__artyDisableBangPhliGeo ? null : createBangPhliGeoTiles({ scene, loadModel, mobile });
   // Shared soft contact shadow anchors imported GLB assets to the terrain.
   const contactShadowCanvas=document.createElement('canvas');
   contactShadowCanvas.width=contactShadowCanvas.height=128;
@@ -2712,7 +2715,8 @@ export function createFreshWorld(host) {
     if (!mapV1Disabled) {
       khehaBangphliMapV1 = await createKhehaBangphliMapV1({ scene, mobile, loadModel });
       if (!modelLoadActive) {
-        khehaBangphliMapV1?.dispose();
+        bangPhliGeoTiles?.dispose();
+    khehaBangphliMapV1?.dispose();
         khehaBangphliMapV1 = null;
         return;
       }
@@ -4651,6 +4655,7 @@ let activePlayerAvatar=null,activePlayerAvatarFile='',playerAvatarLoadToken=0,pl
     const daylight=THREE.MathUtils.smoothstep(Math.sin(sunAngle),-0.12,0.28);
     const night=1-daylight;
     life.update(player.position,night,dt);metro.update(player.position,night,dt);updateDistrict(player.position,night);marketLighting(night);
+    bangPhliGeoTiles?.update(player.position);
     peers.update(dt,player.position);
     const twilight=Math.max(0,1-Math.min(Math.abs(gameHours-6),Math.abs(gameHours-18))/2.4);
     const skyColor=new THREE.Color().copy(skyNightColor).lerp(skyDayColor,daylight).lerp(skySunsetColor,twilight*.48);
