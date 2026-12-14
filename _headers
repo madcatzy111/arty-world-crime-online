@@ -1,0 +1,6 @@
+/godot/index.wasm
+  Content-Type: application/wasm
+  Cache-Control: public, max-age=0, must-revalidate
+
+/godot/*
+  Cache-Control: public, max-age=86400

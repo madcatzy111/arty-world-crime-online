@@ -1,0 +1,7 @@
+Tevy CC0 1.0 Universal city infrastructure and street props
+Steel Truss Bridge: https://tevy.dev/models/steel-truss-bridge
+Concrete Overpass: https://tevy.dev/models/concrete-overpass
+Track Footbridge: https://tevy.dev/models/track-footbridge
+Telephone Booth: https://tevy.dev/models/telephone-booth
+Fire Extinguisher: https://tevy.dev/models/fire-extinguisher
+Pinned model version: v1; bridges use LOD1 and compact props use LOD2.

@@ -1,0 +1,9 @@
+จุดกำเนิด WGS84 13.58715,100.81350 ใช้ระยะท้องถิ่น 108227 และ 110636 เมตรต่อองศา
+© OpenStreetMap contributors — https://www.openstreetmap.org/copyright
+Thailand via https://download.geofabrik.de/asia/thailand.html (2026-12-12 UTC)
+OSM_ways.json และฐานข้อมูลที่ดัดแปลงจาก OSM เผยแพร่ตาม ODbL 1.0 https://opendatacommons.org/licenses/odbl/1-0/
+Microsoft Global ML Building Footprints Thailand quadkey 132203311, 2026-02-23
+https://github.com/microsoft/GlobalMLBuildingFootprints • CDLA Permissive 2.0 (แนบข้อความสิทธิ์)
+ภาพ CC0 จาก Poly Haven https://polyhaven.com/license
+asphalt_02, aerial_grass_rock, painted_plaster_wall, concrete_floor_02
+ข้อมูลอาคารและถนนใน MapData ใช้พิกัดท้องถิ่นหน่วยเมตร เก็บที่มาประกอบการเผยแพร่ต่อ
